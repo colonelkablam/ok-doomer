@@ -128,6 +128,11 @@ VENDING_MACHINE = register_thing_type(
 )
 # A coffee cup on a desk: a pickup (ok_doomer/shared/pickups.py), +5 coffee.
 COFFEE_CUP = register_thing_type(ThingType("coffee_cup", "A cup of coffee: +5 coffee"))
+# Weapons and ammo (GAME.md, Weapons; drawn by client/boxes.py): picked up
+# by walking over them (from milestone 3b's step 4; until then, scenery).
+STAPLE_GUN = register_thing_type(ThingType("staple_gun", "Staple gun (a hand tacker)"))
+MOP = register_thing_type(ThingType("mop", "Caretaker's string mop"))
+STAPLES = register_thing_type(ThingType("staples", "Box of staples: staple gun ammo"))
 FERN = register_thing_type(ThingType("fern", "A small fern in a copper bowl"))
 
 # A poster or picture on a wall (drawn as a box by ok_doomer/client/boxes.py),

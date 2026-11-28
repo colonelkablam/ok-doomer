@@ -396,7 +396,18 @@ of the floor, round buttons under it, the top one lit as it rides up.
 - **Armour**: coffee is the armour (above); shoulder pads, if ever, would be
   a rare big coffee-like boost.
 - **Ammo** [planned]: box of floppies (IT Guy), tea bags (Tea Trolley), fire
-  extinguisher refill (Caretaker).
+  extinguisher refill (Caretaker). A **box of staples** for the staple gun
+  [model built; a pickup from 3b step 4]: maroon card, a yellow oval with
+  a staple in it, STAPLES across the top, no maker's name.
+- **Weapons as pickups** [models built; picked up from 3b step 4]: the
+  **staple gun**, a chrome hand tacker (as the Arrow T-50: a flat body,
+  the grip slot through it, the lever sloping up to the back), held
+  three-quarters on at the bottom right, staples out of its nose; the
+  **mop**, a caretaker's string mop (varnished handle, steel clamp,
+  grubby off-white strings), swung across the view right to left. Lying
+  about they spin slowly and hover, bigger than in your hands so they
+  read across a room. In deathmatch they stay (anyone without one can
+  take it); ammo is taken, and comes back.
 
 ## NPC design (how enemies will work in code)
 

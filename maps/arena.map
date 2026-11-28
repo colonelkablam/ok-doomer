@@ -130,3 +130,12 @@ coffee_cup      10.5  9.6   30
 coffee_cup      12.2  16.4  0
 bin             6.5   8.2   0
 bin             17.5  11.8  0
+# Weapons and ammo: the staple gun in the counter's U (the middle, fought
+# over), the mop behind the south partitions; staples on the balcony and by
+# the side pillars.
+staple_gun      11.0  10.5  90
+mop             5.5   17.5  0
+staples         6.5   2.5   20
+staples         17.5  2.5   160
+staples         1.5   9.5   0
+staples         21.5  9.5   0

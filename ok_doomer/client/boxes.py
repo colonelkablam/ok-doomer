@@ -20,7 +20,7 @@ from above with the front at the bottom of the image (v = 63).
 
 import math
 from collections.abc import Callable, Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 import numpy as np
@@ -1787,6 +1787,259 @@ SPINNING: dict[str, tuple[float, float]] = {
 PASS_MODELS = {f"pass_{colour}": _pass(colour, ramp) for colour, ramp in _PASS_RAMPS.items()}
 
 
+# --- Weapons: the staple gun, the mop, a box of staples (pickups) ------------------
+# Pickups spin (SPINNING) like the passes: motion says "pick me up". The
+# same models, drawn once from behind at start-up, are the weapon in your
+# hands (client/viewmodel.py). Built ~2x real size so they read across a
+# room, as the desk things are.
+
+
+def _chrome(c: Canvas, where: BoolArray, base: float = 9.0) -> None:
+    """Polished chrome: what it reflects, as bands across it (a bright sky
+    above, a dark horizon line, the lighter floor below) and a diagonal
+    glint. High contrast is what reads as chrome in a few shades."""
+    t = c.v / 63.0
+    shade = (
+        base
+        + 5.0 * np.exp(-(((t - 0.18) / 0.1) ** 2))
+        - 5.0 * np.exp(-(((t - 0.45) / 0.07) ** 2))
+        + 2.5 * np.exp(-(((t - 0.75) / 0.1) ** 2))
+    )
+    shade = shade + np.where(np.abs(c.u - 0.7 * c.v - 14) < 3, 3.0, 0.0)
+    c.paint(where, GREY, np.clip(shade, 1.0, 15.0))
+
+
+def _rivet(c: Canvas, v: float, u: float) -> None:
+    c.paint(c.ellipse(v, u, 3.2, 3.2), GREY, 4.0)
+    c.paint(c.ellipse(v - 0.8, u - 0.8, 1.6, 1.6), GREY, 12.0)
+
+
+# The staple gun: a hand tacker (as the Arrow T-50, the Swingline 101), in
+# chrome, no maker's name. Real ~20 x 13 x 3.5 cm (lever up), built ~2.2x.
+# A flat body: a tall nose block at the front (the staples come out of
+# its foot), the frame behind it with a grip slot through it, a steel
+# track along the bottom (the staples' magazine), and the lever pivoting
+# at the nose and sloping up to the back: boxes are square to the model,
+# so the slope is steps. Pressed (firing), the lever's down on the frame.
+GUN_LENGTH = 0.165  # cells, along x; the nose at +x
+GUN_HALF = 0.014  # cells: half its thickness (y)
+_GUN_BACK, _GUN_NOSE = -GUN_LENGTH / 2, GUN_LENGTH / 2
+_GUN_TRACK = 0.012  # walls: the track's height
+_GUN_BLOCK = (0.028, 0.078)  # x from, z top: the nose block
+_GUN_FRAME_TOP = 0.068  # walls
+# The lever: from its pivot on the nose block back past the frame's end, in
+# steps: each this long (cells) and thick (walls), rising this much per step
+# (up), or falling (pressed: squeezed down onto the frame).
+_LEVER_FRONT, _LEVER_STEPS, _LEVER_STEP = 0.07, 5, 0.035
+_LEVER_THICK, _LEVER_RISE, _LEVER_FALL = 0.014, 0.008, 0.0005
+
+
+def _lever_steps(pressed: bool) -> list[tuple[float, float, float, float]]:
+    """(x from, x to, z bottom, z top) of each step, front to back."""
+    slope = -_LEVER_FALL if pressed else _LEVER_RISE
+    out = []
+    for i in range(_LEVER_STEPS):
+        x1 = _LEVER_FRONT - i * _LEVER_STEP
+        z0 = _GUN_BLOCK[1] + i * slope
+        out.append((x1 - _LEVER_STEP - 0.002, x1, z0, z0 + _LEVER_THICK))
+    return out
+
+
+def gun_block_side(nose_at_right: bool) -> int:
+    """The nose block's side: chrome, its rivets (the lever's pivot near
+    the top)."""
+    c = Canvas()
+    _chrome(c, c.rect(0, 64, 0, 64))
+    nose = 63 if nose_at_right else 0
+    for v, du in ((12, 40), (34, 22), (50, 40)):
+        _rivet(c, v, abs(nose - du))
+    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64), GREY, 3.0)  # folded edges
+    return _texture(c)
+
+
+def gun_frame_side(nose_at_right: bool) -> int:
+    """The frame's side: chrome, the grip slot through it (see-through),
+    a rivet at the back."""
+    c = Canvas()
+    slot = c.rect(24, 46, 14, 50) | c.ellipse(35, 14, 11, 8) | c.ellipse(35, 50, 11, 8)
+    if nose_at_right:
+        slot = slot[:, ::-1]
+    _chrome(c, ~slot)
+    rim = ~slot & (np.roll(slot, 2, axis=0) | np.roll(slot, -2, axis=0))
+    c.paint(rim, GREY, 5.0)  # the slot's pressed lip, in shadow
+    _rivet(c, 14, 6 if nose_at_right else 57)
+    return _texture(c)
+
+
+def gun_front() -> int:
+    """The nose: chrome, the slot the staples come out of at its foot."""
+    c = Canvas()
+    _chrome(c, c.rect(0, 64, 0, 64))
+    c.paint(c.rect(56, 62, 10, 54), GREY, 1.0)
+    return _texture(c)
+
+
+def gun_lever_top() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), GREY, 11.0)
+    c.paint(c.rect(0, 64, 26, 38), GREY, 15.0)  # the glint down its spine
+    c.paint(c.rect(0, 64, 0, 4) | c.rect(0, 64, 60, 64), GREY, 6.0)
+    return _texture(c)
+
+
+def _staple_gun(pressed: bool = False) -> tuple[Box, ...]:
+    chrome = gun_front()
+    lever_top, track = gun_lever_top(), _plain_texture(GREY, 6.0)
+    block_x, block_top = _GUN_BLOCK
+    w = (-GUN_HALF, GUN_HALF)
+    block = Box(
+        (block_x, _GUN_NOSE),
+        w,
+        (_GUN_TRACK, block_top),
+        (chrome, gun_block_side(True), chrome, gun_block_side(False), lever_top),
+    )
+    frame = Box(
+        (_GUN_BACK + 0.008, block_x),
+        (-GUN_HALF * 0.85, GUN_HALF * 0.85),
+        (_GUN_TRACK, _GUN_FRAME_TOP),
+        (chrome, gun_frame_side(True), chrome, gun_frame_side(False), lever_top),
+    )
+    base = Box(
+        (_GUN_BACK, _GUN_NOSE), (-GUN_HALF * 0.9, GUN_HALF * 0.9), (0.0, _GUN_TRACK), (track,) * 5
+    )
+    lw = (-GUN_HALF * 0.75, GUN_HALF * 0.75)
+    lever = tuple(
+        Box((x0, x1), lw, (z0, z1), (chrome, chrome, chrome, chrome, lever_top))
+        for x0, x1, z0, z1 in _lever_steps(pressed)
+    )
+    return (base, frame, block, *lever)
+
+
+# The mop: a caretaker's string mop, upright: a varnished wooden handle, a
+# steel clamp, a head of off-white cotton strings, a bit grubby, hanging
+# (three see-through cards of strands, crossed, as the fern's fronds).
+# Real ~1.4 m; built ~1.1x long, its head and handle ~2x thick.
+MOP_HEAD = (0.0, 0.2)  # walls: the strings' ends, their tops (under the clamp)
+MOP_CLAMP = (0.19, 0.23)
+MOP_TOP = 0.62  # walls: the handle's end
+_MOP_HANDLE_HALF = 0.011  # cells
+_MOP_HEAD_HALF = 0.08
+
+
+def mop_strands(seed: int) -> int:
+    """Strings hanging from the clamp, fanning out a little, ends ragged;
+    off-white, greyer towards the ends (the dirty end), gaps between."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    for k in range(26):
+        top_u = 18 + k * 26 / 25 + rng.uniform(-0.5, 0.5)
+        end_u = 2 + k * 58 / 25 + rng.uniform(-1.5, 1.5)
+        end_v = 52 + rng.uniform(0, 12)
+        shade = rng.uniform(10.0, 13.5)
+        for v in range(int(end_v)):
+            u = top_u + (end_u - top_u) * (v / 63) ** 1.4 + 0.8 * math.sin(v * 0.3 + k)
+            dirt = v > 40 and rng.uniform() < (v - 40) / 30
+            ramp, sh = (WARM_GREY, shade - 3.0) if dirt else (CREAM, shade - v * 0.04)
+            c.paint(c.rect(v, v + 1, int(u), int(u) + 3), ramp, sh)
+    c.paint(c.rect(0, 6, 16, 48), CREAM, 9.0)  # bound under the clamp
+    return _texture(c)
+
+
+def mop_handle() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), WOOD, 9.0)
+    c.paint(c.rect(0, 64, 20, 30), WOOD, 11.5)  # varnish catching the light
+    c.paint(c.rect(0, 64, 48, 64), WOOD, 7.0)
+    return _texture(c)
+
+
+def mop_clamp() -> int:
+    c = Canvas()
+    _chrome(c, c.rect(0, 64, 0, 64), 7.0)
+    _rivet(c, 32, 32)  # the wing nut that tightens it
+    return _texture(c)
+
+
+def _mop() -> tuple[Box, ...]:
+    edge = _texture(Canvas())  # see-through
+    r = (-_MOP_HEAD_HALF, _MOP_HEAD_HALF)
+    strands = tuple(
+        Box((-0.003, 0.003), r, MOP_HEAD, (tex, edge, tex, edge, edge), turn=turn)
+        for turn, tex in zip(
+            (0.0, math.pi / 4, math.pi / 2, 3 * math.pi / 4),
+            (mop_strands(71), mop_strands(72), mop_strands(73), mop_strands(74)),
+            strict=True,
+        )
+    )
+    clamp_tex = mop_clamp()
+    clamp = Box((-0.028, 0.028), (-0.028, 0.028), MOP_CLAMP, (clamp_tex,) * 5)
+    h = (-_MOP_HANDLE_HALF, _MOP_HANDLE_HALF)
+    wood = mop_handle()
+    handle = Box(h, h, (MOP_CLAMP[1], MOP_TOP), (wood,) * 4 + (_plain_texture(WOOD, 6.0),))
+    return (*strands, clamp, handle)
+
+
+# A box of staples (ammo): a maroon card box, a yellow oval with a staple
+# drawn in it, STAPLES across the top; no maker's name. ~3x real size,
+# lying flat; it doesn't spin (it's not a weapon).
+STAPLES_BOX = (0.045, 0.055, 0.03)  # half depth (x), half width (y), height (walls)
+MAROON = (BRICK, 4.0)
+
+
+def staples_top() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), *MAROON)
+    c.text("STAPLES", 6, 4, OCHRE, 13.0, scale=2, scale_u=2)
+    oval = c.ellipse(41, 32, 16, 26)
+    c.paint(oval, OCHRE, 12.0)
+    staple = c.rect(32, 35, 20, 44) | c.rect(32, 52, 20, 23) | c.rect(32, 52, 41, 44)
+    c.paint(staple, GREY, 4.0)
+    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64), BRICK, 2.5)  # its edges
+    return _texture(c)
+
+
+def staples_side() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), *MAROON)
+    c.paint(c.rect(22, 34, 0, 64), OCHRE, 12.0)  # a yellow band
+    c.paint(c.rect(0, 3, 0, 64), BRICK, 6.0)  # the lid's edge
+    return _texture(c)
+
+
+def _staples() -> tuple[Box, ...]:
+    hx, hy, top = STAPLES_BOX
+    side = staples_side()
+    return (Box((-hx, hx), (-hy, hy), (0.0, top), (side, side, side, side, staples_top())),)
+
+
+WEAPON_HOVER = 0.05  # walls: a weapon pickup's foot above the floor
+WEAPON_SPIN = 1.6  # radians a second
+WEAPON_BOB = 0.01  # walls
+
+
+def _pickup(boxes: tuple[Box, ...], scale: float, hover: float = WEAPON_HOVER) -> tuple[Box, ...]:
+    """A pickup's model: bigger than in your hands, so it reads across a
+    room (as Doom's were), lifted `hover` off what it lies on."""
+
+    def grown(span: tuple[float, float], lift: float = 0.0) -> tuple[float, float]:
+        return span[0] * scale + lift, span[1] * scale + lift
+
+    return tuple(replace(b, x=grown(b.x), y=grown(b.y), z=grown(b.z, hover)) for b in boxes)
+
+
+# In your hands, as they are; lying about to be picked up, bigger, hovering.
+STAPLE_GUN = _staple_gun()
+MOP = _mop()
+WEAPON_MODELS: dict[str, tuple[Box, ...]] = {
+    "staple_gun": _pickup(STAPLE_GUN, 1.7),
+    "mop": _pickup(MOP, 1.3),
+    "staples": _pickup(_staples(), 1.6, hover=0.0),
+}
+# In your hands (client/viewmodel.py): the staple gun firing, lever down.
+STAPLE_GUN_PRESSED = _staple_gun(pressed=True)
+SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop")})
+
+
 def pass_card_rgba(colour: str) -> npt.NDArray[np.uint8]:
     """A pass's front as RGBA, (u, v, 4) (pygame's surfarray order), for the
     HUD to show the passes held as the same cards; alpha 0 at its corners."""
@@ -3258,6 +3511,7 @@ BOX_MODELS: dict[str, tuple[Box, ...]] = {
     "vending_machine": _vending_machine(),
     **SERVER_MODELS,
     **PASS_MODELS,
+    **WEAPON_MODELS,
     **{f"poster:{k}": _poster(*v) for k, v in _POSTER_KINDS.items()},
     "filing_cabinet": _filing_cabinet(),
     "water_cooler": _water_cooler(),

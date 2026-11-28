@@ -801,6 +801,33 @@ dm_spawn      1.5   3.5   0
   thin boxes with see-through leaf textures, four upright at 45 degrees to
   each other and two flat, as games have long done for plants. Big
   furniture stays as map cells.
+- **Weapons** (`boxes.py`, "Weapons"): the staple gun (a chrome hand
+  tacker: base track, a frame with the grip slot see-through in its side
+  textures, the nose block, the lever as five steps rising to the back;
+  `STAPLE_GUN_PRESSED` has it squeezed flat), the string mop (handle,
+  clamp, four crossed cards of strings) and a box of staples. As pickups
+  they're drawn bigger than in your hands (1.7x, 1.3x, 1.6x: Doom's
+  pickups were big, and at real size a tacker is a sliver across a room)
+  and the weapons spin (`SPINNING`, as the passes do). Chrome is bands of
+  reflection across the face (bright, a dark horizon line, lighter
+  below) and a diagonal glint: high contrast is what reads as chrome in a
+  few shades.
+- **The weapon in your hands** (`client/viewmodel.py`): a picture over the
+  bottom of the view, as Doom's, but not drawn by hand: the weapon's own
+  box model, rendered once at start-up (~0.4 s for all frames) from the
+  eye in an empty room, with and without it, the pixels that differ cut
+  out (as the menu's showpiece is). Drawing the model in 3D each frame
+  instead would push it through walls you stand close to (games give the
+  weapon its own depth range for that; the ray caster has none) and cost
+  the most of anything on screen; a picture costs a copy. Shaded by the
+  light where you stand (`draw_held(light=...)`), offset by a bob. Box
+  models only turn about the vertical, so the mop, which tilts as it's
+  swung, is rendered once side on and its picture turned (nearest pixel,
+  so it stays pixel art) and enlarged in 2D for each frame: at rest, and
+  four of a swing sweeping its head right to left. The staple gun: at
+  rest and firing (the lever down, kicked up 6 pixels), three-quarters on
+  so its profile and grip slot show (from behind it's a block). No hands
+  for now: a fist and sleeve as boxes read as flat slabs at this size.
 - **Cubicle doors** (`shared/cubicles.py`, drawn by
   `boxes.cubicle_door_boxes`): each run of toilet cubicles has a door per
   cubicle in `World.cubicle_doors`, how far open (0-1, swinging over 0.3 s)
@@ -1185,7 +1212,9 @@ Built in steps on `claude/combat`:
    hitscan; projectiles are needed for enemies anyway, so it's built on
    them.)
 7. **Client**: fire on the mouse, 1/2 switch weapons; the HUD's ammo
-   beside health and coffee, a crosshair, the weapon in view.
+   beside health and coffee, a crosshair, the weapon in view (its frames
+   are built: `client/viewmodel.py`, Rendering above; the models, and the
+   pickups placed in the arena as scenery until step 4).
 8. **Bots that fight**, the scoreboard (Tab), the frag limit. Then
    classes, specials.
 
