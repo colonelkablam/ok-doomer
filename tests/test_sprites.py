@@ -7,7 +7,7 @@ from ok_doomer.client.config import RenderConfig
 from ok_doomer.client.models import VIEWS
 from ok_doomer.client.palette import GREEN, WOOD
 from ok_doomer.client.render import EYE_HEIGHT, Camera, Renderer, SpriteInstance
-from ok_doomer.client.sprites import SPRITES
+from ok_doomer.client.sprites import PLAYER_SPRITE, SPRITES
 from ok_doomer.shared.mapfile import GameMap, parse_map
 
 OPEN = parse_map("[walls]\n###########\n#.........#\n#.........#\n#.........#\n###########\n")
@@ -68,9 +68,9 @@ def test_transparent_texels_show_what_is_behind() -> None:
 
 
 def test_nearer_sprite_is_drawn_over_farther_one() -> None:
-    # Desk (wood) in front of a beige PC; listed far-last to check the
+    # Desk (wood) in front of a player; listed far-last to check the
     # renderer sorts rather than trusting input order.
-    sprites = [SpriteInstance("desk", 3.5, 2.5), SpriteInstance("terminal", 5.5, 2.5)]
+    sprites = [SpriteInstance("desk", 3.5, 2.5), SpriteInstance(PLAYER_SPRITE, 5.5, 2.5)]
     frame = R.render_indices(OPEN, CAM, sprites)
     left, top, size = screen_rect(2.0)
     y = int(top + 55.5 * size / 64)  # well inside the desk's front panel
@@ -102,14 +102,13 @@ def _green(index: npt.NDArray[np.uint8]) -> int:
     return int(((index >> 4) == GREEN).sum())
 
 
-def test_terminal_has_views_all_round_screen_in_front_only() -> None:
+def test_a_baked_sprite_has_views_all_round() -> None:
     from ok_doomer.client.models import VIEWS
 
-    sprite = SPRITES["terminal"]
+    sprite = SPRITES[PLAYER_SPRITE]
     assert len(sprite.index) == VIEWS
     behind = VIEWS // 2
-    front, back = sprite.index[0][sprite.opaque[0]], sprite.index[behind][sprite.opaque[behind]]
-    assert _green(front) > 50 and _green(back) == 0
+    assert not np.array_equal(sprite.index[0], sprite.index[behind])  # face, back of head
 
 
 def test_view_is_picked_from_where_you_see_the_thing() -> None:
@@ -122,10 +121,10 @@ def test_view_is_picked_from_where_you_see_the_thing() -> None:
     assert view_for(math.radians(-1.4 * step)) == VIEWS - 1
 
 
-def test_rotated_terminal_shows_its_screen_only_when_facing_you() -> None:
-    # The camera is west of the thing, looking east.
+def test_a_turned_sprite_shows_the_view_from_where_you_are() -> None:
+    # The camera is west of the thing, looking east: its front, then its back.
     facing_camera = R.render_indices(
-        OPEN, CAM, [SpriteInstance("terminal", 4.5, 2.5, 0.0, math.pi)]
+        OPEN, CAM, [SpriteInstance(PLAYER_SPRITE, 4.5, 2.5, 0.0, math.pi)]
     )
-    facing_away = R.render_indices(OPEN, CAM, [SpriteInstance("terminal", 4.5, 2.5, 0.0, 0.0)])
-    assert _green(facing_camera) > 20 and _green(facing_away) == 0
+    facing_away = R.render_indices(OPEN, CAM, [SpriteInstance(PLAYER_SPRITE, 4.5, 2.5, 0.0, 0.0)])
+    assert not np.array_equal(facing_camera, facing_away)

@@ -67,9 +67,8 @@ for _name, _description, _blocking, _radius in (
     ("water_cooler", "Water cooler", True, 0.12),
     ("filing_cabinet", "Filing cabinet", True, 0.16),
     ("ficus", "Potted ficus", True, 0.16),
-    # Sits on a desk-pod cell (a low block), so it needs no footprint of its own.
-    ("terminal", "Beige PC and CRT, for standing on a desk pod", False, 0.0),
-    # Drawn as solid boxes (client/boxes.py); faces its map angle, like terminal.
+    # Drawn as solid boxes (client/boxes.py), on a desk (a low block: it
+    # needs no footprint of its own); faces its map angle.
     ("mac", "Apple Macintosh SE/30 with keyboard and mouse, for a desk", False, 0.0),
     # The same: a brown 1980s desk phone (boxes), facing whoever uses it.
     ("phone", "1980s desk phone, for a desk", False, 0.0),
@@ -81,7 +80,7 @@ for _name, _description, _blocking, _radius in (
 ):
     # Things with screens are on a circuit: the main one (dark in a power
     # cut) unless `circuit=emergency`.
-    screen = _name in ("terminal", "mac", "pc")
+    screen = _name in ("mac", "pc")
     properties = {"circuit": ("main", "emergency")} if screen else {}
     register_thing_type(ThingType(_name, _description, _blocking, _radius, properties))
 

@@ -240,7 +240,6 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Executive desk (kneehole desk: drawer pedestals, open in the middle) | yes | [built] |
 | The boss's desk (`executive_desk`, box model): absurdly big, two cells (~5.4 m) of mahogany: a thick top with a brass inlay strip and green leather tooled in gold, two carved raised-panel pedestals (drawers with brass pulls on the boss's side), a grand panelled front, a brass BOSS nameplate, and a high-backed buttoned oxblood leather chair behind | yes | [built] |
 | Reception counter (low block, wood, 1 m) | yes | [built] |
-| Beige PC terminal (stands on a desk pod or counter; rotating sprite, 16 views, faces its map angle) | no | [built] |
 | Apple Macintosh SE/30 with keyboard and mouse (on a desk; solid box model, faces its map angle) | no | [built] |
 | Desk with beige PC (single desk, sprite) | yes | [built] |
 | Office door: wood veneer, lever handle, kick plate; swings open on use (E) | yes, until opened | [built] (prototype) |
@@ -429,7 +428,7 @@ Built to the code design rules in `DESIGN.md`.
   sounds and barks on the client; the AI never touches audio.
 - **Sprites**: frame chosen by state (walk, attack, pain, death) and, for
   enemies that face somewhere, by viewing angle, as in Doom (16 rotations,
-  baked from voxel models, `client/models.py`, as the PC terminal's are
+  baked from voxel models, `client/models.py`, as the players' are
   [built]; animation poses would be one model each). Boxy enemies (the
   photocopier) could instead be box models (`client/boxes.py`) [planned].
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the

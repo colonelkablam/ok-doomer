@@ -774,8 +774,9 @@ dm_spawn      1.5   3.5   0
   see furniture from above; the nearest parts then hang below the base line
   (`sink` rows), and the sprite is z-tested from its nearest point (`reach`)
   so a desk top in front of its centre doesn't hide them. Meant for enemies
-  (a model per animation pose) and irregular things; the beige PC
-  (`terminal`) uses it.
+  (a model per animation pose) and irregular things; the players (a
+  model per pose) use it. (The beige PC, `terminal`, did too, until the
+  Mac and the boss's PC, box models, replaced it.)
 - **Box models** (`client/boxes.py`): small box-shaped things drawn as real
   geometry: a few axis-aligned boxes in the thing's frame, turned to its map
   angle, a 64x64 texture per face (with an opacity mask). Each box gets the
@@ -888,7 +889,7 @@ dm_spawn      1.5   3.5   0
   the square root other ceilings get, so it sits in shadow like the walls.
 - **Circuits and powered things**: a thing is on the main circuit unless
   its map line says `circuit=emergency` (ceiling lights, and things with
-  screens: `mac`, `pc`, `terminal`). Its boxes carry that
+  screens: `mac`, `pc`). Its boxes carry that
   (`PlacedBox.emergency`, from `SpriteInstance.emergency`), and the
   renderer decides per box whether it's live: the floor has power, or
   it's on the emergency circuit (`render._powered`). A dead box on the

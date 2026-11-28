@@ -21,7 +21,6 @@ import numpy as np
 from ok_doomer.client import people
 from ok_doomer.client.models import VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
-    BRICK,
     CREAM,
     GREEN,
     GREY,
@@ -91,40 +90,6 @@ def desk() -> Sprite:
     return _finish(c)
 
 
-def terminal() -> Sprite:
-    """A beige 1980s PC on a desk: a desktop system unit with two floppy
-    drives, a green-screen CRT monitor on it, and a keyboard in front. Drawn
-    from its base up (it stands on a desk top); baked from a model.
-
-    Model axes (models.py): x out of the screen, y to the PC's right, z up.
-    Exaggerated ~1.5x in width, like the other sprites; about 24 deep, so two
-    terminals back to back on a desk pod (0.4 cells apart) don't overlap."""
-    m = VoxelModel()
-    # System unit, with a fan grille at the back and two drive bays in front.
-    m.box((-9, 7), (-12, 12), (0, 5), SAND, 10.0)
-    m.box((6, 7), (1, 11), (1, 4), SAND, 7.0)  # drive bay surround
-    for y0 in (2, 7):
-        m.box((6, 7), (y0, y0 + 3), (2, 3), GREY, 2.0)  # floppy slots
-    m.box((6, 7), (-10, -8), (1, 2), BRICK, 9.0)  # power light
-    m.box((-9, -8), (-9, -3), (1, 4), GREY, 3.0)  # fan grille
-    # Monitor: a boxy case with a tapering CRT behind, a bezel in front.
-    m.box((-6, 6), (-9, 9), (5, 19), SAND, 11.0)
-    m.box((-10, -6), (-6, 6), (7, 17), SAND, 10.0)  # tube housing
-    for z0 in (9, 11, 13, 15):
-        m.box((-10, -9), (-4, 4), (z0, z0 + 1), SAND, 5.0)  # vent slots
-    m.clear((5, 6), (-7, 7), (8, 17))  # bezel opening
-    m.box((4, 5), (-7, 7), (8, 17), GREEN, 1.5, glow=True)  # dark phosphor glass
-    # Green text, read left to right from the front: that's from the PC's +y.
-    for z0, length in ((15, 10), (13, 12), (11, 7), (9, 4)):
-        m.box((4, 5), (6 - length, 6), (z0, z0 + 1), GREEN, 13.0, glow=True)
-    # Keyboard in front, with rows of keys on top.
-    m.box((8, 15), (-11, 11), (0, 2), WARM_GREY, 11.0)
-    for x0 in (9, 11, 13):
-        m.box((x0, x0 + 1), (-10, 10), (1, 2), WARM_GREY, 7.0)
-    baked = bake(m)
-    return Sprite(baked.index, baked.opaque, sink=baked.sink, reach=baked.reach)
-
-
 def exit_sign() -> Sprite:
     c = Canvas()
     c.paint(c.rect(0, 8, 31, 33), GREY, 6.0)  # hanging rod
@@ -154,7 +119,6 @@ def player_sprite_name(player_id: int) -> str:
 
 SPRITES: dict[str, Sprite] = {
     "desk": desk(),
-    "terminal": terminal(),
     "exit": exit_sign(),
     PLAYER_SPRITE: _baked(people.office_worker(people.STAND)),
     **{
