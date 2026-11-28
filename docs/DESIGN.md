@@ -835,11 +835,13 @@ dm_spawn      1.5   3.5   0
   the back as the grip. That's the pickup's model pitched forward a
   quarter (`viewmodel._pitched`): a quarter turn keeps boxes square to
   the axes, so only the axes swap and the side textures turn a quarter
-  (`boxes.quarter_turned`). Turned in ~30 degrees so its side shows. The
-  hand is as simple as it can be: the back of the hand round the grip, a
-  thumb along its left side, a shirt sleeve; firing, the grip squeezes
-  in (the lever's end and the hand come forward) and it kicks up 6
-  pixels. (Held side on, palm on the lever and fingers through the slot,
+  (`boxes.quarter_turned`). Low on the right, coming up from the bottom of
+  the view, turned in a little; of the hand only the top shows (the back
+  of the hand round the grip and a thumb, in the player figure's skin,
+  `people.SKIN`). Firing, the lever squeezes in and the gun kicks up
+  (rendered higher: shifting the picture would leave a gap along the
+  bottom); the hand stays put (moving forward with the lever, it rose up
+  the view and hid the gun). (Held side on, palm on the lever and fingers through the slot,
   was tried first: wrong for a gun.)
 - **Cubicle doors** (`shared/cubicles.py`, drawn by
   `boxes.cubicle_door_boxes`): each run of toilet cubicles has a door per

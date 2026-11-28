@@ -59,8 +59,8 @@ def test_the_gun_is_on_the_right_and_kicks_when_fired(
 ) -> None:
     rest, fired = held["staple_gun"]
     assert rest.left + rest.index.shape[0] / 2 > CFG.width / 2
-    # Kicked up: its foot's higher (its top isn't: the lever's down).
-    assert fired.top + fired.index.shape[1] < rest.top + rest.index.shape[1]
+    assert fired.top < rest.top  # kicked up
+    assert fired.top + fired.index.shape[1] == CFG.height  # still off the bottom: no gap
     assert not np.array_equal(rest.opaque, fired.opaque[: rest.opaque.shape[0]])
 
 

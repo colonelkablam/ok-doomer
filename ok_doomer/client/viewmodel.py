@@ -34,6 +34,7 @@ from ok_doomer.client.boxes import (
 )
 from ok_doomer.client.config import RenderConfig
 from ok_doomer.client.palette import COLORMAP, CREAM, SAND, STEEL, U8Array, light_level
+from ok_doomer.client.people import SKIN
 from ok_doomer.client.pixelart import BoolArray, Canvas
 from ok_doomer.client.render import Camera, Renderer
 from ok_doomer.shared.mapfile import GameMap, parse_map
@@ -95,14 +96,16 @@ def _arm(x: tuple[float, float], y: tuple[float, float], z: tuple[float, float])
 
 
 def _back_of_hand() -> int:
+    """In the player figure's skin (people.SKIN), as its hands are."""
+    ramp, shade = SKIN
     c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), SAND, 11.0)
-    c.paint(c.rect(0, 12, 0, 64), SAND, 13.0)  # the knuckles' ridge, at the top
-    c.paint(c.rect(0, 64, 0, 4) | c.rect(0, 64, 60, 64), SAND, 8.5)  # its edges
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
+    c.paint(c.rect(0, 12, 0, 64), ramp, shade + 1.0)  # the knuckles' ridge, at the top
+    c.paint(c.rect(0, 64, 0, 4) | c.rect(0, 64, 60, 64), ramp, shade - 2.5)  # its edges
     return _texture(c)
 
 
-_BACK_OF_HAND = _back_of_hand()
+_BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
 
 
 def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
@@ -123,21 +126,22 @@ def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
 # lever's end hanging at the back as the grip, in your right hand. From
 # behind you see the back of the hand round the grip and the thumb along
 # its left side. Pitched-model units (cells, walls): x forward, z up.
-_GRIP = (-0.11, -0.03)  # z: the hand's span down the grip
+_GRIP = (-0.11, 0.035)  # z: the hand's span up the grip (its top just shows)
 _GRIP_BACK = -0.124  # x: the lever's back (its top, before pitching), raised
-_SQUEEZE = 0.034  # cells the lever's back comes forward, squeezed
 
 
-def _hand(pressed: bool) -> tuple[Box, ...]:
-    back = _GRIP_BACK + (_SQUEEZE if pressed else 0.0)
+def _hand() -> tuple[Box, ...]:
+    """The hand stays put as you fire (moving forward with the lever, it
+    rose up the view and hid the gun): only the lever moves."""
+    back = _GRIP_BACK
     z0, z1 = _GRIP
     hand = Box(
         (back - 0.022, back + 0.02),
-        (-0.02, 0.026),
+        (-0.02, 0.012),
         (z0, z1),
-        (_PALM, _PALM, _BACK_OF_HAND, _PALM, _PALM),
+        (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _SKIN),
     )
-    thumb = Box((back - 0.01, back + 0.06), (-0.026, -0.014), (z1 - 0.018, z1), (_PALM,) * 5)
+    thumb = Box((back - 0.01, back + 0.06), (-0.026, -0.014), (z1 - 0.018, z1), (_SKIN,) * 5)
     sleeve = _arm((back - 0.16, back - 0.02), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
     return (hand, thumb, sleeve)
 
@@ -148,7 +152,7 @@ _GUN_HELD_PRESSED = _pitched(STAPLE_GUN_PRESSED)
 
 def staple_gun_in_hand(pressed: bool) -> tuple[Box, ...]:
     """The staple gun held as a gun, in your right hand."""
-    return (*(_GUN_HELD_PRESSED if pressed else _GUN_HELD), *_hand(pressed))
+    return (*(_GUN_HELD_PRESSED if pressed else _GUN_HELD), *_hand())
 
 
 def mop_in_hands() -> tuple[Box, ...]:
@@ -223,9 +227,10 @@ def _turned(
 
 
 # The staple gun (held as a gun): forward of the eye, to the right, its
-# middle below it (cells, walls), turned in towards the middle of the view
-# so its side shows (from straight behind it's a thin slab).
-GUN_AT = (0.42, 0.12, 0.07, math.radians(-28))
+# middle below it (cells, walls), turned in a little: low, coming up from
+# the bottom of the view, the top of the hand just showing.
+GUN_AT = (0.3, 0.1, 0.135, math.radians(-8))
+KICK = 0.008  # walls the gun jumps up as it fires (~6 pixels)
 # The mop: rendered side on, then turned and enlarged on screen. Its pose
 # at rest and the swing's frames, right to left: (the way its head points
 # from the lower hand, degrees anticlockwise from the right of the screen;
@@ -248,7 +253,9 @@ def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, 
     baker = _Baker(config)
     forward, right, below, turn = GUN_AT
     rest = _cropped(*baker.shot(staple_gun_in_hand(False), forward, right, below, turn))
-    fired = _cropped(*baker.shot(staple_gun_in_hand(True), forward, right, below, turn), dy=-6)
+    # Firing, it kicks up: rendered higher (shifting the picture up instead
+    # would leave a gap along the bottom of the view).
+    fired = _cropped(*baker.shot(staple_gun_in_hand(True), forward, right, below - KICK, turn))
     # The mop: side on (from its left), far enough off to be all in view,
     # its middle at eye height.
     index, where = baker.shot(mop_in_hands(), 1.2, 0.0, 0.3, -math.pi / 2)
