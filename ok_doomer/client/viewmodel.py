@@ -18,7 +18,7 @@ a dark corner) and bobs as you walk.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -30,6 +30,7 @@ from ok_doomer.client.boxes import (
     Box,
     PlacedBox,
     _texture,
+    quarter_turned,
 )
 from ok_doomer.client.config import RenderConfig
 from ok_doomer.client.palette import COLORMAP, CREAM, SAND, STEEL, U8Array, light_level
@@ -93,60 +94,61 @@ def _arm(x: tuple[float, float], y: tuple[float, float], z: tuple[float, float])
     return Box(x, y, z, (_SLEEVE,) * 5)
 
 
-def _fingers() -> int:
-    """Four fingers side by side, running down the face (v), dark creases
-    between them, the knuckles' row across near the top."""
-    c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), SAND, 7.0)
-    for u0 in (1, 17, 33, 49):
-        c.paint(c.rect(0, 64, u0, u0 + 14), SAND, 11.5)
-        c.paint(c.rect(0, 64, u0 + 2, u0 + 6), SAND, 13.0)  # lit along each
-        c.paint(c.rect(14, 18, u0, u0 + 14), SAND, 9.0)  # a knuckle's crease
-    return _texture(c)
-
-
 def _back_of_hand() -> int:
     c = Canvas()
     c.paint(c.rect(0, 64, 0, 64), SAND, 11.0)
-    c.paint(c.rect(0, 64, 0, 10), SAND, 13.0)  # the knuckles' ridge, at the front
-    c.paint(c.rect(20, 50, 12, 52) & ((c.u // 10) % 2 == 0), SAND, 10.0)  # tendons
+    c.paint(c.rect(0, 12, 0, 64), SAND, 13.0)  # the knuckles' ridge, at the top
+    c.paint(c.rect(0, 64, 0, 4) | c.rect(0, 64, 60, 64), SAND, 8.5)  # its edges
     return _texture(c)
 
 
-_FINGERS, _BACK_OF_HAND = _fingers(), _back_of_hand()
+_BACK_OF_HAND = _back_of_hand()
 
-# The grip (as you'd hold a tacker): the palm over the back of the lever,
-# the fingers down the gun's left side and hooked through the grip slot
-# round its bottom bar; squeezing brings the palm (and the lever) down.
-# Model units (cells, walls), the gun's frame: nose at +x, left at -y.
-_SLOT = (-0.056, 0.006, 0.047)  # x from, x to, the slot's top (walls)
-_PALM_UP = 0.114  # walls: the palm's underside on the raised lever's back
-_SQUEEZE = 0.034  # walls the palm comes down, the lever squeezed
+
+def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
+    """A model turned forward a quarter about its y axis: what faced up now
+    faces you (back, -x), its front faces up, its underside faces away. A
+    quarter turn keeps a box square to the axes, so this is still a box
+    model; the side faces' pictures turn with it."""
+    out = []
+    for b in boxes:
+        front, right, back, left, top = b.faces
+        faces = (back, quarter_turned(right, True), top, quarter_turned(left, False), front)
+        out.append(replace(b, x=(-b.z[1], -b.z[0]), z=b.x, faces=faces))
+    return tuple(out)
+
+
+# The staple gun held as a gun (as a tacker is held to a wall): its base,
+# where the staples come out, pointing away from you; the nose block up; the
+# lever's end hanging at the back as the grip, in your right hand. From
+# behind you see the back of the hand round the grip and the thumb along
+# its left side. Pitched-model units (cells, walls): x forward, z up.
+_GRIP = (-0.11, -0.03)  # z: the hand's span down the grip
+_GRIP_BACK = -0.124  # x: the lever's back (its top, before pitching), raised
+_SQUEEZE = 0.034  # cells the lever's back comes forward, squeezed
 
 
 def _hand(pressed: bool) -> tuple[Box, ...]:
-    palm = _PALM_UP - (_SQUEEZE if pressed else 0.0)
-    x0, x1, slot_top = _SLOT
-    fingers = tuple(
-        Box(
-            (x0 + 0.004 + i * 0.0135, x0 + 0.004 + i * 0.0135 + 0.012),
-            (-0.019, 0.004),
-            (0.018, slot_top),
-            (_FINGERS,) * 4 + (_PALM,),
-        )
-        for i in range(4)
+    back = _GRIP_BACK + (_SQUEEZE if pressed else 0.0)
+    z0, z1 = _GRIP
+    hand = Box(
+        (back - 0.022, back + 0.02),
+        (-0.02, 0.026),
+        (z0, z1),
+        (_PALM, _PALM, _BACK_OF_HAND, _PALM, _PALM),
     )
-    # Down the left side from the palm to the slot: the fingers' first joints.
-    side = Box((x0, x1), (-0.021, -0.012), (slot_top - 0.004, palm + 0.012), (_FINGERS,) * 5)
-    back = Box((-0.095, x1), (-0.021, 0.024), (palm, palm + 0.024), (_PALM,) * 4 + (_BACK_OF_HAND,))
-    wrist = Box((-0.14, -0.09), (-0.017, 0.027), (palm - 0.004, palm + 0.022), (_PALM,) * 5)
-    sleeve = _arm((-0.45, -0.135), (-0.026, 0.036), (palm - 0.012, palm + 0.03))
-    return (*fingers, side, back, wrist, sleeve)
+    thumb = Box((back - 0.01, back + 0.06), (-0.026, -0.014), (z1 - 0.018, z1), (_PALM,) * 5)
+    sleeve = _arm((back - 0.16, back - 0.02), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
+    return (hand, thumb, sleeve)
+
+
+_GUN_HELD = _pitched(STAPLE_GUN)
+_GUN_HELD_PRESSED = _pitched(STAPLE_GUN_PRESSED)
 
 
 def staple_gun_in_hand(pressed: bool) -> tuple[Box, ...]:
-    """The staple gun in your right hand (above), the arm back towards you."""
-    return (*(STAPLE_GUN_PRESSED if pressed else STAPLE_GUN), *_hand(pressed))
+    """The staple gun held as a gun, in your right hand."""
+    return (*(_GUN_HELD_PRESSED if pressed else _GUN_HELD), *_hand(pressed))
 
 
 def mop_in_hands() -> tuple[Box, ...]:
@@ -220,10 +222,10 @@ def _turned(
     return np.where(out_where, index[sc, sr], 0).astype(np.uint8), out_where
 
 
-# The staple gun: forward of the eye, to the right, below (cells, walls),
-# turned in towards the middle of the view (three-quarters on: its side
-# and the grip slot show).
-GUN_AT = (0.34, 0.11, 0.15, math.radians(-68))
+# The staple gun (held as a gun): forward of the eye, to the right, its
+# middle below it (cells, walls), turned in towards the middle of the view
+# so its side shows (from straight behind it's a thin slab).
+GUN_AT = (0.42, 0.12, 0.07, math.radians(-28))
 # The mop: rendered side on, then turned and enlarged on screen. Its pose
 # at rest and the swing's frames, right to left: (the way its head points
 # from the lower hand, degrees anticlockwise from the right of the screen;

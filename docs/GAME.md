@@ -402,7 +402,9 @@ of the floor, round buttons under it, the top one lit as it rides up.
 - **Weapons as pickups** [models built; picked up from 3b step 4]: the
   **staple gun**, a chrome hand tacker (as the Arrow T-50: a flat body,
   the grip slot through it, the lever sloping up to the back), held
-  three-quarters on at the bottom right, staples out of its nose; the
+  like a gun at the bottom right (as a tacker's held to a wall: base
+  forward, nose block up, the lever's end the grip), staples out of its
+  base; the
   **mop**, a caretaker's string mop (varnished handle, steel clamp,
   grubby off-white strings), swung across the view right to left. Lying
   about they spin slowly and hover, bigger than in your hands so they

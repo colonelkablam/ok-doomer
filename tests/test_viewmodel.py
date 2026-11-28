@@ -88,3 +88,15 @@ def test_drawing_off_the_edge_is_clipped(held: dict[str, tuple[HeldFrame, ...]])
     pixels = np.zeros((CFG.width, CFG.height), dtype=np.uint8)
     draw_held(pixels, held["mop"][0], bob=(200, 0))  # mostly off to the right
     draw_held(pixels, held["mop"][0], bob=(-1000, 0))  # all off
+
+
+def test_held_as_a_gun_its_base_points_away_and_its_nose_up() -> None:
+    from ok_doomer.client.viewmodel import _pitched
+
+    held = _pitched(STAPLE_GUN)
+    base, nose = STAPLE_GUN[0], max(STAPLE_GUN, key=lambda b: b.x[1])
+    held_base, held_nose = held[0], held[STAPLE_GUN.index(nose)]
+    assert base.z[0] == 0.0 and held_base.x[1] == 0.0  # the base: frontmost
+    assert held_base.x[1] == max(b.x[1] for b in held)
+    assert held_nose.z[1] == max(b.z[1] for b in held)  # the nose block: on top
+    assert all(h.y == b.y for h, b in zip(held, STAPLE_GUN, strict=True))

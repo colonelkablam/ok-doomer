@@ -2040,6 +2040,17 @@ STAPLE_GUN_PRESSED = _staple_gun(pressed=True)
 SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop")})
 
 
+def quarter_turned(texture: int, clockwise: bool) -> int:
+    """A face texture turned a quarter (as seen), registered as a new one: for
+    a model turned on its side, whose side faces' pictures turn with it."""
+    k = -1 if clockwise else 1
+    # Textures are [u][v] (across, down): np.rot90 on that turns the picture
+    # the other way to how it turns the array as printed.
+    _TEXTURES.append(np.ascontiguousarray(np.rot90(_TEXTURES[texture], -k)))
+    _OPAQUE.append(np.ascontiguousarray(np.rot90(_OPAQUE[texture], -k)))
+    return len(_TEXTURES) - 1
+
+
 def pass_card_rgba(colour: str) -> npt.NDArray[np.uint8]:
     """A pass's front as RGBA, (u, v, 4) (pygame's surfarray order), for the
     HUD to show the passes held as the same cards; alpha 0 at its corners."""

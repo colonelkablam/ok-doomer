@@ -829,14 +829,18 @@ dm_spawn      1.5   3.5   0
   models only turn about the vertical, so the mop, which tilts as it's
   swung, is rendered once side on and its picture turned (nearest pixel,
   so it stays pixel art) and enlarged in 2D for each frame: at rest, and
-  four of a swing sweeping its head right to left. The staple gun: at
-  rest and firing (the lever down, kicked up 6 pixels), three-quarters on
-  so its profile and grip slot show (from behind it's a block), gripped
-  as a tacker is held: the palm over the back of the lever, the fingers
-  down its left side and hooked through the grip slot (four boxes, so
-  they read as fingers; one fist-shaped box read as a slab), the wrist
-  and a shirt sleeve back towards you; firing, the palm comes down with
-  the lever.
+  four of a swing sweeping its head right to left. The staple gun is
+  held as a gun, as a tacker is held to a wall: its base (where staples
+  come out) pointing away, the nose block up, the lever's end hanging at
+  the back as the grip. That's the pickup's model pitched forward a
+  quarter (`viewmodel._pitched`): a quarter turn keeps boxes square to
+  the axes, so only the axes swap and the side textures turn a quarter
+  (`boxes.quarter_turned`). Turned in ~30 degrees so its side shows. The
+  hand is as simple as it can be: the back of the hand round the grip, a
+  thumb along its left side, a shirt sleeve; firing, the grip squeezes
+  in (the lever's end and the hand come forward) and it kicks up 6
+  pixels. (Held side on, palm on the lever and fingers through the slot,
+  was tried first: wrong for a gun.)
 - **Cubicle doors** (`shared/cubicles.py`, drawn by
   `boxes.cubicle_door_boxes`): each run of toilet cubicles has a door per
   cubicle in `World.cubicle_doors`, how far open (0-1, swinging over 0.3 s)
