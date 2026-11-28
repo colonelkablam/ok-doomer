@@ -122,15 +122,18 @@ if sys.platform != "win32":
             game.kill()
 
 
-def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:
-    """HOST GAME: the server starts, you join it, the greeting says where;
-    leaving stops the server."""
+@pytest.mark.parametrize(
+    ("mode", "map_name"), [("coop", "Ground Floor"), ("deathmatch", "Open Plan")]
+)
+def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch, mode: str, map_name: str) -> None:
+    """HOST GAME: the server starts (deathmatch: in the arena), you join it,
+    the greeting says where; leaving stops the server."""
     from ok_doomer.client import menu as menu_mod
     from ok_doomer.client.config import ClientConfig, RenderConfig
     from ok_doomer.client.menu import HostGame, Quit
 
     monkeypatch.setattr(hosting, "DEFAULT_PORT", free_port(0))
-    choices: list[object] = [HostGame(), Quit()]
+    choices: list[object] = [HostGame(mode), Quit()]
     seen: dict[str, Any] = {}
 
     def fake_play(
@@ -144,13 +147,14 @@ def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:
         seen["session"], seen["greeting"] = type(session).__name__, greeting
         seen["hosting"] = hosting
         seen["players"] = len(session.mirror.world.players)
+        seen["map"] = session.mirror.world.map.name
         return False
 
     started: list[HostedServer] = []
     real_start = HostedServer.start.__func__  # type: ignore[attr-defined]
 
-    def start(cls: type, name: str, preferred_port: int = 0) -> HostedServer:
-        host: HostedServer = real_start(cls, name, free_port(0))
+    def start(cls: type, name: str, preferred_port: int = 0, mode: str = "coop") -> HostedServer:
+        host: HostedServer = real_start(cls, name, free_port(0), mode)
         started.append(host)
         return host
 
@@ -160,5 +164,6 @@ def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:
     menu_mod.start(ClientConfig(render=RenderConfig(vsync=False)), "ann")
     (host,) = started
     assert seen["session"] == "NetworkSession" and seen["players"] == 1 and seen["hosting"]
+    assert seen["map"] == map_name
     assert seen["greeting"] == f"Hosting: others can join at {host.where()}"
     assert host.process.poll() is not None  # stopped on leaving

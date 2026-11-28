@@ -60,9 +60,11 @@ class HostedServer:
         self.process, self.port = process, port
 
     @classmethod
-    def start(cls, name: str, preferred_port: int = DEFAULT_PORT) -> "HostedServer":
-        """Start a server called `name` (in lists of games found); return
-        once it accepts players."""
+    def start(
+        cls, name: str, preferred_port: int = DEFAULT_PORT, mode: str = "coop"
+    ) -> "HostedServer":
+        """Start a server called `name` (in lists of games found), playing
+        `mode` (deathmatch: the arena); return once it accepts players."""
         port = free_port(preferred_port)
         path = log_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -76,6 +78,8 @@ class HostedServer:
                     str(port),
                     "--name",
                     name,
+                    "--mode",
+                    mode,
                     "--exit-with-stdin",
                 ],  # fmt: skip
                 stdin=subprocess.PIPE,

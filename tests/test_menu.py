@@ -55,18 +55,20 @@ def test_host_game_is_chosen() -> None:
     assert _keys(Menu("ann"), pygame.K_DOWN, pygame.K_RETURN, pygame.K_RETURN) == HostGame("coop")
 
 
-def test_campaign_or_deathmatch_coming() -> None:
-    """Single player and host each ask which: the campaign, or deathmatch,
-    greyed out until it's built; back goes back to what you'd chosen."""
+def test_campaign_or_deathmatch() -> None:
+    """Single player and host each ask which: the campaign or deathmatch
+    (a mode not built yet would be greyed out, COMING); back goes back to
+    what you'd chosen."""
+    from ok_doomer.client.menu import HostGame
+
     menu = Menu("ann")
     _keys(menu, pygame.K_DOWN, pygame.K_RETURN)  # HOST GAME
     assert menu.screen == "host" and menu.title() == "HOST A GAME"
     items = menu.items()
-    assert [i.label for i in items] == ["CAMPAIGN", "DEATHMATCH - COMING", "BACK"]
-    assert items[0].enabled and not items[1].enabled
-    menu.move(1)  # past deathmatch: it can't be chosen
-    assert menu.items()[menu.selected].label == "BACK"
-    assert menu.activate(1) is None  # not even by the mouse
+    assert [i.label for i in items] == ["CAMPAIGN", "DEATHMATCH", "BACK"]
+    assert all(i.enabled for i in items)
+    assert menu.activate(1) == HostGame("deathmatch")
+    menu.go("host")
     _keys(menu, pygame.K_ESCAPE)
     assert menu.screen == "main" and menu.items()[menu.selected].label == "HOST GAME"
 
@@ -182,8 +184,9 @@ def test_the_menu_runs_in_a_window() -> None:
 
 
 def test_start_goes_menu_game_menu(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Single player, leave the game (back to the menu), quit."""
-    choices: list[object] = [SinglePlayer(), Quit()]
+    """Single player (the campaign, then deathmatch: the arena), leave the
+    game (back to the menu), quit."""
+    choices: list[object] = [SinglePlayer(), SinglePlayer("deathmatch"), Quit()]
     played: list[str] = []
 
     def fake_play(
@@ -195,13 +198,13 @@ def test_start_goes_menu_game_menu(monkeypatch: pytest.MonkeyPatch) -> None:
         hosting: bool = False,
     ) -> bool:
         assert not hosting
-        played.append(type(session).__name__)
+        played.append(f"{type(session).__name__} {session.world.map.name}")  # type: ignore[attr-defined]
         return False  # left the game: back to the menu
 
     monkeypatch.setattr(menu_mod, "run_menu", lambda *a, **k: choices.pop(0))
     monkeypatch.setattr(menu_mod, "play", fake_play)
     menu_mod.start(ClientConfig(render=RenderConfig(vsync=False)), "ann")
-    assert played == ["LocalSession"] and choices == []
+    assert played == ["LocalSession Ground Floor", "LocalSession Open Plan"] and choices == []
 
 
 def test_a_failed_join_says_why_on_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:

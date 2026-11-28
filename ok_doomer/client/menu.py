@@ -36,7 +36,7 @@ from ok_doomer.client.settings import MAX_NAME, load_name, save_name
 from ok_doomer.client.showcase import Showcase
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.net import SHUTTING_DOWN
-from ok_doomer.shared.building import floor_map_text
+from ok_doomer.shared.building import arena_map_text, floor_map_text
 from ok_doomer.shared.protocol import DISCOVERY_PORT
 
 log = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def parse_address(text: str) -> tuple[str, int] | None:
 # What the player calls each mode (the code's names: shared/modes.py).
 MODE_NAMES = {"coop": "CAMPAIGN", "deathmatch": "DEATHMATCH"}
 # Modes that can be chosen yet; the rest are shown, greyed: coming.
-PLAYABLE = {"coop"}
+PLAYABLE = {"coop", "deathmatch"}
 
 
 def game_line(game: FoundGame) -> str:
@@ -492,10 +492,12 @@ def start(config: ClientConfig, name: str | None = None, predict: bool = True) -
                 return
             try:
                 if isinstance(choice, SinglePlayer):
-                    session = LocalSession(floor_map_text("G"), menu.name)
+                    deathmatch = choice.mode == "deathmatch"
+                    level = arena_map_text() if deathmatch else floor_map_text("G")
+                    session = LocalSession(level, menu.name, choice.mode)
                 elif isinstance(choice, HostGame):
                     _connecting(display, config, "STARTING YOUR GAME...")
-                    host = HostedServer.start(f"{menu.name}'s game")
+                    host = HostedServer.start(f"{menu.name}'s game", mode=choice.mode)
                     session = NetworkSession.join("127.0.0.1", host.port, menu.name, predict)
                     greeting = f"Hosting: others can join at {host.where()}"
                 else:

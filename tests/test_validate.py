@@ -1,11 +1,12 @@
-"""The map checker (ok_doomer/shared/validate.py): can a co-op floor be finished?"""
+"""The map checker (ok_doomer/shared/validate.py): can a co-op floor be
+finished? Is a deathmatch arena playable?"""
 
 from pathlib import Path
 
 import pytest
 
 from ok_doomer.shared.mapfile import load_map, parse_map
-from ok_doomer.shared.validate import check_floor
+from ok_doomer.shared.validate import check_arena, check_floor, check_map
 
 # Two rooms, north (y 1) and south (y 3), joined by a doorway at (3, 2).
 TWO_ROOMS = """\
@@ -27,9 +28,8 @@ def _check(things: str, walls: str = TWO_ROOMS) -> list[str]:
 
 
 @pytest.mark.parametrize("path", sorted(Path("maps").glob("*.map")), ids=lambda p: p.name)
-def test_every_map_can_be_finished(path: Path) -> None:
-    report = check_floor(load_map(path))
-    assert report.ok, report.problems
+def test_every_map_passes_the_checks_for_its_modes(path: Path) -> None:
+    assert check_map(load_map(path)) == []
 
 
 def test_the_office_needs_both_passes_and_the_power() -> None:
@@ -93,5 +93,50 @@ def test_the_command_line_says_what_is_wrong(
     assert main(["maps/office.map"]) == 0
     assert main([str(broken)]) == 1
     out = capsys.readouterr().out
-    assert "office.map: OK (passes: blue, red)" in out
+    assert "office.map: OK (coop, deathmatch)" in out
     assert "only reachable through the red-locked door" in out
+
+
+# An arena: a west room (x 1-5) and an east room (x 9-13), a passage between.
+ARENA = """\
+[walls]
+###############
+#.....###.....#
+#.............#
+#.....###.....#
+###############
+
+[things]
+dm_spawn 1.5 1.5 0
+dm_spawn 5.5 3.5 0
+dm_spawn 9.5 1.5 0
+dm_spawn 13.5 3.5 0
+"""
+
+
+def test_an_arena_whose_spawns_are_all_reachable_and_apart_passes() -> None:
+    assert check_arena(parse_map(ARENA)).ok
+    assert check_map(parse_map(ARENA)) == []  # deathmatch only: not a co-op floor
+
+
+def test_a_spawn_walled_off_from_the_rest_is_a_problem() -> None:
+    walled = ARENA.replace("#.............#", "#.....###.....#")
+    problems = check_arena(parse_map(walled)).problems
+    assert problems == (
+        "the dm_spawn at (9.5, 1.5) can't be reached from the one at (1.5, 1.5)",
+        "the dm_spawn at (13.5, 3.5) can't be reached from the one at (1.5, 1.5)",
+    )
+
+
+def test_spawns_too_close_together_are_a_problem() -> None:
+    close = ARENA.replace("dm_spawn 5.5 3.5 0", "dm_spawn 2.5 2.5 0")
+    problems = check_map(parse_map(close))
+    assert problems == [
+        "deathmatch: the dm_spawns at (1.5, 1.5) and (2.5, 2.5) are closer than 4 cells"
+    ]
+
+
+def test_a_map_for_no_mode_is_checked_as_a_floor() -> None:
+    assert check_map(parse_map("[walls]\n###\n#.#\n###\n")) == [
+        "coop: 'Untitled' can't be played as coop: needs a coop_start, needs an exit (or a lift)"
+    ]

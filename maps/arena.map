@@ -1,0 +1,132 @@
+name: Open Plan
+# A small deathmatch arena: an open-plan office, a storey and a half
+# high at the north end, with a railed balcony along the north wall
+# (stairs up at each end) to shoot down from. Cover on the floor: desk
+# pods (jump on them), a kitchen counter in a U (too high to jump: duck
+# into it from the south), two pairs of pillars, and partitions across the
+# south end with a strip behind them. Deathmatch only (no start or exit).
+# Wall types: d = two desks back to back, 2 = counter, h = stairs (facing
+# uphill), i = balcony. [ceiling] g = two storeys.
+
+[walls]
+########################
+#.hhiiiiiiiiiiiiiiiihh.#
+#...iiiiiiiiiiiiiiii...#
+#......................#
+#......................#
+#...ddd....##....ddd...#
+#..........##..........#
+#...ddd..........ddd...#
+#......................#
+#..#.....2222......#...#
+#..#.....2..2......#...#
+#......................#
+#...ddd..........ddd...#
+#..........##..........#
+#...ddd....##....ddd...#
+#......................#
+#.....####....####.....#
+#......................#
+########################
+
+[floor]
+000000000000000000000000
+004888888888888888888400
+000088888888888888880000
+000000000000000000000000
+000000000000000000000000
+000022200000000002220000
+000000000000000000000000
+000022200000000002220000
+000000000000000000000000
+000000000333300000000000
+000000000300300000000000
+000000000000000000000000
+000022200000000002220000
+000000000000000000000000
+000022200000000002220000
+000000000000000000000000
+000000000000000000000000
+000000000000000000000000
+000000000000000000000000
+
+[ceiling]
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+gggggggggggggggggggggggg
+888888888888888888888888
+888888888888888888888888
+888888888888888888888888
+888888888888888888888888
+888888888888888888888888
+888888888888888888888888
+888888888888888888888888
+888888888888888888888888
+
+[facing]
+........................
+..ee................ww..
+........................
+........................
+........................
+....nnn..........nnn....
+........................
+....nnn..........nnn....
+........................
+.........ssss...........
+.........s..s...........
+........................
+....nnn..........nnn....
+........................
+....nnn..........nnn....
+........................
+........................
+........................
+........................
+
+[things]
+# type          x     y     angle
+dm_spawn        2.5   4.5   0
+dm_spawn        21.5  4.5   180
+dm_spawn        2.5   14.5  0
+dm_spawn        21.5  14.5  180
+dm_spawn        11.5  17.5  270
+dm_spawn        11.5  1.5   90
+ceiling_light   4.5   3.5   0
+ceiling_light   11.5  3.5   0
+ceiling_light   19.5  3.5   0
+ceiling_light   4.5   8.5   0
+ceiling_light   11.5  8.5   0
+ceiling_light   19.5  8.5   0
+ceiling_light   4.5   13.5  0
+ceiling_light   19.5  13.5  0
+ceiling_light   11.5  15.5  0
+ceiling_light   8.5   17.5  0
+ceiling_light   15.5  17.5  0
+mac             4.68  5.25  270
+mac             5.32  5.75  90
+mac             17.68 7.25  270
+mac             18.32 7.75  90
+mac             5.68  12.25 270
+mac             17.32 14.75 90
+chair           4.7   4.62  95
+chair           5.3   6.4   268
+chair           17.66 6.6   85
+chair           18.3  8.38  280
+water_cooler    22.5  11.5  0     at=e
+filing_cabinet  1.5   11.5  0     at=w
+filing_cabinet  1.5   11.85 0     at=w
+ficus           1.5   17.5  0     at=sw
+ficus           22.5  17.5  0     at=se
+coffee_cup      10.5  9.6   30
+coffee_cup      12.2  16.4  0
+bin             6.5   8.2   0
+bin             17.5  11.8  0

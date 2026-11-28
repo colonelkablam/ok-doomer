@@ -1154,10 +1154,39 @@ Built in steps on `claude/combat`:
    Protocol 5 (`PlayerState` now in the fingerprint: snapshots carry
    its fields as rows). Frag limit: `CombatConfig.frag_limit` (10), for
    step 6.
-2. The weapon system (a registry), fire, cooldowns; a first weapon.
-3. Melee and cones. 4. Projectiles. 5. Classes. 6. Deathmatch playable
-   (scoreboard, the frag limit, a hand-made arena, bots that fight).
-   7. Specials.
+2. **The arena** [built]: deathmatch is playable from the menu (single
+   player, or hosted for the LAN to join), in `maps/arena.map` ("Open
+   Plan", `building.ARENA_MAP`): a small open-plan office, two storeys
+   high at the north end with a railed balcony along the wall (stairs at
+   each end) to shoot down from; desk pods (jumpable cover), a counter in
+   a U (too high to jump), pillars, partitions across the south end. A
+   server playing deathmatch with no `--map` plays it; `HostedServer`
+   passes the mode. The map checker checks arenas too (`check_arena`:
+   every spawn reachable from the first, none closer than 4 cells).
+   Bots join by hand for now (`python -m ok_doomer.bot`); they wander.
+3. **Weapons and inventory**: a weapon registry (`shared/weapons.py`:
+   kind, damage, cooldown, ammo, reach or speed); `PlayerState` holds
+   your weapons, the one in hand, ammo, a cooldown; `PlayerInput` gains
+   fire and a weapon to switch to (protocol 6). You spawn with nothing:
+   fire does nothing until you've picked a weapon up.
+4. **Weapon and ammo pickups**: the staple gun, the mop, a box of
+   staples, through the pickup path (a pickup gives a weapon and ammo as
+   well as meters). In deathmatch weapons stay (take one you haven't
+   got); ammo comes back.
+5. **Melee: the mop**: everyone within reach, in a wide arc, whose body
+   the swing's height overlaps, not behind a wall (the DDA), is `hurt`.
+6. **Projectiles: staples**: an entity in the `World` (position,
+   velocity, owner, type), sub-stepped so it can't tunnel; stopped by
+   walls, low blocks (if it's below their top), furniture, doors; hits
+   players as cylinders (circle + z-range, shorter crouched). The owner
+   is an id, so milestone 4's enemies fire them too. Snapshots carry
+   them; clients draw them interpolated. (The staple gun was to be
+   hitscan; projectiles are needed for enemies anyway, so it's built on
+   them.)
+7. **Client**: fire on the mouse, 1/2 switch weapons; the HUD's ammo
+   beside health and coffee, a crosshair, the weapon in view.
+8. **Bots that fight**, the scoreboard (Tab), the frag limit. Then
+   classes, specials.
 
 ## Gameplay defaults
 

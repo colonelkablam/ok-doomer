@@ -225,14 +225,15 @@ What costs:
 4. **No blocked passages**: covered by 3 where it matters (furniture that
    cuts off the route fails it); still worth keeping blocking furniture out
    of 1-cell-wide passages and the ends of stairs. Deathmatch spawns
-   reachable from each other: not checked yet.
+   reachable from each other [built: `check_arena`, with check 7's
+   spacing; `check_map` runs the checks for each mode a map supports].
 5. **Stairs are well formed**: the cell before the low end is at the low
    height; the cell beyond the top end is level with the top (a landing,
    balcony or raised floor).
 6. **Desks and pods**: every `d` has an open aisle cell on both long sides;
    every `c`/`b` has an open cell on its front.
-7. **Spawns**: `dm_spawn`s at least ~4 cells apart; none on a 1-cell ledge or
-   in a crouch-only space.
+7. **Spawns**: `dm_spawn`s at least 4 cells apart [built]; none on a
+   1-cell ledge or in a crouch-only space.
 8. **Exit away from start**: path length from `coop_start` to `exit` above a
    minimum (a level shouldn't end in the first room).
 9. **Performance**: estimate changes-of-space per ray over a sample of

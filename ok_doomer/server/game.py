@@ -20,10 +20,11 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from ok_doomer.server.config import ServerConfig
-from ok_doomer.shared.building import floor_map_text
+from ok_doomer.shared.building import arena_map_text, floor_map_text
 from ok_doomer.shared.combat import respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
 from ok_doomer.shared.mapfile import parse_map
+from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import (
     MAX_CHAT,
@@ -115,9 +116,13 @@ class GameServer:
         self, config: ServerConfig | None = None, seed: int = 0, map_text: str | None = None
     ) -> None:
         """`map_text`: a map to start on instead of the building's floor
-        `config.storey` (a test room, a deathmatch map)."""
+        `config.storey` (a test room, a deathmatch map); deathmatch without
+        one plays the arena."""
         self.config = config or ServerConfig()
-        self.map_text = map_text if map_text is not None else floor_map_text(self.config.storey)
+        if map_text is None:
+            deathmatch = self.config.mode == DEATHMATCH.name
+            map_text = arena_map_text() if deathmatch else floor_map_text(self.config.storey)
+        self.map_text = map_text
         self.world: World = new_world(
             parse_map(self.map_text), self.config.mode, self.config.sim, seed
         )

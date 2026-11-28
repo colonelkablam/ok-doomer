@@ -119,16 +119,18 @@ Planned, roughly in order [planned]:
 - **A start screen** [built]: the title, single player, host a game, join
   one (found on the LAN, or an address), your name (DESIGN.md,
   Networking). Single player and host each ask which mode: **campaign**
-  [built] or **deathmatch** [planned, shown greyed: "DEATHMATCH -
-  COMING"]. Joining takes the mode of the game joined: the games found
+  [built] or **deathmatch** [built: the arena, no weapons yet]. Joining takes the mode of the game joined: the games found
   are listed under a heading for each mode (CAMPAIGN, each game with the
   floor it's on; DEATHMATCH, with its map; OTHER VERSIONS, those that
   can't be joined until one side updates).
 - **Two modes**:
   - **Campaign** (the code's `coop`) [built, growing]: the building, floor
     by floor, as designed here (Game loop above; DESIGN.md, Runs).
-  - **Deathmatch** [planned]: one floor, a random map (from the generator,
-    LEVELS.md), every player for themselves; pickups come back (Pickups).
+  - **Deathmatch** [built, growing]: one floor, every player for
+    themselves; pickups come back (Pickups). For now a hand-made arena,
+    "Open Plan" (`maps/arena.map`: an open-plan office with a balcony to
+    shoot down from, desk pods and a counter for cover); later a random
+    map (from the generator, LEVELS.md).
     Single-player deathmatch is against bots (the bot client grown into
     opponents that aim and fight: with milestone 3b's weapons). The mode
     itself is registered already (`shared/modes.py`: spawns, no enemies).
