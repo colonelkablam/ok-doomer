@@ -93,9 +93,60 @@ def _arm(x: tuple[float, float], y: tuple[float, float], z: tuple[float, float])
     return Box(x, y, z, (_SLEEVE,) * 5)
 
 
+def _fingers() -> int:
+    """Four fingers side by side, running down the face (v), dark creases
+    between them, the knuckles' row across near the top."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), SAND, 7.0)
+    for u0 in (1, 17, 33, 49):
+        c.paint(c.rect(0, 64, u0, u0 + 14), SAND, 11.5)
+        c.paint(c.rect(0, 64, u0 + 2, u0 + 6), SAND, 13.0)  # lit along each
+        c.paint(c.rect(14, 18, u0, u0 + 14), SAND, 9.0)  # a knuckle's crease
+    return _texture(c)
+
+
+def _back_of_hand() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), SAND, 11.0)
+    c.paint(c.rect(0, 64, 0, 10), SAND, 13.0)  # the knuckles' ridge, at the front
+    c.paint(c.rect(20, 50, 12, 52) & ((c.u // 10) % 2 == 0), SAND, 10.0)  # tendons
+    return _texture(c)
+
+
+_FINGERS, _BACK_OF_HAND = _fingers(), _back_of_hand()
+
+# The grip (as you'd hold a tacker): the palm over the back of the lever,
+# the fingers down the gun's left side and hooked through the grip slot
+# round its bottom bar; squeezing brings the palm (and the lever) down.
+# Model units (cells, walls), the gun's frame: nose at +x, left at -y.
+_SLOT = (-0.056, 0.006, 0.047)  # x from, x to, the slot's top (walls)
+_PALM_UP = 0.114  # walls: the palm's underside on the raised lever's back
+_SQUEEZE = 0.034  # walls the palm comes down, the lever squeezed
+
+
+def _hand(pressed: bool) -> tuple[Box, ...]:
+    palm = _PALM_UP - (_SQUEEZE if pressed else 0.0)
+    x0, x1, slot_top = _SLOT
+    fingers = tuple(
+        Box(
+            (x0 + 0.004 + i * 0.0135, x0 + 0.004 + i * 0.0135 + 0.012),
+            (-0.019, 0.004),
+            (0.018, slot_top),
+            (_FINGERS,) * 4 + (_PALM,),
+        )
+        for i in range(4)
+    )
+    # Down the left side from the palm to the slot: the fingers' first joints.
+    side = Box((x0, x1), (-0.021, -0.012), (slot_top - 0.004, palm + 0.012), (_FINGERS,) * 5)
+    back = Box((-0.095, x1), (-0.021, 0.024), (palm, palm + 0.024), (_PALM,) * 4 + (_BACK_OF_HAND,))
+    wrist = Box((-0.14, -0.09), (-0.017, 0.027), (palm - 0.004, palm + 0.022), (_PALM,) * 5)
+    sleeve = _arm((-0.45, -0.135), (-0.026, 0.036), (palm - 0.012, palm + 0.03))
+    return (*fingers, side, back, wrist, sleeve)
+
+
 def staple_gun_in_hand(pressed: bool) -> tuple[Box, ...]:
-    """The staple gun gripped round its frame, the arm back towards you."""
-    return STAPLE_GUN_PRESSED if pressed else STAPLE_GUN
+    """The staple gun in your right hand (above), the arm back towards you."""
+    return (*(STAPLE_GUN_PRESSED if pressed else STAPLE_GUN), *_hand(pressed))
 
 
 def mop_in_hands() -> tuple[Box, ...]:

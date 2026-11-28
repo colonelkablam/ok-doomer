@@ -826,8 +826,12 @@ dm_spawn      1.5   3.5   0
   so it stays pixel art) and enlarged in 2D for each frame: at rest, and
   four of a swing sweeping its head right to left. The staple gun: at
   rest and firing (the lever down, kicked up 6 pixels), three-quarters on
-  so its profile and grip slot show (from behind it's a block). No hands
-  for now: a fist and sleeve as boxes read as flat slabs at this size.
+  so its profile and grip slot show (from behind it's a block), gripped
+  as a tacker is held: the palm over the back of the lever, the fingers
+  down its left side and hooked through the grip slot (four boxes, so
+  they read as fingers; one fist-shaped box read as a slab), the wrist
+  and a shirt sleeve back towards you; firing, the palm comes down with
+  the lever.
 - **Cubicle doors** (`shared/cubicles.py`, drawn by
   `boxes.cubicle_door_boxes`): each run of toilet cubicles has a door per
   cubicle in `World.cubicle_doors`, how far open (0-1, swinging over 0.3 s)
