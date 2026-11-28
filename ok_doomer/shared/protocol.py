@@ -26,6 +26,7 @@ import dataclasses
 import hashlib
 import json
 import math
+import sys
 import typing
 from dataclasses import dataclass
 from typing import Any, ClassVar
@@ -363,13 +364,20 @@ def _pair(p: Any) -> tuple[Any, Any]:
 
 def _all_event_types() -> dict[str, type[Event]]:
     """Every Event subclass (all of shared/events.py, loaded by importing
-    Event), by class name. New events need no change here."""
+    Event), by class name. New events need no change here.
+
+    Only the class its module holds under its name counts: `@dataclass(slots=
+    True)` can't add slots to a class, so it makes a new one, and the class it
+    started from stays among `__subclasses__()`, with the same name, until the
+    garbage collector frees it. Decoded as that stale twin, an event fails
+    every `isinstance` (the HUD said nothing of a decoded `Dispensed`)."""
     found: dict[str, type[Event]] = {}
     pending = list(Event.__subclasses__())
     while pending:
         cls = pending.pop()
-        found[cls.__name__] = cls
         pending += cls.__subclasses__()
+        if getattr(sys.modules.get(cls.__module__), cls.__qualname__, None) is cls:
+            found[cls.__name__] = cls
     return found
 
 

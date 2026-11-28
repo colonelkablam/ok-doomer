@@ -148,7 +148,12 @@ means adding a module and registering it, not editing a dozen files.
   `type` key; `encode` and `decode` are the only way in or out. The
   config goes in the welcome so `step` runs the same on both sides.
   Events convert by walking the `Event` subclasses: a new event needs no
-  protocol change. Everything decoded is checked (a client's data is
+  protocol change. Only the class its module holds counts: `dataclass(
+  slots=True)` makes a new class, and the one it started from lingers
+  among the subclasses, same name, until it's garbage-collected; decoded
+  as that twin, an event failed every `isinstance` (the HUD said nothing
+  of a networked `Dispensed`; single player, which doesn't decode, was
+  fine). Everything decoded is checked (a client's data is
   untrusted): malformed is a `ProtocolError`, never a crash; numbers in
   inputs must be finite (NaN, `Infinity` and `1e999` refused: a NaN angle
   would spread through the world); lines over 1 MB are refused. An
