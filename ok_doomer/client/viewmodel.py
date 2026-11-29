@@ -93,6 +93,7 @@ def _back_of_hand() -> int:
 
 
 _BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
+THUMB_LENGTH = 0.06  # walls: the thumb's side of the hand, down the grip from its top
 
 
 def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
@@ -113,7 +114,7 @@ def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
 # lever's end hanging at the back as the grip, in your right hand. From
 # behind you see the back of the hand round the grip and the thumb along
 # its left side. Pitched-model units (cells, walls): x forward, z up.
-_GRIP = (-0.11, 0.045)  # z: the hand's span up the grip (its top just shows)
+_GRIP = (-0.125, 0.03)  # z: the hand's span up the grip (its top just shows)
 _GRIP_BACK = -0.096  # x: the lever's back (its top, before pitching)
 _LEVER_HALF = 0.0105  # cells: half the lever's width (boxes._staple_gun's)
 
@@ -134,7 +135,8 @@ def _hand() -> tuple[Box, ...]:
         (z0, z1),
         (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND),
     )
-    thumb = Box(x, (-side - thick, -side), (z0, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
+    # The thumb's side: as wide and as high as the palm's, not as far down.
+    thumb = Box(x, (-side - thick, -side), (z1 - THUMB_LENGTH, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
     fingers = Box(x, (side, side + thick), (z0, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
     sleeve = _arm((back - 0.16, back - thick), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
     return (web, fingers, thumb, sleeve)
@@ -228,7 +230,7 @@ def _turned(
 # The staple gun (held as a gun): forward of the eye, to the right, its
 # middle below it (cells, walls), turned in a little: low, coming up from
 # the bottom of the view, the top of the hand just showing.
-GUN_AT = (0.3, 0.1, 0.125, math.radians(-8))
+GUN_AT = (0.3, 0.1, 0.11, math.radians(-8))
 KICK = 0.008  # walls the gun jumps up as it fires (~6 pixels)
 GUN_MUZZLE_UP = 0.079  # walls: the staples' way out (the nose's top) above the gun's middle
 
