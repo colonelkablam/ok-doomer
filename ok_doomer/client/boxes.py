@@ -1854,69 +1854,76 @@ _GUN_BACK, _GUN_NOSE = -GUN_LENGTH / 2, GUN_LENGTH / 2
 _GUN_TRACK = 0.012  # walls: the track's height
 _GUN_BLOCK = (0.028, 0.078)  # x from, z top: the nose block
 _GUN_FRAME_TOP = 0.068  # walls
-# The lever: from its pivot on the nose block back past the frame's end, in
-# steps: each this long (cells) and thick (walls), rising this much per step
-# (up), or falling (pressed: squeezed down onto the frame).
-_LEVER_FRONT, _LEVER_STEPS, _LEVER_STEP = 0.07, 5, 0.035
-_LEVER_THICK, _LEVER_RISE, _LEVER_FALL = 0.014, 0.008, 0.0005
+# The lever: one straight bar lying along the top, from its pivot on the
+# nose block back past the frame's end, a black rubber grip; pressed
+# (firing), it's squeezed down onto the frame. (x from, x to), (z bottom,
+# z top), up and pressed.
+_LEVER_X = (-0.097, 0.06)
+_LEVER_UP = (0.08, 0.096)
+_LEVER_DOWN = (0.072, 0.088)
 
 
-def _lever_steps(pressed: bool) -> list[tuple[float, float, float, float]]:
-    """(x from, x to, z bottom, z top) of each step, front to back."""
-    slope = -_LEVER_FALL if pressed else _LEVER_RISE
-    out = []
-    for i in range(_LEVER_STEPS):
-        x1 = _LEVER_FRONT - i * _LEVER_STEP
-        z0 = _GUN_BLOCK[1] + i * slope
-        out.append((x1 - _LEVER_STEP - 0.002, x1, z0, z0 + _LEVER_THICK))
-    return out
+def _red(c: Canvas, where: BoolArray, base: float = 9.0) -> None:
+    """Red enamel, moulded: a lit top edge, shadowed lower down."""
+    t = c.v / 63.0
+    shade = base + 2.5 * np.exp(-(((t - 0.08) / 0.08) ** 2)) - 1.5 * t
+    c.paint(where, BRICK, np.clip(shade, 1.0, 15.0))
 
 
 def gun_block_side(nose_at_right: bool) -> int:
-    """The nose block's side: chrome, its rivets (the lever's pivot near
-    the top)."""
+    """The nose block's side: red, a moulded panel, the lever's pivot near
+    the top."""
     c = Canvas()
-    _chrome(c, c.rect(0, 64, 0, 64))
+    _red(c, c.rect(0, 64, 0, 64))
+    c.paint(c.rect(10, 56, 10, 54) & ~c.rect(12, 54, 12, 52), BRICK, 6.0)  # the panel's edge
     nose = 63 if nose_at_right else 0
-    for v, du in ((12, 40), (34, 22), (50, 40)):
-        _rivet(c, v, abs(nose - du))
-    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64), GREY, 3.0)  # folded edges
+    _rivet(c, 8, abs(nose - 44))
+    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64), BRICK, 4.0)  # its corners
     return _texture(c)
 
 
 def gun_frame_side(nose_at_right: bool) -> int:
-    """The frame's side: chrome, the grip slot through it (see-through),
-    a rivet at the back."""
+    """The frame's side: red, the grip slot through it (see-through), its
+    moulded lip in shadow."""
     c = Canvas()
     slot = c.rect(24, 46, 14, 50) | c.ellipse(35, 14, 11, 8) | c.ellipse(35, 50, 11, 8)
     if nose_at_right:
         slot = slot[:, ::-1]
-    _chrome(c, ~slot)
+    _red(c, ~slot)
     rim = ~slot & (np.roll(slot, 2, axis=0) | np.roll(slot, -2, axis=0))
-    c.paint(rim, GREY, 5.0)  # the slot's pressed lip, in shadow
-    _rivet(c, 14, 6 if nose_at_right else 57)
+    c.paint(rim, BRICK, 5.0)  # the slot's lip, in shadow
     return _texture(c)
 
 
 def gun_front() -> int:
-    """The nose: chrome, the slot the staples come out of at its foot."""
+    """The nose: red, the slot the staples come out of at its foot."""
     c = Canvas()
-    _chrome(c, c.rect(0, 64, 0, 64))
+    _red(c, c.rect(0, 64, 0, 64))
     c.paint(c.rect(56, 62, 10, 54), GREY, 1.0)
     return _texture(c)
 
 
 def gun_lever_top() -> int:
+    """The tops of the red body: red, lit."""
     c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), GREY, 11.0)
-    c.paint(c.rect(0, 64, 26, 38), GREY, 15.0)  # the glint down its spine
-    c.paint(c.rect(0, 64, 0, 4) | c.rect(0, 64, 60, 64), GREY, 6.0)
+    _red(c, c.rect(0, 64, 0, 64), 11.0)
+    return _texture(c)
+
+
+def gun_grip(across: bool) -> int:
+    """The lever's black rubber grip: ribs across it (`across`: on its
+    top and ends) or along it (its sides)."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), GREY, 2.5)
+    ribs = (c.v % 8 < 3) if across else (c.u % 8 < 3)
+    c.paint(ribs & c.rect(6, 58, 6, 58), GREY, 4.5)
+    c.paint(c.rect(0, 3, 0, 64), GREY, 5.0)  # a lit edge
     return _texture(c)
 
 
 def _staple_gun(pressed: bool = False) -> tuple[Box, ...]:
-    chrome = gun_front()
-    lever_top, track = gun_lever_top(), _plain_texture(GREY, 6.0)
+    chrome = gun_front()  # (red now: the front and back of the body)
+    lever_top, track = gun_lever_top(), _plain_texture(STEEL, 8.0)
     block_x, block_top = _GUN_BLOCK
     w = (-GUN_HALF, GUN_HALF)
     block = Box(
@@ -1935,11 +1942,9 @@ def _staple_gun(pressed: bool = False) -> tuple[Box, ...]:
         (_GUN_BACK, _GUN_NOSE), (-GUN_HALF * 0.9, GUN_HALF * 0.9), (0.0, _GUN_TRACK), (track,) * 5
     )
     lw = (-GUN_HALF * 0.75, GUN_HALF * 0.75)
-    lever = tuple(
-        Box((x0, x1), lw, (z0, z1), (chrome, chrome, chrome, chrome, lever_top))
-        for x0, x1, z0, z1 in _lever_steps(pressed)
-    )
-    return (base, frame, block, *lever)
+    side, top = gun_grip(False), gun_grip(True)
+    lever = Box(_LEVER_X, lw, _LEVER_DOWN if pressed else _LEVER_UP, (top, side, top, side, top))
+    return (base, frame, block, lever)
 
 
 # The mop: a caretaker's string mop, upright: a varnished wooden handle, a

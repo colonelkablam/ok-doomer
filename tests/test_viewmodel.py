@@ -38,10 +38,10 @@ def test_pickups_are_bigger_than_in_your_hands_and_hover() -> None:
     assert len(BOX_MODELS["mop"]) == len(MOP)
 
 
-def test_squeezing_the_lever_brings_its_back_down() -> None:
-    back = min(STAPLE_GUN, key=lambda b: b.x[0])  # the lever's last step
-    pressed = min(STAPLE_GUN_PRESSED, key=lambda b: b.x[0])
-    assert pressed.z[1] < back.z[1] - 0.02
+def test_squeezing_the_lever_brings_it_down() -> None:
+    up = max(STAPLE_GUN, key=lambda b: b.z[1])  # the lever: the top of it all
+    pressed = max(STAPLE_GUN_PRESSED, key=lambda b: b.z[1])
+    assert up.x == pressed.x and pressed.z[1] < up.z[1] - 0.005
 
 
 def test_each_weapon_has_its_frames_in_view(held: dict[str, tuple[HeldFrame, ...]]) -> None:

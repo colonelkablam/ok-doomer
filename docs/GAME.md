@@ -404,8 +404,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   hit, every 0.6 s, a wide arc, about an arm and a mop's reach); the
   staple gun, staples at 20 cells a second, 10 a hit, 4 a second, 30
   with the gun, 20 a box, 100 at most]: the
-  **staple gun**, a chrome hand tacker (as the Arrow T-50: a flat body,
-  the grip slot through it, the lever sloping up to the back), held
+  **staple gun**, a red hand tacker (a flat body, the grip slot through
+  it, a straight black rubber-grip lever along the top), held
   like a gun at the bottom right (as a tacker's held to a wall: base
   forward, nose block up, the lever's end the grip), staples out of its
   base; the

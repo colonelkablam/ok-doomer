@@ -113,24 +113,34 @@ def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
 # lever's end hanging at the back as the grip, in your right hand. From
 # behind you see the back of the hand round the grip and the thumb along
 # its left side. Pitched-model units (cells, walls): x forward, z up.
-_GRIP = (-0.11, 0.035)  # z: the hand's span up the grip (its top just shows)
-_GRIP_BACK = -0.124  # x: the lever's back (its top, before pitching), raised
+_GRIP = (-0.11, 0.05)  # z: the hand's span up the grip (its top just shows)
+_GRIP_BACK = -0.096  # x: the lever's back (its top, before pitching)
+_LEVER_HALF = 0.0105  # cells: half the lever's width (boxes._staple_gun's)
 
 
 def _hand() -> tuple[Box, ...]:
-    """The hand stays put as you fire (moving forward with the lever, it
-    rose up the view and hid the gun): only the lever moves."""
-    back = _GRIP_BACK
+    """Box-shaped, round the grip (the lever's end), as a tacker's held:
+    the palm on the lever, so from behind (as you see it) the back of the
+    hand covers it, its knuckles at the top; the thumb along its left; the
+    fingers round its right and forward through the grip slot. It stays
+    put as you fire (moving with the lever, it rose up the view and hid the
+    gun): only the lever moves."""
+    back, side = _GRIP_BACK, _LEVER_HALF
     z0, z1 = _GRIP
-    hand = Box(
-        (back - 0.022, back + 0.02),
-        (-0.02, 0.012),
+    web = Box(
+        (back - 0.014, back),
+        (-side - 0.009, side + 0.02),
         (z0, z1),
         (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _SKIN),
     )
-    thumb = Box((back - 0.01, back + 0.06), (-0.026, -0.014), (z1 - 0.018, z1), (_SKIN,) * 5)
-    sleeve = _arm((back - 0.16, back - 0.02), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
-    return (hand, thumb, sleeve)
+    # The fingers: round the right of the lever and forward through the
+    # grip slot (the frame's see-through hole), curled round its bar.
+    fingers = Box(
+        (back - 0.01, -0.03), (side - 0.004, side + 0.016), (z0, z1 - 0.006), (_SKIN,) * 5
+    )
+    thumb = Box((back - 0.01, back + 0.03), (-side - 0.009, -side), (z0, z1), (_SKIN,) * 5)
+    sleeve = _arm((back - 0.16, back - 0.014), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
+    return (web, fingers, thumb, sleeve)
 
 
 _GUN_HELD = _pitched(STAPLE_GUN)

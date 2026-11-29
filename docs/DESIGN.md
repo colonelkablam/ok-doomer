@@ -816,17 +816,20 @@ dm_spawn      1.5   3.5   0
   thin boxes with see-through leaf textures, four upright at 45 degrees to
   each other and two flat, as games have long done for plants. Big
   furniture stays as map cells.
-- **Weapons** (`boxes.py`, "Weapons"): the staple gun (a chrome hand
-  tacker: base track, a frame with the grip slot see-through in its side
-  textures, the nose block, the lever as five steps rising to the back;
-  `STAPLE_GUN_PRESSED` has it squeezed flat), the string mop (handle,
+- **Weapons** (`boxes.py`, "Weapons"): the staple gun (a red hand
+  tacker: a steel base track, a frame with the grip slot see-through in
+  its side textures, the nose block, and the lever one straight bar of
+  black ribbed rubber along the top, overhanging the back: box models
+  can't tilt, and a sloping lever as steps looked bad; `STAPLE_GUN_PRESSED`
+  has it squeezed down onto the body; red, not chrome, it stands out
+  across a room), the string mop (handle,
   clamp, four crossed cards of strings) and a box of staples. As pickups
   they're drawn bigger than in your hands (1.7x, 1.3x, 1.6x: Doom's
   pickups were big, and at real size a tacker is a sliver across a room)
-  and the weapons spin (`SPINNING`, as the passes do). Chrome is bands of
-  reflection across the face (bright, a dark horizon line, lighter
-  below) and a diagonal glint: high contrast is what reads as chrome in a
-  few shades.
+  and the weapons spin (`SPINNING`, as the passes do). Chrome (the mop's
+  clamp; the staple gun was chrome at first) is bands of reflection
+  across the face (bright, a dark horizon line, lighter below) and a
+  diagonal glint: high contrast is what reads as chrome in a few shades.
 - **The weapon in your hands** (`client/viewmodel.py`): a picture over the
   bottom of the view, as Doom's, but not drawn by hand: the weapon's own
   box model, rendered once at start-up (~0.4 s for all frames) from the
@@ -849,9 +852,10 @@ dm_spawn      1.5   3.5   0
   quarter (`viewmodel._pitched`): a quarter turn keeps boxes square to
   the axes, so only the axes swap and the side textures turn a quarter
   (`boxes.quarter_turned`). Low on the right, coming up from the bottom of
-  the view, turned in a little; of the hand only the top shows (the back
-  of the hand round the grip and a thumb, in the player figure's skin,
-  `people.SKIN`). Firing, the lever squeezes in and the gun kicks up
+  the view, turned in a little; the hand, box-shaped, in the player
+  figure's skin (`people.SKIN`), round the grip (the lever's end): the
+  thumb up its left side, the palm and fingers up its right, the web
+  between them low behind it; its top shows, the black grip between. Firing, the lever squeezes in and the gun kicks up
   (rendered higher: shifting the picture would leave a gap along the
   bottom); the hand stays put (moving forward with the lever, it rose up
   the view and hid the gun). (Held side on, palm on the lever and fingers through the slot,
