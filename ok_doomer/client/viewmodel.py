@@ -93,7 +93,8 @@ def _back_of_hand() -> int:
 
 
 _BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
-THUMB_LENGTH = 0.015  # walls: the thumb's side of the hand, down the grip from its top
+THUMB_LENGTH = 0.015  # walls: the hand, down the grip from its top (the thumb's length)
+CUFF = 0.02  # walls: the shirt cuff under it
 
 
 def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
@@ -120,23 +121,27 @@ _LEVER_HALF = 0.0105  # cells: half the lever's width (boxes._staple_gun's)
 
 
 def _hand() -> tuple[Box, ...]:
-    """A block wrapped close round the grip (the lever's end): the thumb
-    up its left, the palm and fingers up its right, the back of the hand
-    joining them behind it (towards you); its top shows. It stays put as
-    you fire (moving with the lever, it rose up the view and hid the gun):
-    only the lever moves."""
+    """Only what shows: a block wrapped close round the grip (the lever's
+    end), the thumb up its left, the palm up its right, the back of the
+    hand joining them behind (towards you), and under it a white shirt's
+    cuff. It stays put as you fire (moving with the lever, it rose up the
+    view and hid the gun): only the lever moves."""
     back, side = _GRIP_BACK, _LEVER_HALF
-    z0, z1 = _GRIP
+    top = _GRIP[1]
+    bottom = top - THUMB_LENGTH  # the hand's lower edge: the arm comes out below it
     thick, deep = 0.016, 0.024  # cells: the hand's thickness; how far round the grip it wraps
     x = (back - thick, back + deep)
     # Plain skin on every face: blocks of one colour meet without a seam.
     skin = (_SKIN,) * 5
-    web = Box((back - thick, back), (-side, side + thick), (z0, z1), skin)
-    # The thumb's side: as wide and as high as the palm's, not as far down;
-    # it covers its own corner of the back of the hand.
-    thumb = Box(x, (-side - thick, -side), (z1 - THUMB_LENGTH, z1), skin)
-    fingers = Box(x, (side, side + thick), (z0, z1), skin)
-    sleeve = _arm((back - 0.16, back - thick), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
+    web = Box((back - thick, back), (-side - thick, side + thick), (bottom, top), skin)
+    thumb = Box(x, (-side - thick, -side), (bottom, top), skin)
+    fingers = Box(x, (side, side + thick), (bottom, top), skin)
+    # Just the white shirt's cuff, under the hand.
+    sleeve = _arm(
+        (back - thick - 0.01, back + deep * 0.5),
+        (-side - thick, side + thick),
+        (bottom - CUFF, bottom),
+    )
     return (web, fingers, thumb, sleeve)
 
 
