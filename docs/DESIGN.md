@@ -838,8 +838,11 @@ dm_spawn      1.5   3.5   0
   light where you stand (`draw_held(light=...)`), offset by a bob. Box
   models only turn about the vertical, so the mop, which tilts as it's
   swung, is rendered once side on and its picture turned (nearest pixel,
-  so it stays pixel art) and enlarged in 2D for each frame: at rest, and
-  four of a swing sweeping its head right to left. The staple gun is
+  so it stays pixel art) and enlarged (2.04x) in 2D for each frame: at
+  rest low on the right, then 13 frames of a swing (0.035 s each, inside
+  the 0.6 s cooldown): 2 winding up, 8 tweened with an ease (smoothstep)
+  through three key poses sweeping its head right to left, 3 back to
+  rest. Hands round the handle in the player's skin, knuckles outward. The staple gun is
   held as a gun, as a tacker is held to a wall: its base (where staples
   come out) pointing away, the nose block up, the lever's end hanging at
   the back as the grip. That's the pickup's model pitched forward a

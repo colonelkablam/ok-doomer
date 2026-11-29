@@ -58,15 +58,6 @@ class HeldFrame:
 # --- hands (boxes, as the weapons are) -----------------------------------------------
 
 
-def _knuckles() -> int:
-    c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), SAND, 11.0)
-    for u0 in (4, 19, 34, 49):  # four fingers
-        c.paint(c.rect(0, 64, u0, u0 + 12), SAND, 12.5)
-        c.paint(c.rect(0, 64, u0 + 12, u0 + 15), SAND, 8.0)
-    return _texture(c)
-
-
 def _skin(shade: float) -> int:
     c = Canvas()
     c.paint(c.rect(0, 64, 0, 64), SAND, shade)
@@ -84,12 +75,7 @@ def _sleeve() -> int:
     return _texture(c)
 
 
-_KNUCKLES, _PALM, _SLEEVE = _knuckles(), _skin(10.0), _sleeve()
-
-
-def _fist(x: tuple[float, float], y: tuple[float, float], z: tuple[float, float]) -> Box:
-    """A fist round something: knuckles on its outer sides, skin elsewhere."""
-    return Box(x, y, z, (_PALM, _KNUCKLES, _PALM, _KNUCKLES, _PALM))
+_PALM, _SLEEVE = _skin(10.0), _sleeve()
 
 
 def _arm(x: tuple[float, float], y: tuple[float, float], z: tuple[float, float]) -> Box:
@@ -156,10 +142,15 @@ def staple_gun_in_hand(pressed: bool) -> tuple[Box, ...]:
     return (*(_GUN_HELD_PRESSED if pressed else _GUN_HELD), *_hand())
 
 
+MOP_HANDS = ((0.355, 0.415), (0.525, 0.585))  # walls up the handle: lower, upper
+
+
 def mop_in_hands() -> tuple[Box, ...]:
-    """The mop, upright, a fist round its handle at each hand's place."""
-    lower = _fist((-0.02, 0.02), (-0.02, 0.02), (0.36, 0.41))
-    upper = _fist((-0.02, 0.02), (-0.02, 0.02), (0.53, 0.58))
+    """The mop, upright, a hand round its handle at each hand's place: the
+    back of the hand and its knuckles outward, in the player's skin."""
+    w = (-0.026, 0.026)
+    hand = (_SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND, _SKIN)
+    lower, upper = (Box(w, w, z, hand) for z in MOP_HANDS)
     return (*MOP, lower, upper)
 
 
@@ -236,14 +227,45 @@ KICK = 0.008  # walls the gun jumps up as it fires (~6 pixels)
 # at rest and the swing's frames, right to left: (the way its head points
 # from the lower hand, degrees anticlockwise from the right of the screen;
 # where that hand is, as fractions of the frame's width and height).
-MOP_SCALE = 1.7
-MOP_REST = (128.0, (0.8, 0.94))
-MOP_SWING = (
-    (70.0, (0.82, 0.92)),
-    (100.0, (0.64, 0.94)),
-    (135.0, (0.46, 0.94)),
-    (165.0, (0.3, 0.96)),
-)
+MOP_SCALE = 2.04  # its picture enlarged this much
+MOP_REST = (150.0, (0.78, 0.9))  # low on the right, the head out to the left
+# The swing's key poses: wound up (head up and right), across the middle,
+# followed through (head out low on the left). Tweened (eased) into
+# MOP_SWING_FRAMES, after MOP_WIND_FRAMES from rest to wound up; then
+# MOP_BACK_FRAMES back to rest.
+MOP_WOUND = (75.0, (0.86, 0.9))
+MOP_ACROSS = (125.0, (0.58, 0.9))
+MOP_THROUGH = (178.0, (0.26, 0.94))
+MOP_WIND_FRAMES, MOP_SWING_FRAMES, MOP_BACK_FRAMES = 2, 8, 3
+Pose = tuple[float, tuple[float, float]]
+
+
+def _between(a: Pose, b: Pose, t: float) -> Pose:
+    return (
+        a[0] + (b[0] - a[0]) * t,
+        (a[1][0] + (b[1][0] - a[1][0]) * t, a[1][1] + (b[1][1] - a[1][1]) * t),
+    )
+
+
+def _eased(t: float) -> float:
+    return t * t * (3 - 2 * t)  # smoothstep: slow out, fast through, slow in
+
+
+def mop_poses() -> list[Pose]:
+    """At rest, then every frame of a swing, in order."""
+    poses = [MOP_REST]
+    poses += [
+        _between(MOP_REST, MOP_WOUND, (i + 1) / MOP_WIND_FRAMES) for i in range(MOP_WIND_FRAMES)
+    ]
+    for i in range(1, MOP_SWING_FRAMES + 1):
+        t = _eased(i / MOP_SWING_FRAMES) * 2  # through ACROSS halfway
+        a, b = (MOP_WOUND, MOP_ACROSS) if t <= 1 else (MOP_ACROSS, MOP_THROUGH)
+        poses.append(_between(a, b, t if t <= 1 else t - 1))
+    poses += [
+        _between(MOP_THROUGH, MOP_REST, (i + 1) / (MOP_BACK_FRAMES + 1))
+        for i in range(MOP_BACK_FRAMES)
+    ]
+    return poses
 
 
 def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, ...]]:
@@ -263,7 +285,8 @@ def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, 
     w, h = config.width, config.height
     rows = np.nonzero(where.any(axis=0))[0]
     lowest, highest = float(rows[-1]), float(rows[0])  # the strings' ends, the handle's
-    hand = (lowest - highest) * 0.385 / MOP_TOP  # the lower fist, up from the ends
+    lower_hand = sum(MOP_HANDS[0]) / 2
+    hand = (lowest - highest) * lower_hand / MOP_TOP  # the lower hand, up from the ends
     pivot = (w / 2, lowest - hand)
 
     def mop_pose(head: float, to: tuple[float, float]) -> HeldFrame:
@@ -273,7 +296,7 @@ def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, 
         )
         return _cropped(turned, shown)
 
-    mop = (mop_pose(*MOP_REST), *(mop_pose(*pose) for pose in MOP_SWING))
+    mop = tuple(mop_pose(*pose) for pose in mop_poses())
     return {"staple_gun": (rest, fired), "mop": mop}
 
 
@@ -299,7 +322,7 @@ def draw_held(
 # --- in the game ------------------------------------------------------------------------
 
 # How long each frame of using a weapon shows (seconds), after its rest frame.
-USE_FRAME_SECONDS = {"mop": 0.07, "staple_gun": 0.1}
+USE_FRAME_SECONDS = {"mop": 0.035, "staple_gun": 0.1}
 BOB = (4.0, 3.0)  # pixels: the held weapon's sway across and dip, walking
 BOB_STRIDE = 2.2  # radians of sway per cell walked
 

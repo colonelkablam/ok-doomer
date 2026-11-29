@@ -46,7 +46,10 @@ def test_squeezing_the_lever_brings_its_back_down() -> None:
 
 def test_each_weapon_has_its_frames_in_view(held: dict[str, tuple[HeldFrame, ...]]) -> None:
     assert len(held["staple_gun"]) == 2  # at rest, firing
-    assert len(held["mop"]) == 5  # at rest, four of the swing
+    from ok_doomer.client.viewmodel import MOP_BACK_FRAMES, MOP_SWING_FRAMES, MOP_WIND_FRAMES
+
+    swing = MOP_WIND_FRAMES + MOP_SWING_FRAMES + MOP_BACK_FRAMES
+    assert len(held["mop"]) == 1 + swing  # at rest, then the swing
     for name, frames in held.items():
         for frame in frames:
             assert frame.opaque.sum() > 300, name
@@ -64,9 +67,23 @@ def test_the_gun_is_on_the_right_and_kicks_when_fired(
     assert not np.array_equal(rest.opaque, fired.opaque[: rest.opaque.shape[0]])
 
 
-def test_the_mop_sweeps_right_to_left(held: dict[str, tuple[HeldFrame, ...]]) -> None:
-    middles = [f.left + f.index.shape[0] / 2 for f in held["mop"][1:]]
-    assert middles == sorted(middles, reverse=True)
+def test_the_mop_sweeps_right_to_left_smoothly_and_comes_back() -> None:
+    from ok_doomer.client.viewmodel import (
+        MOP_REST,
+        MOP_SWING_FRAMES,
+        MOP_WIND_FRAMES,
+        mop_poses,
+    )
+
+    poses = mop_poses()
+    sweep = poses[MOP_WIND_FRAMES : MOP_WIND_FRAMES + MOP_SWING_FRAMES + 1]
+    hands = [x for _, (x, _) in sweep]
+    heads = [head for head, _ in sweep]
+    assert hands == sorted(hands, reverse=True)  # the hands go right to left
+    assert heads == sorted(heads)  # the head turns through
+    steps = [b - a for a, b in zip(heads, heads[1:], strict=False)]
+    assert max(steps) < 3 * min(steps) + 25  # no frame jumps far more than the rest
+    assert poses[0] == MOP_REST and poses[-1] != MOP_REST  # back towards rest, the last not it
 
 
 def test_drawn_shaded_by_the_light_where_you_stand(
@@ -114,7 +131,8 @@ def test_held_before_it_is_ever_used_shows_at_rest() -> None:
     held.draw(pixels, "mop", 12.0, 0.8)
     held.fired(20.0)
     step = USE_FRAME_SECONDS["mop"]
-    assert [held.frame("mop", 20.0 + step * (k + 0.5)) for k in range(5)] == [
+    uses = len(frames)
+    assert [held.frame("mop", 20.0 + step * (k + 0.5)) for k in range(uses)] == [
         *frames[1:],
         frames[0],
     ]
