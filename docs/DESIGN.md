@@ -857,10 +857,11 @@ dm_spawn      1.5   3.5   0
   quarter (`viewmodel._pitched`): a quarter turn keeps boxes square to
   the axes, so only the axes swap and the side textures turn a quarter
   (`boxes.quarter_turned`). Low on the right, coming up from the bottom of
-  the view, turned in a little; of the hand only what shows: a band in
-  the player figure's skin (`people.SKIN`) wrapped close round the grip
-  (the lever's end), the thumb's side, the palm's and the back of the
-  hand joining them (towards you), and under it a white shirt's cuff,
+  the view, turned in a little; of the hand only what shows: a U of
+  blocks in the player figure's skin (`people.SKIN`) wrapped close round
+  the grip (the lever's end), the palm's side and the back of the hand
+  0.035 down it, the thumb's side 0.015, and under it, up to it, a white
+  shirt's cuff,
   nothing more (a whole hand and forearm, seen whole, looked all wrong;
   only their top is ever seen). The black grip's end stands out of it. Firing, the lever squeezes in and the gun kicks up
   (rendered higher: shifting the picture would leave a gap along the

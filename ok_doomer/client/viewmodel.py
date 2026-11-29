@@ -93,7 +93,8 @@ def _back_of_hand() -> int:
 
 
 _BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
-THUMB_LENGTH = 0.015  # walls: the hand, down the grip from its top (the thumb's length)
+HAND_LENGTH = 0.035  # walls: the hand (the back and the palm's side), down the grip from its top
+THUMB_LENGTH = 0.015  # walls: the thumb's side, the same
 CUFF = 0.02  # walls: the shirt cuff under it
 
 
@@ -128,13 +129,14 @@ def _hand() -> tuple[Box, ...]:
     view and hid the gun): only the lever moves."""
     back, side = _GRIP_BACK, _LEVER_HALF
     top = _GRIP[1]
-    bottom = top - THUMB_LENGTH  # the hand's lower edge: the arm comes out below it
+    bottom = top - HAND_LENGTH  # the hand's lower edge: the cuff comes up to it
     thick, deep = 0.016, 0.024  # cells: the hand's thickness; how far round the grip it wraps
     x = (back - thick, back + deep)
     # Plain skin on every face: blocks of one colour meet without a seam.
     skin = (_SKIN,) * 5
-    web = Box((back - thick, back), (-side - thick, side + thick), (bottom, top), skin)
-    thumb = Box(x, (-side - thick, -side), (bottom, top), skin)
+    web = Box((back - thick, back), (-side, side + thick), (bottom, top), skin)
+    # The thumb's side, shorter: as wide, as high, not as far down.
+    thumb = Box(x, (-side - thick, -side), (top - THUMB_LENGTH, top), skin)
     fingers = Box(x, (side, side + thick), (bottom, top), skin)
     # Just the white shirt's cuff, under the hand.
     sleeve = _arm(
