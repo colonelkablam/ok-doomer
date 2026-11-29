@@ -915,12 +915,14 @@ def mug_side() -> int:
     return _texture(c)
 
 
-def mug_handle_loop() -> int:
+def mug_handle_loop(cup_at_right: bool) -> int:
     """The handle seen side on (the faces across it): white, a dark square
-    in the middle for the gap the fingers go through: a square loop."""
+    flush against the cup for the gap the fingers go through: a square
+    loop, the handle's bar round its other three sides."""
     c = Canvas()
     c.paint(c.rect(0, 64, 0, 64), CREAM, 13.0)
-    c.paint(c.rect(18, 46, 14, 50), GREY, 2.0)
+    gap = c.rect(18, 46, 28, 64) if cup_at_right else c.rect(18, 46, 0, 36)
+    c.paint(gap, GREY, 2.0)
     c.paint(c.rect(0, 5, 0, 64), CREAM, 15.0)  # its lit top
     return _texture(c)
 
@@ -936,7 +938,7 @@ def coffee_top() -> int:
 def _coffee_cup() -> tuple[Box, ...]:
     side = mug_side()
     body = _octagon(_MUG_R, (0.0, _MUG_H), (side, coffee_top()))
-    white, loop = _plain_texture(CREAM, 13.0), mug_handle_loop()
+    white = _plain_texture(CREAM, 13.0)
     # The handle: a loop out to one side, a box whose faces across it (front
     # and back) are a square loop (a dark square for the gap).
     k = MUG_SCALE
@@ -944,7 +946,8 @@ def _coffee_cup() -> tuple[Box, ...]:
         (-0.006 * k, 0.006 * k),
         (_MUG_R, _MUG_R + 0.018 * k),
         (0.012 * k, _MUG_H - 0.01 * k),
-        (loop, white, loop, white, white),
+        # Seen from its front the cup's to the right (-y); from the back, left.
+        (mug_handle_loop(True), white, mug_handle_loop(False), white, white),
     )
     return (*body, handle)
 
