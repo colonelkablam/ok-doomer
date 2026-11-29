@@ -928,9 +928,8 @@ def mug_handle_loop(cup_at_right: bool) -> int:
 
 
 def coffee_top() -> int:
-    """Coffee, plain brown. (A rim or a highlight drawn in it came out as
-    stripes: the octagon's top is four overlapping strips, each with its
-    own copy of the texture.)"""
+    """Coffee, plain brown (a highlight drawn in it would show four times:
+    the octagon's top is four overlapping strips)."""
     c = Canvas()
     c.paint(c.rect(0, 64, 0, 64), WOOD, 4.0)
     return _texture(c)
@@ -938,7 +937,12 @@ def coffee_top() -> int:
 
 def _coffee_cup() -> tuple[Box, ...]:
     side = mug_side()
-    body = _octagon(_MUG_R, (0.0, _MUG_H), (side, coffee_top()))
+    # The rim is the mug's own top (white); the coffee a thin, slightly
+    # smaller octagon on it (a rim drawn in one texture came out striped:
+    # an octagon's top is four overlapping strips).
+    rim = _plain_texture(CREAM, 14.0)
+    body = _octagon(_MUG_R, (0.0, _MUG_H), (side, rim))
+    coffee = _octagon(_MUG_R * 0.78, (_MUG_H, _MUG_H + 0.0008), (coffee_top(), coffee_top()))
     white = _plain_texture(CREAM, 13.0)
     # The handle: a loop out to one side, a box whose faces across it (front
     # and back) are a square loop (a dark square for the gap).
@@ -950,7 +954,7 @@ def _coffee_cup() -> tuple[Box, ...]:
         # Seen from its front the cup's to the right (-y); from the back, left.
         (mug_handle_loop(True), white, mug_handle_loop(False), white, white),
     )
-    return (*body, handle)
+    return (*body, *coffee, handle)
 
 
 # --- Late-80s business PC (the boss's): green screen on a flat system unit -----------
