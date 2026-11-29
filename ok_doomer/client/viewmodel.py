@@ -93,7 +93,7 @@ def _back_of_hand() -> int:
 
 
 _BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
-THUMB_LENGTH = 0.03  # walls: the thumb's side of the hand, down the grip from its top
+THUMB_LENGTH = 0.015  # walls: the thumb's side of the hand, down the grip from its top
 
 
 def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
@@ -129,15 +129,13 @@ def _hand() -> tuple[Box, ...]:
     z0, z1 = _GRIP
     thick, deep = 0.016, 0.024  # cells: the hand's thickness; how far round the grip it wraps
     x = (back - thick, back + deep)
-    web = Box(
-        (back - thick, back),
-        (-side, side + thick),  # the thumb's side covers its own corner
-        (z0, z1),
-        (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND),
-    )
-    # The thumb's side: as wide and as high as the palm's, not as far down.
-    thumb = Box(x, (-side - thick, -side), (z1 - THUMB_LENGTH, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
-    fingers = Box(x, (side, side + thick), (z0, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
+    # Plain skin on every face: blocks of one colour meet without a seam.
+    skin = (_SKIN,) * 5
+    web = Box((back - thick, back), (-side, side + thick), (z0, z1), skin)
+    # The thumb's side: as wide and as high as the palm's, not as far down;
+    # it covers its own corner of the back of the hand.
+    thumb = Box(x, (-side - thick, -side), (z1 - THUMB_LENGTH, z1), skin)
+    fingers = Box(x, (side, side + thick), (z0, z1), skin)
     sleeve = _arm((back - 0.16, back - thick), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
     return (web, fingers, thumb, sleeve)
 
