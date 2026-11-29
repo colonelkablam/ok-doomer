@@ -131,8 +131,8 @@ def play(
     controls.set_captured(True)
     clock = pygame.time.Clock()
     log.info(
-        "running %r; Esc releases the mouse, Esc again leaves; F11 full screen; "
-        "Tab shows or hides the map (mouse wheel or -/= to zoom)",
+        "running %r; Esc for the menu (leave the game from there); "
+        "F11 or Alt+Enter for full screen; F1 in the game shows the controls",
         session.game_map.name,
     )
 
