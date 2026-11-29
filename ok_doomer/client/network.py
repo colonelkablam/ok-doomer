@@ -405,6 +405,12 @@ class NetworkSession:
     def you(self) -> PlayerState | None:
         return self.mirror.player
 
+    def weapon_ready_in(self) -> float:
+        me = self.mirror.player
+        if me is None:
+            return 0.0
+        return max(0.0, (me.ready_at - self.mirror.world.tick) * self.mirror.config.dt)
+
     def respawn_in(self) -> float | None:
         me = self.mirror.player
         if me is None or not me.dead:

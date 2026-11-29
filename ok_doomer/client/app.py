@@ -15,6 +15,7 @@ from ok_doomer.client.automap import RAY_STRIDE, Automap
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, RenderConfig
 from ok_doomer.client.console import Console
+from ok_doomer.client.firing import FirePrediction
 from ok_doomer.client.help import HINT, HINT_SECONDS, draw_help
 from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
 from ok_doomer.client.input import KeyboardMouseInput
@@ -25,6 +26,7 @@ from ok_doomer.client.session import GameSession
 from ok_doomer.client.viewmodel import HeldWeapon
 from ok_doomer.client.watchdog import Watchdog
 from ok_doomer.shared.events import Fired
+from ok_doomer.shared.weapons import WEAPONS
 
 log = logging.getLogger(__name__)
 
@@ -126,6 +128,7 @@ def play(
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
     chat = ChatLine()  # T: type to everyone
     held = HeldWeapon(rc)  # the weapon in your hands
+    firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
     chat_keys = {pygame.key.key_code(k) for k in config.controls.chat}
     controls.set_captured(True)
@@ -195,7 +198,8 @@ def play(
         hud.handle(events, now, session.me(), names)
         for happened in events:
             console.add(console_line(happened, names))
-            if isinstance(happened, Fired) and happened.player_id == session.me():
+            mine = isinstance(happened, Fired) and happened.player_id == session.me()
+            if mine and not firing.confirmed():  # the server fired one we didn't guess
                 held.fired(now)
         if (reason := session.ended()) is not None:
             log.info("game over: %s", reason)
@@ -222,6 +226,10 @@ def play(
         tags = name_tags(renderer, session.people())
         draw_name_tags(pixels, tags, rc.name_scale, rc.name_panel)
         you = session.you()
+        armed = you is not None and not you.dead and you.weapon in WEAPONS
+        cooldown = WEAPONS[you.weapon].cooldown if armed and you is not None else 0.0
+        if firing.fire(now, player_input.fire, cooldown, session.weapon_ready_in()):
+            held.fired(now)  # predicted: the server's Fired confirms it later
         if you is not None and not you.dead and you.weapon:
             held.walked(you.x, you.y)
             held.draw(pixels, you.weapon, now, renderer.light_at(you.x, you.y))

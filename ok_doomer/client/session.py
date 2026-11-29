@@ -73,6 +73,11 @@ class GameSession(Protocol):
         """Dead: seconds until you're back; alive: None."""
         ...
 
+    def weapon_ready_in(self) -> float:
+        """Seconds until the server says your weapon can next fire (0 if it
+        can now), as of its last snapshot."""
+        ...
+
     def solo(self) -> bool:
         """Is the game yours alone (single-player)? Then it can pause."""
         ...

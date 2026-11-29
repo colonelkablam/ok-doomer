@@ -1263,15 +1263,23 @@ once: the mop first [built], then the staple gun.
    click that captures the mouse doesn't fire), number keys switch
    (`ControlsConfig.weapons`). The weapon in hand is drawn
    (`viewmodel.HeldWeapon`), shaded by the light where you stand
-   (`Renderer.light_at`), swaying as you walk; it animates on your own
-   `Fired` from the server, not on your click. Predicting it (playing
-   the swing on the click) would save the round trip, ~20-40 ms on a LAN
-   (a tick each way plus the server's input slack), at the cost of a
-   local copy of cooldown and ammo and of swings shown that the server
-   didn't make (you died that tick, an empty gun); waiting shows only
-   what happened. If it feels late, predict the animation alone (play
-   your swing on the click, ignore your own `Fired`). To come: the
-   HUD's ammo, a crosshair.
+   (`Renderer.light_at`), swaying as you walk. **Weapon prediction**
+   (`client/firing.py`), as Quake III and Half-Life did: your own
+   swing plays on the click, not a round trip later; what it hit is
+   never predicted (damage, deaths, frags: the server's alone), and
+   other players' swings wait for the server. The guess keeps the
+   server's rules: a local cooldown never ahead of the server's
+   (`GameSession.weapon_ready_in`, from the last snapshot: it covers a
+   switch, a pickup, and keeps held fire in the server's step). Each
+   predicted swing is matched to your next `Fired` from the server,
+   which isn't shown again; a `Fired` nothing predicted is shown when
+   it comes; a guess never confirmed in 0.5 s is forgotten (you died
+   that tick: the death screen shows instead). Measured over TCP on one
+   machine: the first swing shows 17 ms before the server's `Fired`
+   arrives; held, swings stay 0.6 s apart (every other one then shows
+   on the server's word: the server paces held fire from its first
+   swing, a round trip after the click, and the guess never runs
+   ahead of it). To come: the HUD's ammo, a crosshair.
 8. **Bots that fight**, the scoreboard (Tab), the frag limit. Then
    classes, specials.
 
