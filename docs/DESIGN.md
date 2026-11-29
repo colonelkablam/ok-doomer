@@ -860,8 +860,9 @@ dm_spawn      1.5   3.5   0
   the view, turned in a little; of the hand only what shows: a U of
   blocks in the player figure's skin (`people.SKIN`) wrapped close round
   the grip (the lever's end), the palm's side and the back of the hand
-  0.035 down it, the thumb's side 0.015, and under it, up to it, a white
-  shirt's cuff,
+  0.035 down it, the thumb's side 0.015, and out of the back of the hand
+  towards you (your arm, held out: not down the grip) a white shirt's
+  cuff,
   nothing more (a whole hand and forearm, seen whole, looked all wrong;
   only their top is ever seen). The black grip's end stands out of it. Firing, the lever squeezes in and the gun kicks up
   (rendered higher: shifting the picture would leave a gap along the

@@ -95,7 +95,7 @@ def _back_of_hand() -> int:
 _BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
 HAND_LENGTH = 0.035  # walls: the hand (the back and the palm's side), down the grip from its top
 THUMB_LENGTH = 0.015  # walls: the thumb's side, the same
-CUFF = 0.02  # walls: the shirt cuff under it
+CUFF = 0.03  # cells: the shirt cuff, out of the back of the hand towards you
 
 
 def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
@@ -124,9 +124,10 @@ _LEVER_HALF = 0.0105  # cells: half the lever's width (boxes._staple_gun's)
 def _hand() -> tuple[Box, ...]:
     """Only what shows: a block wrapped close round the grip (the lever's
     end), the thumb up its left, the palm up its right, the back of the
-    hand joining them behind (towards you), and under it a white shirt's
-    cuff. It stays put as you fire (moving with the lever, it rose up the
-    view and hid the gun): only the lever moves."""
+    hand joining them behind (towards you), and out of that, towards you,
+    a white shirt's cuff (your arm, held out). It stays put as you fire
+    (moving with the lever, it rose up the view and hid the gun): only
+    the lever moves."""
     back, side = _GRIP_BACK, _LEVER_HALF
     top = _GRIP[1]
     bottom = top - HAND_LENGTH  # the hand's lower edge: the cuff comes up to it
@@ -138,11 +139,12 @@ def _hand() -> tuple[Box, ...]:
     # The thumb's side, shorter: as wide, as high, not as far down.
     thumb = Box(x, (-side - thick, -side), (top - THUMB_LENGTH, top), skin)
     fingers = Box(x, (side, side + thick), (bottom, top), skin)
-    # Just the white shirt's cuff, under the hand.
+    # Just the white shirt's cuff: out of the back of the hand towards you
+    # (your arm, held out), a little narrower and lower than the hand.
     sleeve = _arm(
-        (back - thick - 0.01, back + deep * 0.5),
-        (-side - thick, side + thick),
-        (bottom - CUFF, bottom),
+        (back - thick - CUFF, back - thick),
+        (-side - thick * 0.6, side + thick * 0.6),
+        (bottom - 0.004, top - 0.008),
     )
     return (web, fingers, thumb, sleeve)
 
