@@ -1377,6 +1377,17 @@ Rules that have come out of it (details in the sections above):
 
 Noted at the end of a session, to pick up next:
 
+- **Option, if held fire feels uneven** (most likely with the staple
+  gun's 0.25 s cooldown): fold weapon timing into the movement
+  prediction, as Quake III did (`PM_Weapon` in its shared `bg_pmove`).
+  Today firing is predicted on its own (`client/firing.py`: a local
+  cooldown never ahead of the server's), and held fire hands over to the
+  server's timing every other swing (the server paces it from its first
+  swing, a round trip after the click): a frame or so off, unnoticeable
+  with the mop. The fix: `ready_at` and the switch delay advanced in
+  `predict_move`, a predicted shot when a replayed input fires (with
+  bookkeeping so a replay never shows one twice), `FirePrediction`
+  dropped: one mechanism, held fire paced exactly as the server paces it.
 - **The single-player loop is closed**: the ground floor, the lift ride,
   floor 1 (GAME.md, Game loop). Next: more floors; sound (lift music, the
   ding). Networking and the start screen are built (milestone 3); combat
