@@ -327,8 +327,12 @@ class HeldWeapon:
         frames = self.frames.get(weapon)
         if not frames:
             return None
-        k = int((now - self.used_at) / USE_FRAME_SECONDS.get(weapon, 0.1))
-        return frames[1 + k] if 0 <= k < len(frames) - 1 else frames[0]
+        elapsed = now - self.used_at  # infinite before the first use
+        uses = len(frames) - 1
+        seconds = USE_FRAME_SECONDS.get(weapon, 0.1)
+        if not 0.0 <= elapsed < uses * seconds:
+            return frames[0]
+        return frames[1 + min(uses - 1, int(elapsed / seconds))]
 
     def walked(self, x: float, y: float) -> None:
         """Where you are now: the sway follows the distance walked."""

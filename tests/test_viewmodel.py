@@ -100,3 +100,22 @@ def test_held_as_a_gun_its_base_points_away_and_its_nose_up() -> None:
     assert held_base.x[1] == max(b.x[1] for b in held)
     assert held_nose.z[1] == max(b.z[1] for b in held)  # the nose block: on top
     assert all(h.y == b.y for h, b in zip(held, STAPLE_GUN, strict=True))
+
+
+def test_held_before_it_is_ever_used_shows_at_rest() -> None:
+    """Picked up, not yet swung: at rest (it once crashed: no use yet is an
+    infinitely long time ago)."""
+    from ok_doomer.client.viewmodel import USE_FRAME_SECONDS, HeldWeapon
+
+    held = HeldWeapon(CFG)
+    frames = held.frames["mop"]
+    assert held.frame("mop", 12.0) is frames[0]
+    pixels = np.zeros((CFG.width, CFG.height), dtype=np.uint8)
+    held.draw(pixels, "mop", 12.0, 0.8)
+    held.fired(20.0)
+    step = USE_FRAME_SECONDS["mop"]
+    assert [held.frame("mop", 20.0 + step * (k + 0.5)) for k in range(5)] == [
+        *frames[1:],
+        frames[0],
+    ]
+    assert held.frame("mop", 19.0) is frames[0]  # (a clock that went back)
