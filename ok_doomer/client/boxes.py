@@ -900,8 +900,10 @@ def _fern() -> tuple[Box, ...]:
 
 # --- A coffee cup (a pickup: +5 coffee) ---------------------------------------------
 # A chunky office mug, white with a blue band, full of coffee, its handle out
-# to one side. About 1.6x real size (13 cm across), as the desk things are.
-_MUG_R, _MUG_H = 0.024, 0.055  # cells (its inradius), walls
+# to one side, a loop you see through. About 1.9x real size (16 cm across):
+# the desk things are ~1.6x, and a pickup should catch the eye.
+MUG_SCALE = 1.2  # on the desk things' 1.6x
+_MUG_R, _MUG_H = 0.024 * MUG_SCALE, 0.055 * MUG_SCALE  # cells (its inradius), walls
 
 
 def mug_side() -> int:
@@ -910,6 +912,16 @@ def mug_side() -> int:
     c.paint(c.rect(22, 36, 0, 64), BLUE, 8.0)  # the band
     c.paint(c.rect(0, 6, 0, 64), CREAM, 15.0)  # its lit rim
     c.paint(c.rect(56, 64, 0, 64), CREAM, 11.0)  # shadowed foot
+    return _texture(c)
+
+
+def mug_handle_loop() -> int:
+    """The handle seen side on (the faces across it): white, a dark square
+    in the middle for the gap the fingers go through: a square loop."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), CREAM, 13.0)
+    c.paint(c.rect(18, 46, 14, 50), GREY, 2.0)
+    c.paint(c.rect(0, 5, 0, 64), CREAM, 15.0)  # its lit top
     return _texture(c)
 
 
@@ -924,9 +936,16 @@ def coffee_top() -> int:
 def _coffee_cup() -> tuple[Box, ...]:
     side = mug_side()
     body = _octagon(_MUG_R, (0.0, _MUG_H), (side, coffee_top()))
-    white = _plain_texture(CREAM, 13.0)
-    # The handle: a loop out to one side, as a box (its hole too small to show).
-    handle = Box((-0.006, 0.006), (_MUG_R, _MUG_R + 0.018), (0.012, _MUG_H - 0.01), (white,) * 5)
+    white, loop = _plain_texture(CREAM, 13.0), mug_handle_loop()
+    # The handle: a loop out to one side, a box whose faces across it (front
+    # and back) are a square loop (a dark square for the gap).
+    k = MUG_SCALE
+    handle = Box(
+        (-0.006 * k, 0.006 * k),
+        (_MUG_R, _MUG_R + 0.018 * k),
+        (0.012 * k, _MUG_H - 0.01 * k),
+        (loop, white, loop, white, white),
+    )
     return (*body, handle)
 
 
