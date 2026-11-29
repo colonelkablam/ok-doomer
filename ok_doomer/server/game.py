@@ -20,6 +20,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from ok_doomer.server.config import ServerConfig
+from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.building import arena_map_text, floor_map_text
 from ok_doomer.shared.combat import respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
@@ -105,9 +106,16 @@ def tidy_chat(text: str) -> str:
 
 def merge_inputs(earlier: Input, later: Input) -> Input:
     """Two ticks' inputs as one: the later one's movement and view, and a
-    press of use or jump in either (so a tap isn't lost)."""
+    press of use, jump or fire, or a weapon key, in either (so a tap isn't
+    lost)."""
     a, b = earlier.input, later.input
-    merged = dataclasses.replace(b, use=a.use or b.use, jump=a.jump or b.jump)
+    merged = dataclasses.replace(
+        b,
+        use=a.use or b.use,
+        jump=a.jump or b.jump,
+        fire=a.fire or b.fire,
+        weapon=b.weapon or a.weapon,
+    )
     return Input(later.seq, merged)
 
 
@@ -257,6 +265,7 @@ class GameServer:
             self.leave(pid, "timed out")
         inputs = {pid: self._next_input(c) for pid, c in self.clients.items()}
         step(self.world, inputs)
+        resolve_attacks(self.world)  # what this tick's swings and shots hit
         respawn_due(self.world)  # the dead whose time's up: back in
         events = drain_events(self.world)
         arrived = next(

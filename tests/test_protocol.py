@@ -220,6 +220,7 @@ SCHEMAS = {
     3: "f5e7075b9ab47b90",
     4: "7ea469e57fb896da",
     5: "bcb9ddaec66b63dd",
+    6: "1a47749feea94855",  # weapons: held, in hand, ready; fire and a weapon key
 }
 
 

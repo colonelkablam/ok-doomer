@@ -198,6 +198,8 @@ def _changed(value: object) -> object:
         return value + 0.25 if isinstance(value, float) else value + 1
     if isinstance(value, dict):
         return {9: 9}
+    if isinstance(value, str):
+        return value + "x"
     raise AssertionError(f"teach _changed about {value!r}")
 
 

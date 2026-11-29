@@ -1207,17 +1207,37 @@ Built in steps on `claude/combat`:
    passes the mode. The map checker checks arenas too (`check_arena`:
    every spawn reachable from the first, none closer than 4 cells).
    Bots join by hand for now (`python -m ok_doomer.bot`); they wander.
-3. **Weapons and inventory**: a weapon registry (`shared/weapons.py`:
-   kind, damage, cooldown, ammo, reach or speed); `PlayerState` holds
-   your weapons, the one in hand, ammo, a cooldown; `PlayerInput` gains
-   fire and a weapon to switch to (protocol 6). You spawn with nothing:
-   fire does nothing until you've picked a weapon up.
-4. **Weapon and ammo pickups**: the staple gun, the mop, a box of
-   staples, through the pickup path (a pickup gives a weapon and ammo as
-   well as meters). In deathmatch weapons stay (take one you haven't
-   got); ammo comes back.
-5. **Melee: the mop**: everyone within reach, in a wide arc, whose body
-   the swing's height overlaps, not behind a wall (the DDA), is `hurt`.
+Steps 3-7 are done a weapon at a time, each a thin slice through all of
+them (registry, pickup, held view, use, hit), so each can be played at
+once: the mop first [built], then the staple gun.
+
+3. **Weapons and inventory** [built, mop slice]: a registry
+   (`shared/weapons.py`: kind, number key, damage, cooldown; melee
+   reach, arc, the heights it sweeps). `PlayerState.weapons` (names,
+   comma-separated: snapshots carry plain values), `weapon` (in hand),
+   `ready_at` (the tick it can next be used); `PlayerInput.fire` (held)
+   and `weapon` (a number key's slot); protocol 6. The server merges a
+   fire or weapon tap as it does use and jump. Hold fire and it repeats
+   each cooldown; a switch (or a weapon just picked up) takes 0.3 s to be
+   ready. You spawn with nothing (fire does nothing); dying, you lose
+   what you held, and in deathmatch the dispensers' allowance for you
+   starts again. Ammo comes with the staple gun.
+4. **Weapon and ammo pickups** [built for weapons]: a weapon on the
+   floor is a `Pickup` (`Pickup.weapon`) that stays where it is: anyone
+   who hasn't got one takes it (`WeaponPickedUp`, "Picked up the mop"),
+   into their hand. Ammo (staples) to come: taken, and back after ~30 s.
+5. **Melee: the mop** [built] (`shared/attacks.py`): the simulation
+   decides that you swung (`Fired`); the server's tick then works out
+   what it hit (`resolve_attacks`, after `step`, as `respawn_due` is:
+   hurting can kill, and dying respawns through `shared/spawn.py`, which
+   depends on the simulation, so it can't be called from `step`).
+   Attacks are registered by weapon kind (`ATTACKS`). The mop hits
+   everyone within 0.85 of their body's edge, within 50 degrees of where
+   you face (widened by how wide they look from you), whose body the
+   swing's heights overlap (0.05-0.6 above your feet, lower crouched),
+   with no wall or block as tall as the swing between (the DDA): 25 a
+   hit, every 0.6 s. Doors don't stop it yet (thin walls; the arena has
+   none).
 6. **Projectiles: staples**: an entity in the `World` (position,
    velocity, owner, type), sub-stepped so it can't tunnel; stopped by
    walls, low blocks (if it's below their top), furniture, doors; hits
@@ -1226,17 +1246,26 @@ Built in steps on `claude/combat`:
    them; clients draw them interpolated. (The staple gun was to be
    hitscan; projectiles are needed for enemies anyway, so it's built on
    them.)
-7. **Client**: fire on the mouse, 1/2 switch weapons; the HUD's ammo
-   beside health and coffee, a crosshair, the weapon in view (its frames
-   are built: `client/viewmodel.py`, Rendering above; the models, and the
-   pickups placed in the arena as scenery until step 4).
+7. **Client** [built for the mop]: fire on the left mouse button (the
+   click that captures the mouse doesn't fire), number keys switch
+   (`ControlsConfig.weapons`). The weapon in hand is drawn
+   (`viewmodel.HeldWeapon`), shaded by the light where you stand
+   (`Renderer.light_at`), swaying as you walk; it animates on your own
+   `Fired` from the server, not on your click. Predicting it (playing
+   the swing on the click) would save the round trip, ~20-40 ms on a LAN
+   (a tick each way plus the server's input slack), at the cost of a
+   local copy of cooldown and ammo and of swings shown that the server
+   didn't make (you died that tick, an empty gun); waiting shows only
+   what happened. If it feels late, predict the animation alone (play
+   your swing on the click, ignore your own `Fired`). To come: the
+   HUD's ammo, a crosshair.
 8. **Bots that fight**, the scoreboard (Tab), the frag limit. Then
    classes, specials.
 
 ## Gameplay defaults
 
-- Weapons: hitscan first (a server-side ray tested against players as circles;
-  reuses the DDA). No lag compensation needed on a LAN. Projectiles later.
+- Weapons: the mop (melee) and the staple gun (projectiles: see Combat).
+  No lag compensation needed on a LAN.
 - Respawn: deathmatch = spawn point farthest from other players; co-op = start.
 - Scoring: frags, first to N.
 - Sound: `pygame.mixer` on each client, triggered by events in snapshots

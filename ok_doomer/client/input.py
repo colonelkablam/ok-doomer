@@ -28,6 +28,7 @@ class Action(Enum):
     JUMP = "jump"
     CROUCH = "crouch"
     USE = "use"
+    FIRE = "fire"
 
 
 class InputSource(Protocol):
@@ -36,7 +37,10 @@ class InputSource(Protocol):
     def poll(self, real_dt: float) -> PlayerInput: ...
 
 
-def compose_input(actions: Set[Action], angle: float, pitch: float = 0.0) -> PlayerInput:
+def compose_input(
+    actions: Set[Action], angle: float, pitch: float = 0.0, weapon: int = 0
+) -> PlayerInput:
+    """`weapon`: the slot of a weapon key held (0: none)."""
     forward = (Action.FORWARD in actions) - (Action.BACK in actions)
     strafe = (Action.STRAFE_RIGHT in actions) - (Action.STRAFE_LEFT in actions)
     return PlayerInput(
@@ -47,6 +51,8 @@ def compose_input(actions: Set[Action], angle: float, pitch: float = 0.0) -> Pla
         jump=Action.JUMP in actions,
         crouch=Action.CROUCH in actions,
         use=Action.USE in actions,
+        fire=Action.FIRE in actions,
+        weapon=weapon,
     )
 
 
@@ -81,10 +87,15 @@ class KeyboardMouseInput:
         for action in Action:
             for key_name in getattr(controls, action.value):
                 self._bindings.append((pygame.key.key_code(key_name), action))
+        self._weapon_keys = [pygame.key.key_code(k) for k in controls.weapons]
+        # The click that captures the mouse isn't a shot: fire waits for the
+        # button to be let go first.
+        self._fire_armed = False
 
     def set_captured(self, captured: bool) -> None:
         """Capture hides the cursor and reports raw mouse motion for mouse look."""
         self.captured = captured
+        self._fire_armed = False
         if not self._warp_fallback:
             try:
                 pygame.mouse.set_relative_mode(captured)
@@ -99,15 +110,23 @@ class KeyboardMouseInput:
 
     def poll(self, real_dt: float, keyboard: bool = True) -> PlayerInput:
         """`keyboard` False: keys held aren't controls (they're typing a
-        chat message); the mouse still looks."""
+        chat message); the mouse still looks, and fires (left button) while
+        it's captured (the click that captures it doesn't)."""
         pressed = pygame.key.get_pressed()
         actions = {action for code, action in self._bindings if keyboard and pressed[code]}
+        button = pygame.mouse.get_pressed()[0]
+        if self.captured and button and self._fire_armed:
+            actions.add(Action.FIRE)
+        self._fire_armed = self._fire_armed or not button
+        weapon = next(
+            (i + 1 for i, code in enumerate(self._weapon_keys) if keyboard and pressed[code]), 0
+        )
         mouse_dx, mouse_dy = pygame.mouse.get_rel() if self.captured else (0, 0)
         if self.captured and self._warp_fallback:
             self._recentre()
         self.angle = turn(self.angle, actions, mouse_dx, real_dt, self.controls)
         self.pitch = look(self.pitch, mouse_dy, self.controls, self.pitch_limit)
-        return compose_input(actions, self.angle, self.pitch)
+        return compose_input(actions, self.angle, self.pitch, weapon)
 
     def _recentre(self) -> None:
         surface = pygame.display.get_surface()

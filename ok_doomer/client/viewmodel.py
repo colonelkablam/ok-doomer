@@ -17,6 +17,7 @@ In the game each frame is shaded by the light where you stand (darker in
 a dark corner) and bobs as you walk.
 """
 
+import functools
 import math
 from dataclasses import dataclass, replace
 
@@ -293,3 +294,55 @@ def draw_held(
     region = pixels[left + c0 : left + c1, top + r0 : top + r1]
     show = frame.opaque[c0:c1, r0:r1]
     region[show] = shaded[show]
+
+
+# --- in the game ------------------------------------------------------------------------
+
+# How long each frame of using a weapon shows (seconds), after its rest frame.
+USE_FRAME_SECONDS = {"mop": 0.07, "staple_gun": 0.1}
+BOB = (4.0, 3.0)  # pixels: the held weapon's sway across and dip, walking
+BOB_STRIDE = 2.2  # radians of sway per cell walked
+
+
+@functools.cache
+def _baked(config: RenderConfig) -> dict[str, tuple[HeldFrame, ...]]:
+    return bake_held(config)
+
+
+class HeldWeapon:
+    """The weapon in your hands, frame by frame: at rest, swaying as you
+    walk; when the server says you've used it (your `Fired`), its frames of
+    use in turn, then at rest again. Baked once (cached for later games)."""
+
+    def __init__(self, config: RenderConfig) -> None:
+        self.frames = _baked(config)
+        self.used_at = -math.inf
+        self.phase = 0.0
+        self._last: tuple[float, float] | None = None
+
+    def fired(self, now: float) -> None:
+        self.used_at = now
+
+    def frame(self, weapon: str, now: float) -> HeldFrame | None:
+        frames = self.frames.get(weapon)
+        if not frames:
+            return None
+        k = int((now - self.used_at) / USE_FRAME_SECONDS.get(weapon, 0.1))
+        return frames[1 + k] if 0 <= k < len(frames) - 1 else frames[0]
+
+    def walked(self, x: float, y: float) -> None:
+        """Where you are now: the sway follows the distance walked."""
+        if self._last is not None:
+            step = math.hypot(x - self._last[0], y - self._last[1])
+            self.phase += min(step, 0.5) * BOB_STRIDE  # a jump (respawn) isn't a stride
+        self._last = (x, y)
+
+    def bob(self) -> tuple[int, int]:
+        return round(BOB[0] * math.sin(self.phase)), round(BOB[1] * abs(math.cos(self.phase)))
+
+    def draw(self, pixels: U8Array, weapon: str, now: float, light: float) -> None:
+        frame = self.frame(weapon, now)
+        if frame is not None:
+            # Swinging, it doesn't sway (the swing's own motion is enough).
+            bob = self.bob() if frame is self.frames[weapon][0] else (0, 0)
+            draw_held(pixels, frame, light, bob)

@@ -143,6 +143,23 @@ class Died(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class WeaponPickedUp(Event):
+    """A player picked up a weapon they hadn't got (it stays for others)."""
+
+    player_id: int
+    weapon: str
+
+
+@dataclass(frozen=True, slots=True)
+class Fired(Event):
+    """A player used their weapon (swung the mop): the server then works out
+    what it hit (shared/attacks.py); the client animates it."""
+
+    player_id: int
+    weapon: str
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerJoined(Event):
     """Someone joined the game (the server says; the HUD tells the rest).
     `rejoined`: they'd left a moment ago and have their player back."""

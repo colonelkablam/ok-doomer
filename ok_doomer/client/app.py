@@ -21,7 +21,9 @@ from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
 from ok_doomer.client.session import GameSession
+from ok_doomer.client.viewmodel import HeldWeapon
 from ok_doomer.client.watchdog import Watchdog
+from ok_doomer.shared.events import Fired
 
 log = logging.getLogger(__name__)
 
@@ -120,6 +122,7 @@ def play(
     console_font = pygame.font.Font(None, 20)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
     chat = ChatLine()  # T: type to everyone
+    held = HeldWeapon(rc)  # the weapon in your hands
     paused: PauseMenu | None = None  # Esc: resume or leave
     chat_keys = {pygame.key.key_code(k) for k in config.controls.chat}
     controls.set_captured(True)
@@ -187,6 +190,8 @@ def play(
         hud.handle(events, now, session.me(), names)
         for happened in events:
             console.add(console_line(happened, names))
+            if isinstance(happened, Fired) and happened.player_id == session.me():
+                held.fired(now)
         if (reason := session.ended()) is not None:
             log.info("game over: %s", reason)
             return False
@@ -211,6 +216,10 @@ def play(
         pixels = pygame.surfarray.pixels2d(frame)
         tags = name_tags(renderer, session.people())
         draw_name_tags(pixels, tags, rc.name_scale, rc.name_panel)
+        you = session.you()
+        if you is not None and not you.dead and you.weapon:
+            held.walked(you.x, you.y)
+            held.draw(pixels, you.weapon, now, renderer.light_at(you.x, you.y))
         if show_map:
             automap.draw(pixels, camera.x, camera.y, camera.angle)
         hud.draw_frame(pixels, now, rc.message_scale)  # over the map too

@@ -18,6 +18,11 @@ class PlayerState:
     use_held: bool = False  # last tick's use button, so one press is one use
     frags: int = 0  # deathmatch score: kills, less suicides
     respawn_at: int = -1  # dead: the world tick they come back; -1 alive
+    # Weapons (shared/weapons.py): those held (names, comma-separated), the
+    # one in hand ("" none), and the world tick it can next be used.
+    weapons: str = ""
+    weapon: str = ""
+    ready_at: int = 0
 
     @property
     def dead(self) -> bool:
@@ -30,7 +35,8 @@ class PlayerInput:
 
     The client owns its view direction, so `angle` and `pitch` are absolute
     rather than deltas. forward/strafe are in [-1, 1]; positive strafe is to the
-    right. `jump`, `crouch` and `use` are held buttons.
+    right. `jump`, `crouch`, `use` and `fire` are held buttons; `weapon` a
+    number key pressed (its slot; 0: none).
     """
 
     forward: float = 0.0
@@ -40,3 +46,5 @@ class PlayerInput:
     jump: bool = False
     crouch: bool = False
     use: bool = False  # open/close a door in front of you
+    fire: bool = False  # use the weapon in hand, as often as it allows
+    weapon: int = 0  # switch to the weapon in this slot

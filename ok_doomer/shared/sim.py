@@ -36,6 +36,7 @@ from ok_doomer.shared.events import (
     Dispensed,
     DoorLocked,
     DoorToggled,
+    Fired,
     LevelComplete,
     LiftCalled,
     LiftDeparting,
@@ -43,6 +44,7 @@ from ok_doomer.shared.events import (
     PassPickedUp,
     Refreshed,
     SwitchThrown,
+    WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
@@ -50,6 +52,7 @@ from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.switches import POWER, try_switch
 from ok_doomer.shared.things import CUBICLE_WIDTH
+from ok_doomer.shared.weapons import SWITCH_SECONDS, WEAPONS, held, holding, in_slot
 from ok_doomer.shared.world import World
 
 TAU = math.tau
@@ -101,14 +104,15 @@ def _ride(world: World, positions: list[tuple[float, float]]) -> None:
 
 
 def apply_input(world: World, player: PlayerState, player_input: PlayerInput) -> None:
-    """One tick of a player's input: look, use, walk and jump, pick up.
-    The dead do nothing (shared/combat.py)."""
+    """One tick of a player's input: look, use, walk and jump, pick up,
+    switch weapon and fire. The dead do nothing (shared/combat.py)."""
     if player.dead:
         return
     _steer(world, player, player_input)
     _use(world, player, player_input)
     _walk(world, player, player_input)
     _pick_up(world, player)
+    _arm(world, player, player_input)
 
 
 def predict_move(world: World, player: PlayerState, player_input: PlayerInput) -> None:
@@ -201,11 +205,39 @@ def _walk(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     _apply_gravity(world.map, player, move, dt, all_obstacles(world))
 
 
+def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
+    """Switch to the weapon in the slot pressed (if held: it takes
+    SWITCH_SECONDS to be ready), and fire the one in hand while the button's
+    held, once each cooldown: a Fired event, whose hits the server works out
+    (shared/attacks.py)."""
+    if player_input.weapon:
+        name = in_slot(player.weapons, player_input.weapon)
+        if name is not None and name != player.weapon:
+            _take_in_hand(world, player, name)
+    if player_input.fire and player.weapon and world.tick >= player.ready_at:
+        cooldown = WEAPONS[player.weapon].cooldown
+        player.ready_at = world.tick + max(1, round(cooldown * world.config.tick_rate))
+        world.events.append(Fired(world.tick, player.id, player.weapon))
+
+
+def _take_in_hand(world: World, player: PlayerState, name: str) -> None:
+    player.weapon = name
+    switch = round(SWITCH_SECONDS * world.config.tick_rate)
+    player.ready_at = max(player.ready_at, world.tick + switch)
+
+
 def _pick_up(world: World, player: PlayerState) -> None:
     def wants(pickup: Pickup) -> bool:
+        if pickup.weapon is not None:
+            return pickup.weapon not in held(player.weapons)
         return all(_meter(player, m) < METER_MAX[m] for m in pickup.effects)
 
     for pickup in take_pickups(world.pickups, player.x, player.y, player.z, wants):
+        if pickup.weapon is not None:
+            player.weapons = holding(player.weapons, pickup.weapon)
+            _take_in_hand(world, player, pickup.weapon)  # a new weapon: in hand
+            world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon))
+            continue
         colour = pickup.pass_colour
         if colour is not None and colour not in world.passes:
             world.passes.add(colour)

@@ -399,7 +399,9 @@ of the floor, round buttons under it, the top one lit as it rides up.
   extinguisher refill (Caretaker). A **box of staples** for the staple gun
   [model built; a pickup from 3b step 4]: maroon card, a yellow oval with
   a staple in it, STAPLES across the top, no maker's name.
-- **Weapons as pickups** [models built; picked up from 3b step 4]: the
+- **Weapons as pickups** [the mop built: picked up, held, swung (25 a
+  hit, every 0.6 s, a wide arc, about an arm and a mop's reach); the
+  staple gun's model built, next]: the
   **staple gun**, a chrome hand tacker (as the Arrow T-50: a flat body,
   the grip slot through it, the lever sloping up to the back), held
   like a gun at the bottom right (as a tacker's held to a wall: base

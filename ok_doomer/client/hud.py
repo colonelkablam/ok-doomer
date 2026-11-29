@@ -35,9 +35,11 @@ from ok_doomer.shared.events import (
     PlayersHere,
     Refreshed,
     SwitchThrown,
+    WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.weapons import WEAPONS
 
 MESSAGE_SECONDS = 3.0
 CHAT_SECONDS = 8.0  # chat stays longer: it's read, not glanced at
@@ -63,7 +65,15 @@ def _card_image(colour: str) -> pygame.Surface:
 
 # What happens to you alone: your HUD tells you, nobody else's does (the
 # console tells everyone everything).
-PERSONAL = (Dispensed, Refreshed, DoorLocked, CubicleDoorUsed, LiftNoPower, LiftCalled)
+PERSONAL = (
+    Dispensed,
+    Refreshed,
+    DoorLocked,
+    CubicleDoorUsed,
+    LiftNoPower,
+    LiftCalled,
+    WeaponPickedUp,
+)
 
 
 def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
@@ -126,6 +136,8 @@ def message_for(event: Event) -> str | None:
         return f"{event.meter.capitalize()} +{event.amount}" if event.amount else None
     if isinstance(event, PassPickedUp):
         return f"Picked up the {event.colour} pass"
+    if isinstance(event, WeaponPickedUp):
+        return f"Picked up {WEAPONS[event.weapon].title}"
     if isinstance(event, DoorLocked):
         return f"Locked: you need the {event.lock} pass"
     if isinstance(event, SwitchThrown) and event.flag == "power":

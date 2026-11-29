@@ -10,6 +10,7 @@ simulation ignores their inputs (shared/sim.py).
 """
 
 from ok_doomer.shared.events import Died, Hurt
+from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.pickups import METER_MAX
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.spawn import place_player
@@ -44,9 +45,15 @@ def _die(world: World, victim: PlayerState, by: int) -> None:
 
 
 def respawn_due(world: World) -> None:
-    """Bring back the dead whose time's up (the server, each tick)."""
+    """Bring back the dead whose time's up (the server, each tick): full
+    health, no coffee, empty-handed (what they held is lost); in deathmatch
+    the dispensers' allowance for them starts again (GAME.md, Pickups)."""
     for player in sorted(world.players.values(), key=lambda p: p.id):
         if player.dead and world.tick >= player.respawn_at:
             player.respawn_at = -1
             player.health, player.coffee = METER_MAX["health"], 0
+            player.weapons, player.weapon, player.ready_at = "", "", 0
+            if world.mode == DEATHMATCH.name:
+                for dispenser in world.dispensers:
+                    dispenser.used.pop(player.id, None)
             place_player(world, player)

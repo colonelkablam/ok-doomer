@@ -78,6 +78,9 @@ class ControlsConfig:
     jump: tuple[str, ...] = ("space",)
     crouch: tuple[str, ...] = ("left ctrl", "c")
     use: tuple[str, ...] = ("e",)  # open and close doors
+    fire: tuple[str, ...] = ()  # keys that fire, as well as the left mouse button
+    # Weapon keys: the first picks the weapon in slot 1 (the mop), and so on.
+    weapons: tuple[str, ...] = ("1", "2", "3", "4", "5")
     chat: tuple[str, ...] = ("t",)  # type a message to everyone; Enter sends it
 
 

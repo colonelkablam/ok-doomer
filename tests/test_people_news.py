@@ -244,6 +244,7 @@ def test_every_message_can_be_written_in_the_5x7_font() -> None:
     from ok_doomer.client.pixelart import FONT_5X7
     from ok_doomer.shared.dispensers import DISPENSERS
     from ok_doomer.shared.protocol import EVENT_TYPES
+    from ok_doomer.shared.weapons import WEAPONS
 
     samples: dict[object, list[object]] = {
         int: [1],
@@ -261,6 +262,8 @@ def test_every_message_can_be_written_in_the_5x7_font() -> None:
         for name in names:
             if name == "dispenser":
                 options.append(list(DISPENSERS))
+            elif name == "weapon":
+                options.append(list(WEAPONS))
             elif name in ("meter",):
                 options.append(["health", "coffee"])
             elif name in ("reason",):

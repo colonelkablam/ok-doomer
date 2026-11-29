@@ -47,7 +47,7 @@ from ok_doomer.shared.snapshot import Row, Snapshot
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 5
+PROTOCOL_VERSION = 6
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
 
@@ -309,7 +309,12 @@ def input_from_dict(d: dict[str, Any]) -> PlayerInput:
     values: dict[str, Any] = {}
     for name, value in d.items():
         hint = _INPUT_FIELDS[name]
-        values[name] = _bool(value) if hint in (bool, "bool") else _float(value)
+        if hint in (bool, "bool"):
+            values[name] = _bool(value)
+        elif hint in (int, "int"):
+            values[name] = _int(value)
+        else:
+            values[name] = _float(value)
     return PlayerInput(**values)
 
 
