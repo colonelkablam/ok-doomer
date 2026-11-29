@@ -1256,9 +1256,15 @@ once: the mop first [built], then the staple gun.
    walls, low blocks (if it's below their top), furniture, doors; hits
    players as cylinders (circle + z-range, shorter crouched). The owner
    is an id, so milestone 4's enemies fire them too. Snapshots carry
-   them; clients draw them interpolated. (The staple gun was to be
-   hitscan; projectiles are needed for enemies anyway, so it's built on
-   them.)
+   them. (The staple gun was to be hitscan; projectiles are needed for
+   enemies anyway, so it's built on them.) Your own staple: the firing
+   (kick, sound) is predicted on the click; the staple itself comes from
+   the server, and clients draw staples **extrapolated to now** from
+   their last snapshot (a straight line at a known speed: exact but for
+   what it hits, which is the server's), not interpolated in the past as
+   players are. At ~20 cells/s, drawn as last sent it would appear
+   0.6-1.2 cells out of the gun (30-60 ms late); extrapolated, ~half
+   that, hidden by the gun's kick.
 7. **Client** [built for the mop]: fire on the left mouse button (the
    click that captures the mouse doesn't fire), number keys switch
    (`ControlsConfig.weapons`). The weapon in hand is drawn
@@ -1377,6 +1383,12 @@ Rules that have come out of it (details in the sections above):
 
 Noted at the end of a session, to pick up next:
 
+- **Option, if your staple still pops in ahead of the gun**: a local
+  stand-in staple on the click, flying by the same shared code, replaced
+  by the server's when it arrives (matched by owner and the tick fired);
+  it leaves the nose exactly. The cost: the matching, and a stand-in that
+  hits a wall the server's misses (someone moved) vanishing early or
+  reappearing. Rare on a LAN.
 - **Option, if held fire feels uneven** (most likely with the staple
   gun's 0.25 s cooldown): fold weapon timing into the movement
   prediction, as Quake III did (`PM_Weapon` in its shared `bg_pmove`).
