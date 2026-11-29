@@ -113,33 +113,30 @@ def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
 # lever's end hanging at the back as the grip, in your right hand. From
 # behind you see the back of the hand round the grip and the thumb along
 # its left side. Pitched-model units (cells, walls): x forward, z up.
-_GRIP = (-0.11, 0.05)  # z: the hand's span up the grip (its top just shows)
+_GRIP = (-0.11, 0.045)  # z: the hand's span up the grip (its top just shows)
 _GRIP_BACK = -0.096  # x: the lever's back (its top, before pitching)
 _LEVER_HALF = 0.0105  # cells: half the lever's width (boxes._staple_gun's)
 
 
 def _hand() -> tuple[Box, ...]:
-    """Box-shaped, round the grip (the lever's end), as a tacker's held:
-    the palm on the lever, so from behind (as you see it) the back of the
-    hand covers it, its knuckles at the top; the thumb along its left; the
-    fingers round its right and forward through the grip slot. It stays
-    put as you fire (moving with the lever, it rose up the view and hid the
-    gun): only the lever moves."""
+    """A block wrapped close round the grip (the lever's end): the thumb
+    up its left, the palm and fingers up its right, the back of the hand
+    joining them behind it (towards you); its top shows. It stays put as
+    you fire (moving with the lever, it rose up the view and hid the gun):
+    only the lever moves."""
     back, side = _GRIP_BACK, _LEVER_HALF
     z0, z1 = _GRIP
+    thick, deep = 0.008, 0.024  # cells: the hand's thickness; how far round the grip it wraps
+    x = (back - thick, back + deep)
     web = Box(
-        (back - 0.014, back),
-        (-side - 0.009, side + 0.02),
+        (back - thick, back),
+        (-side - thick, side + thick),
         (z0, z1),
-        (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _SKIN),
+        (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND),
     )
-    # The fingers: round the right of the lever and forward through the
-    # grip slot (the frame's see-through hole), curled round its bar.
-    fingers = Box(
-        (back - 0.01, -0.03), (side - 0.004, side + 0.016), (z0, z1 - 0.006), (_SKIN,) * 5
-    )
-    thumb = Box((back - 0.01, back + 0.03), (-side - 0.009, -side), (z0, z1), (_SKIN,) * 5)
-    sleeve = _arm((back - 0.16, back - 0.014), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
+    thumb = Box(x, (-side - thick, -side), (z0, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
+    fingers = Box(x, (side, side + thick), (z0, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
+    sleeve = _arm((back - 0.16, back - thick), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
     return (web, fingers, thumb, sleeve)
 
 
@@ -231,7 +228,7 @@ def _turned(
 # The staple gun (held as a gun): forward of the eye, to the right, its
 # middle below it (cells, walls), turned in a little: low, coming up from
 # the bottom of the view, the top of the hand just showing.
-GUN_AT = (0.3, 0.1, 0.135, math.radians(-8))
+GUN_AT = (0.3, 0.1, 0.125, math.radians(-8))
 KICK = 0.008  # walls the gun jumps up as it fires (~6 pixels)
 GUN_MUZZLE_UP = 0.079  # walls: the staples' way out (the nose's top) above the gun's middle
 
