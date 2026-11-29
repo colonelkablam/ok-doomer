@@ -15,6 +15,7 @@ from ok_doomer.client.automap import RAY_STRIDE, Automap
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, RenderConfig
 from ok_doomer.client.console import Console
+from ok_doomer.client.help import HINT, HINT_SECONDS, draw_help
 from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
 from ok_doomer.client.input import KeyboardMouseInput
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
@@ -113,11 +114,13 @@ def play(
     renderer = Renderer(rc, config.lighting if config.lighting.enabled else None)
     hud = Hud(rc.max_messages)
     hud.arrive(session.game_map, 0.0)
+    hud.say(HINT, pygame.time.get_ticks() / 1000.0, HINT_SECONDS)
     if greeting:
         hud.say(greeting, pygame.time.get_ticks() / 1000.0, GREETING_SECONDS)
     automap = Automap(session.game_map)
     show_map = False
     show_net = False  # F3: the connection's stats
+    show_help = False  # F1: the controls, and who's playing
     console = Console()  # backquote: every event, everyone's
     console_font = pygame.font.Font(None, 20)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
@@ -174,6 +177,8 @@ def play(
                 show_map = not show_map
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
                 show_net = not show_net
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
+                show_help = not show_help
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_BACKQUOTE:
                 console.visible = not console.visible
             elif event.type == pygame.KEYDOWN and event.key in _ZOOM_KEYS:
@@ -230,6 +235,15 @@ def play(
             corner += session.net_stats().lines()
         for i, text in enumerate(corner):  # top left, a line under another
             draw_text(pixels, text, FONT_5X7, 3, 9 + i * 10, centre=False)
+        if show_help and paused is None:
+            draw_help(
+                pixels,
+                config.controls,
+                session.players(),
+                session.me(),
+                session.mode() == "deathmatch",
+                session.solo(),
+            )
         if paused is not None:
             paused.draw(pixels, others=len(session.people()))
         del pixels  # unlock the surface

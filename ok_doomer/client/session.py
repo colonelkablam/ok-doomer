@@ -81,6 +81,14 @@ class GameSession(Protocol):
         """Every player's name by id, including those who've left."""
         ...
 
+    def players(self) -> list[PlayerState]:
+        """Everyone in the game now, you too, by id (F1's list)."""
+        ...
+
+    def mode(self) -> str:
+        """The game's mode: "coop" or "deathmatch"."""
+        ...
+
     def people(self) -> list[tuple[str, float, float]]:
         """Other players as last drawn (by `sprites`): (name, x, y), for
         names over their heads."""

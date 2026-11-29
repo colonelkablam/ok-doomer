@@ -256,6 +256,12 @@ means adding a module and registering it, not editing a dozen files.
   is a stall of 200 ms (about TCP's shortest resend delay) holding up
   everything behind it, as head-of-line blocking does. A separate
   process, so the server keeps no test-only paths.
+- **Help** (F1 in the game; `client/help.py`): over the game, darkened
+  (it goes on behind: not a pause), CONTROLS from the key bindings (so a
+  rebound key shows as it is) and the keys the loop fixes (Tab, F3, F11,
+  Esc, backquote); with others in the game, PLAYERS: you marked with a
+  >, in deathmatch with frags, best first (a scoreboard of sorts, before
+  step 8's). Each game starts with "PRESS F1 FOR CONTROLS" for 6 s.
 - **Network stats** (F3 in the game; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps

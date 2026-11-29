@@ -423,6 +423,12 @@ class NetworkSession:
     def names(self) -> dict[int, str]:
         return dict(self._names)
 
+    def players(self) -> list[PlayerState]:
+        return sorted(self.mirror.world.players.values(), key=lambda p: p.id)
+
+    def mode(self) -> str:
+        return self.mirror.mode
+
     def boxes(self) -> list[PlacedBox]:
         return world_boxes(self.mirror.world)
 
