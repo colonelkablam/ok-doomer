@@ -92,17 +92,7 @@ def _back_of_hand() -> int:
     return _texture(c)
 
 
-def _thumbnail() -> int:
-    """A thumb's tip from above: skin, the nail paler in the middle."""
-    ramp, shade = SKIN
-    c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
-    c.paint(c.rect(12, 52, 14, 50), ramp, shade + 2.0)
-    return _texture(c)
-
-
-_BACK_OF_HAND, _SKIN, _THUMBNAIL = _back_of_hand(), _skin(SKIN[1] - 1.0), _thumbnail()
-THUMB_ABOVE = 0.01  # walls: the thumb's tip above the palm's top
+_BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
 
 
 def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
@@ -136,27 +126,16 @@ def _hand() -> tuple[Box, ...]:
     only the lever moves."""
     back, side = _GRIP_BACK, _LEVER_HALF
     z0, z1 = _GRIP
-    thick, side_thick, deep = 0.008, 0.016, 0.024  # cells: the back's, the sides', how far round
+    thick, deep = 0.016, 0.024  # cells: the hand's thickness; how far round the grip it wraps
+    x = (back - thick, back + deep)
     web = Box(
         (back - thick, back),
-        (-side - side_thick, side + side_thick),
+        (-side - thick, side + thick),
         (z0, z1),
         (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND),
     )
-    # The thumb: narrower front to back than the palm, its tip standing a
-    # little higher, its nail on top.
-    thumb = Box(
-        (back - thick, back + 0.012),
-        (-side - side_thick, -side),
-        (z0, z1 + THUMB_ABOVE),
-        (_SKIN,) * 4 + (_THUMBNAIL,),
-    )
-    fingers = Box(
-        (back - thick, back + deep),
-        (side, side + side_thick),
-        (z0, z1),
-        (_SKIN,) * 4 + (_BACK_OF_HAND,),
-    )
+    thumb = Box(x, (-side - thick, -side), (z0, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
+    fingers = Box(x, (side, side + thick), (z0, z1), (_SKIN,) * 4 + (_BACK_OF_HAND,))
     sleeve = _arm((back - 0.16, back - thick), (-0.016, 0.03), (z0 - 0.01, z0 + 0.05))
     return (web, fingers, thumb, sleeve)
 
