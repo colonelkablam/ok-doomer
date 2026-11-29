@@ -928,10 +928,11 @@ def mug_handle_loop(cup_at_right: bool) -> int:
 
 
 def coffee_top() -> int:
+    """Coffee, plain brown. (A rim or a highlight drawn in it came out as
+    stripes: the octagon's top is four overlapping strips, each with its
+    own copy of the texture.)"""
     c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), WOOD, 3.0)  # coffee
-    c.paint(c.ellipse(24, 26, 10, 14), WOOD, 5.0)  # a bit of crema catching the light
-    c.paint(~c.rect(6, 58, 6, 58), CREAM, 14.0)  # the rim round it
+    c.paint(c.rect(0, 64, 0, 64), WOOD, 4.0)
     return _texture(c)
 
 
