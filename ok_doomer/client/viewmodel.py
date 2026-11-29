@@ -93,7 +93,7 @@ def _back_of_hand() -> int:
 
 
 _BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
-THUMB_LENGTH = 0.06  # walls: the thumb's side of the hand, down the grip from its top
+THUMB_LENGTH = 0.03  # walls: the thumb's side of the hand, down the grip from its top
 
 
 def _pitched(boxes: tuple[Box, ...]) -> tuple[Box, ...]:
@@ -131,7 +131,7 @@ def _hand() -> tuple[Box, ...]:
     x = (back - thick, back + deep)
     web = Box(
         (back - thick, back),
-        (-side - thick, side + thick),
+        (-side, side + thick),  # the thumb's side covers its own corner
         (z0, z1),
         (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND),
     )
