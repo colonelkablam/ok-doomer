@@ -3,7 +3,7 @@
 OK Doomer: Doom-style LAN shooter in Python, set in a 1980s office. Engine design and
 milestones: `docs/DESIGN.md`. Game content (characters, enemies, furniture): `docs/GAME.md`.
 Level design rules and engine limits (for maps and the future generator): `docs/LEVELS.md`.
-Read both before starting work, and update them when a decision changes (including
+Read all three before starting work, and update them when a decision changes (including
 the [built]/[planned] markers in GAME.md).
 
 ## Git
@@ -22,7 +22,10 @@ the [built]/[planned] markers in GAME.md).
   only, no pygame or numpy. The server imports it unchanged.
 - `ok_doomer/client/`: pygame-ce rendering and input. numpy allowed.
 - `ok_doomer/server/`: asyncio server. Standard library + `ok_doomer.shared` only.
-- `ok_doomer/editor/`: level editor (pygame-ce).
+  The client may import `server/game.py` (single-player runs it in-process);
+  the server never imports the client (`tests/test_architecture.py`).
+- `ok_doomer/bot/`: headless bot clients. Standard library + `ok_doomer.shared` only.
+- `ok_doomer/editor/`: level editor (pygame-ce). Empty until milestone 5.
 - `maps/`: `*.map` files (format in `docs/DESIGN.md`).
 - `tests/`: pytest.
 
