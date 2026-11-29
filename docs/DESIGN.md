@@ -132,8 +132,9 @@ means adding a module and registering it, not editing a dozen files.
   server's alone), events (alongside, in the same message). Entities
   that appear in play (enemies, drops) will need ids, as players do.
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 5: 2 added join events,
-  3 LAN discovery, 4 chat, 5 combat's player fields; bumped whenever the
+- **The protocol** (`shared/protocol.py`, version 6: 2 added join events,
+  3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
+  hand, ready; fire and a weapon key); bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
   join events, let newer clients in and they never heard who came and
