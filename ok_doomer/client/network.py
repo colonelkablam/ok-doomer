@@ -37,6 +37,7 @@ from ok_doomer.client.session import (
     static_sprites,
     world_boxes,
 )
+from ok_doomer.client.standin import StandIns
 from ok_doomer.shared.events import Event, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
@@ -61,6 +62,7 @@ from ok_doomer.shared.protocol import (
 from ok_doomer.shared.sim import eye_height
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.timestep import FixedTimestep
+from ok_doomer.shared.weapons import WEAPONS
 
 log = logging.getLogger(__name__)
 
@@ -229,6 +231,7 @@ class NetworkSession:
         self.connection = connection
         self.predict = predict
         self.predictor = Predictor()
+        self.standins = StandIns()  # your own staples, drawn from the gun
         self.mirror = WorldMirror.from_welcome(connection.welcome)
         # At most MAX_SENDS inputs a frame: a long frame (loading, a stall)
         # mustn't become a burst the server would have to merge.
@@ -285,6 +288,7 @@ class NetworkSession:
         for message in self.connection.received():
             events += self._take(message)
         self.predictor.fade(real_dt)
+        self.standins.fly(self.mirror.world, real_dt)
         me = self.predictor.player if self.predict else None
         me = me or self.mirror.player
         if me is not None:
@@ -389,7 +393,8 @@ class NetworkSession:
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):
             del self._strides[gone]
-        return self._static + lying_pickups(self.mirror.world) + others + self._staples()
+        staples = self._staples() + self.standins.sprites()
+        return self._static + lying_pickups(self.mirror.world) + others + staples
 
     def _staples(self) -> list[SpriteInstance]:
         """Staples in flight, drawn where they are now, not where the last
@@ -412,6 +417,7 @@ class NetworkSession:
                 math.atan2(s.vy, s.vx),
             )
             for s in world.projectiles
+            if s.owner != self.mirror.player_id  # yours: the stand-ins (client/standin.py)
         ]
 
     def people(self) -> list[tuple[str, float, float]]:
@@ -428,6 +434,16 @@ class NetworkSession:
 
     def you(self) -> PlayerState | None:
         return self.mirror.player
+
+    def shoot(self, camera: Camera, muzzle: tuple[float, float, float]) -> None:
+        me = self.mirror.player
+        if me is None or me.weapon not in WEAPONS or WEAPONS[me.weapon].kind != "projectile":
+            return
+        weapon = WEAPONS[me.weapon]
+        world = self.mirror.world
+        self.standins.launch(
+            world, self.mirror.player_id, camera, muzzle, weapon.name, weapon.speed
+        )
 
     def weapon_ready_in(self) -> float:
         me = self.mirror.player

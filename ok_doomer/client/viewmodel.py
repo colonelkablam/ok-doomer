@@ -223,6 +223,21 @@ def _turned(
 # the bottom of the view, the top of the hand just showing.
 GUN_AT = (0.3, 0.1, 0.135, math.radians(-8))
 KICK = 0.008  # walls the gun jumps up as it fires (~6 pixels)
+GUN_MUZZLE_UP = 0.079  # walls: the staples' way out (the nose's top) above the gun's middle
+
+
+def muzzle(weapon: str, pitch: float) -> tuple[float, float, float] | None:
+    """Where a weapon's shots come out of it as it's drawn: forward, right
+    and up from the eye (cells, walls), looking at `pitch`; None for one that
+    fires nothing (the mop). The picture stays put on the screen as you look
+    up or down (the view's horizon moves, the gun doesn't), so the point
+    behind it moves with the horizon."""
+    if weapon != "staple_gun":
+        return None
+    forward, right, below, _ = GUN_AT
+    return forward, right, GUN_MUZZLE_UP - below + math.tan(pitch) * forward
+
+
 # The mop: rendered side on, then turned and enlarged on screen. Its pose
 # at rest and the swing's frames, right to left: (the way its head points
 # from the lower hand, degrees anticlockwise from the right of the screen;

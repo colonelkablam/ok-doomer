@@ -23,7 +23,7 @@ from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
 from ok_doomer.client.session import GameSession
-from ok_doomer.client.viewmodel import HeldWeapon
+from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.client.watchdog import Watchdog
 from ok_doomer.shared.events import Fired
 from ok_doomer.shared.weapons import WEAPONS
@@ -198,9 +198,13 @@ def play(
         hud.handle(events, now, session.me(), names)
         for happened in events:
             console.add(console_line(happened, names))
-            mine = isinstance(happened, Fired) and happened.player_id == session.me()
-            if mine and not firing.confirmed():  # the server fired one we didn't guess
+            if not isinstance(happened, Fired) or happened.player_id != session.me():
+                continue
+            if not firing.confirmed():  # the server fired one we didn't guess
                 held.fired(now)
+                shot_from = muzzle(happened.weapon, controls.pitch)
+                if shot_from is not None:  # your staples are drawn as stand-ins only
+                    session.shoot(session.camera(controls.angle, controls.pitch), shot_from)
         if (reason := session.ended()) is not None:
             log.info("game over: %s", reason)
             return False
@@ -233,6 +237,8 @@ def play(
                 cooldown = weapon.cooldown
         if firing.fire(now, player_input.fire, cooldown, session.weapon_ready_in()):
             held.fired(now)  # predicted: the server's Fired confirms it later
+            if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
+                session.shoot(session.camera(controls.angle, controls.pitch), out)
         if you is not None and not you.dead and you.weapon:
             held.walked(you.x, you.y)
             held.draw(pixels, you.weapon, now, renderer.light_at(you.x, you.y))

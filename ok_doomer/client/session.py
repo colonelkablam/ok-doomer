@@ -73,6 +73,11 @@ class GameSession(Protocol):
         """Dead: seconds until you're back; alive: None."""
         ...
 
+    def shoot(self, camera: Camera, muzzle: tuple[float, float, float]) -> None:
+        """You fired (predicted) a weapon that shoots: its stand-in, from the
+        drawn gun's `muzzle` (client/standin.py)."""
+        ...
+
     def weapon_ready_in(self) -> float:
         """Seconds until the server says your weapon can next fire (0 if it
         can now), as of its last snapshot."""

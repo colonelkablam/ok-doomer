@@ -1271,14 +1271,24 @@ once: the mop first [built], then the staple gun.
    Doors don't stop them yet (thin walls; the arena has none). The owner
    is an id, so milestone 4's enemies fire them too. Snapshots carry
    them. (The staple gun was to be hitscan; projectiles are needed for
-   enemies anyway, so it's built on them.) Your own staple: the firing
-   (kick, sound) is predicted on the click; the staple itself comes from
-   the server, and clients draw staples **extrapolated to now** from
-   their last snapshot (a straight line at a known speed: exact but for
-   what it hits, which is the server's), not interpolated in the past as
-   players are. At ~20 cells/s, drawn as last sent it would appear
-   0.6-1.2 cells out of the gun (30-60 ms late); extrapolated, ~half
-   that, hidden by the gun's kick.
+   enemies anyway, so it's built on them.) **Fired from the eye, drawn
+   from the gun**, as shooters long have drawn tracers: the real staple
+   (the server's) starts on the line from your eye along the way you
+   look (`projectiles.launch`: on it, not at eye height a step ahead,
+   which flew parallel to it, under the crosshair when you looked up or
+   down), so it hits what the crosshair's on. Your own are drawn as
+   **stand-ins** (`client/standin.py`), launched on the (predicted)
+   click from the drawn gun's muzzle (`viewmodel.muzzle`: forward,
+   right and up from the eye; as you look up or down the picture stays
+   put and the horizon moves, so the point does too) and bending onto
+   the real line within 1.5 cells (eased: ~0.075 s), then flying it by
+   the server's rules (the same start, speed, and what stops it, players
+   as last sent); your own server staples aren't drawn, so there's no
+   second copy and no jump. What one hit is the server's alone (a
+   stand-in that stops at someone who'd moved, or doesn't, is only
+   cosmetic). Others' staples are drawn **extrapolated to now** from
+   their last snapshot (a straight line at a known speed), not in the
+   past as players are.
 7. **Client** [built for the mop]: fire on the left mouse button (the
    click that captures the mouse doesn't fire), number keys switch
    (`ControlsConfig.weapons`). The weapon in hand is drawn
@@ -1400,12 +1410,6 @@ Rules that have come out of it (details in the sections above):
 
 Noted at the end of a session, to pick up next:
 
-- **Option, if your staple still pops in ahead of the gun**: a local
-  stand-in staple on the click, flying by the same shared code, replaced
-  by the server's when it arrives (matched by owner and the tick fired);
-  it leaves the nose exactly. The cost: the matching, and a stand-in that
-  hits a wall the server's misses (someone moved) vanishing early or
-  reappearing. Rare on a LAN.
 - **Option, if held fire feels uneven** (most likely with the staple
   gun's 0.25 s cooldown): fold weapon timing into the movement
   prediction, as Quake III did (`PM_Weapon` in its shared `bg_pmove`).

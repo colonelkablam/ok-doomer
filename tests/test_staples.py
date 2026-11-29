@@ -224,3 +224,16 @@ def test_staples_are_drawn_where_they_are_now() -> None:
     session._newest = (world.tick * world.config.dt, session._clock - 0.05)  # 50 ms ago
     (staple,) = [s for s in session.sprites() if s.name == STAPLE_SHOT]
     assert staple.x > 11.0 and staple.y == 6.5  # carried on east, along its flight
+
+
+def test_looking_up_or_down_it_starts_on_the_line_you_look_along() -> None:
+    """On the crosshair: from the eye along the way you look, not from the
+    eye's height a step ahead (which flew parallel to it, just under)."""
+    from ok_doomer.shared.projectiles import launch
+
+    for pitch in (-0.3, 0.0, 0.25):
+        x, y, z, vx, vy, vz = launch(2.0, 1.5, 0.6, 0.4, pitch, 20.0, 0.25)
+        # The start, and the velocity, are both along the look's direction.
+        dx, dy, dz = x - 2.0, y - 1.5, z - 0.6
+        assert math.isclose(dz / math.hypot(dx, dy), math.tan(pitch), abs_tol=1e-12)
+        assert math.isclose(vz / math.hypot(vx, vy), math.tan(pitch), abs_tol=1e-12)

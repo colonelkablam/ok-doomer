@@ -32,24 +32,31 @@ LIFE_SECONDS = 2.0
 MUZZLE = 0.05  # cells beyond the body's edge: where a shot starts
 
 
+def launch(
+    x: float, y: float, eye: float, angle: float, pitch: float, speed: float, radius: float
+) -> tuple[float, float, float, float, float, float]:
+    """Where a shot from an eye at (x, y, eye) starts (just beyond the body,
+    `radius`), and its velocity, the way it faces and looks: (x, y, z, vx,
+    vy, vz). The server's shots and a client's stand-ins (client/standin.py)
+    start alike."""
+    cos_p = math.cos(pitch)
+    out = radius + MUZZLE  # along the line you look along: on it, so on the crosshair
+    return (
+        x + math.cos(angle) * cos_p * out,
+        y + math.sin(angle) * cos_p * out,
+        eye + math.sin(pitch) * out,
+        math.cos(angle) * cos_p * speed,
+        math.sin(angle) * cos_p * speed,
+        math.sin(pitch) * speed,
+    )
+
+
 def fire(world: World, shooter: PlayerState, kind: str, speed: float) -> Projectile:
     """A projectile from `shooter`'s eye, the way they face and look."""
     move = world.config.movement
-    cos_p = math.cos(shooter.pitch)
-    dx, dy = math.cos(shooter.angle) * cos_p, math.sin(shooter.angle) * cos_p
-    out = move.radius + MUZZLE
-    shot = Projectile(
-        world.next_id,
-        kind,
-        shooter.id,
-        shooter.x + math.cos(shooter.angle) * out,
-        shooter.y + math.sin(shooter.angle) * out,
-        shooter.z + eye_height(shooter, move),
-        dx * speed,
-        dy * speed,
-        math.sin(shooter.pitch) * speed,
-        world.tick,
-    )
+    eye = shooter.z + eye_height(shooter, move)
+    start = launch(shooter.x, shooter.y, eye, shooter.angle, shooter.pitch, speed, move.radius)
+    shot = Projectile(world.next_id, kind, shooter.id, *start, world.tick)
     world.next_id += 1
     world.projectiles.append(shot)
     return shot
@@ -72,12 +79,12 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
             shot.x += shot.vx * dt / steps
             shot.y += shot.vy * dt / steps
             shot.z += shot.vz * dt / steps
-            victim = _player_hit(world, shot)
+            victim = player_hit(world, shot)
             if victim is not None:
                 hits.append((shot, victim))
                 stopped = True
                 break
-            if _solid(world, shot):
+            if solid(world, shot):
                 stopped = True
                 break
         if not stopped:
@@ -86,7 +93,7 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
     return hits
 
 
-def _solid(world: World, shot: Projectile) -> bool:
+def solid(world: World, shot: Projectile) -> bool:
     """Is the point it's at inside something that stops it?"""
     game_map = world.map
     cx, cy = math.floor(shot.x), math.floor(shot.y)
@@ -100,7 +107,8 @@ def _solid(world: World, shot: Projectile) -> bool:
     )
 
 
-def _player_hit(world: World, shot: Projectile) -> PlayerState | None:
+def player_hit(world: World, shot: Projectile) -> PlayerState | None:
+    """The player (not its owner) whose body it's in, if any."""
     move = world.config.movement
     for p in sorted(world.players.values(), key=lambda p: p.id):
         if p.id == shot.owner or p.dead:
