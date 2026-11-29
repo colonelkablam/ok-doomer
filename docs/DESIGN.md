@@ -132,7 +132,8 @@ means adding a module and registering it, not editing a dozen files.
   server's alone), events (alongside, in the same message). Entities
   that appear in play (enemies, drops) will need ids, as players do.
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 2; bumped whenever the
+- **The protocol** (`shared/protocol.py`, version 5: 2 added join events,
+  3 LAN discovery, 4 chat, 5 combat's player fields; bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
   join events, let newer clients in and they never heard who came and
@@ -321,7 +322,7 @@ means adding a module and registering it, not editing a dozen files.
   own: it works while the game's is stuck inside SDL).
 - **The start screen** (`client/menu.py`; `python -m ok_doomer.client`
   with no map and no `--connect`, which still go straight in): SINGLE
-  PLAYER, HOST GAME (to come), JOIN GAME (the games found, live, and an
+  PLAYER, HOST GAME (below), JOIN GAME (the games found, live, and an
   address to type), NAME (remembered: `client/settings.py`,
   `~/.ok-doomer/settings.json`), QUIT; keys or the mouse, Esc back a
   screen. Green 5x7 text, bare (no panels), on flat navy: the title in
@@ -370,7 +371,8 @@ means adding a module and registering it, not editing a dozen files.
   (No map hash check: the server is the source of the map.)
 - Client owns its view angle: turning is instant locally and the angle is sent
   with each input. Movement is server-authoritative.
-- Remote players are interpolated between the last two snapshots.
+- Remote players are drawn 3 ticks behind, interpolated between the
+  snapshots either side (the game client on a server, above).
 - **Client-side prediction of your own movement** [built:
   `shared/prediction.py`, on by default; `--no-predict` to compare].
   Built after testing showed "a little pause before I move": measured, a
@@ -386,8 +388,9 @@ means adding a module and registering it, not editing a dozen files.
   each way); a disagreement (a door that opened sooner there, a merged
   input) goes into a drawn offset that fades over 0.1 s (a glide), more
   than half a cell snaps.
-- Still to define: mid-game join, disconnect and timeout handling.
-- Later: UDP broadcast so clients find the Pi without typing an IP.
+- Mid-game join, timeouts and rejoin: built (the server core above;
+  Open work, Networking, 2). Finding the Pi without typing an address:
+  built (finding games on the LAN, above).
 - **Pickups, dispensers and meters are server state** (GAME.md, Pickups).
   The server runs the one deterministic `step`; it decides who touched a
   pickup first, applies damage and coffee's absorption, and hands out from
@@ -442,7 +445,7 @@ milestone 3b. Choices still open are marked [open].
   their floor (below); you never restart it. A run going on with nobody
   left in it: it's abandoned, the server back on the start floor, so a
   newcomer to an empty server always starts fresh, after a grace of 30 s
-  (someone whose Wi-Fi dropped can get back in: the rejoin to-do), the
+  (someone whose Wi-Fi dropped can get back in: rejoin, built), the
   server's log counting it down every 5 s while it's empty.
 - **The run's state, on the server** (beside `GameServer`; the current
   floor's `World` is one part of it): the run's seed, which floor of how
@@ -1256,7 +1259,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 1 ✅ | Map loader, fixed-timestep model, movement with wall sliding, flat-colour DDA raycaster at 320x200, mouse look | Walkable test map at 60 fps on Fedora; ray-distance and collision tests pass |
 | 1b ✅ | Textured walls by wall type | Wall types visibly differ |
 | 2 ✅ | Billboard sprites, depth-clipped; office furniture, office textures, office map | A static thing renders correctly in front of and behind walls |
-| 3 | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
+| 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
 | 3b | Character classes, weapons (hitscan first), health, death/respawn, DM scoring | A playable deathmatch with the three characters |
 | 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design") | Co-op floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
@@ -1329,13 +1332,13 @@ Noted at the end of a session, to pick up next:
 
 - **The single-player loop is closed**: the ground floor, the lift ride,
   floor 1 (GAME.md, Game loop). Next: more floors; sound (lift music, the
-  ding); a start screen when networking needs one (host or join). Enemies, weapons and pickups (milestones 3b,
-  4) come after networking.
+  ding). Networking and the start screen are built (milestone 3); combat
+  (3b) is under way (Combat above), enemies (4) after it.
 - **Health and coffee** (GAME.md, Pickups; Networking above): two meters
   per player, coffee as armour (soaks a third of each hit). Built: the
   meters, coffee cups, the water cooler, the vending machine (a dispenser
-  that needs power: `DispenserType.needs_power`). To do: snack pickups,
-  damage and absorption with 3b, the meters on the HUD.
+  that needs power: `DispenserType.needs_power`), damage with coffee's
+  absorption and the HUD meters (Combat, 1). To do: snack pickups.
 - **Office objects to make** (GAME.md, Office furniture, the `planned`
   rows): a kitchen area (counter, sink, kettle, microwave, fridge, mugs);
   a photocopier, a fax
@@ -1408,13 +1411,14 @@ Noted at the end of a session, to pick up next:
   single-player on the in-process server, the CPU cut, the lag proxy and
   F3 stats, who's here and names). To do, in this order:
   1. **Host from the game, find games on the LAN, a start screen.**
-     [built: finding games, the start screen, hosting (Networking above)] Host
-     = `LocalSession`'s in-process server plus a TCP listener (no Pi or
-     server terminal needed). Servers announce themselves by UDP
-     broadcast about once a second; clients list what they hear (Fedora's
-     firewall needs that port opened too). A start screen in the green
-     terminal style: SINGLE PLAYER / HOST GAME / JOIN GAME (games found,
-     and an address to type as a fallback).
+     [built: finding games, the start screen, hosting (Networking above)].
+     Built differently from the first plan: hosting runs the dedicated
+     server as a child process (not `LocalSession`'s in-process server,
+     which ticks in lockstep, nor a thread, which slowed frames), and
+     clients ask by UDP broadcast rather than servers announcing
+     (Fedora's firewall needs the discovery port, 5028, opened). A start
+     screen in the green terminal style: SINGLE PLAYER / HOST GAME / JOIN
+     GAME (games found, and an address to type as a fallback).
   2. **Rejoin after a dropout** [built]: back within 30 s
      (`ServerConfig.rejoin_seconds`) with the same name (any case), you
      get your player back (where you were, health, coffee; beside it if
@@ -1446,9 +1450,9 @@ Noted at the end of a session, to pick up next:
   3. **Text chat** [built]: T, type, Enter (Esc drops it); `Say` to the
      server, a `Chat` event to everyone, in the HUD's stacked messages
      as "NAME: text" for 8 s. Keys typed aren't controls meanwhile.
-  4. **Close the milestone**: the Pi over Wi-Fi tested (the lag proxy
-     stands in until then), then a pull request of `claude/networking`
-     into `main`; milestone 3b next (the crouch sprite's head above the
+  4. **Close the milestone** [merged: `claude/networking` into `main`,
+     PRs #2-#6]: the Pi over Wi-Fi still to test (the lag proxy stands
+     in until then); milestone 3b now on `claude/combat` (the crouch sprite's head above the
      body's height waits there: hit boxes).
   5. **Playing over the internet, safely.** Recommended: no open port
      at all, but a private encrypted network between the players
