@@ -830,6 +830,11 @@ dm_spawn      1.5   3.5   0
   clamp; the staple gun was chrome at first) is bands of reflection
   across the face (bright, a dark horizon line, lighter below) and a
   diagonal glint: high contrast is what reads as chrome in a few shades.
+- **Working on the held weapons**: `python -m ok_doomer.client.heldview
+  [staple_gun|mop]` shows them as the game draws them, over the room
+  they're baked in, and bakes again whenever viewmodel.py or boxes.py is
+  saved (in a fresh process, ~2 s); Space uses it, Tab the other one, Z
+  zooms on it.
 - **The weapon in your hands** (`client/viewmodel.py`): a picture over the
   bottom of the view, as Doom's, but not drawn by hand: the weapon's own
   box model, rendered once at start-up (~0.4 s for all frames) from the

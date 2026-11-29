@@ -137,3 +137,16 @@ def test_held_before_it_is_ever_used_shows_at_rest() -> None:
         frames[0],
     ]
     assert held.frame("mop", 19.0) is frames[0]  # (a clock that went back)
+
+
+def test_the_held_view_tool_bakes_every_weapons_frames(tmp_path: object) -> None:
+    """`python -m ok_doomer.client.heldview`: what its fresh process writes."""
+    from pathlib import Path
+
+    from ok_doomer.client.heldview import bake_to
+
+    out = Path(str(tmp_path)) / "held.npz"
+    bake_to(out)
+    data = np.load(out)
+    assert data["room"].shape == (CFG.width, CFG.height)
+    assert "staple_gun/1/index" in data and "mop/0/opaque" in data
