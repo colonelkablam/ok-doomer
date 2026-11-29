@@ -397,11 +397,13 @@ of the floor, round buttons under it, the top one lit as it rides up.
   a rare big coffee-like boost.
 - **Ammo** [planned]: box of floppies (IT Guy), tea bags (Tea Trolley), fire
   extinguisher refill (Caretaker). A **box of staples** for the staple gun
-  [model built; a pickup from 3b step 4]: maroon card, a yellow oval with
+  [built: +20 staples; in deathmatch it's back 30 s after it's taken]:
+  maroon card, a yellow oval with
   a staple in it, STAPLES across the top, no maker's name.
-- **Weapons as pickups** [the mop built: picked up, held, swung (25 a
+- **Weapons as pickups** [built: the mop, picked up, held, swung (25 a
   hit, every 0.6 s, a wide arc, about an arm and a mop's reach); the
-  staple gun's model built, next]: the
+  staple gun, staples at 20 cells a second, 10 a hit, 4 a second, 30
+  with the gun, 20 a box, 100 at most]: the
   **staple gun**, a chrome hand tacker (as the Arrow T-50: a flat body,
   the grip slot through it, the lever sloping up to the back), held
   like a gun at the bottom right (as a tacker's held to a wall: base

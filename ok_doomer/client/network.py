@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from ok_doomer.client.animation import Stride
-from ok_doomer.client.boxes import PlacedBox
+from ok_doomer.client.boxes import STAPLE_SHOT, PlacedBox
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
     ease_eye,
@@ -67,6 +67,7 @@ log = logging.getLogger(__name__)
 CONNECT_SECONDS = 5.0
 OWN_DELAY_TICKS = 1.0
 OTHERS_DELAY_TICKS = 3.0
+EXTRAPOLATE_SECONDS = 0.2  # staples are carried on at most this far ahead of a snapshot
 HISTORY = 32  # snapshots of positions kept (~0.5 s)
 MAX_SENDS = 2  # inputs sent in one frame, at most
 LOST = "the connection to the server was lost"
@@ -388,7 +389,30 @@ class NetworkSession:
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):
             del self._strides[gone]
-        return self._static + lying_pickups(self.mirror.world) + others
+        return self._static + lying_pickups(self.mirror.world) + others + self._staples()
+
+    def _staples(self) -> list[SpriteInstance]:
+        """Staples in flight, drawn where they are now, not where the last
+        snapshot had them: their flight is a straight line at a known speed,
+        so it's carried on (by the time since that snapshot, plus half the
+        round trip it took to arrive; capped) rather than drawn in the past
+        as players are. What they hit is the server's: one that's hit
+        something goes with the next snapshot. (DESIGN.md, Combat 6.)"""
+        trips = sorted(self._round_trips)
+        half_trip = trips[len(trips) // 2] / 2 if trips else 0.0
+        world = self.mirror.world
+        ahead = self._server_now() + half_trip - world.tick * self.mirror.config.dt
+        ahead = max(0.0, min(ahead, EXTRAPOLATE_SECONDS))
+        return [
+            SpriteInstance(
+                STAPLE_SHOT,
+                s.x + s.vx * ahead,
+                s.y + s.vy * ahead,
+                s.z + s.vz * ahead,
+                math.atan2(s.vy, s.vx),
+            )
+            for s in world.projectiles
+        ]
 
     def people(self) -> list[tuple[str, float, float]]:
         return list(self._people)

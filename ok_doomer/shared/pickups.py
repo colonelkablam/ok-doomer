@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.furniture import resting_height
 from ok_doomer.shared.mapfile import GameMap
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS
 
 PASS_PREFIX = "pass_"
 MAX_COFFEE = 100
@@ -59,7 +59,8 @@ class Pickup:
 def pickups_from_map(game_map: GameMap) -> list[Pickup]:
     out: list[Pickup] = []
     for t in game_map.things:
-        if t.type.startswith(PASS_PREFIX) or t.type in PICKUP_EFFECTS or t.type in WEAPONS:
+        kinds = (PICKUP_EFFECTS, WEAPONS, AMMO_PICKUPS)
+        if t.type.startswith(PASS_PREFIX) or any(t.type in kind for kind in kinds):
             z = resting_height(game_map, t)
             out.append(Pickup(len(out), t.type, t.x, t.y, z, angle=t.angle))
     return out

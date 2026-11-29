@@ -121,6 +121,19 @@ def console_line(event: Event, names: Mapping[int, str]) -> str:
     return f"[{event.tick}] {names.get(who, f'player {who}')}: {text}"
 
 
+CROSSHAIR = 3  # pixels from the middle to each arm's end
+
+
+def draw_crosshair(pixels: U8Array) -> None:
+    """A small cross in the middle of the view: four arms, the centre left
+    clear (so what you aim at shows), in the HUD's green."""
+    w, h = pixels.shape
+    cx, cy = w // 2, h // 2
+    for d in range(2, CROSSHAIR + 1):
+        for x, y in ((cx + d, cy), (cx - d, cy), (cx, cy + d), (cx, cy - d)):
+            pixels[x, y] = NAME_COLOUR
+
+
 def message_for(event: Event) -> str | None:
     if isinstance(event, Dispensed):
         name = DISPENSERS[event.dispenser].name
@@ -132,7 +145,7 @@ def message_for(event: Event) -> str | None:
         if event.reason == "empty":
             return f"{name} has nothing left for you"
         return f"{event.meter.capitalize()}'s full"
-    if isinstance(event, Refreshed):
+    if isinstance(event, Refreshed):  # a meter, or ammo (staples)
         return f"{event.meter.capitalize()} +{event.amount}" if event.amount else None
     if isinstance(event, PassPickedUp):
         return f"Picked up the {event.colour} pass"
@@ -384,13 +397,21 @@ class Hud:
         respawn_in: float | None,
         scale: int = 1,
     ) -> None:
-        """Your meters, bottom right (coffee over health); dead, who killed
-        you and the countdown to coming back, across the middle."""
+        """Your meters, bottom right (coffee over health, and over those the
+        ammo of the weapon in hand, if it takes any); alive, a crosshair;
+        dead, who killed you and the countdown to coming back, across the
+        middle."""
         if you is None:
             return
         w, h = pixels.shape
         line = 7 * scale
-        for i, text in enumerate((f"HEALTH {you.health}", f"COFFEE {you.coffee}")):
+        meters = [f"HEALTH {you.health}", f"COFFEE {you.coffee}"]
+        ammo = WEAPONS[you.weapon].ammo if you.weapon in WEAPONS else ""
+        if ammo:
+            meters.append(f"{ammo.upper()} {you.ammo.get(ammo, 0)}")
+        if respawn_in is None:
+            draw_crosshair(pixels)
+        for i, text in enumerate(meters):
             width = text_width(text, FONT_5X7, scale)
             draw_text(pixels, text, FONT_5X7, w - 4 - width, h - 4 - i * (line + 4), scale,
                       centre=False)  # fmt: skip

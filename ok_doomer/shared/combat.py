@@ -53,6 +53,7 @@ def respawn_due(world: World) -> None:
             player.respawn_at = -1
             player.health, player.coffee = METER_MAX["health"], 0
             player.weapons, player.weapon, player.ready_at = "", "", 0
+            player.ammo = {}
             if world.mode == DEATHMATCH.name:
                 for dispenser in world.dispensers:
                     dispenser.used.pop(player.id, None)

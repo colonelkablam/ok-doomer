@@ -15,6 +15,7 @@ from ok_doomer.shared.modes import GAME_MODES, missing_requirements
 from ok_doomer.shared.pickups import Pickup, pickups_from_map
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.screens import Screen, desk_screens
+from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.switches import Switch, initial_flags, switches_from_map
 from ok_doomer.shared.things import PASS_COLOURS, THING_TYPES
 
@@ -51,6 +52,12 @@ class World:
     # everyone's in a lift car with its doors shut (ok_doomer/shared/sim.py).
     ride: float = -1.0
     complete: bool = False  # everyone left by lift (LevelComplete)
+    # Things fired, in flight (shared/projectiles.py); ids for them (and,
+    # later, other things that come and go), never reused on a floor.
+    projectiles: list[Projectile] = field(default_factory=list)
+    next_id: int = 1
+    # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.
+    returns: dict[int, int] = field(default_factory=dict)
 
 
 class ModeNotSupported(ValueError):

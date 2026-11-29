@@ -1,0 +1,112 @@
+"""Projectiles: things fired that fly until they hit something (staples).
+
+An entity in the World (`World.projectiles`), with an id (they come and go,
+so snapshots carry them whole, as players), its owner's id (a player now;
+milestone 4's enemies fire them too), where it is and its velocity. Fired
+by the server's tick (shared/attacks.py) from the shooter's eye, the way
+they face and look; moved each tick in sub-steps (SUBSTEP: none can pass
+through a wall or a player between ticks), and stopped by:
+
+- a full wall, or the map's edge;
+- a low block or raised floor, or the floor, if it's below its top (a
+  staple flies over a desk, not through it);
+- the ceiling;
+- furniture, below its top;
+- a player (not its owner): a circle of the body's radius, from their feet
+  to the top of their body (shorter crouched). That one's hit (`flight`
+  returns who; shared/attacks.py hurts them).
+
+Doors and cubicle doors don't stop them yet (thin walls; the arena has
+none). One that's flown LIFE_SECONDS is gone.
+"""
+
+import math
+
+from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.shots import Projectile
+from ok_doomer.shared.sim import body_height, eye_height
+from ok_doomer.shared.world import World
+
+SUBSTEP = 0.1  # cells (or walls) at most between collision tests
+LIFE_SECONDS = 2.0
+MUZZLE = 0.05  # cells beyond the body's edge: where a shot starts
+
+
+def fire(world: World, shooter: PlayerState, kind: str, speed: float) -> Projectile:
+    """A projectile from `shooter`'s eye, the way they face and look."""
+    move = world.config.movement
+    cos_p = math.cos(shooter.pitch)
+    dx, dy = math.cos(shooter.angle) * cos_p, math.sin(shooter.angle) * cos_p
+    out = move.radius + MUZZLE
+    shot = Projectile(
+        world.next_id,
+        kind,
+        shooter.id,
+        shooter.x + math.cos(shooter.angle) * out,
+        shooter.y + math.sin(shooter.angle) * out,
+        shooter.z + eye_height(shooter, move),
+        dx * speed,
+        dy * speed,
+        math.sin(shooter.pitch) * speed,
+        world.tick,
+    )
+    world.next_id += 1
+    world.projectiles.append(shot)
+    return shot
+
+
+def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
+    """Move every projectile one tick; those that hit something are gone.
+    The ones that hit a player, and who."""
+    dt = world.config.dt
+    life = round(LIFE_SECONDS * world.config.tick_rate)
+    hits = []
+    flying = []
+    for shot in world.projectiles:
+        if world.tick - shot.born >= life:
+            continue
+        speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
+        steps = max(1, math.ceil(speed * dt / SUBSTEP))
+        stopped = False
+        for _ in range(steps):
+            shot.x += shot.vx * dt / steps
+            shot.y += shot.vy * dt / steps
+            shot.z += shot.vz * dt / steps
+            victim = _player_hit(world, shot)
+            if victim is not None:
+                hits.append((shot, victim))
+                stopped = True
+                break
+            if _solid(world, shot):
+                stopped = True
+                break
+        if not stopped:
+            flying.append(shot)
+    world.projectiles = flying
+    return hits
+
+
+def _solid(world: World, shot: Projectile) -> bool:
+    """Is the point it's at inside something that stops it?"""
+    game_map = world.map
+    cx, cy = math.floor(shot.x), math.floor(shot.y)
+    if not game_map.in_bounds(cx, cy):
+        return True
+    if shot.z <= game_map.floor_at(shot.x, shot.y) or shot.z >= game_map.ceiling_height(cx, cy):
+        return True  # a wall (its floor's infinite), a block, the floor; the ceiling
+    return any(
+        abs(shot.x - ob.x) <= ob.half_x and abs(shot.y - ob.y) <= ob.half_y and shot.z < ob.top
+        for ob in world.obstacles
+    )
+
+
+def _player_hit(world: World, shot: Projectile) -> PlayerState | None:
+    move = world.config.movement
+    for p in sorted(world.players.values(), key=lambda p: p.id):
+        if p.id == shot.owner or p.dead:
+            continue
+        if math.hypot(p.x - shot.x, p.y - shot.y) > move.radius:
+            continue
+        if p.z <= shot.z <= p.z + body_height(p, move):
+            return p
+    return None

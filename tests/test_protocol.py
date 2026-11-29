@@ -221,6 +221,7 @@ SCHEMAS = {
     4: "7ea469e57fb896da",
     5: "bcb9ddaec66b63dd",
     6: "1a47749feea94855",  # weapons: held, in hand, ready; fire and a weapon key
+    7: "e7d48dfdedb9cd31",  # ammo; projectiles in snapshots; a pickup's return
 }
 
 

@@ -6,6 +6,9 @@ right after `step`, as `respawn_due` is), and hurts them (shared/combat.py).
 Kept out of `step` because hurting can kill, and dying respawns through
 shared/spawn.py, which the simulation is a dependency of.
 
+Projectiles (staples): fired from the eye (shared/projectiles.py), they
+fly on each tick, and whoever one hits is hurt by its weapon's damage.
+
 Melee (the mop): everyone whose body is within reach (cells, from your
 centre to the edge of theirs), inside the arc in front of you (widened by
 how wide they look from where you are, so someone right in front of you is
@@ -21,6 +24,7 @@ from ok_doomer.shared.combat import hurt
 from ok_doomer.shared.events import Fired
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.projectiles import fire, flight
 from ok_doomer.shared.raycast import cast_ray
 from ok_doomer.shared.sim import body_height
 from ok_doomer.shared.weapons import WEAPONS, WeaponType
@@ -40,7 +44,7 @@ def register_attack(kind: str) -> Callable[[Attack], Attack]:
 
 def resolve_attacks(world: World) -> None:
     """The hits of everything fired in the step just taken (the server, each
-    tick, after `step`)."""
+    tick, after `step`), then everything in flight moves on, and hits."""
     fired = [e for e in world.events if isinstance(e, Fired) and e.tick == world.tick - 1]
     for event in fired:
         attacker = world.players.get(event.player_id)
@@ -48,6 +52,13 @@ def resolve_attacks(world: World) -> None:
             continue  # killed by an earlier swing this same tick
         weapon = WEAPONS[event.weapon]
         ATTACKS[weapon.kind](world, attacker, weapon)
+    for shot, victim in flight(world):
+        hurt(world, victim, WEAPONS[shot.kind].damage, by=shot.owner)
+
+
+@register_attack("projectile")
+def projectile(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
+    fire(world, attacker, weapon.name, weapon.speed)
 
 
 @register_attack("melee")

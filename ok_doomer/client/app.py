@@ -226,8 +226,11 @@ def play(
         tags = name_tags(renderer, session.people())
         draw_name_tags(pixels, tags, rc.name_scale, rc.name_panel)
         you = session.you()
-        armed = you is not None and not you.dead and you.weapon in WEAPONS
-        cooldown = WEAPONS[you.weapon].cooldown if armed and you is not None else 0.0
+        cooldown = 0.0  # 0: nothing to fire (no weapon, dead, out of ammo)
+        if you is not None and not you.dead and you.weapon in WEAPONS:
+            weapon = WEAPONS[you.weapon]
+            if not weapon.ammo or you.ammo.get(weapon.ammo, 0) >= weapon.per_use:
+                cooldown = weapon.cooldown
         if firing.fire(now, player_input.fire, cooldown, session.weapon_ready_in()):
             held.fired(now)  # predicted: the server's Fired confirms it later
         if you is not None and not you.dead and you.weapon:

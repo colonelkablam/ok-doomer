@@ -29,8 +29,14 @@ def row_for(height: float, depth: float) -> int:
 
 
 def test_every_box_model_is_a_registered_thing() -> None:
-    # "type" or "type:kind" (a poster), the kind one the type allows.
+    # "type" or "type:kind" (a poster), the kind one the type allows; or a
+    # thing that comes and goes in play, not placed in a map (a staple in
+    # flight).
+    from ok_doomer.client.boxes import STAPLE_SHOT
+
     for name in BOX_MODELS:
+        if name == STAPLE_SHOT:
+            continue
         type_name, _, kind = name.partition(":")
         assert type_name in THING_TYPES
         assert not kind or kind in THING_TYPES[type_name].properties["kind"]

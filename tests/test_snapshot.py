@@ -222,9 +222,10 @@ def test_every_player_field_arrives() -> None:
     world = _played_world()
     p = world.players[2]
     for name in PLAYER_FIELDS:
-        if name not in ("id", "name"):
+        if name not in ("id", "name", "ammo"):
             setattr(p, name, _changed(getattr(p, name)))
     p.name = "renamed"
+    p.ammo = {"staples": 42}  # (by ammo type, not id: _changed's {9: 9} won't do)
     fresh = new_world(parse_map(OFFICE), "coop")
     apply(fresh, capture(world))
     assert fresh.players[2] == p
@@ -258,3 +259,16 @@ def test_rows_follow_the_field_lists() -> None:
     assert snap.doors[0][:2] == (world.doors[0].open, world.doors[0].opening)
     assert dict(snap.dispensers[0][0]) == {2: 25}  # type: ignore[arg-type]
     assert player_from_row(snap.players[1]) == world.players[2]
+
+
+def test_projectiles_arrive_whole_and_go() -> None:
+    from ok_doomer.shared.shots import Projectile
+
+    world = _played_world()
+    world.projectiles = [Projectile(7, "staple_gun", 2, 3.5, 2.25, 0.6, 20.0, 0.0, 0.5, 40)]
+    fresh = new_world(parse_map(OFFICE), "coop")
+    apply(fresh, capture(world))
+    assert fresh.projectiles == world.projectiles
+    world.projectiles = []
+    apply(fresh, capture(world))
+    assert fresh.projectiles == []

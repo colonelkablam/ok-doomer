@@ -9,7 +9,10 @@ with nothing; dying, you lose what you held.
 
 Weapon pickups stay where they are (anyone who hasn't got one takes it, as
 in Doom's deathmatch 2.0): nobody can be kept unarmed by someone camping
-the spot.
+the spot. Ammo (`PlayerState.ammo`, by type) comes with a weapon and in
+boxes, which are taken (and come back, in deathmatch); a use takes
+`per_use`, and with none left the weapon won't fire: you're switched to
+one that needs none (the mop), if you hold one.
 """
 
 from dataclasses import dataclass
@@ -31,6 +34,13 @@ class WeaponType:
     arc: float = 0.0
     sweep: tuple[float, float] = (0.0, 0.0)
     title: str = ""  # in messages: "the mop"
+    # Ammo: its type ("": none, as the mop), how much a use takes, how much
+    # comes with the weapon when it's picked up.
+    ammo: str = ""
+    per_use: int = 1
+    given: int = 0
+    # Projectile: its speed (cells or walls a second: the same length).
+    speed: float = 0.0
 
 
 WEAPONS: dict[str, WeaponType] = {}
@@ -60,6 +70,28 @@ MOP = register_weapon(
         title="the mop",
     )
 )
+
+
+# The staple gun (GAME.md): fires staples, fast, in a straight line; ten
+# hits take a full health bar. Comes with 30 staples.
+STAPLE_GUN = register_weapon(
+    WeaponType(
+        "staple_gun",
+        "projectile",
+        slot=2,
+        damage=10,
+        cooldown=0.25,
+        title="the staple gun",
+        ammo="staples",
+        given=30,
+        speed=20.0,
+    )
+)
+
+# Ammo: the most of each a player carries.
+AMMO_MAX: dict[str, int] = {"staples": 100}
+# Ammo pickups, by thing type: (the ammo, how much).
+AMMO_PICKUPS: dict[str, tuple[str, int]] = {"staples": ("staples", 20)}
 
 
 def held(weapons: str) -> list[str]:

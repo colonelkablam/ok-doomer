@@ -167,6 +167,7 @@ def test_the_meters_and_the_wait_to_come_back_are_drawn() -> None:
     you = PlayerState(1, "ann", 2.5, 2.5, 0.0, health=80, coffee=15)
     pixels = np.zeros((320, 200), dtype=np.uint8)
     hud.draw_status(pixels, you, None)
+    pixels[150:170, 90:110] = 0  # (the crosshair, in the middle)
     lit = np.argwhere(pixels == NAME_COLOUR)
     assert int(np.min(lit[:, 0])) > 200 and int(np.min(lit[:, 1])) > 170  # bottom right only
     hud.handle([Died(5, 1, "ann", 2, "bob")], 0.0, me=1, names={})

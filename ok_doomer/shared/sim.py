@@ -47,16 +47,26 @@ from ok_doomer.shared.events import (
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
+from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.switches import POWER, try_switch
 from ok_doomer.shared.things import CUBICLE_WIDTH
-from ok_doomer.shared.weapons import SWITCH_SECONDS, WEAPONS, held, holding, in_slot
+from ok_doomer.shared.weapons import (
+    AMMO_MAX,
+    AMMO_PICKUPS,
+    SWITCH_SECONDS,
+    WEAPONS,
+    held,
+    holding,
+    in_slot,
+)
 from ok_doomer.shared.world import World
 
 TAU = math.tau
 RIDE_SECONDS = 2.5  # the lift ride up a floor, doors shut
+PICKUP_RETURN_SECONDS = 30.0  # deathmatch: a taken ammo box is back this long after
 _EPS = 1e-9
 
 
@@ -66,6 +76,7 @@ DEAD_EYE_HEIGHT = 0.08  # walls: the view from the floor
 def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
     """Advance the world by one fixed tick. Players without input stand still
     (but still fall)."""
+    _return_pickups(world)
     for player_id, player in world.players.items():
         apply_input(world, player, inputs.get(player_id) or idle_input(player))
     positions = [(p.x, p.y) for p in world.players.values()]
@@ -215,9 +226,22 @@ def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         if name is not None and name != player.weapon:
             _take_in_hand(world, player, name)
     if player_input.fire and player.weapon and world.tick >= player.ready_at:
-        cooldown = WEAPONS[player.weapon].cooldown
-        player.ready_at = world.tick + max(1, round(cooldown * world.config.tick_rate))
+        weapon = WEAPONS[player.weapon]
+        if weapon.ammo and player.ammo.get(weapon.ammo, 0) < weapon.per_use:
+            _out_of_ammo(world, player)
+            return
+        if weapon.ammo:
+            player.ammo[weapon.ammo] -= weapon.per_use
+        player.ready_at = world.tick + max(1, round(weapon.cooldown * world.config.tick_rate))
         world.events.append(Fired(world.tick, player.id, player.weapon))
+
+
+def _out_of_ammo(world: World, player: PlayerState) -> None:
+    """Fire with nothing to fire: to a weapon that needs no ammo (the mop),
+    if you hold one; else nothing."""
+    spare = next((n for n in held(player.weapons) if not WEAPONS[n].ammo), None)
+    if spare is not None and spare != player.weapon:
+        _take_in_hand(world, player, spare)
 
 
 def _take_in_hand(world: World, player: PlayerState, name: str) -> None:
@@ -230,13 +254,26 @@ def _pick_up(world: World, player: PlayerState) -> None:
     def wants(pickup: Pickup) -> bool:
         if pickup.weapon is not None:
             return pickup.weapon not in held(player.weapons)
+        if pickup.type in AMMO_PICKUPS:
+            ammo = AMMO_PICKUPS[pickup.type][0]
+            return player.ammo.get(ammo, 0) < AMMO_MAX[ammo]
         return all(_meter(player, m) < METER_MAX[m] for m in pickup.effects)
 
     for pickup in take_pickups(world.pickups, player.x, player.y, player.z, wants):
         if pickup.weapon is not None:
             player.weapons = holding(player.weapons, pickup.weapon)
             _take_in_hand(world, player, pickup.weapon)  # a new weapon: in hand
+            weapon = WEAPONS[pickup.weapon]
+            if weapon.ammo:
+                _add_ammo(player, weapon.ammo, weapon.given)
             world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon))
+            continue
+        if pickup.type in AMMO_PICKUPS:
+            ammo, amount = AMMO_PICKUPS[pickup.type]
+            added = _add_ammo(player, ammo, amount)
+            back = world.tick + round(PICKUP_RETURN_SECONDS * world.config.tick_rate)
+            world.returns[pickup.id] = back
+            world.events.append(Refreshed(world.tick, player.id, pickup.type, ammo, added))
             continue
         colour = pickup.pass_colour
         if colour is not None and colour not in world.passes:
@@ -249,6 +286,24 @@ def _pick_up(world: World, player: PlayerState) -> None:
             world.events.append(
                 Refreshed(world.tick, player.id, pickup.type, meter, after - before)
             )
+
+
+def _add_ammo(player: PlayerState, ammo: str, amount: int) -> int:
+    """Up to the most a player carries; what was added."""
+    before = player.ammo.get(ammo, 0)
+    player.ammo[ammo] = min(AMMO_MAX[ammo], before + amount)
+    return player.ammo[ammo] - before
+
+
+def _return_pickups(world: World) -> None:
+    """In deathmatch, a taken ammo box is back PICKUP_RETURN_SECONDS later
+    (GAME.md, Pickups); in the campaign, gone is gone."""
+    if not GAME_MODES[world.mode].pickups_return:
+        return
+    for pickup_id, back in list(world.returns.items()):
+        if world.tick >= back:
+            world.pickups[pickup_id].taken = False
+            del world.returns[pickup_id]
 
 
 def idle_input(player: PlayerState) -> PlayerInput:

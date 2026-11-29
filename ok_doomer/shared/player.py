@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(slots=True)
@@ -23,6 +23,7 @@ class PlayerState:
     weapons: str = ""
     weapon: str = ""
     ready_at: int = 0
+    ammo: dict[str, int] = field(default_factory=dict)  # by type: {"staples": 30}
 
     @property
     def dead(self) -> bool:

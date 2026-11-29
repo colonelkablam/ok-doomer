@@ -1234,11 +1234,18 @@ once: the mop first [built], then the staple gun.
    each cooldown; a switch (or a weapon just picked up) takes 0.3 s to be
    ready. You spawn with nothing (fire does nothing); dying, you lose
    what you held, and in deathmatch the dispensers' allowance for you
-   starts again. Ammo comes with the staple gun.
-4. **Weapon and ammo pickups** [built for weapons]: a weapon on the
-   floor is a `Pickup` (`Pickup.weapon`) that stays where it is: anyone
-   who hasn't got one takes it (`WeaponPickedUp`, "Picked up the mop"),
-   into their hand. Ammo (staples) to come: taken, and back after ~30 s.
+   starts again. Ammo: `PlayerState.ammo` by type ({"staples": 30};
+   a snapshot sends a dict as (key, number) pairs); a weapon's
+   `ammo`, `per_use`, `given` (with it when picked up); `AMMO_MAX`.
+   Fire with too little and it doesn't: you're switched to a weapon
+   that needs none (the mop), if you hold one. Protocol 7.
+4. **Weapon and ammo pickups** [built]: a weapon on the floor is a
+   `Pickup` (`Pickup.weapon`) that stays where it is: anyone who hasn't
+   got one takes it (`WeaponPickedUp`, "Picked up the mop"), into their
+   hand, with its `given` ammo. A box of staples (`AMMO_PICKUPS`: 20) is
+   taken by anyone not full ("Staples +20", a `Refreshed`); in deathmatch
+   (`GameMode.pickups_return`) it's back 30 s later (`World.returns`,
+   the server's alone: not in snapshots).
 5. **Melee: the mop** [built] (`shared/attacks.py`): the simulation
    decides that you swung (`Fired`); the server's tick then works out
    what it hit (`resolve_attacks`, after `step`, as `respawn_due` is:
@@ -1251,10 +1258,17 @@ once: the mop first [built], then the staple gun.
    with no wall or block as tall as the swing between (the DDA): 25 a
    hit, every 0.6 s. Doors don't stop it yet (thin walls; the arena has
    none).
-6. **Projectiles: staples**: an entity in the `World` (position,
-   velocity, owner, type), sub-stepped so it can't tunnel; stopped by
-   walls, low blocks (if it's below their top), furniture, doors; hits
-   players as cylinders (circle + z-range, shorter crouched). The owner
+6. **Projectiles: staples** [built] (`shared/projectiles.py`; the record
+   in `shared/shots.py`, so the `World` holds them without a cycle): an
+   entity in the `World` (`World.projectiles`, ids from `next_id`;
+   position, velocity, owner, the weapon that fired it), fired from the
+   eye the way you face and look, at 20 cells a second, 10 a hit, every
+   0.25 s; moved by the server's tick after `step` (`resolve_attacks`)
+   in sub-steps of 0.1, so it can't pass through anything; stopped by
+   walls, the floor, low blocks and furniture below their tops, the
+   ceiling; gone after 2 s. Hits players as cylinders (their radius,
+   feet to the top of the body, shorter crouched), never its owner.
+   Doors don't stop them yet (thin walls; the arena has none). The owner
    is an id, so milestone 4's enemies fire them too. Snapshots carry
    them. (The staple gun was to be hitscan; projectiles are needed for
    enemies anyway, so it's built on them.) Your own staple: the firing
@@ -1285,7 +1299,10 @@ once: the mop first [built], then the staple gun.
    arrives; held, swings stay 0.6 s apart (every other one then shows
    on the server's word: the server paces held fire from its first
    swing, a round trip after the click, and the guess never runs
-   ahead of it). To come: the HUD's ammo, a crosshair.
+   ahead of it). The HUD: the ammo of the weapon in hand over the
+   meters ("STAPLES 29"); a crosshair, four short green arms round a
+   clear middle, while alive. A staple in flight: a small chrome U
+   lit by itself (`boxes.STAPLE_SHOT`), turned along its flight.
 8. **Bots that fight**, the scoreboard (Tab), the frag limit. Then
    classes, specials.
 

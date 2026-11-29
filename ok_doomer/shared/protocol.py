@@ -47,7 +47,7 @@ from ok_doomer.shared.snapshot import Row, Snapshot
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 6
+PROTOCOL_VERSION = 7
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
 
@@ -321,7 +321,15 @@ def input_from_dict(d: dict[str, Any]) -> PlayerInput:
 # -- snapshots ------------------------------------------------------------
 
 _SNAPSHOT_FIELDS = [f.name for f in dataclasses.fields(Snapshot)]
-_ROW_FIELDS = ("players", "doors", "cubicle_doors", "pickups", "switches", "dispensers")
+_ROW_FIELDS = (
+    "players",
+    "doors",
+    "cubicle_doors",
+    "pickups",
+    "switches",
+    "dispensers",
+    "projectiles",
+)
 
 
 def snapshot_from_dict(d: Any) -> Snapshot:
@@ -345,17 +353,22 @@ def snapshot_from_dict(d: Any) -> Snapshot:
 
 
 def _row(row: list[Any]) -> Row:
-    """A row's values: JSON scalars, and lists (a dispenser's pairs) back
-    into tuples."""
+    """A row's values: JSON scalars, and lists (a dict's (key, number)
+    pairs: a dispenser's, by player id; a player's ammo, by type) back into
+    tuples."""
     out: list[Any] = []
     for v in row:
         if isinstance(v, list):
-            out.append(tuple((_int(k), _int(n)) for k, n in (_pair(p) for p in v)))
+            out.append(tuple((_key(k), _int(n)) for k, n in (_pair(p) for p in v)))
         elif v is None or isinstance(v, bool | int | str):
             out.append(v)
         else:
             out.append(_float(v))
     return tuple(out)
+
+
+def _key(k: Any) -> int | str:
+    return k if isinstance(k, str) else _int(k)
 
 
 def _pair(p: Any) -> tuple[Any, Any]:
