@@ -830,6 +830,16 @@ dm_spawn      1.5   3.5   0
   clamp; the staple gun was chrome at first) is bands of reflection
   across the face (bright, a dark horizon line, lighter below) and a
   diagonal glint: high contrast is what reads as chrome in a few shades.
+- **Baked pictures are kept** (`client/bakecache.py`): the voxel sprites
+  (0.56 s to bake) and the held weapons' frames (~0.6 s) are saved as numpy
+  arrays in ~/.ok-doomer/cache/ and loaded next run (0.08 s), under a key
+  hashing every source file of the game: hashing only the files thought
+  to matter is how a cache goes stale; hashing all means any code change
+  bakes once more, and a stale picture can't happen. Unreadable or
+  unwritable: it bakes. `OK_DOOMER_BAKE_CACHE`: another folder, or `off`
+  (the tests). The box models' textures (~0.45 s) aren't kept: they're
+  made as the module builds its models, ids and all, so keeping them means
+  keeping the models too.
 - **Working on the held weapons**: `python -m ok_doomer.client.heldview
   [staple_gun|mop]` shows them as the game draws them, over the room
   they're baked in, and bakes again whenever viewmodel.py or boxes.py is

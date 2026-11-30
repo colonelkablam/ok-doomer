@@ -23,6 +23,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.boxes import (
     MOP,
     MOP_TOP,
@@ -358,9 +359,33 @@ BOB = (4.0, 3.0)  # pixels: the held weapon's sway across and dip, walking
 BOB_STRIDE = 2.2  # radians of sway per cell walked
 
 
+def frames_to_arrays(held: dict[str, tuple[HeldFrame, ...]]) -> Arrays:
+    """Every weapon's frames as named arrays (to keep: bakecache, heldview)."""
+    out: Arrays = {}
+    for name, frames in held.items():
+        for k, f in enumerate(frames):
+            out[f"{name}/{k}/index"], out[f"{name}/{k}/opaque"] = f.index, f.opaque
+            out[f"{name}/{k}/at"] = np.array([f.left, f.top])
+    return out
+
+
+def frames_from_arrays(arrays: Arrays) -> dict[str, tuple[HeldFrame, ...]]:
+    held: dict[str, dict[int, HeldFrame]] = {}
+    for key in (k for k in arrays if k.endswith("/index")):
+        name, k, _ = key.split("/")
+        left, top = (int(v) for v in arrays[f"{name}/{k}/at"])
+        index = arrays[key].astype(np.uint8)
+        opaque = arrays[f"{name}/{k}/opaque"].astype(np.bool_)
+        held.setdefault(name, {})[int(k)] = HeldFrame(index, opaque, left, top)
+    return {name: tuple(fs[k] for k in sorted(fs)) for name, fs in held.items()}
+
+
 @functools.cache
 def _baked(config: RenderConfig) -> dict[str, tuple[HeldFrame, ...]]:
-    return bake_held(config)
+    """Baked once and kept (client/bakecache.py), for this resolution and
+    field of view."""
+    name = f"held-{config.width}x{config.height}-{config.fov_degrees:g}"
+    return frames_from_arrays(load_or_bake(name, lambda: frames_to_arrays(bake_held(config))))
 
 
 class HeldWeapon:

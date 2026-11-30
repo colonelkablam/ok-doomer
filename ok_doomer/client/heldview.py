@@ -33,16 +33,11 @@ def bake_to(path: Path) -> None:
 
     use_dummy_video()
     from ok_doomer.client.config import RenderConfig
-    from ok_doomer.client.viewmodel import _Baker, bake_held
+    from ok_doomer.client.viewmodel import _Baker, bake_held, frames_to_arrays
 
     config = RenderConfig()
-    arrays: dict[str, np.ndarray] = {"room": _Baker(config).empty}
-    for name, frames in bake_held(config).items():
-        for k, f in enumerate(frames):
-            arrays[f"{name}/{k}/index"] = f.index
-            arrays[f"{name}/{k}/opaque"] = f.opaque
-            arrays[f"{name}/{k}/at"] = np.array([f.left, f.top])
-    np.savez(path, **arrays)  # type: ignore[arg-type]
+    arrays = frames_to_arrays(bake_held(config))  # baked afresh: no cache here
+    np.savez(path, room=_Baker(config).empty, **arrays)  # type: ignore[arg-type]
 
 
 def _stamp() -> float:
@@ -61,7 +56,12 @@ def main(argv: list[str] | None = None) -> None:
     import pygame
 
     from ok_doomer.client.palette import PALETTE
-    from ok_doomer.client.viewmodel import USE_FRAME_SECONDS, HeldFrame, draw_held
+    from ok_doomer.client.viewmodel import (
+        USE_FRAME_SECONDS,
+        HeldFrame,
+        draw_held,
+        frames_from_arrays,
+    )
 
     pygame.init()
     screen = pygame.display.set_mode((960, 600))
@@ -82,17 +82,10 @@ def main(argv: list[str] | None = None) -> None:
             print(result.stderr, file=sys.stderr)
             pygame.display.set_caption("held view: ERROR (see the terminal); the last good frames")
             return
-        data = np.load(out)
-        room = data["room"]
-        frames = {}
-        for name in WEAPONS:
-            k = 0
-            while f"{name}/{k}/index" in data:
-                left, top = (int(v) for v in data[f"{name}/{k}/at"])
-                frames.setdefault(name, []).append(
-                    HeldFrame(data[f"{name}/{k}/index"], data[f"{name}/{k}/opaque"], left, top)
-                )
-                k += 1
+        with np.load(out) as data:
+            arrays = {k: data[k] for k in data.files}
+        room = arrays.pop("room")
+        frames = {name: list(fs) for name, fs in frames_from_arrays(arrays).items()}
         took = time.monotonic() - started
         pygame.display.set_caption(f"held view: {weapon} (baked in {took:.1f} s)")
 

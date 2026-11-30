@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ok_doomer.client import people
+from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.models import VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
     CREAM,
@@ -117,14 +118,44 @@ def player_sprite_name(player_id: int) -> str:
     return PLAYER_SPRITE
 
 
-SPRITES: dict[str, Sprite] = {
-    "desk": desk(),
-    "exit": exit_sign(),
-    PLAYER_SPRITE: _baked(people.office_worker(people.STAND)),
-    **{
-        name: _baked(people.office_worker(st))
-        for name, st in zip(PLAYER_WALK, people.WALK, strict=True)
-    },
-    PLAYER_CROUCH: _baked(people.office_worker(people.CROUCH)),
-    PLAYER_JUMP: _baked(people.office_worker(people.JUMP)),
-}
+def bake_sprites() -> dict[str, Sprite]:
+    """Every sprite, drawn and baked (~1.6 s: the voxel poses)."""
+    return {
+        "desk": desk(),
+        "exit": exit_sign(),
+        PLAYER_SPRITE: _baked(people.office_worker(people.STAND)),
+        **{
+            name: _baked(people.office_worker(st))
+            for name, st in zip(PLAYER_WALK, people.WALK, strict=True)
+        },
+        PLAYER_CROUCH: _baked(people.office_worker(people.CROUCH)),
+        PLAYER_JUMP: _baked(people.office_worker(people.JUMP)),
+    }
+
+
+def _to_arrays(sprites: dict[str, Sprite]) -> Arrays:
+    out: Arrays = {}
+    for name, sp in sprites.items():
+        out[f"{name}/index"], out[f"{name}/opaque"] = sp.index, sp.opaque
+        out[f"{name}/meta"] = np.array([sp.fullbright, sp.on_ceiling, sp.sink, sp.reach])
+    return out
+
+
+def _from_arrays(arrays: Arrays) -> dict[str, Sprite]:
+    names = sorted({key.rsplit("/", 1)[0] for key in arrays})
+    out = {}
+    for name in names:
+        fullbright, on_ceiling, sink, reach = arrays[f"{name}/meta"].tolist()
+        index, opaque = arrays[f"{name}/index"], arrays[f"{name}/opaque"]
+        out[name] = Sprite(
+            index.astype(np.uint8), opaque.astype(np.bool_), bool(fullbright), bool(on_ceiling),
+            int(sink), float(reach),
+        )  # fmt: skip
+    return out
+
+
+# Baked once and kept (client/bakecache.py): the same pictures, next run, in
+# milliseconds.
+SPRITES: dict[str, Sprite] = _from_arrays(
+    load_or_bake("sprites", lambda: _to_arrays(bake_sprites()))
+)
