@@ -35,7 +35,7 @@ def test_every_box_model_is_a_registered_thing() -> None:
     from ok_doomer.client.boxes import STAPLE_SHOT
 
     for name in BOX_MODELS:
-        if name == STAPLE_SHOT:
+        if name.startswith(STAPLE_SHOT):
             continue
         type_name, _, kind = name.partition(":")
         assert type_name in THING_TYPES

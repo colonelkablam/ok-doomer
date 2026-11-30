@@ -17,13 +17,24 @@ no jump when it arrives. What a staple hit is still the server's alone.
 import math
 from dataclasses import dataclass
 
-from ok_doomer.client.boxes import STAPLE_SHOT
+from ok_doomer.client.boxes import STAPLE_ON_EDGE, STAPLE_SHOT
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, launch, player_hit, solid
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.world import World
 
 CONVERGE = 1.5  # cells flown by which a stand-in is on the real line
+TUMBLE_SPIN = 14.0  # radians a second a staple turns about the vertical as it flies
+TUMBLE_ROLL = 0.06  # seconds flat, then on its edge, then flat...
+
+
+def staple_in_flight(x: float, y: float, z: float, heading: float, age: float) -> SpriteInstance:
+    """A staple in flight (a stand-in, or another player's), tumbling by the
+    clock (cosmetic): turning about the vertical, and flat and on its edge
+    in turn (box models only turn about the vertical; a quarter roll about
+    its flight is an axis swap: boxes.STAPLE_ON_EDGE)."""
+    name = STAPLE_ON_EDGE if int(age / TUMBLE_ROLL) % 2 else STAPLE_SHOT
+    return SpriteInstance(name, x, y, z, heading + TUMBLE_SPIN * age)
 
 
 @dataclass(slots=True)
@@ -96,5 +107,5 @@ class StandIns:
         out = []
         for s in self.flying:
             x, y, z = s.drawn_at()
-            out.append(SpriteInstance(STAPLE_SHOT, x, y, z, math.atan2(s.shot.vy, s.shot.vx)))
+            out.append(staple_in_flight(x, y, z, math.atan2(s.shot.vy, s.shot.vx), s.age))
         return out

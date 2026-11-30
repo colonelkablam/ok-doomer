@@ -1325,7 +1325,11 @@ once: the mop first [built], then the staple gun.
    ahead of it). The HUD: the ammo of the weapon in hand over the
    meters ("STAPLES 29"); a crosshair, four short green arms round a
    clear middle, while alive. A staple in flight: a small chrome U
-   lit by itself (`boxes.STAPLE_SHOT`), turned along its flight.
+   lit by itself (`boxes.STAPLE_SHOT`), tumbling as it flies (by the
+   clock, cosmetic: `standin.staple_in_flight`): turning about the
+   vertical, flat and on its edge in turn (`STAPLE_ON_EDGE`: box models
+   only turn about the vertical, and a quarter roll about its flight is
+   an axis swap).
 8. **Bots that fight**, the scoreboard (Tab), the frag limit. Then
    classes, specials.
 

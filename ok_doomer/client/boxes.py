@@ -2082,7 +2082,12 @@ def _staple_in_flight() -> tuple[Box, ...]:
 
 
 STAPLE_SHOT = "staple_shot"  # the model's name: a staple in flight
+# The same on its edge (rolled a quarter about its flight: y and z swap,
+# a box stays a box), so a staple can tumble (standin.staple_in_flight).
+STAPLE_ON_EDGE = f"{STAPLE_SHOT}:edge"
 WEAPON_MODELS[STAPLE_SHOT] = _staple_in_flight()
+WEAPON_MODELS[STAPLE_ON_EDGE] = tuple(replace(b, y=b.z, z=b.y) for b in WEAPON_MODELS[STAPLE_SHOT])
+
 
 # In your hands (client/viewmodel.py): the staple gun firing, lever down.
 STAPLE_GUN_PRESSED = _staple_gun(pressed=True)

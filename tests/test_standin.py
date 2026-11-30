@@ -84,5 +84,14 @@ def test_your_own_server_staples_are_not_drawn_others_are() -> None:
         Projectile(1, "staple_gun", me, 11.0, 6.5, 0.6, 20.0, 0.0, 0.0, world.tick),
         Projectile(2, "staple_gun", me + 1, 11.0, 7.5, 0.6, 20.0, 0.0, 0.0, world.tick),
     ]
-    drawn = [s for s in session.sprites() if s.name == STAPLE_SHOT]
+    drawn = [s for s in session.sprites() if s.name.startswith(STAPLE_SHOT)]
     assert [round(s.y, 1) for s in drawn] == [7.5]  # only bob's
+
+
+def test_a_staple_tumbles_as_it_flies() -> None:
+    from ok_doomer.client.boxes import STAPLE_ON_EDGE
+    from ok_doomer.client.standin import TUMBLE_ROLL, staple_in_flight
+
+    names = [staple_in_flight(0, 0, 0, 0.0, TUMBLE_ROLL * (k + 0.5)).name for k in range(4)]
+    assert names == [STAPLE_SHOT, STAPLE_ON_EDGE, STAPLE_SHOT, STAPLE_ON_EDGE]  # flat, on edge...
+    assert staple_in_flight(0, 0, 0, 1.0, 0.1).angle != 1.0  # and turning

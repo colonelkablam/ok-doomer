@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from ok_doomer.client.animation import Stride
-from ok_doomer.client.boxes import STAPLE_SHOT, PlacedBox
+from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
     ease_eye,
@@ -37,7 +37,7 @@ from ok_doomer.client.session import (
     static_sprites,
     world_boxes,
 )
-from ok_doomer.client.standin import StandIns
+from ok_doomer.client.standin import StandIns, staple_in_flight
 from ok_doomer.shared.events import Event, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
@@ -408,13 +408,14 @@ class NetworkSession:
         world = self.mirror.world
         ahead = self._server_now() + half_trip - world.tick * self.mirror.config.dt
         ahead = max(0.0, min(ahead, EXTRAPOLATE_SECONDS))
+        now = world.tick * self.mirror.config.dt + ahead
         return [
-            SpriteInstance(
-                STAPLE_SHOT,
+            staple_in_flight(
                 s.x + s.vx * ahead,
                 s.y + s.vy * ahead,
                 s.z + s.vz * ahead,
                 math.atan2(s.vy, s.vx),
+                now - s.born * self.mirror.config.dt,
             )
             for s in world.projectiles
             if s.owner != self.mirror.player_id  # yours: the stand-ins (client/standin.py)
