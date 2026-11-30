@@ -5,9 +5,9 @@ as the server's are; your own server staples aren't drawn, others' are."""
 import math
 import random
 
-from ok_doomer.client.boxes import STAPLE_SHOT
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.render import Camera
+from ok_doomer.client.sprites import STAPLE_NAMES
 from ok_doomer.client.standin import CONVERGE, StandIns
 from ok_doomer.client.viewmodel import muzzle
 from ok_doomer.shared.building import arena_map_text
@@ -84,14 +84,30 @@ def test_your_own_server_staples_are_not_drawn_others_are() -> None:
         Projectile(1, "staple_gun", me, 11.0, 6.5, 0.6, 20.0, 0.0, 0.0, world.tick),
         Projectile(2, "staple_gun", me + 1, 11.0, 7.5, 0.6, 20.0, 0.0, 0.0, world.tick),
     ]
-    drawn = [s for s in session.sprites() if s.name.startswith(STAPLE_SHOT)]
+    drawn = [s for s in session.sprites() if s.name in STAPLE_NAMES]
     assert [round(s.y, 1) for s in drawn] == [7.5]  # only bob's
 
 
-def test_a_staple_tumbles_as_it_flies() -> None:
-    from ok_doomer.client.boxes import STAPLE_ON_EDGE
-    from ok_doomer.client.standin import TUMBLE_ROLL, staple_in_flight
+def test_a_staple_tumbles_end_over_end_as_it_flies() -> None:
+    from ok_doomer.client.sprites import SPRITES, STAPLE_POSES, staple_name
+    from ok_doomer.client.standin import TUMBLE_FRAME, staple_in_flight
 
-    names = [staple_in_flight(0, 0, 0, 0.0, TUMBLE_ROLL * (k + 0.5)).name for k in range(4)]
-    assert names == [STAPLE_SHOT, STAPLE_ON_EDGE, STAPLE_SHOT, STAPLE_ON_EDGE]  # flat, on edge...
-    assert staple_in_flight(0, 0, 0, 1.0, 0.1).angle != 1.0  # and turning
+    names = [staple_in_flight(0, 0, 0.6, 0.5, TUMBLE_FRAME * (k + 0.5)).name for k in range(9)]
+    assert names == [staple_name(k) for k in range(9)]  # each pose in turn, round again
+    assert names[0] == names[STAPLE_POSES]
+    assert all(n in SPRITES for n in names)
+    s = staple_in_flight(0, 0, 0.6, 0.5, 0.0)
+    assert s.angle == 0.5 and s.z < 0.6  # facing its flight; its middle at the height given
+    poses = [SPRITES[staple_name(k)].index[0] for k in range(STAPLE_POSES)]
+    assert len({p.tobytes() for p in poses}) > STAPLE_POSES // 2  # they differ: it turns
+
+
+def test_not_drawn_until_it_is_out_of_the_guns_kick() -> None:
+    from ok_doomer.client.standin import SHOW_AFTER
+
+    world = _world()
+    standins, _ = _launched(world)
+    assert standins.sprites() == []  # at the muzzle: close up it'd be huge
+    while standins.flying[0].flown < SHOW_AFTER:
+        standins.fly(world, 1 / 60)
+    assert len(standins.sprites()) == 1

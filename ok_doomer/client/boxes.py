@@ -2067,28 +2067,6 @@ WEAPON_MODELS: dict[str, tuple[Box, ...]] = {
     "mop": _pickup(MOP, 1.3),
     "staples": _pickup(_staples(), 1.6, hover=0.0),
 }
-# A staple in flight: a chrome U, flying crown first, its legs trailing;
-# ~4x real size and lit by itself (a glint), or it would never be seen.
-STAPLE = (0.022, 0.012, 0.006)  # half its length along the flight, its legs', its wire
-
-
-def _staple_in_flight() -> tuple[Box, ...]:
-    tex = _plain_texture(GREY, 15.0)
-    hx, legs, wire = STAPLE
-    crown = Box((hx - wire, hx), (-hx, hx), (-wire, wire), (tex,) * 5, glow=True)
-    left = Box((hx - legs * 2, hx), (-hx, -hx + wire), (-wire, wire), (tex,) * 5, glow=True)
-    right = Box((hx - legs * 2, hx), (hx - wire, hx), (-wire, wire), (tex,) * 5, glow=True)
-    return (crown, left, right)
-
-
-STAPLE_SHOT = "staple_shot"  # the model's name: a staple in flight
-# The same on its edge (rolled a quarter about its flight: y and z swap,
-# a box stays a box), so a staple can tumble (standin.staple_in_flight).
-STAPLE_ON_EDGE = f"{STAPLE_SHOT}:edge"
-WEAPON_MODELS[STAPLE_SHOT] = _staple_in_flight()
-WEAPON_MODELS[STAPLE_ON_EDGE] = tuple(replace(b, y=b.z, z=b.y) for b in WEAPON_MODELS[STAPLE_SHOT])
-
-
 # In your hands (client/viewmodel.py): the staple gun firing, lever down.
 STAPLE_GUN_PRESSED = _staple_gun(pressed=True)
 SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop")})

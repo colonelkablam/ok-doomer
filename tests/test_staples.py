@@ -213,8 +213,8 @@ def test_the_hud_shows_the_ammo_of_the_weapon_in_hand_and_a_crosshair() -> None:
 def test_staples_are_drawn_where_they_are_now() -> None:
     """Carried on from the last snapshot by the time since, not drawn where
     it was (client/network.py)."""
-    from ok_doomer.client.boxes import STAPLE_SHOT
     from ok_doomer.client.local import LocalSession
+    from ok_doomer.client.sprites import STAPLE_NAMES
     from ok_doomer.shared.building import arena_map_text
     from ok_doomer.shared.shots import Projectile
 
@@ -222,7 +222,7 @@ def test_staples_are_drawn_where_they_are_now() -> None:
     world = session.mirror.world
     world.projectiles = [Projectile(5, "staple_gun", 9, 11.0, 6.5, 0.6, 20.0, 0.0, 0.0, world.tick)]
     session._newest = (world.tick * world.config.dt, session._clock - 0.05)  # 50 ms ago
-    (staple,) = [s for s in session.sprites() if s.name.startswith(STAPLE_SHOT)]
+    (staple,) = [s for s in session.sprites() if s.name in STAPLE_NAMES]
     assert staple.x > 11.0 and staple.y == 6.5  # carried on east, along its flight
 
 

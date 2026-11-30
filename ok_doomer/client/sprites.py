@@ -100,9 +100,9 @@ def exit_sign() -> Sprite:
     return _finish(c, fullbright=True, on_ceiling=True)
 
 
-def _baked(model: VoxelModel) -> Sprite:
+def _baked(model: VoxelModel, fullbright: bool = False) -> Sprite:
     baked = bake(model)
-    return Sprite(baked.index, baked.opaque, sink=baked.sink, reach=baked.reach)
+    return Sprite(baked.index, baked.opaque, fullbright, sink=baked.sink, reach=baked.reach)
 
 
 # Other players: the office worker (client/people.py), a sprite per pose;
@@ -118,6 +118,44 @@ def player_sprite_name(player_id: int) -> str:
     return PLAYER_SPRITE
 
 
+# A staple in flight: a voxel U (steel wire two voxels thick: a wire one
+# voxel thick has no surface by the baker's reckoning, its neighbours'
+# directions cancelling, and only its ends show; ~8x real size, so it's
+# seen), crown first, legs trailing, in STAPLE_POSES tumbling end over end
+# about its middle (turned about the axis across its flight: what box
+# models can't do), each baked to views all round like the players, so it's
+# right from any side. Lit by itself: a glint. Drawn by client/standin.py.
+STAPLE_SPRITE = "staple"
+STAPLE_POSES = 8
+STAPLE_MIDDLE = 6  # voxels: the tumble's centre above the sprite's base
+_STAPLE_HALF, _STAPLE_LEGS = 2, 3  # voxels: half the crown's width, the legs' length
+
+
+def staple_pose(k: int) -> VoxelModel:
+    """The staple turned k / STAPLE_POSES of a turn end over end, about its
+    middle (so it doesn't bob as it turns)."""
+    m = VoxelModel()
+    turn = k * math.tau / STAPLE_POSES
+    cos_t, sin_t = math.cos(turn), math.sin(turn)
+    points = [(0.0, float(y)) for y in range(-_STAPLE_HALF, _STAPLE_HALF + 1)]  # the crown
+    for leg in (-_STAPLE_HALF, _STAPLE_HALF):
+        points += [(-float(d), float(leg)) for d in range(1, _STAPLE_LEGS + 1)]
+    middle = sum(x for x, _ in points) / len(points)
+    for x, y in points:
+        # About the y axis (across the flight): x forward, z up.
+        rx, rz = (x - middle) * cos_t, (x - middle) * sin_t
+        vx, vy, vz = round(rx), round(y), STAPLE_MIDDLE + round(rz)
+        m.box((vx, vx + 2), (vy, vy + 2), (vz, vz + 2), GREY, 13.0)
+    return m
+
+
+def staple_name(k: int) -> str:
+    return f"{STAPLE_SPRITE}_{k % STAPLE_POSES}"
+
+
+STAPLE_NAMES = frozenset(staple_name(k) for k in range(STAPLE_POSES))  # every pose's
+
+
 def bake_sprites() -> dict[str, Sprite]:
     """Every sprite, drawn and baked (~1.6 s: the voxel poses)."""
     return {
@@ -130,6 +168,7 @@ def bake_sprites() -> dict[str, Sprite]:
         },
         PLAYER_CROUCH: _baked(people.office_worker(people.CROUCH)),
         PLAYER_JUMP: _baked(people.office_worker(people.JUMP)),
+        **{staple_name(k): _baked(staple_pose(k), fullbright=True) for k in range(STAPLE_POSES)},
     }
 
 
