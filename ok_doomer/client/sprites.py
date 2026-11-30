@@ -20,7 +20,7 @@ import numpy as np
 
 from ok_doomer.client import people
 from ok_doomer.client.bakecache import Arrays, load_or_bake
-from ok_doomer.client.models import VoxelModel, bake, view_for
+from ok_doomer.client.models import VIEWS, VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
     CREAM,
     GREEN,
@@ -30,7 +30,7 @@ from ok_doomer.client.palette import (
     WOOD,
     U8Array,
 )
-from ok_doomer.client.pixelart import BoolArray, Canvas, noise
+from ok_doomer.client.pixelart import ART_SIZE, BoolArray, Canvas, noise
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,35 +118,49 @@ def player_sprite_name(player_id: int) -> str:
     return PLAYER_SPRITE
 
 
-# A staple in flight: a voxel U (steel wire two voxels thick: a wire one
-# voxel thick has no surface by the baker's reckoning, its neighbours'
-# directions cancelling, and only its ends show; ~8x real size, so it's
-# seen), crown first, legs trailing, in STAPLE_POSES tumbling end over end
-# about its middle (turned about the axis across its flight: what box
-# models can't do), each baked to views all round like the players, so it's
-# right from any side. Lit by itself: a glint. Drawn by client/standin.py.
+# A staple in flight, drawn as pixel lines, not rendered: at its size (a
+# few texels) a rendered U comes out as blobs. For each of STAPLE_POSES
+# tumbling end over end (about the axis across its flight) and each view
+# round it (models.VIEWS, picked by the renderer as players' are), the U's
+# centre line is turned and laid flat as you'd see it, then drawn one pixel
+# wide: from behind or in front, the U, flipping; going round to the side
+# it narrows; side on, a line turning over. Lit by itself: a glint. Drawn
+# by client/standin.py.
 STAPLE_SPRITE = "staple"
 STAPLE_POSES = 8
-STAPLE_MIDDLE = 6  # voxels: the tumble's centre above the sprite's base
-_STAPLE_HALF, _STAPLE_LEGS = 2, 3  # voxels: half the crown's width, the legs' length
+STAPLE_MIDDLE = 6  # texels: the tumble's centre above the sprite's base
+_STAPLE_HALF, _STAPLE_LEGS = 3.0, 3.5  # texels: half the crown's width, the legs' length
 
 
-def staple_pose(k: int) -> VoxelModel:
-    """The staple turned k / STAPLE_POSES of a turn end over end, about its
-    middle (so it doesn't bob as it turns)."""
-    m = VoxelModel()
+def staple_frames(k: int) -> Sprite:
+    """Pose k (k / STAPLE_POSES of a turn end over end), every view."""
+    h, legs = _STAPLE_HALF, _STAPLE_LEGS
+    middle = -legs * legs / (2 * h + 2 * legs)  # along x: the wire's middle
     turn = k * math.tau / STAPLE_POSES
     cos_t, sin_t = math.cos(turn), math.sin(turn)
-    points = [(0.0, float(y)) for y in range(-_STAPLE_HALF, _STAPLE_HALF + 1)]  # the crown
-    for leg in (-_STAPLE_HALF, _STAPLE_HALF):
-        points += [(-float(d), float(leg)) for d in range(1, _STAPLE_LEGS + 1)]
-    middle = sum(x for x, _ in points) / len(points)
-    for x, y in points:
-        # About the y axis (across the flight): x forward, z up.
-        rx, rz = (x - middle) * cos_t, (x - middle) * sin_t
-        vx, vy, vz = round(rx), round(y), STAPLE_MIDDLE + round(rz)
-        m.box((vx, vx + 2), (vy, vy + 2), (vz, vz + 2), GREY, 13.0)
-    return m
+
+    def placed(x: float, y: float) -> tuple[float, float, float]:
+        x -= middle  # turned about the y axis (across the flight): x forward, z up
+        return x * cos_t, y, x * sin_t
+
+    crown = (placed(0.0, -h), placed(0.0, h))
+    lines = [crown, (crown[0], placed(-legs, -h)), (crown[1], placed(-legs, h))]
+    index = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.uint8)
+    opaque = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.bool_)
+    for view in range(VIEWS):
+        # Seen from `view` steps round from its front, towards its right (+y):
+        # across the picture is the viewer's right, (sin, -cos) in x and y.
+        a = view * math.tau / VIEWS
+        right = (math.sin(a), -math.cos(a))
+        c = Canvas()
+        for (p, q), shade in zip(lines, (15.0, 12.0, 12.0), strict=True):
+            for t in np.linspace(0.0, 1.0, 24):
+                x, y, z = (p[i] + (q[i] - p[i]) * t for i in range(3))
+                u = round(ART_SIZE / 2 - 0.5 + x * right[0] + y * right[1])
+                v = round(ART_SIZE - 1 - STAPLE_MIDDLE - z)
+                c.paint(c.rect(v, v + 1, u, u + 1), GREY, shade)
+        index[view], opaque[view] = c.index.T, c.opaque.T
+    return Sprite(index, opaque, fullbright=True)
 
 
 def staple_name(k: int) -> str:
@@ -168,7 +182,7 @@ def bake_sprites() -> dict[str, Sprite]:
         },
         PLAYER_CROUCH: _baked(people.office_worker(people.CROUCH)),
         PLAYER_JUMP: _baked(people.office_worker(people.JUMP)),
-        **{staple_name(k): _baked(staple_pose(k), fullbright=True) for k in range(STAPLE_POSES)},
+        **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
     }
 
 
