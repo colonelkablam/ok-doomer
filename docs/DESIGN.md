@@ -1417,14 +1417,15 @@ once: the mop first [built], then the staple gun.
    (`people.armed`: the arms forward), keeping its depth per pixel
    (`models.Baked.depth`) and where its right hand is
    (`people.right_hand`); each weapon is baked once as held
-   (`people.HELD_MODELS`: the red tacker pointing ahead; the mop
-   upright in front, leaning forward, head by the feet), its grip at a
-   fixed point. Holding one: the weapon's views moved to where the
+   (`people.HELD_MODELS`: the red tacker held like a gun, as in your
+   own hands: base ahead, nose block up, the lever down its back the
+   grip; the mop head up, as you hold it to swing, leaning forward, the
+   handle's end by the knees), its grip at a fixed point. Holding one: the weapon's views moved to where the
    hand projects in each view (as the baker projects) and drawn into
    the body's, the nearer winning, so from behind the gun's hidden by
    the body. Made the first time a look, pose and weapon are seen
-   together (~0.4 ms), kept with the sprites. A mop held crouching would
-   reach below the feet: the grip slides up its handle instead. Looks
+   together (~0.4 ms), kept with the sprites. A weapon that would reach
+   below the feet (the mop's end, crouching) slides up in the hand. Looks
    bake ~1 s now (the armed poses too).
 10. **The scoreboard and the frag limit** [built]. The scoreboard
    (`client/scoreboard.py`): F2, a small list top right on one dark

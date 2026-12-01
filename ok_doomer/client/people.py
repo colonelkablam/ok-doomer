@@ -376,23 +376,28 @@ GRIP_Z = 32
 
 
 def held_staple_gun() -> VoxelModel:
-    """The red hand tacker, pointing ahead: held by its back end."""
+    """The red hand tacker held like a gun, as in your own hands (client/
+    viewmodel.py): its base (the steel staple track) facing ahead, the
+    nose block up top, the black lever down its back, its end the grip in
+    the hand."""
     m = VoxelModel()
     z = GRIP_Z
-    m.box((-1, 6), (-1, 1), (z - 1, z + 2), BRICK, 9.0)  # the body
-    m.box((5, 7), (-1, 1), (z - 2, z + 3), BRICK, 7.0)  # the nose block
-    m.box((-1, 5), (-1, 1), (z + 2, z + 3), GREY, 2.0)  # the black lever along the top
-    m.box((1, 6), (-1, 1), (z - 2, z - 1), STEEL, 8.0)  # the staple track underneath
+    m.box((-1, 0), (-1, 1), (z - 2, z + 5), GREY, 2.0)  # the lever, down the back: the grip
+    m.box((0, 2), (-1, 1), (z, z + 6), BRICK, 9.0)  # the body
+    m.box((-1, 3), (-1, 1), (z + 6, z + 8), BRICK, 7.0)  # the nose block, on top
+    m.box((2, 3), (-1, 1), (z, z + 6), STEEL, 8.0)  # the base, its staple track: ahead
     return m
 
 
 MOP_TILT = 20.0  # degrees: the handle leaning forward from upright
-MOP_BELOW, MOP_ABOVE = 16, 18  # voxels of handle below the grip (to the clamp), above it
+MOP_BELOW, MOP_ABOVE = 16, 18  # voxels of handle from the grip to the clamp, the other way
 
 
 def held_mop() -> VoxelModel:
-    """The string mop held upright in front, leaning a little forward: the
-    head down by the feet, the handle up past the shoulder."""
+    """The string mop held head up, as you hold it to swing (the view's
+    mop): the head up and a little forward, over the shoulder, the
+    handle's end down by the knees. Built head down, then turned over
+    about the grip."""
     m = VoxelModel(smooth=1)
     t = math.radians(MOP_TILT)
     ux, uz = -math.sin(t), math.cos(t)  # up the handle: back and up
@@ -413,6 +418,9 @@ def held_mop() -> VoxelModel:
             length = 6 - (abs(dx) + abs(dy)) // 2
             ramp, shade = (WARM_GREY, 9.0) if (dx * 3 + dy) % 4 == 0 else (CREAM, 12.0)
             m.box((cx + dx, cx + dx + 1), (dy - 1, dy), (cz - 2 - length, cz - 2), ramp, shade)
+    # Head up: mirrored top to bottom about the grip (GRIP_Z is the grid's
+    # middle, so that's the grid flipped), the strings now standing up.
+    m.ramp, m.shade = m.ramp[:, :, ::-1].copy(), m.shade[:, :, ::-1].copy()
     return m
 
 
