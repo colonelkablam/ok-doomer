@@ -56,11 +56,13 @@ INDENT = 12  # REJOIN, under its heading
 @dataclass(frozen=True, slots=True)
 class SinglePlayer:
     mode: str = "coop"  # the campaign (shared/modes.py names it co-op)
+    bots: int = 0  # deathmatch: how many bots play (shared/bots.py)
 
 
 @dataclass(frozen=True, slots=True)
 class HostGame:
     mode: str = "coop"
+    bots: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +96,8 @@ def parse_address(text: str) -> tuple[str, int] | None:
     return host, int(port)
 
 
+# Deathmatch: how many bots, as offered.
+BOT_CHOICES = ((0, "NO BOTS"), (1, "1 BOT"), (3, "3 BOTS"), (5, "5 BOTS"))
 # What the player calls each mode (the code's names: shared/modes.py).
 MODE_NAMES = {"coop": "CAMPAIGN", "deathmatch": "DEATHMATCH"}
 # Modes that can be chosen yet; the rest are shown, greyed: coming.
@@ -138,7 +142,8 @@ def game_items(games: list[FoundGame]) -> list["Item"]:
 
 class Menu:
     def __init__(self, name: str) -> None:
-        self.screen = "main"  # main, single, host (which mode), join, address, name
+        self.screen = "main"  # main, single, host (which mode), bots, join, address, name
+        self.choosing = "single"  # the bots screen: for single player or hosting
         self.selected = 0
         self.name = name
         self.typing = ""  # the address or name being typed
@@ -197,6 +202,11 @@ class Menu:
                 ),
                 Item("BACK", "back"),
             ]
+        if self.screen == "bots":
+            return [
+                *(Item(label, f"bots {n}") for n, label in BOT_CHOICES),
+                Item("BACK", "back"),
+            ]
         if self.screen == "join":
             found = game_items(self.games)
             if not found:
@@ -216,6 +226,7 @@ class Menu:
             "main": "",
             "single": "SINGLE PLAYER",
             "host": "HOST A GAME",
+            "bots": "HOW MANY BOTS?",
             "join": "GAMES ON THIS NETWORK",
             "address": "JOIN BY ADDRESS (HOST:PORT)",
             "name": "YOUR NAME",
@@ -258,7 +269,16 @@ class Menu:
             return None
         if action.startswith("mode "):
             mode = action.split()[1]
+            if mode == "deathmatch":  # how many bots, first
+                self.choosing = self.screen
+                self.go("bots")
+                return None
             return SinglePlayer(mode) if self.screen == "single" else HostGame(mode)
+        if action.startswith("bots "):
+            bots = int(action.split()[1])
+            if self.choosing == "single":
+                return SinglePlayer("deathmatch", bots)
+            return HostGame("deathmatch", bots)
         if action == "quit":
             return Quit()
         if action == "rejoin":
@@ -297,6 +317,10 @@ class Menu:
         if self.screen == "main":
             return Quit()
         came_from = self.screen
+        if self.screen == "bots":  # back to which mode
+            self.go(self.choosing)
+            self.selected = list(MODE_NAMES).index("deathmatch")
+            return None
         self.go("join" if self.screen == "address" else "main")
         if self.screen == "main":  # back on what you'd chosen
             actions = [i.action for i in self.items()]
@@ -494,10 +518,11 @@ def start(config: ClientConfig, name: str | None = None, predict: bool = True) -
                 if isinstance(choice, SinglePlayer):
                     deathmatch = choice.mode == "deathmatch"
                     level = arena_map_text() if deathmatch else floor_map_text("G")
-                    session = LocalSession(level, menu.name, choice.mode)
+                    session = LocalSession(level, menu.name, choice.mode, bots=choice.bots)
                 elif isinstance(choice, HostGame):
                     _connecting(display, config, "STARTING YOUR GAME...")
-                    host = HostedServer.start(f"{menu.name}'s game", mode=choice.mode)
+                    name = f"{menu.name}'s game"
+                    host = HostedServer.start(name, mode=choice.mode, bots=choice.bots)
                     session = NetworkSession.join("127.0.0.1", host.port, menu.name, predict)
                     greeting = f"Hosting: others can join at {host.where()}"
                 else:

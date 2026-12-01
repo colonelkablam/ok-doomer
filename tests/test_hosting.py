@@ -133,7 +133,8 @@ def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch, mode: str, map_n
     from ok_doomer.client.menu import HostGame, Quit
 
     monkeypatch.setattr(hosting, "DEFAULT_PORT", free_port(0))
-    choices: list[object] = [HostGame(mode), Quit()]
+    bots = 1 if mode == "deathmatch" else 0  # (and a bot in the arena)
+    choices: list[object] = [HostGame(mode, bots), Quit()]
     seen: dict[str, Any] = {}
 
     def fake_play(
@@ -153,8 +154,10 @@ def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch, mode: str, map_n
     started: list[HostedServer] = []
     real_start = HostedServer.start.__func__  # type: ignore[attr-defined]
 
-    def start(cls: type, name: str, preferred_port: int = 0, mode: str = "coop") -> HostedServer:
-        host: HostedServer = real_start(cls, name, free_port(0), mode)
+    def start(
+        cls: type, name: str, preferred_port: int = 0, mode: str = "coop", bots: int = 0
+    ) -> HostedServer:
+        host: HostedServer = real_start(cls, name, free_port(0), mode, bots)
         started.append(host)
         return host
 
@@ -163,7 +166,7 @@ def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch, mode: str, map_n
     monkeypatch.setattr(HostedServer, "start", classmethod(start))
     menu_mod.start(ClientConfig(render=RenderConfig(vsync=False)), "ann")
     (host,) = started
-    assert seen["session"] == "NetworkSession" and seen["players"] == 1 and seen["hosting"]
+    assert seen["session"] == "NetworkSession" and seen["players"] == 1 + bots and seen["hosting"]
     assert seen["map"] == map_name
     assert seen["greeting"] == f"Hosting: others can join at {host.where()}"
     assert host.process.poll() is not None  # stopped on leaving

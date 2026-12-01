@@ -16,11 +16,13 @@ them stutter), then stands still (one who's dropped off doesn't walk on).
 
 import dataclasses
 import logging
+import random
 from collections import deque
 from dataclasses import dataclass, field
 
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.shared.attacks import resolve_attacks
+from ok_doomer.shared.bots import Fighter, bot_names
 from ok_doomer.shared.building import arena_map_text, floor_map_text
 from ok_doomer.shared.combat import respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
@@ -137,6 +139,10 @@ class GameServer:
         self.clients: dict[int, Client] = {}
         self.departed: dict[str, Departed] = {}  # by name, casefolded
         self._next_id = 1
+        # Bots (deathmatch): players with no connection, a brain each.
+        self.bots: dict[int, Fighter] = {}
+        if self.world.mode == DEATHMATCH.name and self.config.bots > 0:
+            self.add_bots(self.config.bots, seed)
         # Ticks since the server started: the world's tick starts again on
         # each floor, so timeouts count these.
         self.ticks = 0
@@ -183,10 +189,27 @@ class GameServer:
         if quiet:
             self.leave(min(quiet, key=lambda c: c.last_heard).player_id, "reconnected")
 
+    def add_bots(self, count: int, seed: int = 0) -> list[int]:
+        """`count` bots in the game, named as office workers of the time;
+        their ids."""
+        rng = random.Random(seed)
+        taken = {p.name.casefold() for p in self.world.players.values()}
+        ids = []
+        for name in bot_names(count, taken, rng):
+            player_id = self._next_id
+            self._next_id += 1
+            spawn_player(self.world, player_id, name)
+            self.bots[player_id] = Fighter(random.Random(rng.random()))
+            self.world.events.append(PlayerJoined(self.world.tick, player_id, name))
+            ids.append(player_id)
+        log.info("%d bot%s in the game", len(ids), "" if len(ids) == 1 else "s")
+        return ids
+
     def _unique(self, name: str) -> str:
-        """`name`, or numbered if someone in has it already: BOB, BOB002 (a
-        name's shown in capitals: Bob and bob are the same name)."""
+        """`name`, or numbered if someone in has it already (a bot too): BOB,
+        BOB002 (a name's shown in capitals: Bob and bob are the same name)."""
         taken = {c.name.casefold() for c in self.clients.values()}
+        taken |= {self.world.players[b].name.casefold() for b in self.bots}
         number = 1
         while numbered(name, number).casefold() in taken:
             number += 1
@@ -264,6 +287,9 @@ class GameServer:
             out[pid].append(Bye("timed out"))
             self.leave(pid, "timed out")
         inputs = {pid: self._next_input(c) for pid, c in self.clients.items()}
+        for pid, brain in self.bots.items():
+            if pid in self.world.players:
+                inputs[pid] = brain.think(self.world, self.world.players[pid])
         step(self.world, inputs)
         resolve_attacks(self.world)  # what this tick's swings and shots hit
         respawn_due(self.world)  # the dead whose time's up: back in

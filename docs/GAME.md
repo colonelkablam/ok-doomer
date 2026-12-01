@@ -131,9 +131,9 @@ Planned, roughly in order [planned]:
     "Open Plan" (`maps/arena.map`: an open-plan office with a balcony to
     shoot down from, desk pods and a counter for cover); later a random
     map (from the generator, LEVELS.md).
-    Single-player deathmatch is against bots (the bot client grown into
-    opponents that aim and fight: with milestone 3b's weapons). The mode
-    itself is registered already (`shared/modes.py`: spawns, no enemies).
+    Single-player deathmatch is against bots [built]: office workers of the
+    1980s and '90s (Gary, Sharon, Trevor, Tracey, Nigel...), up to five,
+    chosen on the menu; they arm themselves and fight (DESIGN.md, Combat).
 - **Later floors** reuse the loop with variations: a stairwell as an
   alternative exit, a different blocker (a jammed lift, a fire door).
 - **Enemies** on the route (see Enemies), so the passes and breaker are

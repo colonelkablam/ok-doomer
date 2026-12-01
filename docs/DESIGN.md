@@ -1345,7 +1345,23 @@ once: the mop first [built], then the staple gun.
    round to the side it narrows; side on, a line turning over. Facing its
    flight; lit by itself, a glint. Your own isn't drawn until it's flown
    half a cell (close up it's big; the gun's kick covers it).
-8. **Bots that fight**, the scoreboard (Tab), the frag limit. Then
+8. **Bots that fight** [built] (`shared/bots.py`): run by the server as
+   players with no connection (`GameServer.bots`; `ServerConfig.bots`,
+   `--bots`), deathmatch only; each tick a `Fighter` brain reads the world
+   and gives the input a player would. Empty-handed it goes for a weapon
+   (or staples, running low); armed, it turns on the nearest player in
+   sight (the DDA, full walls), closes in (the mop's reach; with the
+   staple gun 2.5-6 cells, sidestepping) and uses it once lined up. Made
+   beatable: it turns at 4 rad/s, aims up to 0.06 rad off, and fires only
+   after 0.35 s in sight. Straight lines (no pathfinding until milestone
+   4's flow fields): stuck (only while it's trying to move: standing to
+   fight isn't stuck), a jump, then a new heading for a while. Names:
+   British office workers of the time (Gary, Sharon, Trevor...), never one
+   in use. The menu: deathmatch asks how many (none, 1, 3, 5), single
+   player or hosted; the network bot (`python -m ok_doomer.bot`) fights
+   with the same brain in deathmatch. Three alone in the arena: ~19 kills
+   in two minutes, ~0.1 ms a tick between them.
+9. **The scoreboard and the frag limit** (F1 shows frags meanwhile). Then
    classes, specials.
 
 ## Gameplay defaults

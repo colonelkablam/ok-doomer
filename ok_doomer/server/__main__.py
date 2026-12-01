@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int)
     parser.add_argument("--storey", help="the building's floor to start on (G, 1, ...)")
     parser.add_argument("--mode", help="coop or deathmatch")
+    parser.add_argument("--bots", type=int, help="deathmatch: how many bots play")
     parser.add_argument("--map", type=Path, help="a map file to play instead of the building")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--name", help="the game's name in lists of games found")
@@ -48,7 +49,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         config = load_toml(ServerConfig, args.config) if args.config else ServerConfig()
-        overrides = {k: getattr(args, k) for k in ("host", "port", "storey", "mode", "name")}
+        keys = ("host", "port", "storey", "mode", "name", "bots")
+        overrides = {k: getattr(args, k) for k in keys}
         config = dataclasses.replace(
             config, **{k: v for k, v in overrides.items() if v is not None}
         )

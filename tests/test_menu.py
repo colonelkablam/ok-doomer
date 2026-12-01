@@ -67,8 +67,14 @@ def test_campaign_or_deathmatch() -> None:
     items = menu.items()
     assert [i.label for i in items] == ["CAMPAIGN", "DEATHMATCH", "BACK"]
     assert all(i.enabled for i in items)
-    assert menu.activate(1) == HostGame("deathmatch")
-    menu.go("host")
+    assert menu.activate(1) is None  # deathmatch: how many bots, first
+    assert menu.screen == "bots" and menu.title() == "HOW MANY BOTS?"
+    labels = [i.label for i in menu.items()]
+    assert labels == ["NO BOTS", "1 BOT", "3 BOTS", "5 BOTS", "BACK"]
+    assert menu.activate(2) == HostGame("deathmatch", 3)
+    menu.go("bots")
+    _keys(menu, pygame.K_ESCAPE)  # back to the modes, deathmatch chosen
+    assert menu.screen == "host" and menu.items()[menu.selected].label == "DEATHMATCH"
     _keys(menu, pygame.K_ESCAPE)
     assert menu.screen == "main" and menu.items()[menu.selected].label == "HOST GAME"
 
