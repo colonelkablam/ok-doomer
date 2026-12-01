@@ -1361,6 +1361,12 @@ once: the mop first [built], then the staple gun.
    player or hosted; the network bot (`python -m ok_doomer.bot`) fights
    with the same brain in deathmatch. Three alone in the arena: ~19 kills
    in two minutes, ~0.1 ms a tick between them.
+   **Feedback** (`client/feedback.py`, from the `Hurt` events: nothing
+   new on the wire): your hit lands, a hit marker (an X of four short
+   ticks round the crosshair) for 0.2 s; you're hit, a flinch by how hard
+   (30 damage: full): the view washes red (as Doom's did) and fades over
+   0.4 s, and the camera jerks up and aside and settles over 0.2 s. The
+   jolt moves only the view, never your aim or what's sent.
 9. **The scoreboard and the frag limit** (F1 shows frags meanwhile). Then
    classes, specials.
 

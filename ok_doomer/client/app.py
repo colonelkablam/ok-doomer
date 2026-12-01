@@ -15,6 +15,7 @@ from ok_doomer.client.automap import RAY_STRIDE, Automap
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, RenderConfig
 from ok_doomer.client.console import Console
+from ok_doomer.client.feedback import Feedback
 from ok_doomer.client.firing import FirePrediction
 from ok_doomer.client.help import HINT, HINT_SECONDS, draw_help
 from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
@@ -129,6 +130,7 @@ def play(
     chat = ChatLine()  # T: type to everyone
     held = HeldWeapon(rc)  # the weapon in your hands
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
+    feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
     chat_keys = {pygame.key.key_code(k) for k in config.controls.chat}
     controls.set_captured(True)
@@ -196,6 +198,7 @@ def play(
             events = session.update(real_dt, player_input)
         names = session.names()
         hud.handle(events, now, session.me(), names)
+        feedback.handle(events, session.me(), now)
         for happened in events:
             console.add(console_line(happened, names))
             if not isinstance(happened, Fired) or happened.player_id != session.me():
@@ -214,7 +217,8 @@ def play(
             hud.arrive(session.game_map, now)
             log.info("arrived at %r", session.game_map.name)
 
-        camera = session.camera(controls.angle, controls.pitch)
+        turn, lift = feedback.jolt(now)  # a flinch: the view only, not your aim
+        camera = session.camera(controls.angle + turn, controls.pitch + lift)
         renderer.render(
             frame,
             session.game_map,
@@ -246,6 +250,7 @@ def play(
             automap.draw(pixels, camera.x, camera.y, camera.angle)
         hud.draw_frame(pixels, now, rc.message_scale)  # over the map too
         hud.draw_status(pixels, session.you(), session.respawn_in(), rc.message_scale)
+        feedback.draw_marker(pixels, now)
         chat.draw(pixels, rc.message_scale)
         corner = [f"{clock.get_fps():.0f} fps"] if rc.show_fps else []
         if show_net:
@@ -267,6 +272,7 @@ def play(
         # 8-bit frame -> window format, then nearest-neighbour scale into
         # the picture's place in the window (it may have been resized).
         view = display.show(frame)
+        feedback.draw_pain(view, now)
         hud.draw(view, session.passes())
         console.draw(view, console_font)
         pygame.display.flip()

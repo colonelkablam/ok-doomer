@@ -1,0 +1,81 @@
+"""Telling you that a hit landed: yours on someone, or someone's on you.
+
+Both come from the `Hurt` events the server sends everyone; nothing new on
+the wire.
+
+- **A hit marker**: your swing or staple hurt someone, so for HIT_SECONDS
+  four short diagonal ticks show round the crosshair, an X, as shooters
+  have long done.
+- **A flinch**: you were hurt. The view washes red (as Doom's did) and
+  fades over PAIN_SECONDS, and the camera jerks up and to one side and
+  settles over JOLT_SECONDS, both by how hard the hit was (FULL_HIT: a
+  mop's is more than a staple's). The jolt moves only the view: your aim,
+  and what's sent to the server, are your own.
+"""
+
+import math
+import random
+
+import pygame
+
+from ok_doomer.client.hud import NAME_COLOUR
+from ok_doomer.client.palette import U8Array
+from ok_doomer.shared.events import Event, Hurt
+
+HIT_SECONDS = 0.2
+PAIN_SECONDS = 0.4
+JOLT_SECONDS = 0.2
+FULL_HIT = 30  # damage that flinches you fully (more doesn't flinch you more)
+PAIN_RED = (200, 20, 10)
+PAIN_ALPHA = 140  # at a full hit, at its start
+JOLT = (0.06, 0.035)  # radians at a full hit: up, to one side
+HIT_GAP, HIT_ARM = 4, 3  # pixels: the marker's ticks, from the middle, and long
+
+
+class Feedback:
+    def __init__(self, seed: int = 0) -> None:
+        self.hit_at = -math.inf  # when you last hurt someone
+        self.hurt_at = -math.inf  # when you were last hurt
+        self.hurt = 0.0  # how hard (0..1)
+        self.side = 1.0  # which way the jolt goes
+        self._rng = random.Random(seed)
+
+    def handle(self, events: list[Event], me: int, now: float) -> None:
+        for e in events:
+            if not isinstance(e, Hurt):
+                continue
+            if e.by == me and e.player_id != me:
+                self.hit_at = now
+            if e.player_id == me:
+                self.hurt_at, self.hurt = now, min(1.0, e.amount / FULL_HIT)
+                self.side = self._rng.choice((-1.0, 1.0))
+
+    def jolt(self, now: float) -> tuple[float, float]:
+        """(turn, pitch) to add to the view now: a jerk up and aside, settling."""
+        t = (now - self.hurt_at) / JOLT_SECONDS
+        if not 0.0 <= t < 1.0:
+            return 0.0, 0.0
+        left = self.hurt * (1.0 - t) ** 2
+        return self.side * JOLT[1] * left, JOLT[0] * left
+
+    def draw_marker(self, pixels: U8Array, now: float) -> None:
+        """The hit marker round the crosshair (the frame's middle)."""
+        if not 0.0 <= now - self.hit_at < HIT_SECONDS:
+            return
+        w, h = pixels.shape
+        cx, cy = w // 2, h // 2
+        for d in range(HIT_GAP, HIT_GAP + HIT_ARM):
+            for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                pixels[cx + sx * d, cy + sy * d] = NAME_COLOUR
+
+    def draw_pain(self, view: pygame.Surface, now: float) -> None:
+        """The red wash over the view (the window's picture), fading."""
+        t = (now - self.hurt_at) / PAIN_SECONDS
+        if not 0.0 <= t < 1.0:
+            return
+        alpha = round(PAIN_ALPHA * self.hurt * (1.0 - t))
+        if alpha > 0:
+            wash = pygame.Surface(view.get_size())
+            wash.fill(PAIN_RED)
+            wash.set_alpha(alpha)
+            view.blit(wash, (0, 0))
