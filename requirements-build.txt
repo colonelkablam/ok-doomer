@@ -1,3 +1,4 @@
 # Building the installable game (packaging/): not needed to play or develop.
 -r requirements.txt
 pyinstaller==6.22.3
+pillow==13.0.0  # build-time only: PyInstaller converts ok-doomer.ico to a Mac .icns with it
