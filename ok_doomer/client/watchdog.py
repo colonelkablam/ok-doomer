@@ -1,7 +1,8 @@
 """If the game freezes, say where: a hang leaves no message of its own.
 
 Each frame `pet()`s the watchdog. If one doesn't come for HANG_SECONDS,
-Python's faulthandler writes every thread's stack to ~/.ok-doomer/hang.log
+Python's faulthandler writes every thread's stack to hang.log in the game's
+data folder (client/paths.py)
 (again each HANG_SECONDS while it's stuck), from a thread of its own, so
 it works even when the game's thread is stuck inside SDL. Costs nothing
 while frames keep coming: petting just moves the deadline on.
@@ -13,13 +14,15 @@ import logging
 from pathlib import Path
 from typing import IO
 
+from ok_doomer.client.paths import data_dir
+
 log = logging.getLogger(__name__)
 
 HANG_SECONDS = 10.0
 
 
 def hang_log_path() -> Path:
-    return Path.home() / ".ok-doomer" / "hang.log"
+    return data_dir() / "hang.log"
 
 
 class Watchdog:

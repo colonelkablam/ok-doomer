@@ -2,8 +2,10 @@
 
 The voxel sprites (the player's poses: ~1.6 s) and the weapons in your hands
 (~0.4 s) come out the same every run unless the code that makes them
-changes. So they're saved, as numpy arrays, in ~/.ok-doomer/cache/, under a
-key: a hash of every source file of the game (`source_key`). Hashing only
+changes. So they're saved, as numpy arrays, in cache/ in the game's data
+folder (client/paths.py), under a key: a hash of every source file of the
+game (`source_key`); an installed build has no source files, so there the
+key is the game's version. Hashing only
 the files thought to matter is how a cache goes stale (one missed, and a
 model's picture no longer matches its code); hashing all of them means any
 change to the code bakes once more (a couple of seconds) and a stale
@@ -23,6 +25,9 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from ok_doomer.client.paths import data_dir, frozen
+from ok_doomer.version import VERSION
+
 log = logging.getLogger(__name__)
 
 PACKAGE = Path(__file__).resolve().parents[1]  # ok_doomer/
@@ -36,15 +41,20 @@ def cache_dir() -> Path | None:
     setting = os.environ.get(ENV, "")
     if setting.lower() == "off":
         return None
-    return Path(setting) if setting else Path.home() / ".ok-doomer" / "cache"
+    return Path(setting) if setting else data_dir() / "cache"
 
 
 def source_key() -> str:
     """A hash of every source file of the game (its path and its bytes),
-    and numpy's version (the arrays' format): 16 hex digits."""
+    and numpy's version (the arrays' format): 16 hex digits. An installed
+    build (no source files: compiled into the program) hashes its version
+    instead, so an update bakes once more, as a change to the source does."""
     if not _KEY:
         digest = hashlib.sha256(np.__version__.encode())
-        for path in sorted(PACKAGE.rglob("*.py")):
+        sources = [] if frozen() else sorted(PACKAGE.rglob("*.py"))
+        if not sources:
+            digest.update(f"version {VERSION}".encode())
+        for path in sources:
             digest.update(str(path.relative_to(PACKAGE)).encode())
             digest.update(path.read_bytes())
         _KEY.append(digest.hexdigest()[:16])

@@ -13,7 +13,7 @@ with `--exit-with-stdin` and a pipe from here, which closes however this
 process ends (quit, crash, killed), and it stops cleanly, telling everyone.
 
 Its port is 5029 if free (else any free one: a dedicated server on this
-machine already has 5029); its log goes to ~/.ok-doomer/host.log.
+machine already has 5029); its log goes to host.log in the game's data folder (client/paths.py).
 """
 
 import contextlib
@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 
 from ok_doomer.client.discovery import local_addresses
+from ok_doomer.client.paths import data_dir, frozen
 
 log = logging.getLogger(__name__)
 
@@ -51,8 +52,18 @@ def free_port(preferred: int = DEFAULT_PORT) -> int:
     raise HostFailed("no free port to host on")
 
 
+def server_command(installed: bool | None = None) -> list[str]:
+    """How to start the dedicated server as a process of its own: from a
+    checkout, this Python running the server module; installed (PyInstaller:
+    one program, `ok_doomer/__main__.py` picking by its first word), the
+    program itself with `server` first."""
+    if frozen() if installed is None else installed:
+        return [sys.executable, "server"]
+    return [sys.executable, "-m", "ok_doomer.server"]
+
+
 def log_path() -> Path:
-    return Path.home() / ".ok-doomer" / "host.log"
+    return data_dir() / "host.log"
 
 
 class HostedServer:
@@ -72,9 +83,7 @@ class HostedServer:
         with path.open("wb") as log_file:
             process = subprocess.Popen(
                 [
-                    sys.executable,
-                    "-m",
-                    "ok_doomer.server",
+                    *server_command(),
                     "--port",
                     str(port),
                     "--name",

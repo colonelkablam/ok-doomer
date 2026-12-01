@@ -1760,3 +1760,64 @@ Noted at the end of a session, to pick up next:
 - Server on the Pi: standard library only, no install step:
   `python3 -m ok_doomer.server` from the checkout (port 5029). Bots:
   `python3 -m ok_doomer.bot --connect HOST:5029 --count 3`.
+- Installed builds (no Python needed): `packaging/`, below.
+- The game's own files (settings.json: your name and look; cache/: baked
+  pictures and numba's compiled ray caster; hang.log, host.log) live in
+  one data folder per platform (`client/paths.py`): `%APPDATA%\OK Doomer`,
+  `~/Library/Application Support/OK Doomer`, `~/.local/share/ok-doomer`
+  (or `$XDG_DATA_HOME`). A machine with the old `~/.ok-doomer` and no new
+  folder keeps using the old one. `OK_DOOMER_HOME` names another.
+
+## Packaging [spike, built]
+
+The aim (decided 1 Dec 2026): a game anyone can install on Windows, Mac
+and Linux and get updates for, open source, donations welcome; this build
+is a proof of concept, but a good one. A packaging spike measured what
+that takes and built the first pieces.
+
+- **Build**: PyInstaller, one folder (`pyinstaller packaging/ok-doomer.spec`
+  after `pip install -r requirements-build.txt`): `dist/ok-doomer/` with
+  the game, Python and the maps inside it (`OK Doomer.app` on a Mac).
+  `packaging/launcher.py` runs `ok_doomer/__main__.py`, one door in:
+  `ok-doomer` is the game, `ok-doomer server ...` the dedicated server,
+  `ok-doomer bot ...` a bot (from a checkout `python -m ok_doomer client
+  ...` is the same; the old `python -m ok_doomer.client` still works).
+  HOST GAME starts the server that way when installed
+  (`hosting.server_command`; `python -m ok_doomer.server` has no meaning
+  there). pygame-ce, numpy and numba all freeze with their own hooks; the
+  frozen game ran headless on Linux, reached the game loop, and hosted.
+- **The cost of numba**: 273 MB on disk, 103 MB compressed, of which
+  llvmlite (LLVM) is 171 MB; without it the game would be ~100 MB / ~35 MB.
+  numba compiles the ray caster on first launch (~3 s) and must cache it
+  somewhere writable: inside an install it can't (a Mac app bundle,
+  Program Files), so `client/__init__.py` points `NUMBA_CACHE_DIR` at the
+  data folder's cache/ when frozen (numba's own fallback, ~/.cache/numba,
+  works but leaves files behind an uninstall). Every stage compiled with
+  numba deepens this dependency; weigh it against the GPU renderer (a
+  future version) before compiling more of the renderer.
+- **Start-up, measured** (the frozen game on the cloud VM): first ever
+  launch 3.8 s to the game loop (baking the sprites and held weapons),
+  then numba's compile on the first frame; after that 1.2 s. The watchdog
+  logs a hang after 10 s without a frame, which a first launch can trip:
+  a loading screen that pets it is to do.
+- **The bake cache's key**: a hash of every source file; an installed build
+  has none, so it hashes the version instead (`ok_doomer/version.py`,
+  `VERSION`, which `pyproject.toml` must match: tested). Bump the version
+  for a release, or installed players keep stale pictures.
+- **CI**: `.github/workflows/release.yml` builds all three on a `v*` tag
+  (or by hand) and attaches the archives to a GitHub release. macOS is
+  `macos-latest` (Apple silicon); an Intel Mac build needs a second
+  runner. Builds are unsigned: Gatekeeper and SmartScreen warn until
+  there's a developer certificate (Apple ~£80 a year; Windows a
+  code-signing certificate). Players right-click, Open (Mac) or "More
+  info, Run anyway" (Windows) until then.
+- **Updates**: `play.bat` and `play.sh` pull from git, right for a few
+  friends, wrong for an installed game. To do: an in-game "a new version
+  is out" check against GitHub's releases, and itch.io (free to list,
+  pay-what-you-want and donations, `butler` pushes patches) as the shop
+  front; Steam later, if ever. The protocol version already keeps
+  mismatched versions from half-playing together.
+- **Still to do** before a first release: a LICENSE file (open source:
+  MIT or similar, the owner's choice); the version shown on the start
+  screen; the loading screen; the README's install section for the
+  built downloads; an Intel Mac build if anyone has one.

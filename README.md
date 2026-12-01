@@ -72,6 +72,15 @@ made from the player sprite: `python -m ok_doomer.client.icon` remakes
 allow Python on *Private* networks, and make sure your Wi-Fi is a Private
 network (Settings, Network & internet, its properties), not Public.
 
+## Installable builds
+
+`packaging/` builds the game into one folder (or a Mac app) with Python
+inside it, nothing to install: `pip install -r requirements-build.txt`,
+then `pyinstaller packaging/ok-doomer.spec` gives `dist/ok-doomer/`. A
+version tag (`v0.1.0`) has GitHub Actions build it for Windows, macOS and
+Linux and attach the archives to a release. Details and what's still to
+do: `docs/DESIGN.md`, "Packaging".
+
 ## Server and bots
 
 Run a server, then join it from the game (and add bots to have company):

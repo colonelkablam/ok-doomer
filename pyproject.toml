@@ -1,6 +1,6 @@
 [project]
 name = "ok-doomer"
-version = "0.0.1"
+version = "0.1.0"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

@@ -1,0 +1,74 @@
+# Installable builds of the game for Windows, macOS and Linux
+# (packaging/ok-doomer.spec, PyInstaller), on a version tag (v0.1.0) or by
+# hand (Actions, "Run workflow"). A tag also publishes a GitHub release with
+# the three archives attached. See docs/DESIGN.md, "Packaging".
+name: Release builds
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x86_64
+          - os: windows-latest
+            label: windows-x86_64
+          - os: macos-latest
+            label: macos-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-build.txt
+      - run: pyinstaller --noconfirm packaging/ok-doomer.spec
+      # The build runs headless once: imports, the start-up bakes, the maps
+      # found. It can't open a window here; it must get as far as reading its
+      # arguments and listing games, and exit cleanly.
+      - name: Smoke test (Linux, Windows)
+        if: runner.os != 'macOS'
+        shell: bash
+        run: ./dist/ok-doomer/ok-doomer --find
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: "./dist/OK Doomer.app/Contents/MacOS/ok-doomer --find"
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        run: tar czf ok-doomer-${{ matrix.label }}.tar.gz -C dist ok-doomer
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/ok-doomer -DestinationPath ok-doomer-${{ matrix.label }}.zip
+      - name: Archive (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "dist/OK Doomer.app" ok-doomer-${{ matrix.label }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ok-doomer-${{ matrix.label }}
+          path: ok-doomer-${{ matrix.label }}.*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
