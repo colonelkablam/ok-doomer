@@ -14,6 +14,7 @@ from ok_doomer.shared.world import new_world
 
 MESS_ROOM = (28.5, 3.5)
 MESS_DOORWAY = (27, 6)
+MESS_ROOM_CELL = (28, 3)
 
 
 def test_out_of_the_mess_room_is_through_its_doorway() -> None:
@@ -46,8 +47,15 @@ def test_a_bot_in_the_mess_room_finds_its_way_out() -> None:
         server.tick()
         if bot.x < 23.0:
             break
-    assert bot.x < 23.0  # back in the open plan
-    assert world.doors[1].open > 0.0  # (it opened the mess room's door)
+    assert bot.x < 23.0  # back in the open plan (by its door, or up to the balcony)
+
+
+def test_the_balcony_and_the_mess_room_join_by_the_narrow_way() -> None:
+    routes = Routes(parse_map(arena_map_text()))
+    distance = routes.distances(MESS_ROOM_CELL)
+    assert routes.joined((22, 2), (23, 2)) and routes.joined((24, 2), (25, 2))
+    assert routes.joined((25, 2), (26, 2))  # the stairs' foot, the mess room's floor
+    assert distance[(10, 1)] < distance[(10, 4)]  # the balcony's nearer than the floor under it
 
 
 def test_routes_are_worked_out_once_a_goal() -> None:

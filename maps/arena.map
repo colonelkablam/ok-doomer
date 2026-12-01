@@ -1,7 +1,8 @@
 name: Open Plan
 # A small deathmatch arena: an open-plan office, a storey and a half
 # high at the north end, with a railed balcony along the north wall
-# (stairs up at each end) to shoot down from. Cover on the floor: desk
+# (stairs up at its west end; its east end leads down into the staff
+# mess room) to shoot down from. Cover on the floor: desk
 # pods (jump on them), a kitchen counter in a U (too high to jump: duck
 # into it from the south), two pairs of pillars, and partitions across the
 # south end with a strip behind them. Deathmatch only (no start or exit).
@@ -10,8 +11,8 @@ name: Open Plan
 
 [walls]
 ################################
-#.hhiiiiiiiiiiiiiiiihh.###222..#
-#...iiiiiiiiiiiiiiii...###.....#
+#.hhiiiiiiiiiiiiiiiiiii###222..#
+#...iiiiiiiiiiiiiiiiiiiihh.....#
 #......................###..a..#
 #......................###.....#
 #...ddd....##....ddd...###.....#
@@ -31,8 +32,8 @@ name: Open Plan
 
 [floor]
 00000000000000000000000000000000
-00488888888888888888840000333000
-00008888888888888888000000000000
+00488888888888888888888000333000
+00008888888888888888888884000000
 00000000000000000000000000002000
 00000000000000000000000000000000
 00002220000000000222000000000000
@@ -53,7 +54,7 @@ name: Open Plan
 [ceiling]
 gggggggggggggggggggggggg88888888
 gggggggggggggggggggggggg88888888
-gggggggggggggggggggggggg88888888
+gggggggggggggggggggggggggg888888
 gggggggggggggggggggggggg88888888
 gggggggggggggggggggggggg88888888
 gggggggggggggggggggggggg88888888
@@ -73,8 +74,8 @@ gggggggggggggggggggggggg88888888
 
 [facing]
 ................................
-..ee................ww....sss...
-................................
+..ee......................sss...
+........................ww......
 ................................
 ................................
 ....nnn..........nnn............
@@ -95,7 +96,7 @@ gggggggggggggggggggggggg88888888
 [areas]
 ................................
 ................................
-................................
+.......................sss......
 ................................
 ................................
 ................................
@@ -184,6 +185,12 @@ ceiling_light   25.5  7.5   0
 ceiling_light   29.5  8.5   0
 staples         30.5  8.5   0
 poster          26.5  8.5   0     kind=gents at=s
+# The balcony's east end runs on to the wall (its east stairs gone), and
+# a narrow way leads off it, one cell wide: through the wall, then two
+# steps down into the mess room. So the rooms loop: arena -> the west
+# stairs -> balcony -> down into the mess room -> corridor -> door ->
+# arena (or round the other way).
+ceiling_light   24.5  2.5   0
 # The mess room
 vending_machine 30.5  2.5   0     at=e
 coffee_cup      26.4  1.45  200

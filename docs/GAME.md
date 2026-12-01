@@ -131,7 +131,8 @@ Planned, roughly in order [planned]:
     "Open Plan" (`maps/arena.map`: an open-plan office with a balcony to
     shoot down from, desk pods and a counter for cover; through a door
     off its east side a back corridor, the staff mess room with the
-    vending machine and coffee, and the WC); later a random
+    vending machine and coffee, and the WC; a narrow way from the
+    balcony's east end steps down into the mess room, so it all loops); later a random
     map (from the generator, LEVELS.md).
     Single-player deathmatch is against bots [built]: office workers of the
     1980s and '90s (Gary, Sharon, Trevor, Tracey, Nigel...), up to five,

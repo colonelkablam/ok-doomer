@@ -1246,7 +1246,9 @@ Built in steps on `claude/combat`:
    player, or hosted for the LAN to join), in `maps/arena.map` ("Open
    Plan", `building.ARENA_MAP`): a small open-plan office, two storeys
    high at the north end with a railed balcony along the wall (stairs at
-   each end) to shoot down from; desk pods (jumpable cover), a counter in
+   its west end; from its east end a narrow way, one cell wide, through
+   the wall and two steps down into the staff mess room: the rooms loop)
+   to shoot down from; desk pods (jumpable cover), a counter in
    a U (too high to jump), pillars, partitions across the south end.
    Off its east side, through a hinged door: a back corridor (two
    cells wide), the staff mess room north of it (a kitchen counter with
