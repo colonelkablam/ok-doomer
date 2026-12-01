@@ -166,7 +166,7 @@ def test_its_drawn_and_the_mouse_finds_the_items() -> None:
     menu = Menu("ann")
     pixels = np.zeros((320, 200), dtype=np.uint8)
     menu.draw(pixels)
-    assert (pixels == NAME_COLOUR).any() and len(menu.rows) == 5
+    assert (pixels == NAME_COLOUR).any() and len(menu.rows) == 6
     top, bottom = menu.rows[2]
     assert menu.item_at((top + bottom) / 2) == 2 and menu.item_at(0) is None
     assert menu.activate(menu.item_at((top + bottom) / 2)) is None and menu.screen == "join"
@@ -264,3 +264,40 @@ def test_the_items_line_up_down_the_left_the_mark_before_them() -> None:
     on_navy = np.full((320, 200), 7, dtype=np.uint8)
     menu.draw(on_navy)
     assert not (on_navy == NAME_BACK).any()  # bare words: no black panels or outlines
+
+
+def test_the_look_page_changes_your_look_and_keeps_it(_home: Path) -> None:
+    from ok_doomer.client.settings import load_look
+    from ok_doomer.shared.looks import DEFAULT, OPTIONS
+
+    menu = Menu("ann")
+    menu.go("main")
+    menu.activate([i.action for i in menu.items()].index("you"))
+    assert menu.screen == "you" and menu.title() == "HOW YOU LOOK" and menu.shows_figure()
+    labels = [i.label for i in menu.items()]
+    assert labels[0] == "BODY: < TYPE 1 >" and labels[1] == "HAIR: < QUIFF >"
+    menu.move(1)  # to HAIR
+    _keys(menu, pygame.K_RIGHT)
+    assert menu.look.hair == OPTIONS["hair"][1]
+    _keys(menu, pygame.K_LEFT, pygame.K_LEFT)
+    assert menu.look.hair == OPTIONS["hair"][-1]
+    assert load_look() == menu.look.code != DEFAULT.code  # kept as it changes
+    menu.activate(0)  # Enter or a click: the next body type
+    assert menu.look.body == "2"
+
+
+def test_your_figure_turns_and_follows_your_look() -> None:
+    import time
+
+    from ok_doomer.client.looks import FigurePreview
+
+    figure = FigurePreview()
+    figure.want("2.long.fair.pale.pink.grey")
+    deadline = time.monotonic() + 20
+    while figure.code != "2.long.fair.pale.pink.grey" and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert figure.code == "2.long.fair.pale.pink.grey"
+    a, b = np.zeros((320, 200), np.uint8), np.zeros((320, 200), np.uint8)
+    figure.draw(a, 0.0, (255, 118))
+    figure.draw(b, figure.TURN_SECONDS / 4, (255, 118))  # a quarter turn on
+    assert a.any() and not np.array_equal(a, b)

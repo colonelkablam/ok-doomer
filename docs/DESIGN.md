@@ -1367,7 +1367,7 @@ once: the mop first [built], then the staple gun.
    (30 damage: full): the view washes red (as Doom's did) and fades over
    0.4 s, and the camera jerks up and aside and settles over 0.2 s. The
    jolt moves only the view, never your aim or what's sent.
-9. **Player looks** [built: in the game; the menu page next]
+9. **Player looks** [built]
    (`shared/looks.py`): body type (1: broader shoulders and a tie; 2:
    narrower, an open collar), hair (quiff, short, long, bob, bald) and
    its colour, skin (light, pale, tan, brown, dark), top, trousers; a
@@ -1381,7 +1381,11 @@ once: the mop first [built], then the staple gun.
    and, darker, WOOD). Bots get random looks. Other players are drawn in
    their look, in a pain pose (thrown back, arms flung up) for 0.3 s
    after a `Hurt`, and dead, lying where they fell (the standing figure
-   turned a quarter onto its back).
+   turned a quarter onto its back). The menu's LOOK page ("HOW YOU
+   LOOK"): a line per choice, left and right (or Enter, or a click) to
+   change it, kept in your settings at once; your figure turns beside it
+   (`looks.FigurePreview`: the standing pose re-baked on a thread as you
+   change it, ~80 ms, the last one turning meanwhile).
 10. **The scoreboard and the frag limit** (F1 shows frags meanwhile). The
    scoreboard: off F1 (F1 stays the controls), on F3, as a small list in a
    corner, not over the middle: you can play with it showing. (F3's

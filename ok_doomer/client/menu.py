@@ -27,16 +27,20 @@ from ok_doomer.client.discovery import FoundGame, GameFinder
 from ok_doomer.client.hosting import HostedServer, HostFailed
 from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_text, wrap
 from ok_doomer.client.local import LocalSession
+from ok_doomer.client.looks import FigurePreview
 from ok_doomer.client.network import JoinFailed, NetworkSession
 from ok_doomer.client.palette import BLUE, GREY, U8Array, colour_index
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import make_frame_surface
 from ok_doomer.client.session import GameSession
-from ok_doomer.client.settings import MAX_NAME, load_name, save_name
+from ok_doomer.client.settings import MAX_NAME, load_look, load_name, save_look, save_name
 from ok_doomer.client.showcase import Showcase
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.net import SHUTTING_DOWN
 from ok_doomer.shared.building import arena_map_text, floor_map_text
+from ok_doomer.shared.looks import DEFAULT as DEFAULT_LOOK
+from ok_doomer.shared.looks import OPTIONS, Look
+from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.protocol import DISCOVERY_PORT
 
 log = logging.getLogger(__name__)
@@ -48,6 +52,18 @@ OFF = colour_index(GREY, 7)  # items you can't choose
 BACKGROUND = colour_index(BLUE, 1)  # navy: green reads well on it
 LEFT = 14  # where the items start, frame pixels from the left
 OBJECT_AT = (250, 112)  # the turning object's middle
+FIGURE_AT = (255, 118)  # your figure's middle (the look page)
+# The look page's lines: each choice's name, and how its values read.
+LOOK_LABELS = {
+    "body": "BODY", "hair": "HAIR", "hair_colour": "HAIR COLOUR",
+    "skin": "SKIN", "top": "TOP", "trousers": "TROUSERS",
+}  # fmt: skip
+
+
+def _value(name: str, value: str) -> str:
+    return f"TYPE {value}" if name == "body" else value.upper()
+
+
 NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -'.")
 REJOIN_SECONDS = ServerConfig().rejoin_seconds  # as long as a server keeps you
 INDENT = 12  # REJOIN, under its heading
@@ -141,8 +157,9 @@ def game_items(games: list[FoundGame]) -> list["Item"]:
 
 
 class Menu:
-    def __init__(self, name: str) -> None:
-        self.screen = "main"  # main, single, host (which mode), bots, join, address, name
+    def __init__(self, name: str, look: Look = DEFAULT_LOOK) -> None:
+        self.look = look  # how you look (the LOOK page; saved as it changes)
+        self.screen = "main"  # main, single, host (which mode), bots, join, address, name, you
         self.choosing = "single"  # the bots screen: for single player or hosting
         self.selected = 0
         self.name = name
@@ -188,6 +205,7 @@ class Menu:
                 Item("HOST GAME", "host"),
                 Item("JOIN GAME", "join"),
                 Item(f"NAME: {self.name}", "name"),
+                Item("LOOK", "you"),
                 Item("QUIT", "quit"),
             ]
         if self.screen in ("single", "host"):
@@ -199,6 +217,14 @@ class Menu:
                         mode in PLAYABLE,
                     )  # fmt: skip
                     for mode, name in MODE_NAMES.items()
+                ),
+                Item("BACK", "back"),
+            ]
+        if self.screen == "you":
+            return [
+                *(
+                    Item(f"{LOOK_LABELS[n]}: < {_value(n, getattr(self.look, n))} >", f"look {n}")
+                    for n in OPTIONS
                 ),
                 Item("BACK", "back"),
             ]
@@ -227,6 +253,7 @@ class Menu:
             "single": "SINGLE PLAYER",
             "host": "HOST A GAME",
             "bots": "HOW MANY BOTS?",
+            "you": "HOW YOU LOOK",
             "join": "GAMES ON THIS NETWORK",
             "address": "JOIN BY ADDRESS (HOST:PORT)",
             "name": "YOUR NAME",
@@ -283,7 +310,12 @@ class Menu:
             return Quit()
         if action == "rejoin":
             return self.rejoin
-        if action == "join":
+        if action.startswith("look "):  # Enter or a click: the next choice
+            self.change_look(action.split()[1], 1)
+            return None
+        if action == "you":
+            self.go("you")
+        elif action == "join":
             self.go("join")
         elif action == "name":
             self.go("name", self.name)
@@ -313,6 +345,11 @@ class Menu:
         self.address = self.typing.strip()
         return JoinGame(*address)
 
+    def change_look(self, name: str, step: int) -> None:
+        """Move one of your look's choices along its list, and keep it."""
+        self.look = self.look.changed(name, step)
+        save_look(self.look.code)
+
     def back(self) -> Choice | None:
         if self.screen == "main":
             return Quit()
@@ -338,6 +375,15 @@ class Menu:
             self.move(1)
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             return self.activate()
+        elif self.screen == "you" and key in (
+            pygame.K_LEFT,
+            pygame.K_a,
+            pygame.K_RIGHT,
+            pygame.K_d,
+        ):
+            action = self.items()[self.selected].action
+            if action.startswith("look "):
+                self.change_look(action.split()[1], -1 if key in (pygame.K_LEFT, pygame.K_a) else 1)
         elif self.screen in ("address", "name"):
             if key == pygame.K_BACKSPACE:
                 self.typing = self.typing[:-1]
@@ -359,6 +405,10 @@ class Menu:
         """The turning object beside the menu (main and name screens; the
         lists of games and the address box want the width)."""
         return self.screen in ("main", "name")  # (the modes' long labels want the width)
+
+    def shows_figure(self) -> bool:
+        """Your figure turning beside the menu (the look page)."""
+        return self.screen == "you"
 
     def draw(self, pixels: U8Array) -> None:
         """The screen into the frame: the title in the middle; the items down
@@ -413,7 +463,12 @@ class Menu:
             row += height + gap + (4 if item.action == "rejoin" else 0)
         for line in wrap(self.message, FONT_5X7, w - 2 * LEFT):
             row += text(line, LEFT, row + 6, centre=False) + 2
-        text("ARROWS AND ENTER, OR THE MOUSE - ESC GOES BACK", w / 2, h - 5, colour=DIM)
+        hint = (
+            "LEFT AND RIGHT CHANGE IT - ESC GOES BACK"
+            if self.screen == "you"
+            else "ARROWS AND ENTER, OR THE MOUSE - ESC GOES BACK"
+        )
+        text(hint, w / 2, h - 5, colour=DIM)
 
 
 def _typeable(screen: str, text: str) -> bool:
@@ -438,6 +493,7 @@ def run_menu(
     rc = config.render
     frame = make_frame_surface(rc)
     showcase = Showcase()  # one of the game's objects, at random
+    figure = FigurePreview()  # you, turning (the look page)
     clock = pygame.time.Clock()
     finder: GameFinder | None = None
     next_seek = 0.0
@@ -479,6 +535,9 @@ def run_menu(
             pixels[:] = BACKGROUND
             if menu.shows_object():
                 showcase.draw(pixels, now, OBJECT_AT)
+            if menu.shows_figure():
+                figure.want(menu.look.code)
+                figure.draw(pixels, now, FIGURE_AT)
             menu.draw(pixels)
             del pixels
             display.show(frame)
@@ -506,7 +565,7 @@ def start(config: ClientConfig, name: str | None = None, predict: bool = True) -
     display: Display | None = None
     try:
         display = Display(config.render)
-        menu = Menu(name or load_name())
+        menu = Menu(name or load_name(), parse_look(load_look()))
         while True:
             choice = run_menu(display, config, menu)
             session: GameSession
