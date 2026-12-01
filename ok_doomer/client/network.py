@@ -492,6 +492,15 @@ class NetworkSession:
     def mode(self) -> str:
         return self.mirror.mode
 
+    def frag_limit(self) -> int:
+        return self.mirror.config.combat.frag_limit
+
+    def round_over_in(self) -> float | None:
+        world = self.mirror.world
+        if world.over_until < 0:
+            return None
+        return max(0.0, (world.over_until - world.tick) * self.mirror.config.dt)
+
     def boxes(self) -> list[PlacedBox]:
         return world_boxes(self.mirror.world)
 

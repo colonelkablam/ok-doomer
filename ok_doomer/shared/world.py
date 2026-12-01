@@ -56,6 +56,8 @@ class World:
     # later, other things that come and go), never reused on a floor.
     projectiles: list[Projectile] = field(default_factory=list)
     next_id: int = 1
+    # Deathmatch: the round's won, and the next starts at this tick; -1 playing.
+    over_until: int = -1
     # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.
     returns: dict[int, int] = field(default_factory=dict)
 

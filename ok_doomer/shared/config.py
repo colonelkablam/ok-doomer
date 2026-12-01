@@ -45,6 +45,7 @@ class CombatConfig:
 
     respawn_seconds: float = 3.0  # dead this long, then back in
     frag_limit: int = 10  # deathmatch: first to this many wins
+    intermission_seconds: float = 8.0  # deathmatch: won, then this long before the next round
     # The share of each hit coffee soaks up, while there's coffee (GAME.md).
     coffee_soaks: float = 1 / 3
 

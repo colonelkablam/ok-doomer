@@ -24,7 +24,7 @@ from ok_doomer.server.config import ServerConfig
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.bots import Fighter, bot_names
 from ok_doomer.shared.building import arena_map_text, floor_map_text
-from ok_doomer.shared.combat import respawn_due
+from ok_doomer.shared.combat import check_match, respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
 from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.looks import random_look
@@ -296,6 +296,7 @@ class GameServer:
                 inputs[pid] = brain.think(self.world, self.world.players[pid])
         step(self.world, inputs)
         resolve_attacks(self.world)  # what this tick's swings and shots hit
+        check_match(self.world)  # deathmatch: won? the next round?
         respawn_due(self.world)  # the dead whose time's up: back in
         events = drain_events(self.world)
         arrived = next(

@@ -116,8 +116,12 @@ def _ride(world: World, positions: list[tuple[float, float]]) -> None:
 
 def apply_input(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     """One tick of a player's input: look, use, walk and jump, pick up,
-    switch weapon and fire. The dead do nothing (shared/combat.py)."""
+    switch weapon and fire. The dead do nothing (shared/combat.py), nor
+    does anyone between deathmatch rounds (they look round, that's all)."""
     if player.dead:
+        return
+    if world.over_until >= 0:
+        _steer(world, player, player_input)
         return
     _steer(world, player, player_input)
     _use(world, player, player_input)
@@ -133,6 +137,8 @@ def predict_move(world: World, player: PlayerState, player_input: PlayerInput) -
     if player.dead:
         return
     _steer(world, player, player_input)
+    if world.over_until >= 0:
+        return
     _walk(world, player, player_input)
 
 

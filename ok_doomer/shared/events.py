@@ -160,6 +160,21 @@ class Fired(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class MatchWon(Event):
+    """Deathmatch: someone reached the frag limit. The round's over; the next
+    starts after the intermission (`World.over_until`)."""
+
+    player_id: int
+    name: str
+    frags: int
+
+
+@dataclass(frozen=True, slots=True)
+class MatchStarted(Event):
+    """Deathmatch: a new round, everyone back to nothing."""
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerJoined(Event):
     """Someone joined the game (the server says; the HUD tells the rest).
     `rejoined`: they'd left a moment ago and have their player back."""

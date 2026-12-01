@@ -42,7 +42,8 @@ keys also work, Space to jump (you can get onto desks), Ctrl or C to crouch.
 Esc opens the menu: RESUME (or Esc again), or leave the game (single-player
 pauses; on a server the game goes on while you're in the menu). F11 (or Alt+Enter)
 toggles full screen; the window can be resized too. Tab shows the map; F3 the
-network stats; the backquote key (`) a console of everything that happens.
+scoreboard (deathmatch: first to 10 frags); F4 the network stats; the backquote
+key (`) a console of everything that happens.
 T to chat: type, Enter sends it to everyone (Esc drops it). Dropped out of
 a game you joined, or left it? REJOIN on the start screen, under LAST GAME,
 puts you back where you were, for as long as its countdown runs (30 s).
@@ -105,7 +106,7 @@ data stalled as a lost packet would be):
 .venv/bin/python -m ok_doomer.client --connect 127.0.0.1:5030 --name ann
 ```
 
-In the game, F3 shows the connection's round trip, jitter, updates a
+In the game, F4 shows the connection's round trip, jitter, updates a
 second and prediction corrections; `--no-predict` turns prediction off to
 compare.
 

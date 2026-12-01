@@ -23,6 +23,7 @@ from ok_doomer.client.input import KeyboardMouseInput
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
+from ok_doomer.client.scoreboard import draw_round_over, draw_scoreboard
 from ok_doomer.client.session import GameSession
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.client.watchdog import Watchdog
@@ -122,8 +123,9 @@ def play(
         hud.say(greeting, pygame.time.get_ticks() / 1000.0, GREETING_SECONDS)
     automap = Automap(session.game_map)
     show_map = False
-    show_net = False  # F3: the connection's stats
-    show_help = False  # F1: the controls, and who's playing
+    show_scores = False  # F3: the scoreboard, top right (you can play with it up)
+    show_net = False  # F4: the connection's stats
+    show_help = False  # F1: the controls
     console = Console()  # backquote: every event, everyone's
     console_font = pygame.font.Font(None, 20)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
@@ -181,6 +183,8 @@ def play(
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
                 show_map = not show_map
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
+                show_scores = not show_scores
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F4:
                 show_net = not show_net
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
                 show_help = not show_help
@@ -249,7 +253,14 @@ def play(
         if show_map:
             automap.draw(pixels, camera.x, camera.y, camera.angle)
         hud.draw_frame(pixels, now, rc.message_scale)  # over the map too
-        hud.draw_status(pixels, session.you(), session.respawn_in(), rc.message_scale)
+        over_in = session.round_over_in()  # deathmatch, between rounds
+        respawn_in = session.respawn_in() if over_in is None else None
+        hud.draw_status(pixels, session.you(), respawn_in, rc.message_scale)
+        if over_in is not None:
+            draw_round_over(pixels, session.players(), session.me(), over_in, rc.message_scale)
+        if show_scores or over_in is not None:
+            draw_scoreboard(pixels, session.players(), session.me(),
+                            session.mode() == "deathmatch", session.frag_limit())  # fmt: skip
         feedback.draw_marker(pixels, now)
         chat.draw(pixels, rc.message_scale)
         corner = [f"{clock.get_fps():.0f} fps"] if rc.show_fps else []
@@ -258,14 +269,7 @@ def play(
         for i, text in enumerate(corner):  # top left, a line under another
             draw_text(pixels, text, FONT_5X7, 3, 9 + i * 10, centre=False)
         if show_help and paused is None:
-            draw_help(
-                pixels,
-                config.controls,
-                session.players(),
-                session.me(),
-                session.mode() == "deathmatch",
-                session.solo(),
-            )
+            draw_help(pixels, config.controls)
         if paused is not None:
             paused.draw(pixels, others=len(session.people()))
         del pixels  # unlock the surface

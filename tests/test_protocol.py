@@ -223,6 +223,7 @@ SCHEMAS = {
     6: "1a47749feea94855",  # weapons: held, in hand, ready; fire and a weapon key
     7: "e7d48dfdedb9cd31",  # ammo; projectiles in snapshots; a pickup's return
     8: "800ebfdbd84f1c32",  # looks: in the hello and the player
+    9: "cc6bdb5992d10457",  # deathmatch rounds: the frag limit, the intermission
 }
 
 

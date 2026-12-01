@@ -92,7 +92,15 @@ class GameSession(Protocol):
         ...
 
     def players(self) -> list[PlayerState]:
-        """Everyone in the game now, you too, by id (F1's list)."""
+        """Everyone in the game now, you too, by id (the scoreboard's list)."""
+        ...
+
+    def frag_limit(self) -> int:
+        """Deathmatch: the frags that win a round."""
+        ...
+
+    def round_over_in(self) -> float | None:
+        """Deathmatch, between rounds: seconds until the next starts; else None."""
         ...
 
     def mode(self) -> str:
@@ -105,7 +113,7 @@ class GameSession(Protocol):
         ...
 
     def net_stats(self) -> "NetStats":
-        """How the connection's doing (F3)."""
+        """How the connection's doing (F4)."""
         ...
 
     def ended(self) -> str | None:

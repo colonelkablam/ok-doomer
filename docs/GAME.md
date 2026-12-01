@@ -119,7 +119,7 @@ Planned, roughly in order [planned]:
 - **A start screen** [built]: the title, single player, host a game, join
   one (found on the LAN, or an address), your name (DESIGN.md,
   Networking). Single player and host each ask which mode: **campaign**
-  [built] or **deathmatch** [built: the arena, no weapons yet]. Joining takes the mode of the game joined: the games found
+  [built] or **deathmatch** [built: the arena]. Joining takes the mode of the game joined: the games found
   are listed under a heading for each mode (CAMPAIGN, each game with the
   floor it's on; DEATHMATCH, with its map; OTHER VERSIONS, those that
   can't be joined until one side updates).
@@ -134,6 +134,11 @@ Planned, roughly in order [planned]:
     Single-player deathmatch is against bots [built]: office workers of the
     1980s and '90s (Gary, Sharon, Trevor, Tracey, Nigel...), up to five,
     chosen on the menu; they arm themselves and fight (DESIGN.md, Combat).
+    Rounds [built]: first to 10 frags wins; "ANN WINS" across the middle
+    and the scoreboard for 8 s (nobody moves), then a fresh round: frags
+    to nothing, everyone back in empty-handed, every pickup back.
+    The scoreboard [built]: F3, a small list top right, best first, you
+    marked; you can play with it up.
 - **Later floors** reuse the loop with variations: a stairwell as an
   alternative exit, a different blocker (a jammed lift, a fire door).
 - **Enemies** on the route (see Enemies), so the passes and breaker are

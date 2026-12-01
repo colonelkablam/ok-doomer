@@ -258,11 +258,10 @@ means adding a module and registering it, not editing a dozen files.
   process, so the server keeps no test-only paths.
 - **Help** (F1 in the game; `client/help.py`): over the game, darkened
   (it goes on behind: not a pause), CONTROLS from the key bindings (so a
-  rebound key shows as it is) and the keys the loop fixes (Tab, F3, F11,
-  Esc, backquote); with others in the game, PLAYERS: you marked with a
-  >, in deathmatch with frags, best first (a scoreboard of sorts, before
-  step 8's). Each game starts with "PRESS F1 FOR CONTROLS" for 6 s.
-- **Network stats** (F3 in the game; `NetworkSession.net_stats`): round
+  rebound key shows as it is) and the keys the loop fixes (Tab, F3, F4,
+  F11, Esc, backquote). Who's playing is the scoreboard's (F3; Combat,
+  step 10). Each game starts with "PRESS F1 FOR CONTROLS" for 6 s.
+- **Network stats** (F4 in the game; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps
   between updates), updates a second, inputs unconfirmed, prediction
@@ -281,7 +280,7 @@ means adding a module and registering it, not editing a dozen files.
   checks every character any message can produce is in the font. All
   the game's words are drawn this way now (no system font): a floor's
   name on arrival (5x7 at twice; the map's name under it unless it says
-  the same), the "complete" banner across a black band, the fps and F3
+  the same), the "complete" banner across a black band, the fps and F4
   stats top left, "Click to play" (`Hud.draw_frame`, `hud.draw_text`).
 - **Whose news.** Every event goes to every client, but your HUD tells you
   only yours and the team's (`hud.news_for`): someone else at a locked
@@ -1231,8 +1230,8 @@ Built in steps on `claude/combat`:
    The HUD: COFFEE and HEALTH bottom right; dead, "KILLED BY BOB" and
    "BACK IN 3"; deaths are news ("BOB KILLED ANN", "YOU KILLED ANN").
    Protocol 5 (`PlayerState` now in the fingerprint: snapshots carry
-   its fields as rows). Frag limit: `CombatConfig.frag_limit` (10), for
-   step 6.
+   its fields as rows). Frag limit: `CombatConfig.frag_limit` (10), used by
+   step 10.
 2. **The arena** [built]: deathmatch is playable from the menu (single
    player, or hosted for the LAN to join), in `maps/arena.map` ("Open
    Plan", `building.ARENA_MAP`): a small open-plan office, two storeys
@@ -1386,10 +1385,23 @@ once: the mop first [built], then the staple gun.
    change it, kept in your settings at once; your figure turns beside it
    (`looks.FigurePreview`: the standing pose re-baked on a thread as you
    change it, ~80 ms, the last one turning meanwhile).
-10. **The scoreboard and the frag limit** (F1 shows frags meanwhile). The
-   scoreboard: off F1 (F1 stays the controls), on F3, as a small list in a
-   corner, not over the middle: you can play with it showing. (F3's
-   network stats move: F4, say.) Then classes, specials.
+10. **The scoreboard and the frag limit** [built]. The scoreboard
+   (`client/scoreboard.py`): F3, a small list top right on one dark
+   panel ("FIRST TO 10", then everyone, best first, you marked >), not
+   over the middle: you play with it showing. F1 is the controls alone;
+   the network stats moved to F4. Rounds (`combat.check_match`, each
+   tick after the hits, deathmatch only): the first to
+   `CombatConfig.frag_limit` (10) wins (`MatchWon`) and
+   `World.over_until` is set `intermission_seconds` (8) on; meanwhile
+   inputs only steer (nobody moves, fires or picks up), and the client
+   shows "ANN WINS" (or "YOU WIN") and "NEXT ROUND IN 5" across the
+   middle with the scoreboard. At `over_until` a fresh round
+   (`MatchStarted`): frags to nothing, everyone placed again at full
+   health, empty-handed, every pickup and dispenser back, nothing in
+   flight. The winner is drawn from the frags (most, the first in on a
+   tie, as the server picks), so someone joining mid-intermission sees
+   it too. `over_until` rides in snapshots (protocol 9).
+11. Then classes, specials.
 
 ## Gameplay defaults
 
@@ -1575,7 +1587,7 @@ Noted at the end of a session, to pick up next:
   order: spawning in `shared`, snapshots, the protocol, the server core,
   TCP, bots, the networked client, lag measured and prediction, then
   single-player on the in-process server, the CPU cut, the lag proxy and
-  F3 stats, who's here and names). To do, in this order:
+  F3 (now F4) stats, who's here and names). To do, in this order:
   1. **Host from the game, find games on the LAN, a start screen.**
      [built: finding games, the start screen, hosting (Networking above)].
      Built differently from the first plan: hosting runs the dedicated
@@ -1658,7 +1670,7 @@ Noted at the end of a session, to pick up next:
   address too (e.g. 192.168.1.255); keep typing an address as the
   fallback (Wi-Fi with AP isolation blocks broadcasts altogether).
   Later: server admin (kick, change map); joining mid-ride (you'd arrive
-  on the floor the others are leaving). Debug text (fps, F3 stats) may go
+  on the floor the others are leaving). Debug text (fps, F4 stats) may go
   back to the system font if the pixel font gets in the way: fine either
   way.
 

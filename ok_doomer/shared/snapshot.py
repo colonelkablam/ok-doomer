@@ -63,7 +63,7 @@ PROJECTILE_FIELDS = tuple(f.name for f in dataclasses.fields(Projectile))
 # The World's own fields: in the snapshot, or not (and why).
 WORLD_SENT = (
     "players", "tick", "doors", "pickups", "passes", "switches", "dispensers",
-    "cubicle_doors", "flags", "ride", "complete", "projectiles",
+    "cubicle_doors", "flags", "ride", "complete", "projectiles", "over_until",
 )  # fmt: skip
 WORLD_NOT_SENT = {
     "map": "the client loads it from the map the server sent",
@@ -92,6 +92,7 @@ class Snapshot:
     ride: float
     complete: bool
     projectiles: tuple[Row, ...] = ()  # PROJECTILE_FIELDS values, by id
+    over_until: int = -1  # deathmatch: the next round's tick (between rounds)
 
 
 class SnapshotMismatch(ValueError):
@@ -119,6 +120,7 @@ def capture(world: World) -> Snapshot:
             tuple(_out(getattr(s, f)) for f in PROJECTILE_FIELDS)
             for s in sorted(world.projectiles, key=lambda s: s.id)
         ),
+        over_until=world.over_until,
     )
 
 
@@ -148,6 +150,7 @@ def apply(world: World, snap: Snapshot) -> None:
     world.ride = snap.ride
     world.complete = snap.complete
     world.projectiles = [projectile_from_row(row) for row in snap.projectiles]
+    world.over_until = snap.over_until
 
 
 def player_from_row(row: Row) -> PlayerState:
