@@ -21,7 +21,7 @@ from ok_doomer.shared.collision import (
     obstacle_support,
     obstacles_in_the_way,
 )
-from ok_doomer.shared.config import MovementConfig
+from ok_doomer.shared.config import MovementConfig, SimConfig
 from ok_doomer.shared.cubicles import (
     cubicle_door_in_reach,
     cubicle_door_leaves,
@@ -401,6 +401,14 @@ def _ready_to_ride(world: World, positions: list[tuple[float, float]]) -> bool:
 
 def body_height(player: PlayerState, move: MovementConfig) -> float:
     return move.crouch_height if player.crouching else move.height
+
+
+def hit_span(player: PlayerState, config: SimConfig) -> tuple[float, float]:
+    """What of a player a shot or a swing can hit: (bottom, top), heights
+    above their feet, matching the pose they're drawn in (CombatConfig)."""
+    combat = config.combat
+    top = combat.crouch_hit_height if player.crouching else config.movement.height
+    return (0.0 if player.on_ground else combat.air_hit_lift), top
 
 
 def eye_height(player: PlayerState, move: MovementConfig) -> float:

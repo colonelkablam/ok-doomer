@@ -224,6 +224,7 @@ SCHEMAS = {
     7: "e7d48dfdedb9cd31",  # ammo; projectiles in snapshots; a pickup's return
     8: "800ebfdbd84f1c32",  # looks: in the hello and the player
     9: "cc6bdb5992d10457",  # deathmatch rounds: the frag limit, the intermission
+    10: "4550b23bbfb49b60",  # hit heights by pose (crouched, in the air)
 }
 
 

@@ -48,6 +48,12 @@ class CombatConfig:
     intermission_seconds: float = 8.0  # deathmatch: won, then this long before the next round
     # The share of each hit coffee soaks up, while there's coffee (GAME.md).
     coffee_soaks: float = 1 / 3
+    # What can be hit of a player, cells above their feet, as they're drawn
+    # (client/people.py): standing, the body's height; crouched, the
+    # squatting figure's head is above the body you crouch under things
+    # with; in the air, the feet are tucked up.
+    crouch_hit_height: float = 0.52
+    air_hit_lift: float = 0.05
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

@@ -12,8 +12,9 @@ through a wall or a player between ticks), and stopped by:
   staple flies over a desk, not through it);
 - the ceiling;
 - furniture, below its top;
-- a player (not its owner): a circle of the body's radius, from their feet
-  to the top of their body (shorter crouched). That one's hit (`flight`
+- a player (not its owner): a circle of the body's radius, as tall as
+  they're drawn (`sim.hit_span`: shorter crouched, the feet tucked up in
+  the air). That one's hit (`flight`
   returns who; shared/attacks.py hurts them).
 
 - a shut door or cubicle door (what of it is shut: a door's jambs always,
@@ -28,7 +29,7 @@ import math
 from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
-from ok_doomer.shared.sim import all_obstacles, body_height, door_panels, eye_height
+from ok_doomer.shared.sim import all_obstacles, door_panels, eye_height, hit_span
 from ok_doomer.shared.world import World
 
 SUBSTEP = 0.1  # cells (or walls) at most between collision tests
@@ -121,6 +122,7 @@ def player_hit(world: World, shot: Projectile) -> PlayerState | None:
             continue
         if math.hypot(p.x - shot.x, p.y - shot.y) > move.radius:
             continue
-        if p.z <= shot.z <= p.z + body_height(p, move):
+        bottom, top = hit_span(p, world.config)
+        if p.z + bottom <= shot.z <= p.z + top:
             return p
     return None

@@ -250,3 +250,21 @@ def test_in_deathmatch_coffee_comes_back_too() -> None:
     for _ in range(round(PICKUP_RETURN_SECONDS * TICKS)):
         _tick(world, {})
     assert not cup.taken
+
+
+def test_what_can_be_hit_matches_the_pose_drawn() -> None:
+    from ok_doomer.shared.projectiles import player_hit
+    from ok_doomer.shared.shots import Projectile
+
+    world = new_world(parse_map(ROOM), "deathmatch")
+    bob = world.players[2] = PlayerState(2, "bob", 5.0, 1.5, 0.0)
+
+    def hit_at(z: float) -> bool:
+        return player_hit(world, Projectile(1, "staple_gun", 1, 5.0, 1.5, z, 0, 0, 0, 0)) is bob
+
+    assert hit_at(0.6) and not hit_at(0.7)  # standing: 0.67 tall
+    bob.crouching = True
+    assert hit_at(0.48)  # the squatting head, above the 0.42 you crouch under things with
+    assert not hit_at(0.6)
+    bob.crouching, bob.on_ground = False, False
+    assert not hit_at(0.02) and hit_at(0.1)  # in the air: the feet tucked up

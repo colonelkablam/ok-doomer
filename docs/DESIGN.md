@@ -1302,8 +1302,12 @@ once: the mop first [built], then the staple gun.
    0.25 s; moved by the server's tick after `step` (`resolve_attacks`)
    in sub-steps of 0.1, so it can't pass through anything; stopped by
    walls, the floor, low blocks and furniture below their tops, the
-   ceiling; gone after 2 s. Hits players as cylinders (their radius,
-   feet to the top of the body, shorter crouched), never its owner.
+   ceiling; gone after 2 s. Hits players as cylinders (their radius),
+   as tall as they're drawn (`sim.hit_span`, `CombatConfig`): standing
+   0.67; crouched 0.52 (the squatting figure's head is above the 0.42
+   body you crouch under things with, which stays for collision); in
+   the air from 0.05 (the feet tucked up). Swings use the same (protocol
+   10: the config carries them). Never its owner.
    Shut doors stop them: each sub-step's line is tested for crossing a
    door's panels (a door, 0.02 thick, is thinner than a sub-step), as
    are the client's stand-ins; a bot can't see through one either. The owner
@@ -1424,8 +1428,7 @@ once: the mop first [built], then the staple gun.
    it too. `over_until` rides in snapshots (protocol 9).
 Classes and specials moved out to their own milestone (3c, on
 `claude/classes`), built a weapon at a time as the mop and the staple
-gun were. Left on 3b: hit boxes that match the jump and crouch poses,
-other players drawn holding what they hold, bots fetching staples, and
+gun were. Left on 3b: other players drawn holding what they hold, bots fetching staples, and
 the arena's staff mess room (a vending machine) and WC through a door.
 
 ## Gameplay defaults
@@ -1657,8 +1660,8 @@ Noted at the end of a session, to pick up next:
      as "NAME: text" for 8 s. Keys typed aren't controls meanwhile.
   4. **Close the milestone** [merged: `claude/networking` into `main`,
      PRs #2-#6]: the Pi over Wi-Fi still to test (the lag proxy stands
-     in until then); milestone 3b now on `claude/combat` (the crouch sprite's head above the
-     body's height waits there: hit boxes).
+     in until then); milestone 3b on `claude/combat` (the crouch sprite's head above the
+     body's height: done there, `sim.hit_span`).
   5. **Playing over the internet, safely.** Recommended: no open port
      at all, but a private encrypted network between the players
      (Tailscale, or WireGuard / ZeroTier): install it on the Pi and each

@@ -27,7 +27,7 @@ from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import fire, flight
 from ok_doomer.shared.raycast import cast_ray
-from ok_doomer.shared.sim import body_height, door_panels
+from ok_doomer.shared.sim import body_height, door_panels, hit_span
 from ok_doomer.shared.weapons import WEAPONS, WeaponType
 from ok_doomer.shared.world import World
 
@@ -96,7 +96,8 @@ def in_reach(
             looks = math.asin(min(1.0, radius / distance))  # half their width, seen from here
             if off > math.radians(arc_degrees) + looks:
                 continue
-        if target.z >= heights[1] or target.z + body_height(target, move) <= heights[0]:
+        bottom, top = hit_span(target, world.config)
+        if target.z + bottom >= heights[1] or target.z + top <= heights[0]:
             continue
         if not _clear(world.map, doors, attacker.x, attacker.y, target.x, target.y, heights[1]):
             continue
