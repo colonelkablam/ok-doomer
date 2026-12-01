@@ -382,7 +382,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
     wear off (a caffeine crash is an option to add if it proves too strong).
   - **Pickups** (one-off: walk over it, it's gone): a **coffee cup** (+5
     coffee; small, so cups can be on lots of desks) [built: the cup and the
-    coffee meter; it soaks damage once there's damage], **biscuits** (+10
+    coffee meter; it soaks damage once there's damage; in deathmatch a
+    cup's back 30 s after it's taken], **biscuits** (+10
     health), a **box of doughnuts** (+25 health, rare), a **sick note**
     (full health, very rare).
   - **Dispensers** (fixed; use with E; each has a budget per player, so one

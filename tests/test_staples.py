@@ -237,3 +237,16 @@ def test_looking_up_or_down_it_starts_on_the_line_you_look_along() -> None:
         dx, dy, dz = x - 2.0, y - 1.5, z - 0.6
         assert math.isclose(dz / math.hypot(dx, dy), math.tan(pitch), abs_tol=1e-12)
         assert math.isclose(vz / math.hypot(vx, vy), math.tan(pitch), abs_tol=1e-12)
+
+
+def test_in_deathmatch_coffee_comes_back_too() -> None:
+    room = ROOM.replace("dm_spawn 1.5 1.5 0", "dm_spawn 1.5 1.5 0\ncoffee_cup 2.5 1.5 0")
+    world = new_world(parse_map(room), "deathmatch")
+    p = world.players[1] = PlayerState(1, "ann", 2.5, 1.5, 0.0)
+    _tick(world, {})
+    cup = world.pickups[0]
+    assert cup.taken and p.coffee == 5
+    p.x = 12.0
+    for _ in range(round(PICKUP_RETURN_SECONDS * TICKS)):
+        _tick(world, {})
+    assert not cup.taken

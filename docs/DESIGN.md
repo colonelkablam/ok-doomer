@@ -1247,8 +1247,11 @@ Built in steps on `claude/combat`:
    Plan", `building.ARENA_MAP`): a small open-plan office, two storeys
    high at the north end with a railed balcony along the wall (stairs at
    each end) to shoot down from; desk pods (jumpable cover), a counter in
-   a U (too high to jump), pillars, partitions across the south end. A
-   server playing deathmatch with no `--map` plays it; `HostedServer`
+   a U (too high to jump), pillars, partitions across the south end.
+   Stocked with two staple guns (in the counter's U, and on the
+   balcony), the mop (behind the partitions), seven boxes of staples and
+   nine cups of coffee; in deathmatch a box or cup taken is back 30 s
+   later (`sim.PICKUP_RETURN_SECONDS`). A server playing deathmatch with no `--map` plays it; `HostedServer`
    passes the mode. The map checker checks arenas too (`check_arena`:
    every spawn reachable from the first, none closer than 4 cells).
    Bots join by hand for now (`python -m ok_doomer.bot`); they wander.

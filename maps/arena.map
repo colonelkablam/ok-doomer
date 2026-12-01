@@ -128,14 +128,26 @@ ficus           1.5   17.5  0     at=sw
 ficus           22.5  17.5  0     at=se
 coffee_cup      10.5  9.6   30
 coffee_cup      12.2  16.4  0
+coffee_cup      5.5   7.4   200
+coffee_cup      18.5  12.6  20
+coffee_cup      4.6   14.4  110
+coffee_cup      19.3  5.5   290
+coffee_cup      8.5   2.5   60
+coffee_cup      12.6  10.4  150
+coffee_cup      20.5  16.5  0
 bin             6.5   8.2   0
 bin             17.5  11.8  0
-# Weapons and ammo: the staple gun in the counter's U (the middle, fought
-# over), the mop behind the south partitions; staples on the balcony and by
-# the side pillars.
+# Weapons and ammo: a staple gun in the counter's U (the middle, fought
+# over) and another up on the balcony; the mop behind the south
+# partitions; staples on the balcony, by the side pillars, either side of
+# the counter and behind the partitions.
 staple_gun      11.0  10.5  90
+staple_gun      15.5  1.5   270
 mop             5.5   17.5  0
 staples         6.5   2.5   20
 staples         17.5  2.5   160
 staples         1.5   9.5   0
 staples         21.5  9.5   0
+staples         7.5   10.5  0
+staples         16.5  10.5  180
+staples         18.5  17.5  90

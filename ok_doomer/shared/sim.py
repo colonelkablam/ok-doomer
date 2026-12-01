@@ -66,7 +66,7 @@ from ok_doomer.shared.world import World
 
 TAU = math.tau
 RIDE_SECONDS = 2.5  # the lift ride up a floor, doors shut
-PICKUP_RETURN_SECONDS = 30.0  # deathmatch: a taken ammo box is back this long after
+PICKUP_RETURN_SECONDS = 30.0  # deathmatch: a taken ammo box or coffee is back this long after
 _EPS = 1e-9
 
 
@@ -277,14 +277,15 @@ def _pick_up(world: World, player: PlayerState) -> None:
         if pickup.type in AMMO_PICKUPS:
             ammo, amount = AMMO_PICKUPS[pickup.type]
             added = _add_ammo(player, ammo, amount)
-            back = world.tick + round(PICKUP_RETURN_SECONDS * world.config.tick_rate)
-            world.returns[pickup.id] = back
+            _comes_back(world, pickup)
             world.events.append(Refreshed(world.tick, player.id, pickup.type, ammo, added))
             continue
         colour = pickup.pass_colour
         if colour is not None and colour not in world.passes:
             world.passes.add(colour)
             world.events.append(PassPickedUp(world.tick, player.id, colour))
+        if pickup.effects:  # coffee (a pass is the team's: gone for good)
+            _comes_back(world, pickup)
         for meter, amount in pickup.effects.items():
             before = _meter(player, meter)
             after = min(METER_MAX[meter], before + amount)
@@ -292,6 +293,12 @@ def _pick_up(world: World, player: PlayerState) -> None:
             world.events.append(
                 Refreshed(world.tick, player.id, pickup.type, meter, after - before)
             )
+
+
+def _comes_back(world: World, pickup: Pickup) -> None:
+    """Taken: back PICKUP_RETURN_SECONDS from now (where pickups come back:
+    `_return_pickups`)."""
+    world.returns[pickup.id] = world.tick + round(PICKUP_RETURN_SECONDS * world.config.tick_rate)
 
 
 def _add_ammo(player: PlayerState, ammo: str, amount: int) -> int:
@@ -302,7 +309,7 @@ def _add_ammo(player: PlayerState, ammo: str, amount: int) -> int:
 
 
 def _return_pickups(world: World) -> None:
-    """In deathmatch, a taken ammo box is back PICKUP_RETURN_SECONDS later
+    """In deathmatch, a taken ammo box or cup is back PICKUP_RETURN_SECONDS later
     (GAME.md, Pickups); in the campaign, gone is gone."""
     if not GAME_MODES[world.mode].pickups_return:
         return
