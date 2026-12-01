@@ -14,7 +14,7 @@ import numpy as np
 import pygame
 
 from ok_doomer.client.boxes import pass_card_rgba
-from ok_doomer.client.palette import GREEN, GREY, U8Array, colour_index
+from ok_doomer.client.palette import COLORMAP, GREEN, GREY, LIGHT_LEVELS, U8Array, colour_index
 from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7, BoolArray
 from ok_doomer.client.render import Renderer
 from ok_doomer.shared.building import floor_name
@@ -218,6 +218,23 @@ NAME_COLOUR = colour_index(GREEN, 15)  # phosphor green, the brightest the palet
 DIM_COLOUR = colour_index(GREEN, 9)  # green, not lit up: menu items not selected
 NAME_BACK = colour_index(GREY, 0)  # black: an outline, or a panel behind
 
+# What's behind the words: "shade" (the game darkened, seen through, and
+# each letter outlined in black), "outline" (just the outline), "solid"
+# (black).
+PANEL_STYLE = "shade"
+SHADE = LIGHT_LEVELS * 5 // 8  # a shaded panel: the game this far towards black
+
+
+def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) -> None:
+    """A panel behind words, [left, right) x [top, bottom), clipped to the
+    frame, in PANEL_STYLE ("outline": nothing)."""
+    w, h = pixels.shape
+    left, top, right, bottom = max(0, left), max(0, top), min(w, right), min(h, bottom)
+    if left >= right or top >= bottom or PANEL_STYLE == "outline":
+        return
+    region = pixels[left:right, top:bottom]
+    region[:] = NAME_BACK if PANEL_STYLE == "solid" else COLORMAP[SHADE][region]
+
 
 Font = dict[str, tuple[str, ...]]  # glyph rows of "#" and "." (pixelart)
 
@@ -261,6 +278,9 @@ def draw_text(
     if not panel and not outline:  # just the letters
         _blit(pixels, glyphs, left, top, colour, w, h)
         return int(th)
+    if panel and PANEL_STYLE != "solid":
+        draw_panel(pixels, left - border, top - border, left + tw + border, top + th + border)
+        panel = False  # and the letters outlined, over it
     if not panel:  # just round the letters: grow them by a pixel
         back = np.zeros_like(back)
         for du in (0, 1, 2):

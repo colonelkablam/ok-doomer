@@ -127,7 +127,7 @@ def play(
     show_net = False  # F4: the connection's stats
     show_help = False  # F1: the controls
     console = Console()  # backquote: every event, everyone's
-    console_font = pygame.font.Font(None, 20)
+    console_font = pygame.font.Font(None, 30)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
     chat = ChatLine()  # T: type to everyone
     held = HeldWeapon(rc)  # the weapon in your hands

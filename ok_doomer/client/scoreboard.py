@@ -8,7 +8,8 @@ order they joined, no frags), you marked with a >; over them the target
 
 import math
 
-from ok_doomer.client.hud import DIM_COLOUR, NAME_BACK, NAME_COLOUR, draw_text, text_width
+from ok_doomer.client import hud
+from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_panel, draw_text, text_width
 from ok_doomer.client.palette import U8Array
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.shared.player import PlayerState
@@ -35,7 +36,7 @@ def draw_scoreboard(
     pixels: U8Array, players: list[PlayerState], me: int, deathmatch: bool, frag_limit: int
 ) -> None:
     """Top right, on one dark panel: the target, then a line a player."""
-    w, h = pixels.shape
+    w, _ = pixels.shape
     lines = score_lines(players, me, deathmatch)
     title = f"FIRST TO {frag_limit}" if deathmatch else "PLAYERS"
     names = max((text_width(n, FONT_5X7, 1) for n, _ in lines), default=0)
@@ -44,11 +45,13 @@ def draw_scoreboard(
     right = w - MARGIN - PAD
     left = right - inner
     bottom = MARGIN + PAD + 6 + LINE + 2 + LINE * (len(lines) - 1)
-    pixels[max(0, left - PAD) : w - MARGIN, MARGIN : min(h, bottom + PAD + 1)] = NAME_BACK
+    draw_panel(pixels, left - PAD, MARGIN, w - MARGIN, bottom + PAD + 1)
     row = MARGIN + PAD + 6
 
+    outlined = hud.PANEL_STYLE != "solid"
+
     def text(words: str, x: float, colour: int) -> None:
-        draw_text(pixels, words, FONT_5X7, x, row, panel=False, outline=False, centre=False,
+        draw_text(pixels, words, FONT_5X7, x, row, panel=False, outline=outlined, centre=False,
                   colour=colour)  # fmt: skip
 
     text(title, right - text_width(title, FONT_5X7, 1), DIM_COLOUR)

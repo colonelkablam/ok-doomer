@@ -282,6 +282,10 @@ means adding a module and registering it, not editing a dozen files.
   name on arrival (5x7 at twice; the map's name under it unless it says
   the same), the "complete" banner across a black band, the fps and F4
   stats top left, "Click to play" (`Hud.draw_frame`, `hud.draw_text`).
+  Behind the words (`hud.PANEL_STYLE`): "shade", the game darkened 20 of
+  32 light levels (the frame is 8-bit, so no alpha: the colormap does
+  it) with each letter outlined in black; or "outline" (no panel), or
+  "solid" (black). The console's system font is 30 px.
 - **Whose news.** Every event goes to every client, but your HUD tells you
   only yours and the team's (`hud.news_for`): someone else at a locked
   door, the cooler or a lift button isn't news to you (a stuck bot
