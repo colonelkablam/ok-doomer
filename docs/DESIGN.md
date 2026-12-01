@@ -1362,7 +1362,9 @@ once: the mop first [built], then the staple gun.
    sight (the DDA, full walls), closes in (the mop's reach; with the
    staple gun 2.5-6 cells, sidestepping) and uses it once lined up. Made
    beatable: it turns at 4 rad/s, aims up to 0.06 rad off, and fires only
-   after 0.35 s in sight. Straight lines (no pathfinding until milestone
+   after 0.35 s in sight. Harder to hit: it hops now and then (0.35 a
+   second in a gunfight, 0.3 running in with the mop, 0.08 wandering)
+   and in a gunfight ducks for 0.4-1.2 s (0.25 a second). Straight lines (no pathfinding until milestone
    4's flow fields): stuck (only while it's trying to move: standing to
    fight isn't stuck), a jump, then a new heading for a while. Names:
    British office workers of the time (Gary, Sharon, Trevor...), never one

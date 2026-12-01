@@ -14,6 +14,10 @@ The brain (`Fighter`), as a beatable office worker might play:
   once it's lined up;
 - otherwise: wander.
 
+To be harder to hit it hops now and then (JUMP_RATE: in a gunfight, running
+in with the mop, a little when wandering) and, in a gunfight, ducks for a
+moment (DUCK_RATE, DUCK_SECONDS).
+
 It turns at TURN_RATE (no snapping onto you), aims a little off (AIM_ERROR,
 changed now and then), and fires only after it's had you in sight for
 REACTION. It walks straight at what it wants; stuck (a desk, a pillar), it
@@ -47,6 +51,12 @@ STUCK_TICKS = 12  # ticks of barely moving: stuck
 STUCK_DISTANCE = 0.01  # cells a tick that counts as barely moving
 DETOUR_TICKS = 40  # stuck: this long on a new heading
 GUN_RANGE = (2.5, 6.0)  # cells: with the staple gun, closer than this, back off; further, close in
+# Now and then, to be harder to hit (chances a second): a hop in a gunfight
+# or running in with the mop, ducking for a moment in a gunfight, and a hop
+# now and then wandering, for something to do.
+JUMP_RATE = {"gun": 0.35, "mop": 0.3, "wander": 0.08}
+DUCK_RATE = 0.25
+DUCK_SECONDS = (0.4, 1.2)
 
 
 def bot_names(count: int, taken: set[str], rng: random.Random) -> list[str]:
@@ -70,12 +80,13 @@ class Fighter:
     last: tuple[float, float] | None = None
     strafe: float = 0.0
     walking: bool = False  # last tick's input asked to move (standing still to fight isn't stuck)
+    ducking: int = 0  # ticks left crouched
 
     def think(self, world: World, me: PlayerState) -> PlayerInput:
         if not self.started:
             self.aim, self.started = me.angle, True
         if me.dead:
-            self.seen_for, self.last = 0, None
+            self.seen_for, self.last, self.ducking = 0, None, 0
             return PlayerInput(angle=self.aim)
         dt = world.config.dt
         moved = self.last is not None and math.dist(self.last, (me.x, me.y)) >= STUCK_DISTANCE
@@ -96,6 +107,7 @@ class Fighter:
                 self.detour, self.stuck = DETOUR_TICKS, 0
                 self.detour_heading = self.rng.uniform(0.0, math.tau)
         forward, strafe, fire, pitch = 1.0, 0.0, False, 0.0
+        hop = ""  # which JUMP_RATE applies (none: no hopping)
         if self.detour > 0:
             self.detour -= 1
             want = self.detour_heading
@@ -110,11 +122,15 @@ class Fighter:
             pitch = math.atan2(body - (me.z + eye_height(me, world.config.movement)), distance)
             melee = WEAPONS[weapon].kind == "melee" if weapon else False
             if melee:
+                hop = "mop" if distance > 1.5 else ""
                 forward = 1.0 if distance > 0.6 else 0.0
                 in_range = distance - 0.25 <= WEAPONS[weapon].reach if weapon else False
                 lined_up = abs(_off(self.aim, want)) < 0.6
             else:
                 near, far = GUN_RANGE
+                hop = "gun"
+                if not self.ducking and self.rng.random() < DUCK_RATE * dt:
+                    self.ducking = round(self.rng.uniform(*DUCK_SECONDS) / dt)
                 forward = 1.0 if distance > far else -1.0 if distance < near else 0.0
                 strafe = self.strafe
                 in_range = distance <= SIGHT
@@ -127,6 +143,14 @@ class Fighter:
                 want = math.atan2(goal[1] - me.y, goal[0] - me.x)
             else:  # wander: mostly on, now and then a new way
                 want = self.aim if self.rng.random() > 0.01 else self.rng.uniform(0, math.tau)
+                hop = "wander"
+        if not hop:
+            self.ducking = 0  # (out of a gunfight: up)
+        crouch = self.ducking > 0
+        if crouch:
+            self.ducking -= 1
+        elif hop and self.rng.random() < JUMP_RATE[hop] * dt:
+            jump = True
         turn = max(-TURN_RATE * dt, min(TURN_RATE * dt, _off(self.aim, want)))
         self.aim = (self.aim + turn) % math.tau
         self.walking = forward != 0.0 or strafe != 0.0
@@ -136,6 +160,7 @@ class Fighter:
             angle=self.aim,
             pitch=max(-0.4, min(0.4, pitch)),
             jump=jump,
+            crouch=crouch,
             fire=fire,
             weapon=switch,
         )

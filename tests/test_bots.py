@@ -117,3 +117,18 @@ def test_server_bots_fight_each_other(monkeypatch: pytest.MonkeyPatch) -> None:
         server.tick()
     assert sum(isinstance(e, Fired) for e in seen) > 20
     assert sum(isinstance(e, Hurt) for e in seen) > 5
+
+
+def test_bots_hop_and_duck_now_and_then() -> None:
+    """Over a minute three bots spend some of it in the air and some crouched."""
+    server = GameServer(ServerConfig(mode="deathmatch", bots=3), seed=1)
+    airborne = crouched = alive = 0
+    for _ in range(60 * 60):
+        server.tick()
+        for p in server.world.players.values():
+            if not p.dead:
+                alive += 1
+                airborne += not p.on_ground
+                crouched += p.crouching
+    assert 0.02 < airborne / alive < 0.4
+    assert 0.01 < crouched / alive < 0.3
