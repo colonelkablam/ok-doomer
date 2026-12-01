@@ -17,6 +17,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
 from ok_doomer.client import people
 from ok_doomer.client.bakecache import Arrays, load_or_bake
@@ -47,6 +48,12 @@ class Sprite:
     # of the centre would hide the keyboard).
     sink: int = 0
     reach: float = 0.0
+    # For drawing one into another (client/holding.py): a body's or a held
+    # weapon's depth per pixel (models.Baked.depth), a body's right hand
+    # (people.right_hand, model voxels), a weapon's lowest voxel.
+    depth: npt.NDArray[np.float32] | None = None
+    hand: tuple[float, float, float] | None = None
+    lowest: float = 0.0
 
     def frame(self, viewer_angle: float, facing: float) -> int:
         """The frame to show to a viewer in direction `viewer_angle` from the
@@ -102,9 +109,21 @@ def exit_sign() -> Sprite:
     return _finish(c, fullbright=True, on_ceiling=True)
 
 
-def _baked(model: VoxelModel, fullbright: bool = False) -> Sprite:
+def _baked(
+    model: VoxelModel,
+    fullbright: bool = False,
+    hand: tuple[float, float, float] | None = None,
+    depth: bool = False,
+    lowest: float = 0.0,
+) -> Sprite:
+    """A model baked into its views; with its depth kept, for drawing into
+    or with another (`depth`: a weapon; a `hand`: a body that holds one)."""
     baked = bake(model)
-    return Sprite(baked.index, baked.opaque, fullbright, sink=baked.sink, reach=baked.reach)
+    keep = baked.depth if depth or hand is not None else None
+    return Sprite(
+        baked.index, baked.opaque, fullbright, sink=baked.sink, reach=baked.reach,
+        depth=keep, hand=hand, lowest=lowest,
+    )  # fmt: skip
 
 
 # Other players: the office worker (client/people.py), a sprite per pose;
@@ -115,6 +134,46 @@ PLAYER_CROUCH = f"{PLAYER_SPRITE}_crouch"
 PLAYER_JUMP = f"{PLAYER_SPRITE}_jump"
 PLAYER_PAIN = f"{PLAYER_SPRITE}_pain"  # just hit
 PLAYER_DEAD = f"{PLAYER_SPRITE}_dead"  # lying on the floor
+
+
+# Each pose holding something (`people.armed`: the arms forward): the
+# sprite's name with ARMED after it. What's held is drawn in at the hand
+# (client/holding.py), one weapon sprite each (HELD_SPRITES).
+ARMED = "_armed"
+ARMED_STANCES: dict[str, people.Stance] = {
+    PLAYER_SPRITE: people.STAND,
+    **dict(zip(PLAYER_WALK, people.WALK, strict=True)),
+    PLAYER_CROUCH: people.CROUCH,
+    PLAYER_JUMP: people.JUMP,
+    PLAYER_PAIN: people.PAIN,
+}
+HELD_SPRITES = {weapon: f"held_{weapon}" for weapon in people.HELD_MODELS}
+
+
+def armed_name(pose: str) -> str:
+    """A pose's sprite holding something (as it is, if there's none)."""
+    return pose + ARMED if pose in ARMED_STANCES else pose
+
+
+def player_sprites(look: Look = DEFAULT_LOOK) -> dict[str, Sprite]:
+    """Every pose, and every pose armed (with its hand, and depth), baked,
+    by sprite name in the default look (`look_name` for another)."""
+    out = {name: _baked(model) for name, model in player_poses(look).items()}
+    for name, stance in ARMED_STANCES.items():
+        holding = people.armed(stance)
+        model = people.office_worker(holding, look)
+        out[armed_name(name)] = _baked(model, hand=people.right_hand(holding, look))
+    return out
+
+
+def held_sprites() -> dict[str, Sprite]:
+    """Each weapon as held, baked with its depth (and how low it reaches)."""
+    out = {}
+    for weapon, build in people.HELD_MODELS.items():
+        model = build()
+        lowest = float(np.nonzero((model.ramp >= 0).any(axis=(0, 1)))[0][0])
+        out[HELD_SPRITES[weapon]] = _baked(model, depth=True, lowest=lowest)
+    return out
 
 
 def player_poses(look: Look = DEFAULT_LOOK) -> dict[str, VoxelModel]:
@@ -201,7 +260,8 @@ def bake_sprites() -> dict[str, Sprite]:
     return {
         "desk": desk(),
         "exit": exit_sign(),
-        **{name: _baked(model) for name, model in player_poses().items()},
+        **player_sprites(),
+        **held_sprites(),
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
     }
 
@@ -210,7 +270,12 @@ def _to_arrays(sprites: dict[str, Sprite]) -> Arrays:
     out: Arrays = {}
     for name, sp in sprites.items():
         out[f"{name}/index"], out[f"{name}/opaque"] = sp.index, sp.opaque
-        out[f"{name}/meta"] = np.array([sp.fullbright, sp.on_ceiling, sp.sink, sp.reach])
+        hand = sp.hand if sp.hand is not None else (math.nan,) * 3
+        out[f"{name}/meta"] = np.array(
+            [sp.fullbright, sp.on_ceiling, sp.sink, sp.reach, *hand, sp.lowest]
+        )
+        if sp.depth is not None:
+            out[f"{name}/depth"] = sp.depth.astype(np.float16)  # half the size; voxels apart
     return out
 
 
@@ -218,11 +283,14 @@ def _from_arrays(arrays: Arrays) -> dict[str, Sprite]:
     names = sorted({key.rsplit("/", 1)[0] for key in arrays})
     out = {}
     for name in names:
-        fullbright, on_ceiling, sink, reach = arrays[f"{name}/meta"].tolist()
+        fullbright, on_ceiling, sink, reach, hx, hy, hz, lowest = arrays[f"{name}/meta"].tolist()
         index, opaque = arrays[f"{name}/index"], arrays[f"{name}/opaque"]
+        depth = arrays.get(f"{name}/depth")
         out[name] = Sprite(
             index.astype(np.uint8), opaque.astype(np.bool_), bool(fullbright), bool(on_ceiling),
             int(sink), float(reach),
+            None if depth is None else depth.astype(np.float32),
+            None if math.isnan(hx) else (hx, hy, hz), float(lowest),
         )  # fmt: skip
     return out
 
@@ -240,6 +308,6 @@ def bake_look(look: Look) -> dict[str, Sprite]:
     code = look.code
 
     def bake_all() -> Arrays:
-        return _to_arrays({look_name(n, code): _baked(m) for n, m in player_poses(look).items()})
+        return _to_arrays({look_name(n, code): sp for n, sp in player_sprites(look).items()})
 
     return _from_arrays(load_or_bake(f"look-{code}", bake_all))

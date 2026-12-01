@@ -30,6 +30,7 @@ from typing import Protocol
 
 from ok_doomer.client.animation import Stride
 from ok_doomer.client.boxes import PlacedBox
+from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
@@ -39,7 +40,7 @@ from ok_doomer.client.session import (
     world_boxes,
 )
 from ok_doomer.client.settings import load_look
-from ok_doomer.client.sprites import PLAYER_DEAD, PLAYER_PAIN
+from ok_doomer.client.sprites import HELD_SPRITES, PLAYER_DEAD, PLAYER_PAIN, armed_name
 from ok_doomer.client.standin import StandIns, staple_in_flight
 from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
@@ -404,7 +405,10 @@ class NetworkSession:
                 name = stride.pose(pose.x, pose.y, pose.angle, pose.crouching, pose.airborne)
                 if self._clock - self._hurt_at.get(pid, -1e9) < PAIN_SECONDS:
                     name = PLAYER_PAIN  # just hit: thrown back
-                name = self.looks.name(name, player.look)
+                armed = player.weapon in HELD_SPRITES  # what they hold, in their hands
+                name = self.looks.name(armed_name(name) if armed else name, player.look)
+                if armed:
+                    name = holding(name, player.weapon)
                 others.append(SpriteInstance(name, pose.x, pose.y, pose.z, pose.angle))
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):

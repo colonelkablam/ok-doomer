@@ -23,7 +23,7 @@ pose holds it up (jumping: the feet tucked under, off the ground).
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -38,6 +38,8 @@ from ok_doomer.client.palette import (
     ORANGE,
     PINK,
     SAND,
+    STEEL,
+    WARM_GREY,
     WOOD,
 )
 from ok_doomer.shared.looks import DEFAULT, Look
@@ -341,3 +343,77 @@ def _arm(
     wrist, hand = (wrist[0], wrist_z), (hand[0], hand_z)
     _segment(m, y, (sx, top), wrist, (-1.5, 1.5), sleeve, (0.0, wrist_dy))
     _segment(m, y, wrist, hand, (-1.5, 1.5), _shade(skin, -1.0), (wrist_dy, hand_dy))
+
+
+# Holding something (client/holding.py): both arms forward, the right hand
+# out in front at the waist, the left reaching after it, whatever the legs
+# are doing. One armed body for every weapon; the weapon's drawn into its
+# views at the right hand.
+ARMED_ARMS = (40.0, 50.0)  # degrees forward: left, right
+
+
+def armed(stance: Stance) -> Stance:
+    """`stance` holding something: the arms forward (ARMED_ARMS)."""
+    left, right = ARMED_ARMS
+    return replace(stance, left_arm=left, right_arm=right, arms_out=0.0)
+
+
+def right_hand(stance: Stance, look: Look = DEFAULT) -> tuple[float, float, float]:
+    """Where the right hand grips (x, y, z, model voxels: the middle of the
+    hand), as `office_worker(stance, look)` draws it."""
+    hip = stance.hip if stance.hip is not None else _hip_height(stance)
+    sx, sz = _rotated(SHOULDER, hip, stance.lean)
+    a = math.radians(stance.right_arm)
+    reach = ARM + HAND / 2
+    y = RIGHT_ARM_Y if look.body == "1" else (4, 6)
+    return sx + reach * math.sin(a), (y[0] + y[1]) / 2, sz - 0.5 - reach * math.cos(a)
+
+
+# The weapons as held, at the figure's scale (a voxel ~4 cm), each built
+# with the grip at GRIP: the model's middle across, GRIP_Z up, so the
+# weapon's drawn wherever the hand is.
+GRIP_Z = 32
+
+
+def held_staple_gun() -> VoxelModel:
+    """The red hand tacker, pointing ahead: held by its back end."""
+    m = VoxelModel()
+    z = GRIP_Z
+    m.box((-1, 6), (-1, 1), (z - 1, z + 2), BRICK, 9.0)  # the body
+    m.box((5, 7), (-1, 1), (z - 2, z + 3), BRICK, 7.0)  # the nose block
+    m.box((-1, 5), (-1, 1), (z + 2, z + 3), GREY, 2.0)  # the black lever along the top
+    m.box((1, 6), (-1, 1), (z - 2, z - 1), STEEL, 8.0)  # the staple track underneath
+    return m
+
+
+MOP_TILT = 20.0  # degrees: the handle leaning forward from upright
+MOP_BELOW, MOP_ABOVE = 16, 18  # voxels of handle below the grip (to the clamp), above it
+
+
+def held_mop() -> VoxelModel:
+    """The string mop held upright in front, leaning a little forward: the
+    head down by the feet, the handle up past the shoulder."""
+    m = VoxelModel(smooth=1)
+    t = math.radians(MOP_TILT)
+    ux, uz = -math.sin(t), math.cos(t)  # up the handle: back and up
+
+    def at(along: float) -> tuple[float, float]:
+        return along * ux, GRIP_Z + along * uz
+
+    for k in range(-MOP_BELOW * 2, MOP_ABOVE * 2 + 1):  # the handle, half a voxel a step
+        x, z = at(k / 2)
+        m.box((round(x) - 1, round(x) + 1), (0, 2), (math.floor(z), math.floor(z) + 1), WOOD, 9.5)
+    x, z = at(-MOP_BELOW)
+    cx, cz = round(x), math.floor(z)
+    m.box((cx - 1, cx + 2), (-1, 2), (cz - 2, cz + 1), STEEL, 10.0)  # the clamp
+    for dx in range(-3, 4):  # the strings, hanging from it, a bit grubby
+        for dy in range(-2, 4):
+            if abs(dx) + abs(dy - 0.5) > 4.5:
+                continue
+            length = 6 - (abs(dx) + abs(dy)) // 2
+            ramp, shade = (WARM_GREY, 9.0) if (dx * 3 + dy) % 4 == 0 else (CREAM, 12.0)
+            m.box((cx + dx, cx + dx + 1), (dy - 1, dy), (cz - 2 - length, cz - 2), ramp, shade)
+    return m
+
+
+HELD_MODELS = {"staple_gun": held_staple_gun, "mop": held_mop}

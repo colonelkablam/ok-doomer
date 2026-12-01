@@ -1411,6 +1411,21 @@ once: the mop first [built], then the staple gun.
    change it, kept in your settings at once; your figure turns beside it
    (`looks.FigurePreview`: the standing pose re-baked on a thread as you
    change it, ~80 ms, the last one turning meanwhile).
+   **Holding what they hold** (`client/holding.py`): not a sprite for
+   each look, pose and weapon, but a body and a weapon baked apart and
+   drawn together. Each pose is baked a second time armed
+   (`people.armed`: the arms forward), keeping its depth per pixel
+   (`models.Baked.depth`) and where its right hand is
+   (`people.right_hand`); each weapon is baked once as held
+   (`people.HELD_MODELS`: the red tacker pointing ahead; the mop
+   upright in front, leaning forward, head by the feet), its grip at a
+   fixed point. Holding one: the weapon's views moved to where the
+   hand projects in each view (as the baker projects) and drawn into
+   the body's, the nearer winning, so from behind the gun's hidden by
+   the body. Made the first time a look, pose and weapon are seen
+   together (~0.4 ms), kept with the sprites. A mop held crouching would
+   reach below the feet: the grip slides up its handle instead. Looks
+   bake ~1 s now (the armed poses too).
 10. **The scoreboard and the frag limit** [built]. The scoreboard
    (`client/scoreboard.py`): F2, a small list top right on one dark
    panel ("FIRST TO 10", then everyone, best first, you marked >), not
@@ -1429,8 +1444,8 @@ once: the mop first [built], then the staple gun.
    it too. `over_until` rides in snapshots (protocol 9).
 Classes and specials moved out to their own milestone (3c, on
 `claude/classes`), built a weapon at a time as the mop and the staple
-gun were. Left on 3b: other players drawn holding what they hold, and
-the arena's staff mess room (a vending machine) and WC through a door.
+gun were. Left on 3b: the arena's staff mess room (a vending machine)
+and WC through a door.
 
 ## Gameplay defaults
 
