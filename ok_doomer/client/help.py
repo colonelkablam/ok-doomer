@@ -4,7 +4,7 @@ Over the game, darkened: CONTROLS (from your key bindings, so it's right
 when they're changed; the keys the game loop fixes, F1, Tab and so on,
 too). Who's playing is the scoreboard's (F3, client/scoreboard.py). The
 game goes on behind it (it's not a pause); F1 again puts it away. A game starts by saying it's
-there (`HINT`).
+there (`hint`).
 """
 
 from ok_doomer.client.config import ControlsConfig
@@ -12,10 +12,9 @@ from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_text
 from ok_doomer.client.palette import COLORMAP, LIGHT_LEVELS, U8Array
 from ok_doomer.client.pixelart import FONT_5X7
 
-HINT = "PRESS F1 FOR CONTROLS"
 HINT_SECONDS = 6.0
 DARKEN = LIGHT_LEVELS * 5 // 8  # the game behind, this far towards black
-_KEY_NAMES = {"left ctrl": "CTRL", "space": "SPACE", "up": "UP", "down": "DOWN"}
+_KEY_NAMES = {"left ctrl": "CTRL", "space": "SPACE", "up": "UP", "down": "DOWN", "`": "BACKQUOTE"}
 
 
 def key_name(name: str) -> str:
@@ -25,6 +24,11 @@ def key_name(name: str) -> str:
 
 def _keys(names: tuple[str, ...]) -> str:
     return " / ".join(key_name(n) for n in names)
+
+
+def hint(c: ControlsConfig) -> str:
+    """What a game starts by saying: how to see the controls."""
+    return f"PRESS {_keys(c.help)} FOR CONTROLS" if c.help else ""
 
 
 def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
@@ -42,13 +46,13 @@ def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
         ("JUMP", _keys(c.jump)),
         ("CROUCH", _keys(c.crouch)),
         ("CHAT", _keys(c.chat)),
-        ("MAP", "TAB  (ZOOM - +)"),
+        ("MAP", f"{_keys(c.automap) or '-'}  (ZOOM - +)"),
         ("MENU", "ESC"),
         ("FULL SCREEN", "F11"),
-        ("SCOREBOARD", "F3"),
-        ("NET STATS", "F4"),
-        ("CONSOLE", "BACKQUOTE"),
-        ("THIS HELP", "F1"),
+        ("SCOREBOARD", _keys(c.scoreboard) or "-"),
+        ("STATS", _keys(c.stats) or "-"),
+        ("CONSOLE", _keys(c.console) or "-"),
+        ("THIS HELP", _keys(c.help) or "-"),
     ]
 
 

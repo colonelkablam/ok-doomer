@@ -113,7 +113,7 @@ class GameSession(Protocol):
         ...
 
     def net_stats(self) -> "NetStats":
-        """How the connection's doing (F4)."""
+        """How the connection's doing (F3)."""
         ...
 
     def ended(self) -> str | None:

@@ -13,11 +13,11 @@ import pygame
 
 from ok_doomer.client.automap import RAY_STRIDE, Automap
 from ok_doomer.client.chat import ChatLine
-from ok_doomer.client.config import ClientConfig, RenderConfig
+from ok_doomer.client.config import ClientConfig, ControlsConfig, RenderConfig
 from ok_doomer.client.console import Console
 from ok_doomer.client.feedback import Feedback
 from ok_doomer.client.firing import FirePrediction
-from ok_doomer.client.help import HINT, HINT_SECONDS, draw_help
+from ok_doomer.client.help import HINT_SECONDS, draw_help, hint
 from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
 from ok_doomer.client.input import KeyboardMouseInput
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
@@ -118,13 +118,14 @@ def play(
     renderer = Renderer(rc, config.lighting if config.lighting.enabled else None)
     hud = Hud(rc.max_messages)
     hud.arrive(session.game_map, 0.0)
-    hud.say(HINT, pygame.time.get_ticks() / 1000.0, HINT_SECONDS)
+    if hint(config.controls):
+        hud.say(hint(config.controls), pygame.time.get_ticks() / 1000.0, HINT_SECONDS)
     if greeting:
         hud.say(greeting, pygame.time.get_ticks() / 1000.0, GREETING_SECONDS)
     automap = Automap(session.game_map)
     show_map = False
-    show_scores = False  # F3: the scoreboard, top right (you can play with it up)
-    show_net = False  # F4: the connection's stats
+    show_scores = False  # F2: the scoreboard, top right (you can play with it up)
+    show_net = False  # F3: fps and the connection's stats
     show_help = False  # F1: the controls
     console = Console()  # backquote: every event, everyone's
     console_font = pygame.font.Font(None, 30)
@@ -135,12 +136,14 @@ def play(
     feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
     chat_keys = {pygame.key.key_code(k) for k in config.controls.chat}
+    toggles = toggle_keys(config.controls)
     controls.set_captured(True)
     clock = pygame.time.Clock()
     log.info(
         "running %r; Esc for the menu (leave the game from there); "
-        "F11 or Alt+Enter for full screen; F1 in the game shows the controls",
+        "F11 or Alt+Enter for full screen; %s in the game shows the controls",
         session.game_map.name,
+        "/".join(config.controls.help) or "nothing",
     )
 
     while True:
@@ -180,16 +183,18 @@ def play(
                 controls.set_captured(True)
             elif event.type == pygame.MOUSEWHEEL and event.y:
                 automap.change_zoom(1 if event.y > 0 else -1)
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
-                show_map = not show_map
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
-                show_scores = not show_scores
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F4:
-                show_net = not show_net
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
-                show_help = not show_help
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_BACKQUOTE:
-                console.visible = not console.visible
+            elif event.type == pygame.KEYDOWN and event.key in toggles:
+                which = toggles[event.key]
+                if which == "automap":
+                    show_map = not show_map
+                elif which == "scoreboard":
+                    show_scores = not show_scores
+                elif which == "stats":
+                    show_net = not show_net
+                elif which == "help":
+                    show_help = not show_help
+                elif which == "console":
+                    console.visible = not console.visible
             elif event.type == pygame.KEYDOWN and event.key in _ZOOM_KEYS:
                 automap.change_zoom(_ZOOM_KEYS[event.key])
 
@@ -263,7 +268,7 @@ def play(
                             session.mode() == "deathmatch", session.frag_limit())  # fmt: skip
         feedback.draw_marker(pixels, now)
         chat.draw(pixels, rc.message_scale)
-        corner = [f"{clock.get_fps():.0f} fps"] if rc.show_fps else []
+        corner = [f"{clock.get_fps():.0f} fps"] if rc.show_fps or show_net else []
         if show_net:
             corner += session.net_stats().lines()
         for i, text in enumerate(corner):  # top left, a line under another
@@ -280,6 +285,22 @@ def play(
         hud.draw(view, session.passes())
         console.draw(view, console_font)
         pygame.display.flip()
+
+
+TOGGLES = ("help", "scoreboard", "stats", "automap", "console")
+
+
+def toggle_keys(controls: ControlsConfig) -> dict[int, str]:
+    """Key code -> what it shows or hides in the game (ControlsConfig's
+    toggles; a name pygame doesn't know is skipped, with a warning)."""
+    out = {}
+    for which in TOGGLES:
+        for name in getattr(controls, which):
+            try:
+                out[pygame.key.key_code(name)] = which
+            except ValueError:
+                log.warning("unknown key %r for %s", name, which)
+    return out
 
 
 # Zoom the automap in (+1) or out (-1).

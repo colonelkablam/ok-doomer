@@ -1,4 +1,4 @@
-"""The scoreboard (F3, and between deathmatch rounds): a small list in the top
+"""The scoreboard (F2, and between deathmatch rounds): a small list in the top
 right corner, over the game but out of its way, so you can play with it up.
 
 Everyone in the game, best first (deathmatch: frags; the campaign: in the

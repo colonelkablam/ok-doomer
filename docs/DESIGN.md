@@ -258,10 +258,13 @@ means adding a module and registering it, not editing a dozen files.
   process, so the server keeps no test-only paths.
 - **Help** (F1 in the game; `client/help.py`): over the game, darkened
   (it goes on behind: not a pause), CONTROLS from the key bindings (so a
-  rebound key shows as it is) and the keys the loop fixes (Tab, F3, F4,
-  F11, Esc, backquote). Who's playing is the scoreboard's (F3; Combat,
-  step 10). Each game starts with "PRESS F1 FOR CONTROLS" for 6 s.
-- **Network stats** (F4 in the game; `NetworkSession.net_stats`): round
+  rebound key shows as it is), the toggles (F1 help, F2 scoreboard, F3
+  stats, Tab map, backquote console: `ControlsConfig`, rebindable, as
+  laptops often need Fn for the F keys) and the fixed keys (F11, Esc).
+  Who's playing is the scoreboard's (F2; Combat, step 10). Each game
+  starts with "PRESS F1 FOR CONTROLS" (the help key, as bound) for 6 s.
+  F12 is kept free for a screenshot key.
+- **Network stats** (F3 in the game, with the fps; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps
   between updates), updates a second, inputs unconfirmed, prediction
@@ -280,7 +283,7 @@ means adding a module and registering it, not editing a dozen files.
   checks every character any message can produce is in the font. All
   the game's words are drawn this way now (no system font): a floor's
   name on arrival (5x7 at twice; the map's name under it unless it says
-  the same), the "complete" banner across a black band, the fps and F4
+  the same), the "complete" banner across a black band, the fps and F3
   stats top left, "Click to play" (`Hud.draw_frame`, `hud.draw_text`).
   Behind the words (`hud.PANEL_STYLE`): "shade", the game darkened 15 of
   32 light levels (the frame is 8-bit, so no alpha: the colormap does
@@ -1393,10 +1396,10 @@ once: the mop first [built], then the staple gun.
    (`looks.FigurePreview`: the standing pose re-baked on a thread as you
    change it, ~80 ms, the last one turning meanwhile).
 10. **The scoreboard and the frag limit** [built]. The scoreboard
-   (`client/scoreboard.py`): F3, a small list top right on one dark
+   (`client/scoreboard.py`): F2, a small list top right on one dark
    panel ("FIRST TO 10", then everyone, best first, you marked >), not
    over the middle: you play with it showing. F1 is the controls alone;
-   the network stats moved to F4. Rounds (`combat.check_match`, each
+   F3 is the fps and network stats. Rounds (`combat.check_match`, each
    tick after the hits, deathmatch only): the first to
    `CombatConfig.frag_limit` (10) wins (`MatchWon`) and
    `World.over_until` is set `intermission_seconds` (8) on; meanwhile
@@ -1594,7 +1597,7 @@ Noted at the end of a session, to pick up next:
   order: spawning in `shared`, snapshots, the protocol, the server core,
   TCP, bots, the networked client, lag measured and prediction, then
   single-player on the in-process server, the CPU cut, the lag proxy and
-  F3 (now F4) stats, who's here and names). To do, in this order:
+  F3 stats, who's here and names). To do, in this order:
   1. **Host from the game, find games on the LAN, a start screen.**
      [built: finding games, the start screen, hosting (Networking above)].
      Built differently from the first plan: hosting runs the dedicated
@@ -1677,7 +1680,7 @@ Noted at the end of a session, to pick up next:
   address too (e.g. 192.168.1.255); keep typing an address as the
   fallback (Wi-Fi with AP isolation blocks broadcasts altogether).
   Later: server admin (kick, change map); joining mid-ride (you'd arrive
-  on the floor the others are leaving). Debug text (fps, F4 stats) may go
+  on the floor the others are leaving). Debug text (fps, F3 stats) may go
   back to the system font if the pixel font gets in the way: fine either
   way.
 

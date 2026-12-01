@@ -9,7 +9,7 @@ integer_scaling = true  # whole-number scaling: crisp pixels, black borders
 fov_degrees = 75.0
 max_fps = 144           # 0 = uncapped
 vsync = true
-show_fps = true
+show_fps = false        # always show fps (the stats toggle, F3, shows it too)
 name_scale = 1          # names over heads: 1 = 3x5 pixel letters, 2 = twice that
 name_panel = true       # on a black panel (false: a black outline)
 message_scale = 1       # HUD messages, in 5x7 pixel letters: 2 = twice that
@@ -30,3 +30,9 @@ turn_left = ["left"]
 turn_right = ["right"]
 jump = ["space"]
 crouch = ["left ctrl", "c"]
+# Toggles in the game (F11 / Alt+Enter, full screen, is fixed):
+help = ["f1"]          # the controls
+scoreboard = ["f2"]    # who's playing, top right
+stats = ["f3"]         # fps and the connection's stats, top left
+automap = ["tab"]
+console = ["`"]

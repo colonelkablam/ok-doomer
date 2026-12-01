@@ -137,7 +137,7 @@ Planned, roughly in order [planned]:
     Rounds [built]: first to 10 frags wins; "ANN WINS" across the middle
     and the scoreboard for 8 s (nobody moves), then a fresh round: frags
     to nothing, everyone back in empty-handed, every pickup back.
-    The scoreboard [built]: F3, a small list top right, best first, you
+    The scoreboard [built]: F2, a small list top right, best first, you
     marked; you can play with it up.
 - **Later floors** reuse the loop with variations: a stairwell as an
   alternative exit, a different blocker (a jammed lift, a fire door).
