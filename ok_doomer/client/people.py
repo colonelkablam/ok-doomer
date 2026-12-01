@@ -112,8 +112,9 @@ STAND = Stance()
 # Squatting, thighs level, leaning forward: 33 voxels (the game's crouch is 27:
 # the head is big, and a lean steep enough to reach 27 looks like falling).
 CROUCH = Stance(Leg(90, 120), Leg(85, 115), left_arm=25, right_arm=15, lean=30)
-# In the air: knees drawn up, feet off the ground, arms up a little.
-JUMP = Stance(Leg(40, 70), Leg(15, 60), left_arm=30, right_arm=30, hip=HIP_Z)
+# In the air: knees drawn up and apart (so it reads from the front too),
+# feet off the ground, arms forward a little (free for what's held).
+JUMP = Stance(Leg(40, 70, out=14), Leg(15, 60, out=14), left_arm=30, right_arm=30, hip=HIP_Z)
 # Hit: thrown back, arms flung up and out, a knee giving.
 PAIN = Stance(Leg(-8, 5), Leg(12, 25), left_arm=70, right_arm=55, lean=-18)
 
