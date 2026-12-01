@@ -16,6 +16,8 @@ FLOOR_LABELS = ("B3", "B2", "B1", "G", "1", "2", "3", "4", "5", "P")
 MAPS_DIR = Path(__file__).resolve().parents[2] / "maps"
 # The floors built so far: label -> map file (in MAPS_DIR).
 FLOOR_MAPS = {"G": "office.map", "1": "floor1.map"}
+# Deathmatch's map, unless one's given (not a floor of the building).
+ARENA_MAP = "arena.map"
 
 
 def floor_index(label: str) -> int:
@@ -55,3 +57,8 @@ def floor_map_path(label: str) -> Path:
 def floor_map_text(label: str) -> str:
     """A floor's map file, as text (what the server sends its clients)."""
     return floor_map_path(label).read_text(encoding="utf-8")
+
+
+def arena_map_text() -> str:
+    """Deathmatch's arena, as text."""
+    return (MAPS_DIR / ARENA_MAP).read_text(encoding="utf-8")

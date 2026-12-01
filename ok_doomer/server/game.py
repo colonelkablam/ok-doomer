@@ -16,13 +16,20 @@ them stutter), then stands still (one who's dropped off doesn't walk on).
 
 import dataclasses
 import logging
+import random
 from collections import deque
 from dataclasses import dataclass, field
 
 from ok_doomer.server.config import ServerConfig
-from ok_doomer.shared.building import floor_map_text
+from ok_doomer.shared.attacks import resolve_attacks
+from ok_doomer.shared.bots import Fighter, bot_names
+from ok_doomer.shared.building import arena_map_text, floor_map_text
+from ok_doomer.shared.combat import check_match, respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
+from ok_doomer.shared.looks import parse as parse_look
+from ok_doomer.shared.looks import random_look
 from ok_doomer.shared.mapfile import parse_map
+from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import (
     MAX_CHAT,
@@ -103,9 +110,16 @@ def tidy_chat(text: str) -> str:
 
 def merge_inputs(earlier: Input, later: Input) -> Input:
     """Two ticks' inputs as one: the later one's movement and view, and a
-    press of use or jump in either (so a tap isn't lost)."""
+    press of use, jump or fire, or a weapon key, in either (so a tap isn't
+    lost)."""
     a, b = earlier.input, later.input
-    merged = dataclasses.replace(b, use=a.use or b.use, jump=a.jump or b.jump)
+    merged = dataclasses.replace(
+        b,
+        use=a.use or b.use,
+        jump=a.jump or b.jump,
+        fire=a.fire or b.fire,
+        weapon=b.weapon or a.weapon,
+    )
     return Input(later.seq, merged)
 
 
@@ -114,15 +128,23 @@ class GameServer:
         self, config: ServerConfig | None = None, seed: int = 0, map_text: str | None = None
     ) -> None:
         """`map_text`: a map to start on instead of the building's floor
-        `config.storey` (a test room, a deathmatch map)."""
+        `config.storey` (a test room, a deathmatch map); deathmatch without
+        one plays the arena."""
         self.config = config or ServerConfig()
-        self.map_text = map_text if map_text is not None else floor_map_text(self.config.storey)
+        if map_text is None:
+            deathmatch = self.config.mode == DEATHMATCH.name
+            map_text = arena_map_text() if deathmatch else floor_map_text(self.config.storey)
+        self.map_text = map_text
         self.world: World = new_world(
             parse_map(self.map_text), self.config.mode, self.config.sim, seed
         )
         self.clients: dict[int, Client] = {}
         self.departed: dict[str, Departed] = {}  # by name, casefolded
         self._next_id = 1
+        # Bots (deathmatch): players with no connection, a brain each.
+        self.bots: dict[int, Fighter] = {}
+        if self.world.mode == DEATHMATCH.name and self.config.bots > 0:
+            self.add_bots(self.config.bots, seed)
         # Ticks since the server started: the world's tick starts again on
         # each floor, so timeouts count these.
         self.ticks = 0
@@ -148,6 +170,7 @@ class GameServer:
             return_player(self.world, player_id, back.state)
         else:
             spawn_player(self.world, player_id, name)
+        self.world.players[player_id].look = parse_look(hello.look).code
         self.clients[player_id] = Client(player_id, name, last_heard=self.ticks)
         rejoined = back is not None
         self.world.events.append(PlayerJoined(self.world.tick, player_id, name, rejoined))
@@ -169,10 +192,28 @@ class GameServer:
         if quiet:
             self.leave(min(quiet, key=lambda c: c.last_heard).player_id, "reconnected")
 
+    def add_bots(self, count: int, seed: int = 0) -> list[int]:
+        """`count` bots in the game, named as office workers of the time;
+        their ids."""
+        rng = random.Random(seed)
+        taken = {p.name.casefold() for p in self.world.players.values()}
+        ids = []
+        for name in bot_names(count, taken, rng):
+            player_id = self._next_id
+            self._next_id += 1
+            spawn_player(self.world, player_id, name)
+            self.world.players[player_id].look = random_look(rng).code
+            self.bots[player_id] = Fighter(random.Random(rng.random()))
+            self.world.events.append(PlayerJoined(self.world.tick, player_id, name))
+            ids.append(player_id)
+        log.info("%d bot%s in the game", len(ids), "" if len(ids) == 1 else "s")
+        return ids
+
     def _unique(self, name: str) -> str:
-        """`name`, or numbered if someone in has it already: BOB, BOB002 (a
-        name's shown in capitals: Bob and bob are the same name)."""
+        """`name`, or numbered if someone in has it already (a bot too): BOB,
+        BOB002 (a name's shown in capitals: Bob and bob are the same name)."""
         taken = {c.name.casefold() for c in self.clients.values()}
+        taken |= {self.world.players[b].name.casefold() for b in self.bots}
         number = 1
         while numbered(name, number).casefold() in taken:
             number += 1
@@ -250,7 +291,13 @@ class GameServer:
             out[pid].append(Bye("timed out"))
             self.leave(pid, "timed out")
         inputs = {pid: self._next_input(c) for pid, c in self.clients.items()}
+        for pid, brain in self.bots.items():
+            if pid in self.world.players:
+                inputs[pid] = brain.think(self.world, self.world.players[pid])
         step(self.world, inputs)
+        resolve_attacks(self.world)  # what this tick's swings and shots hit
+        check_match(self.world)  # deathmatch: won? the next round?
+        respawn_due(self.world)  # the dead whose time's up: back in
         events = drain_events(self.world)
         arrived = next(
             (e.next_floor for e in events if isinstance(e, LevelComplete) and e.next_floor), None

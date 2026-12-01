@@ -215,7 +215,17 @@ def test_the_encoder_makes_the_same_bytes_encoding_each_update_once() -> None:
 # test fails, the format changed: bump PROTOCOL_VERSION in
 # shared/protocol.py and add the new fingerprint here, so clients and
 # servers of different code refuse each other rather than half-work.
-SCHEMAS = {2: "6b6a0110ae9d06cc", 3: "f5e7075b9ab47b90", 4: "7ea469e57fb896da"}
+SCHEMAS = {
+    2: "6b6a0110ae9d06cc",
+    3: "f5e7075b9ab47b90",
+    4: "7ea469e57fb896da",
+    5: "bcb9ddaec66b63dd",
+    6: "1a47749feea94855",  # weapons: held, in hand, ready; fire and a weapon key
+    7: "e7d48dfdedb9cd31",  # ammo; projectiles in snapshots; a pickup's return
+    8: "800ebfdbd84f1c32",  # looks: in the hello and the player
+    9: "cc6bdb5992d10457",  # deathmatch rounds: the frag limit, the intermission
+    10: "4550b23bbfb49b60",  # hit heights by pose (crouched, in the air)
+}
 
 
 def test_the_wire_format_matches_its_version() -> None:
@@ -233,3 +243,25 @@ def test_a_client_of_other_code_hears_why_it_cant_join() -> None:
     answer = GameServer(map_text=OFFICE).join(Hello(PROTOCOL_VERSION - 1, "old"))
     assert isinstance(answer, Reject)
     assert answer.reason == f"version {PROTOCOL_VERSION - 1}; this server speaks {PROTOCOL_VERSION}"
+
+
+def test_event_types_are_the_live_classes_not_stale_twins() -> None:
+    """`@dataclass(slots=True)` replaces a class with a new one; the old one
+    lingers among Event's subclasses (same name) until it's collected. A
+    decoded event must be the live class, or `isinstance` fails (the HUD
+    showed nothing for a networked Dispensed). Made deterministic here with
+    a twin kept alive on purpose."""
+    from ok_doomer.shared import events
+    from ok_doomer.shared.protocol import _all_event_types
+
+    class Dispensed(events.Event):  # a stale twin: not what the module holds
+        pass
+
+    class Stray(events.Event):  # any class its module doesn't hold isn't one
+        pass
+
+    found = _all_event_types()
+    assert "Stray" not in found
+    assert found["Dispensed"] is events.Dispensed
+    assert all(getattr(events, name) is cls for name, cls in found.items())
+    assert {Dispensed, Stray}.isdisjoint(found.values())  # (both kept alive to here)

@@ -55,18 +55,26 @@ def test_host_game_is_chosen() -> None:
     assert _keys(Menu("ann"), pygame.K_DOWN, pygame.K_RETURN, pygame.K_RETURN) == HostGame("coop")
 
 
-def test_campaign_or_deathmatch_coming() -> None:
-    """Single player and host each ask which: the campaign, or deathmatch,
-    greyed out until it's built; back goes back to what you'd chosen."""
+def test_campaign_or_deathmatch() -> None:
+    """Single player and host each ask which: the campaign or deathmatch
+    (a mode not built yet would be greyed out, COMING); back goes back to
+    what you'd chosen."""
+    from ok_doomer.client.menu import HostGame
+
     menu = Menu("ann")
     _keys(menu, pygame.K_DOWN, pygame.K_RETURN)  # HOST GAME
     assert menu.screen == "host" and menu.title() == "HOST A GAME"
     items = menu.items()
-    assert [i.label for i in items] == ["CAMPAIGN", "DEATHMATCH - COMING", "BACK"]
-    assert items[0].enabled and not items[1].enabled
-    menu.move(1)  # past deathmatch: it can't be chosen
-    assert menu.items()[menu.selected].label == "BACK"
-    assert menu.activate(1) is None  # not even by the mouse
+    assert [i.label for i in items] == ["CAMPAIGN", "DEATHMATCH", "BACK"]
+    assert all(i.enabled for i in items)
+    assert menu.activate(1) is None  # deathmatch: how many bots, first
+    assert menu.screen == "bots" and menu.title() == "HOW MANY BOTS?"
+    labels = [i.label for i in menu.items()]
+    assert labels == ["NO BOTS", "1 BOT", "3 BOTS", "5 BOTS", "BACK"]
+    assert menu.activate(2) == HostGame("deathmatch", 3)
+    menu.go("bots")
+    _keys(menu, pygame.K_ESCAPE)  # back to the modes, deathmatch chosen
+    assert menu.screen == "host" and menu.items()[menu.selected].label == "DEATHMATCH"
     _keys(menu, pygame.K_ESCAPE)
     assert menu.screen == "main" and menu.items()[menu.selected].label == "HOST GAME"
 
@@ -158,7 +166,7 @@ def test_its_drawn_and_the_mouse_finds_the_items() -> None:
     menu = Menu("ann")
     pixels = np.zeros((320, 200), dtype=np.uint8)
     menu.draw(pixels)
-    assert (pixels == NAME_COLOUR).any() and len(menu.rows) == 5
+    assert (pixels == NAME_COLOUR).any() and len(menu.rows) == 6
     top, bottom = menu.rows[2]
     assert menu.item_at((top + bottom) / 2) == 2 and menu.item_at(0) is None
     assert menu.activate(menu.item_at((top + bottom) / 2)) is None and menu.screen == "join"
@@ -182,8 +190,9 @@ def test_the_menu_runs_in_a_window() -> None:
 
 
 def test_start_goes_menu_game_menu(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Single player, leave the game (back to the menu), quit."""
-    choices: list[object] = [SinglePlayer(), Quit()]
+    """Single player (the campaign, then deathmatch: the arena), leave the
+    game (back to the menu), quit."""
+    choices: list[object] = [SinglePlayer(), SinglePlayer("deathmatch"), Quit()]
     played: list[str] = []
 
     def fake_play(
@@ -195,13 +204,13 @@ def test_start_goes_menu_game_menu(monkeypatch: pytest.MonkeyPatch) -> None:
         hosting: bool = False,
     ) -> bool:
         assert not hosting
-        played.append(type(session).__name__)
+        played.append(f"{type(session).__name__} {session.world.map.name}")  # type: ignore[attr-defined]
         return False  # left the game: back to the menu
 
     monkeypatch.setattr(menu_mod, "run_menu", lambda *a, **k: choices.pop(0))
     monkeypatch.setattr(menu_mod, "play", fake_play)
     menu_mod.start(ClientConfig(render=RenderConfig(vsync=False)), "ann")
-    assert played == ["LocalSession"] and choices == []
+    assert played == ["LocalSession Ground Floor", "LocalSession Open Plan"] and choices == []
 
 
 def test_a_failed_join_says_why_on_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -255,3 +264,40 @@ def test_the_items_line_up_down_the_left_the_mark_before_them() -> None:
     on_navy = np.full((320, 200), 7, dtype=np.uint8)
     menu.draw(on_navy)
     assert not (on_navy == NAME_BACK).any()  # bare words: no black panels or outlines
+
+
+def test_the_look_page_changes_your_look_and_keeps_it(_home: Path) -> None:
+    from ok_doomer.client.settings import load_look
+    from ok_doomer.shared.looks import DEFAULT, OPTIONS
+
+    menu = Menu("ann")
+    menu.go("main")
+    menu.activate([i.action for i in menu.items()].index("you"))
+    assert menu.screen == "you" and menu.title() == "HOW YOU LOOK" and menu.shows_figure()
+    labels = [i.label for i in menu.items()]
+    assert labels[0] == "BODY: < TYPE 1 >" and labels[1] == "HAIR: < QUIFF >"
+    menu.move(1)  # to HAIR
+    _keys(menu, pygame.K_RIGHT)
+    assert menu.look.hair == OPTIONS["hair"][1]
+    _keys(menu, pygame.K_LEFT, pygame.K_LEFT)
+    assert menu.look.hair == OPTIONS["hair"][-1]
+    assert load_look() == menu.look.code != DEFAULT.code  # kept as it changes
+    menu.activate(0)  # Enter or a click: the next body type
+    assert menu.look.body == "2"
+
+
+def test_your_figure_turns_and_follows_your_look() -> None:
+    import time
+
+    from ok_doomer.client.looks import FigurePreview
+
+    figure = FigurePreview()
+    figure.want("2.long.fair.pale.pink.grey")
+    deadline = time.monotonic() + 20
+    while figure.code != "2.long.fair.pale.pink.grey" and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert figure.code == "2.long.fair.pale.pink.grey"
+    a, b = np.zeros((320, 200), np.uint8), np.zeros((320, 200), np.uint8)
+    figure.draw(a, 0.0, (255, 118))
+    figure.draw(b, figure.TURN_SECONDS / 4, (255, 118))  # a quarter turn on
+    assert a.any() and not np.array_equal(a, b)

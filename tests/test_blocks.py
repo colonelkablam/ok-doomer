@@ -38,7 +38,7 @@ ROOM_TEXT = """\
 [things]
 coop_start 1.5 2.5 0
 exit 7.5 2.5 0
-terminal 4.5 2.5 0
+desk 4.5 2.5 0
 """
 ROOM = parse_map(ROOM_TEXT)
 CFG = RenderConfig()
@@ -83,15 +83,15 @@ def test_desk_hides_bottom_of_a_sprite_behind_it() -> None:
 
 
 def test_thing_on_a_desk_stands_on_its_top() -> None:
-    (terminal,) = [s for s in sprites_from_things(ROOM) if s.name == "terminal"]
-    assert terminal.z == DESK_TOP
-    frame = R.render_indices(ROOM, CAM, [terminal])
+    (on_top,) = [s for s in sprites_from_things(ROOM) if s.name == "desk"]  # any sprite
+    assert on_top.z == DESK_TOP
+    frame = R.render_indices(ROOM, CAM, [on_top])
     without = R.render_indices(ROOM, CAM)
     changed = np.flatnonzero(frame[CENTRE] != without[CENTRE])  # sorted rows
     assert len(changed) > 0
-    # The terminal's lowest pixel is on the desk top at its depth (3), not the
-    # floor: seen from above, its nearest edge may hang `sink` texels lower.
-    sink = SPRITES["terminal"].sink * (R.projection / 3.0) / 64
+    # Its lowest pixel is on the desk top at its depth (3), not the floor:
+    # seen from above, a baked sprite's nearest edge may hang `sink` texels lower.
+    sink = SPRITES["desk"].sink * (R.projection / 3.0) / 64
     lowest = int(changed[-1]) - row_for(DESK_TOP, 3.0)
     assert -1.5 <= lowest <= sink + 1.5
     assert row_for(0.0, 3.0) - row_for(DESK_TOP, 3.0) > sink + 5  # the floor is further down
@@ -109,7 +109,7 @@ def test_ceiling_hung_things_ignore_desks_below() -> None:
     above = parse_map(ROOM_TEXT.replace("exit 7.5 2.5 0", "exit 5.5 2.5 0"))
     by_name = {s.name: s for s in sprites_from_things(above)}
     assert by_name["exit"].z == 0.0
-    assert by_name["terminal"].z == DESK_TOP
+    assert by_name["desk"].z == DESK_TOP
 
 
 # --- open desks (masked textures) --------------------------------------------------

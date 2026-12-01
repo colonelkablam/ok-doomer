@@ -63,6 +63,28 @@ class ThinWall(NamedTuple):
     half: float
 
 
+def crosses(walls: Sequence[ThinWall], x0: float, y0: float, x1: float, y1: float) -> bool:
+    """Does the line from (x0, y0) to (x1, y1) pass through any of `walls`
+    (or end in one)? For what flies or reaches: a step can be longer than a
+    wall is thick, so it's the crossing that's tested, not where it ends."""
+    for wall in walls:
+        a0, b0, a1, b1 = (x0, y0, x1, y1) if wall.axis == 0 else (y0, x0, y1, x1)
+        near, far = wall.at - wall.half, wall.at + wall.half
+        if max(a0, a1) < near or min(a0, a1) > far:
+            continue  # both ends on the same side
+        if a0 == a1:
+            b_lo, b_hi = min(b0, b1), max(b0, b1)
+        else:  # where along the other axis it's within the wall's thickness
+            t0, t1 = sorted(((near - a0) / (a1 - a0), (far - a0) / (a1 - a0)))
+            t0, t1 = max(0.0, t0), min(1.0, t1)
+            if t0 > t1:
+                continue
+            b_lo, b_hi = sorted((b0 + (b1 - b0) * t0, b0 + (b1 - b0) * t1))
+        if b_hi >= wall.lo and b_lo <= wall.hi:
+            return True
+    return False
+
+
 def move_box(
     game_map: GameMap,
     x: float,

@@ -6,6 +6,7 @@ without a display; Hud only keeps messages on screen for a while and draws.
 """
 
 import dataclasses
+import math
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
@@ -13,7 +14,7 @@ import numpy as np
 import pygame
 
 from ok_doomer.client.boxes import pass_card_rgba
-from ok_doomer.client.palette import GREEN, GREY, U8Array, colour_index
+from ok_doomer.client.palette import COLORMAP, GREEN, GREY, LIGHT_LEVELS, U8Array, colour_index
 from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7, BoolArray
 from ok_doomer.client.render import Renderer
 from ok_doomer.shared.building import floor_name
@@ -21,6 +22,7 @@ from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.events import (
     Chat,
     CubicleDoorUsed,
+    Died,
     Dispensed,
     DoorLocked,
     Event,
@@ -33,8 +35,11 @@ from ok_doomer.shared.events import (
     PlayersHere,
     Refreshed,
     SwitchThrown,
+    WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.weapons import WEAPONS
 
 MESSAGE_SECONDS = 3.0
 CHAT_SECONDS = 8.0  # chat stays longer: it's read, not glanced at
@@ -60,7 +65,15 @@ def _card_image(colour: str) -> pygame.Surface:
 
 # What happens to you alone: your HUD tells you, nobody else's does (the
 # console tells everyone everything).
-PERSONAL = (Dispensed, Refreshed, DoorLocked, CubicleDoorUsed, LiftNoPower, LiftCalled)
+PERSONAL = (
+    Dispensed,
+    Refreshed,
+    DoorLocked,
+    CubicleDoorUsed,
+    LiftNoPower,
+    LiftCalled,
+    WeaponPickedUp,
+)
 
 
 def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
@@ -75,7 +88,22 @@ def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
         return None
     if isinstance(event, PlayerLeft) and event.reason == "reconnected":
         return None  # "rejoined" follows at once: that's the news
+    if isinstance(event, Died):
+        return death_news(event, me)
     return message_for(event)
+
+
+def death_news(event: Died, me: int) -> str:
+    """A death, as you hear it: yours, by you, or someone else's."""
+    if event.player_id == me:
+        if event.by == me:
+            return "You killed yourself"
+        return f"{event.by_name} killed you" if event.by_name else "You died"
+    if event.by == me:
+        return f"You killed {event.name}"
+    if event.by == event.player_id:
+        return f"{event.name} killed themselves"
+    return f"{event.by_name} killed {event.name}" if event.by_name else f"{event.name} died"
 
 
 def console_line(event: Event, names: Mapping[int, str]) -> str:
@@ -88,9 +116,22 @@ def console_line(event: Event, names: Mapping[int, str]) -> str:
         fields.pop("player_id", None)
         text = type(event).__name__ + "".join(f" {k}={v}" for k, v in fields.items())
     who = getattr(event, "player_id", None)
-    if who is None or isinstance(event, PlayerJoined | PlayerLeft | Chat):
+    if who is None or isinstance(event, PlayerJoined | PlayerLeft | Chat | Died):
         return f"[{event.tick}] {text}"
     return f"[{event.tick}] {names.get(who, f'player {who}')}: {text}"
+
+
+CROSSHAIR = 3  # pixels from the middle to each arm's end
+
+
+def draw_crosshair(pixels: U8Array) -> None:
+    """A small cross in the middle of the view: four arms, the centre left
+    clear (so what you aim at shows), in the HUD's green."""
+    w, h = pixels.shape
+    cx, cy = w // 2, h // 2
+    for d in range(2, CROSSHAIR + 1):
+        for x, y in ((cx + d, cy), (cx - d, cy), (cx, cy + d), (cx, cy - d)):
+            pixels[x, y] = NAME_COLOUR
 
 
 def message_for(event: Event) -> str | None:
@@ -104,10 +145,12 @@ def message_for(event: Event) -> str | None:
         if event.reason == "empty":
             return f"{name} has nothing left for you"
         return f"{event.meter.capitalize()}'s full"
-    if isinstance(event, Refreshed):
+    if isinstance(event, Refreshed):  # a meter, or ammo (staples)
         return f"{event.meter.capitalize()} +{event.amount}" if event.amount else None
     if isinstance(event, PassPickedUp):
         return f"Picked up the {event.colour} pass"
+    if isinstance(event, WeaponPickedUp):
+        return f"Picked up {WEAPONS[event.weapon].title}"
     if isinstance(event, DoorLocked):
         return f"Locked: you need the {event.lock} pass"
     if isinstance(event, SwitchThrown) and event.flag == "power":
@@ -120,6 +163,8 @@ def message_for(event: Event) -> str | None:
         return "The lift's on its way"
     if isinstance(event, Chat):
         return f"{event.name}: {event.text}"
+    if isinstance(event, Died):
+        return death_news(event, 0)  # nobody's point of view: names all round
     if isinstance(event, PlayerJoined):
         return f"{event.name} {'rejoined' if event.rejoined else 'joined'}"
     if isinstance(event, PlayersHere):
@@ -173,6 +218,23 @@ NAME_COLOUR = colour_index(GREEN, 15)  # phosphor green, the brightest the palet
 DIM_COLOUR = colour_index(GREEN, 9)  # green, not lit up: menu items not selected
 NAME_BACK = colour_index(GREY, 0)  # black: an outline, or a panel behind
 
+# What's behind the words: "shade" (the game darkened, seen through, and
+# each letter outlined in black), "outline" (just the outline), "solid"
+# (black).
+PANEL_STYLE = "shade"
+SHADE = LIGHT_LEVELS * 15 // 32  # a shaded panel: the game this far towards black
+
+
+def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) -> None:
+    """A panel behind words, [left, right) x [top, bottom), clipped to the
+    frame, in PANEL_STYLE ("outline": nothing)."""
+    w, h = pixels.shape
+    left, top, right, bottom = max(0, left), max(0, top), min(w, right), min(h, bottom)
+    if left >= right or top >= bottom or PANEL_STYLE == "outline":
+        return
+    region = pixels[left:right, top:bottom]
+    region[:] = NAME_BACK if PANEL_STYLE == "solid" else COLORMAP[SHADE][region]
+
 
 Font = dict[str, tuple[str, ...]]  # glyph rows of "#" and "." (pixelart)
 
@@ -204,18 +266,21 @@ def draw_text(
     space), phosphor green on a black panel (or outlined, or bare): centred on
     `column` (or starting at it), its last row at `bottom`. How tall it
     came out, panel and all (0: nothing)."""
-    text = "".join(c if c in font else " " for c in text.upper()).rstrip()
+    text = _drawable(text, font)
     if not text:
         return 0
     w, h = pixels.shape
     glyphs = text_mask(text, font, scale)
     tw, th = glyphs.shape
-    left, top = round(column - tw / 2) if centre else round(column), bottom + 1 - th
+    left, top = _placed(tw, th, column, bottom, centre)
     border = 1
     back = np.ones((tw + 2 * border, th + 2 * border), dtype=bool)
     if not panel and not outline:  # just the letters
         _blit(pixels, glyphs, left, top, colour, w, h)
         return int(th)
+    if panel and PANEL_STYLE != "solid":
+        draw_panel(pixels, left - border, top - border, left + tw + border, top + th + border)
+        panel = False  # and the letters outlined, over it
     if not panel:  # just round the letters: grow them by a pixel
         back = np.zeros_like(back)
         for du in (0, 1, 2):
@@ -224,6 +289,66 @@ def draw_text(
     _blit(pixels, back, left - border, top - border, NAME_BACK, w, h)
     _blit(pixels, glyphs, left, top, colour, w, h)
     return int(th) + 2 * border
+
+
+def _drawable(text: str, font: Font) -> str:
+    """Capitals; what the font can't draw, a space; no trailing spaces."""
+    return "".join(c if c in font else " " for c in text.upper()).rstrip()
+
+
+def _placed(tw: int, th: int, column: float, bottom: int, centre: bool) -> tuple[int, int]:
+    """(left, top) of text `tw` x `th` pixels, centred on `column` or starting
+    at it, its last row at `bottom`."""
+    return (round(column - tw / 2) if centre else round(column)), bottom + 1 - th
+
+
+Box = tuple[int, int, int, int]  # left, top, right, bottom: [left, right) x [top, bottom)
+
+
+def text_box(
+    text: str, font: Font, column: float, bottom: int, scale: int = 1, centre: bool = True
+) -> Box | None:
+    """Where draw_text's panel for `text` goes (None: nothing to draw)."""
+    text = _drawable(text, font)
+    if not text:
+        return None
+    tw, th = text_width(text, font, scale), len(next(iter(font.values()))) * scale
+    left, top = _placed(tw, th, column, bottom, centre)
+    return left - 1, top - 1, left + tw + 1, top + th + 1
+
+
+class TextStack:
+    """Lines of words one over another whose panels join: the gap between a
+    line's panel and the one before is shaded too, as wide as both span, so
+    a stack of messages reads as one shaded block (the spacing kept)."""
+
+    def __init__(self, pixels: U8Array) -> None:
+        self.pixels = pixels
+        self._last: Box | None = None
+
+    def text(
+        self,
+        text: str,
+        column: float,
+        bottom: int,
+        scale: int = 1,
+        centre: bool = True,
+        colour: int = NAME_COLOUR,
+        font: Font = FONT_5X7,
+    ) -> int:
+        """draw_text, joined to the line before. How tall it came out."""
+        box = text_box(text, font, column, bottom, scale, centre)
+        if box is not None and self._last is not None:
+            left, right = max(box[0], self._last[0]), min(box[2], self._last[2])
+            if box[1] >= self._last[3]:  # under the last
+                draw_panel(self.pixels, left, self._last[3], right, box[1])
+            elif box[3] <= self._last[1]:  # over it
+                draw_panel(self.pixels, left, box[3], right, self._last[1])
+        drawn = draw_text(self.pixels, text, font, column, bottom, scale, centre=centre,
+                          colour=colour)  # fmt: skip
+        if box is not None:
+            self._last = box
+        return drawn
 
 
 def text_width(text: str, font: Font, scale: int = 1) -> int:
@@ -279,6 +404,7 @@ class Hud:
         self._storey = "G"
         self._title: tuple[str, str] | None = None  # a floor's name, on arrival
         self._title_until = 0.0
+        self.killed_by = ""  # your last death: who did it ("" nobody, or yourself)
 
     def arrive(self, game_map: GameMap, now: float) -> None:
         """A floor's begun: its name for a few seconds."""
@@ -301,6 +427,8 @@ class Hud:
         for event in events:
             if isinstance(event, LevelComplete) and event.next_floor is None:
                 self.complete = True  # the top of what's built
+            if isinstance(event, Died) and event.player_id == me:
+                self.killed_by = event.by_name if event.by != me else ""
             text = message_for(event) if me is None else news_for(event, me, names or {})
             if text is not None:
                 seconds = CHAT_SECONDS if isinstance(event, Chat) else MESSAGE_SECONDS
@@ -318,7 +446,7 @@ class Hud:
 
     def draw_frame(self, pixels: U8Array, now: float, scale: int = 1) -> None:
         """All the HUD's words, into the frame before it's scaled up, in the
-        5x7 font, green on black panels (`scale`: messages and small lines;
+        5x7 font, green on shaded panels, joined (`scale`: messages and small lines;
         titles twice that): the "complete" banner across the middle, or a
         floor's name on arrival; then the messages, under the name."""
         w, h = pixels.shape
@@ -332,15 +460,48 @@ class Hud:
             draw_text(pixels, "More floors to come", FONT_5X7, w / 2, mid + line, scale)
             draw_text(pixels, "Esc to quit", FONT_5X7, w / 2, mid + 2 * line + 2, scale)
         row = h // 6  # the top of what's next
+        stack = TextStack(pixels)  # the title and messages: one shaded block
         if not self.complete and self._title is not None and now < self._title_until:
             storey, name = self._title
-            row += draw_text(pixels, storey, FONT_5X7, w / 2, row + 2 * line, big) + 1
+            row += stack.text(storey, w / 2, row + 2 * line, big) + 1
             if name.upper() != storey.upper():  # "FLOOR 1", "SALES FLOOR"; not twice
-                row += draw_text(pixels, name, FONT_5X7, w / 2, row + line, scale)
+                row += stack.text(name, w / 2, row + line, scale)
             row += 3
         for text in self.messages(now):
             for part in wrap(text, FONT_5X7, w - 8, scale):
-                row += draw_text(pixels, part, FONT_5X7, w / 2, row + line, scale) + 1
+                row += stack.text(part, w / 2, row + line, scale) + 1
+
+    def draw_status(
+        self,
+        pixels: U8Array,
+        you: PlayerState | None,
+        respawn_in: float | None,
+        scale: int = 1,
+    ) -> None:
+        """Your meters, bottom right (coffee over health, and over those the
+        ammo of the weapon in hand, if it takes any); alive, a crosshair;
+        dead, who killed you and the countdown to coming back, across the
+        middle."""
+        if you is None:
+            return
+        w, h = pixels.shape
+        line = 7 * scale
+        meters = [f"HEALTH {you.health}", f"COFFEE {you.coffee}"]
+        ammo = WEAPONS[you.weapon].ammo if you.weapon in WEAPONS else ""
+        if ammo:
+            meters.append(f"{ammo.upper()} {you.ammo.get(ammo, 0)}")
+        if respawn_in is None:
+            draw_crosshair(pixels)
+        stack = TextStack(pixels)
+        for i, text in enumerate(meters):
+            width = text_width(text, FONT_5X7, scale)
+            stack.text(text, w - 4 - width, h - 4 - i * (line + 4), scale, centre=False)
+        if respawn_in is not None:
+            mid = h // 2
+            title = f"KILLED BY {self.killed_by}" if self.killed_by else "YOU DIED"
+            stack = TextStack(pixels)
+            stack.text(title, w / 2, mid, 2 * scale)
+            stack.text(f"BACK IN {max(1, math.ceil(respawn_in))}", w / 2, mid + line + 6, scale)
 
     def draw(self, window: pygame.Surface, passes: Collection[str]) -> None:
         """What goes on the window once it's scaled: the passes held, a card

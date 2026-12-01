@@ -132,7 +132,9 @@ means adding a module and registering it, not editing a dozen files.
   server's alone), events (alongside, in the same message). Entities
   that appear in play (enemies, drops) will need ids, as players do.
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 2; bumped whenever the
+- **The protocol** (`shared/protocol.py`, version 6: 2 added join events,
+  3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
+  hand, ready; fire and a weapon key); bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
   join events, let newer clients in and they never heard who came and
@@ -148,7 +150,12 @@ means adding a module and registering it, not editing a dozen files.
   `type` key; `encode` and `decode` are the only way in or out. The
   config goes in the welcome so `step` runs the same on both sides.
   Events convert by walking the `Event` subclasses: a new event needs no
-  protocol change. Everything decoded is checked (a client's data is
+  protocol change. Only the class its module holds counts: `dataclass(
+  slots=True)` makes a new class, and the one it started from lingers
+  among the subclasses, same name, until it's garbage-collected; decoded
+  as that twin, an event failed every `isinstance` (the HUD said nothing
+  of a networked `Dispensed`; single player, which doesn't decode, was
+  fine). Everything decoded is checked (a client's data is
   untrusted): malformed is a `ProtocolError`, never a crash; numbers in
   inputs must be finite (NaN, `Infinity` and `1e999` refused: a NaN angle
   would spread through the world); lines over 1 MB are refused. An
@@ -249,7 +256,15 @@ means adding a module and registering it, not editing a dozen files.
   is a stall of 200 ms (about TCP's shortest resend delay) holding up
   everything behind it, as head-of-line blocking does. A separate
   process, so the server keeps no test-only paths.
-- **Network stats** (F3 in the game; `NetworkSession.net_stats`): round
+- **Help** (F1 in the game; `client/help.py`): over the game, darkened
+  (it goes on behind: not a pause), CONTROLS from the key bindings (so a
+  rebound key shows as it is), the toggles (F1 help, F2 scoreboard, F3
+  stats, Tab map, backquote console: `ControlsConfig`, rebindable, as
+  laptops often need Fn for the F keys) and the fixed keys (F11, Esc).
+  Who's playing is the scoreboard's (F2; Combat, step 10). Each game
+  starts with "PRESS F1 FOR CONTROLS" (the help key, as bound) for 6 s.
+  F12 is kept free for a screenshot key.
+- **Network stats** (F3 in the game, with the fps; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps
   between updates), updates a second, inputs unconfirmed, prediction
@@ -270,6 +285,13 @@ means adding a module and registering it, not editing a dozen files.
   name on arrival (5x7 at twice; the map's name under it unless it says
   the same), the "complete" banner across a black band, the fps and F3
   stats top left, "Click to play" (`Hud.draw_frame`, `hud.draw_text`).
+  Behind the words (`hud.PANEL_STYLE`): "shade", the game darkened 15 of
+  32 light levels (the frame is 8-bit, so no alpha: the colormap does
+  it) with each letter outlined in black; or "outline" (no panel), or
+  "solid" (black). Lines stacked (the messages, the meters, a banner and
+  its line) are drawn by `hud.TextStack`, which shades the gaps between
+  their panels too (as wide as both lines span), so a stack reads as one
+  block with the spacing kept. The console's system font is 30 px.
 - **Whose news.** Every event goes to every client, but your HUD tells you
   only yours and the team's (`hud.news_for`): someone else at a locked
   door, the cooler or a lift button isn't news to you (a stuck bot
@@ -316,7 +338,7 @@ means adding a module and registering it, not editing a dozen files.
   own: it works while the game's is stuck inside SDL).
 - **The start screen** (`client/menu.py`; `python -m ok_doomer.client`
   with no map and no `--connect`, which still go straight in): SINGLE
-  PLAYER, HOST GAME (to come), JOIN GAME (the games found, live, and an
+  PLAYER, HOST GAME (below), JOIN GAME (the games found, live, and an
   address to type), NAME (remembered: `client/settings.py`,
   `~/.ok-doomer/settings.json`), QUIT; keys or the mouse, Esc back a
   screen. Green 5x7 text, bare (no panels), on flat navy: the title in
@@ -365,7 +387,8 @@ means adding a module and registering it, not editing a dozen files.
   (No map hash check: the server is the source of the map.)
 - Client owns its view angle: turning is instant locally and the angle is sent
   with each input. Movement is server-authoritative.
-- Remote players are interpolated between the last two snapshots.
+- Remote players are drawn 3 ticks behind, interpolated between the
+  snapshots either side (the game client on a server, above).
 - **Client-side prediction of your own movement** [built:
   `shared/prediction.py`, on by default; `--no-predict` to compare].
   Built after testing showed "a little pause before I move": measured, a
@@ -381,8 +404,9 @@ means adding a module and registering it, not editing a dozen files.
   each way); a disagreement (a door that opened sooner there, a merged
   input) goes into a drawn offset that fades over 0.1 s (a glide), more
   than half a cell snaps.
-- Still to define: mid-game join, disconnect and timeout handling.
-- Later: UDP broadcast so clients find the Pi without typing an IP.
+- Mid-game join, timeouts and rejoin: built (the server core above;
+  Open work, Networking, 2). Finding the Pi without typing an address:
+  built (finding games on the LAN, above).
 - **Pickups, dispensers and meters are server state** (GAME.md, Pickups).
   The server runs the one deterministic `step`; it decides who touched a
   pickup first, applies damage and coffee's absorption, and hands out from
@@ -437,7 +461,7 @@ milestone 3b. Choices still open are marked [open].
   their floor (below); you never restart it. A run going on with nobody
   left in it: it's abandoned, the server back on the start floor, so a
   newcomer to an empty server always starts fresh, after a grace of 30 s
-  (someone whose Wi-Fi dropped can get back in: the rejoin to-do), the
+  (someone whose Wi-Fi dropped can get back in: rejoin, built), the
   server's log counting it down every 5 s while it's empty.
 - **The run's state, on the server** (beside `GameServer`; the current
   floor's `World` is one part of it): the run's seed, which floor of how
@@ -774,8 +798,9 @@ dm_spawn      1.5   3.5   0
   see furniture from above; the nearest parts then hang below the base line
   (`sink` rows), and the sprite is z-tested from its nearest point (`reach`)
   so a desk top in front of its centre doesn't hide them. Meant for enemies
-  (a model per animation pose) and irregular things; the beige PC
-  (`terminal`) uses it.
+  (a model per animation pose) and irregular things; the players (a
+  model per pose) use it. (The beige PC, `terminal`, did too, until the
+  Mac and the boss's PC, box models, replaced it.)
 - **Box models** (`client/boxes.py`): small box-shaped things drawn as real
   geometry: a few axis-aligned boxes in the thing's frame, turned to its map
   angle, a 64x64 texture per face (with an opacity mask). Each box gets the
@@ -800,6 +825,69 @@ dm_spawn      1.5   3.5   0
   thin boxes with see-through leaf textures, four upright at 45 degrees to
   each other and two flat, as games have long done for plants. Big
   furniture stays as map cells.
+- **Weapons** (`boxes.py`, "Weapons"): the staple gun (a red hand
+  tacker: a steel base track, a frame with the grip slot see-through in
+  its side textures, the nose block, and the lever one straight bar of
+  black ribbed rubber along the top, overhanging the back: box models
+  can't tilt, and a sloping lever as steps looked bad; `STAPLE_GUN_PRESSED`
+  has it squeezed down onto the body; red, not chrome, it stands out
+  across a room), the string mop (handle,
+  clamp, four crossed cards of strings) and a box of staples. As pickups
+  they're drawn bigger than in your hands (1.7x, 1.3x, 1.6x: Doom's
+  pickups were big, and at real size a tacker is a sliver across a room)
+  and the weapons spin (`SPINNING`, as the passes do). Chrome (the mop's
+  clamp; the staple gun was chrome at first) is bands of reflection
+  across the face (bright, a dark horizon line, lighter below) and a
+  diagonal glint: high contrast is what reads as chrome in a few shades.
+- **Baked pictures are kept** (`client/bakecache.py`): the voxel sprites
+  (0.56 s to bake) and the held weapons' frames (~0.6 s) are saved as numpy
+  arrays in ~/.ok-doomer/cache/ and loaded next run (0.08 s), under a key
+  hashing every source file of the game: hashing only the files thought
+  to matter is how a cache goes stale; hashing all means any code change
+  bakes once more, and a stale picture can't happen. Unreadable or
+  unwritable: it bakes. `OK_DOOMER_BAKE_CACHE`: another folder, or `off`
+  (the tests). The box models' textures (~0.45 s) aren't kept: they're
+  made as the module builds its models, ids and all, so keeping them means
+  keeping the models too.
+- **Working on the held weapons**: `python -m ok_doomer.client.heldview
+  [staple_gun|mop]` shows them as the game draws them, over the room
+  they're baked in, and bakes again whenever viewmodel.py or boxes.py is
+  saved (in a fresh process, ~2 s); Space uses it, Tab the other one, Z
+  zooms on it.
+- **The weapon in your hands** (`client/viewmodel.py`): a picture over the
+  bottom of the view, as Doom's, but not drawn by hand: the weapon's own
+  box model, rendered once at start-up (~0.4 s for all frames) from the
+  eye in an empty room, with and without it, the pixels that differ cut
+  out (as the menu's showpiece is). Drawing the model in 3D each frame
+  instead would push it through walls you stand close to (games give the
+  weapon its own depth range for that; the ray caster has none) and cost
+  the most of anything on screen; a picture costs a copy. Shaded by the
+  light where you stand (`draw_held(light=...)`), offset by a bob. Box
+  models only turn about the vertical, so the mop, which tilts as it's
+  swung, is rendered once side on and its picture turned (nearest pixel,
+  so it stays pixel art) and enlarged (2.04x) in 2D for each frame: at
+  rest low on the right, then 13 frames of a swing (0.035 s each, inside
+  the 0.6 s cooldown): 2 winding up, 8 tweened with an ease (smoothstep)
+  through three key poses sweeping its head right to left, 3 back to
+  rest. Hands round the handle in the player's skin, knuckles outward. The staple gun is
+  held as a gun, as a tacker is held to a wall: its base (where staples
+  come out) pointing away, the nose block up, the lever's end hanging at
+  the back as the grip. That's the pickup's model pitched forward a
+  quarter (`viewmodel._pitched`): a quarter turn keeps boxes square to
+  the axes, so only the axes swap and the side textures turn a quarter
+  (`boxes.quarter_turned`). Low on the right, coming up from the bottom of
+  the view, turned in a little; of the hand only what shows: a U of
+  blocks in the player figure's skin (`people.SKIN`) wrapped close round
+  the grip (the lever's end), the palm's side and the back of the hand
+  0.035 down it, the thumb's side 0.015, and out of the back of the hand
+  towards you (your arm, held out: not down the grip) a white shirt's
+  cuff,
+  nothing more (a whole hand and forearm, seen whole, looked all wrong;
+  only their top is ever seen). The black grip's end stands out of it. Firing, the lever squeezes in and the gun kicks up
+  (rendered higher: shifting the picture would leave a gap along the
+  bottom); the hand stays put (moving forward with the lever, it rose up
+  the view and hid the gun). (Held side on, palm on the lever and fingers through the slot,
+  was tried first: wrong for a gun.)
 - **Cubicle doors** (`shared/cubicles.py`, drawn by
   `boxes.cubicle_door_boxes`): each run of toilet cubicles has a door per
   cubicle in `World.cubicle_doors`, how far open (0-1, swinging over 0.3 s)
@@ -888,7 +976,7 @@ dm_spawn      1.5   3.5   0
   the square root other ceilings get, so it sits in shadow like the walls.
 - **Circuits and powered things**: a thing is on the main circuit unless
   its map line says `circuit=emergency` (ceiling lights, and things with
-  screens: `mac`, `pc`, `terminal`). Its boxes carry that
+  screens: `mac`, `pc`). Its boxes carry that
   (`PlacedBox.emergency`, from `SpriteInstance.emergency`), and the
   renderer decides per box whether it's live: the floor has power, or
   it's on the emergency circuit (`render._powered`). A dead box on the
@@ -1133,10 +1221,254 @@ surface is still a single lookup.
 4. Dynamic: power events ✅ (emergency lighting until the breaker is
    thrown: see Power); flicker and muzzle flashes later.
 
+## Combat (milestone 3b)
+
+Built in steps on `claude/combat`:
+
+1. **Damage, death, respawn** [built] (`shared/combat.py`): `hurt(world,
+   victim, amount, by)`: coffee soaks a third of each hit while there's
+   any (`CombatConfig.coffee_soaks`), health takes the rest; `Hurt`. At
+   no health, `Died` (with both names: the killer may have left by the
+   time it's read): the killer's `frags` +1, a suicide -1, the world's
+   doing (`by` 0) nobody's. The dead (`PlayerState.respawn_at` >= 0)
+   don't act, in the server's step and the client's prediction alike
+   (no corpse drifting, then corrected), see from the floor, and aren't
+   drawn to others (no corpse sprite yet). The server's tick, after
+   `step`, brings back those whose `respawn_seconds` (3) are up
+   (`respawn_due`): full health, no coffee, at the campaign's start, or
+   in deathmatch the spawn farthest from the living (`place_player`).
+   The HUD: COFFEE and HEALTH bottom right; dead, "KILLED BY BOB" and
+   "BACK IN 3"; deaths are news ("BOB KILLED ANN", "YOU KILLED ANN").
+   Protocol 5 (`PlayerState` now in the fingerprint: snapshots carry
+   its fields as rows). Frag limit: `CombatConfig.frag_limit` (10), used by
+   step 10.
+2. **The arena** [built]: deathmatch is playable from the menu (single
+   player, or hosted for the LAN to join), in `maps/arena.map` ("Open
+   Plan", `building.ARENA_MAP`): a small open-plan office, two storeys
+   high at the north end with a railed balcony along the wall (stairs at
+   its west end; from its east end a narrow way, one cell wide, through
+   the wall and two steps down into the staff mess room: the rooms loop)
+   to shoot down from; desk pods (jumpable cover), a counter in
+   a U (too high to jump), pillars, partitions across the south end.
+   Off its east side, through a hinged door: a back corridor (two
+   cells wide), the staff mess room north of it (a kitchen counter with
+   coffee on it, the vending machine, a table, a sofa, a spawn) and the
+   WC south (five cubicles, urinals, basins, a dryer), each through its
+   own door. Shut doors stop staples and swings, so the doors are the
+   fights. Stocked with two staple guns (in the counter's U, and on the
+   balcony), the mop (behind the partitions), seven boxes of staples and
+   nine cups of coffee; in deathmatch a box or cup taken is back 30 s
+   later (`sim.PICKUP_RETURN_SECONDS`). A server playing deathmatch with no `--map` plays it; `HostedServer`
+   passes the mode. The map checker checks arenas too (`check_arena`:
+   every spawn reachable from the first, none closer than 4 cells).
+   Bots join by hand for now (`python -m ok_doomer.bot`); they wander.
+Steps 3-7 are done a weapon at a time, each a thin slice through all of
+them (registry, pickup, held view, use, hit), so each can be played at
+once: the mop first [built], then the staple gun.
+
+3. **Weapons and inventory** [built, mop slice]: a registry
+   (`shared/weapons.py`: kind, number key, damage, cooldown; melee
+   reach, arc, the heights it sweeps). `PlayerState.weapons` (names,
+   comma-separated: snapshots carry plain values), `weapon` (in hand),
+   `ready_at` (the tick it can next be used); `PlayerInput.fire` (held)
+   and `weapon` (a number key's slot); protocol 6. The server merges a
+   fire or weapon tap as it does use and jump. Hold fire and it repeats
+   each cooldown; a switch (or a weapon just picked up) takes 0.3 s to be
+   ready. You spawn with nothing (fire does nothing); dying, you lose
+   what you held, and in deathmatch the dispensers' allowance for you
+   starts again. Ammo: `PlayerState.ammo` by type ({"staples": 30};
+   a snapshot sends a dict as (key, number) pairs); a weapon's
+   `ammo`, `per_use`, `given` (with it when picked up); `AMMO_MAX`.
+   Fire with too little and it doesn't: you're switched to a weapon
+   that needs none (the mop), if you hold one. Protocol 7.
+4. **Weapon and ammo pickups** [built]: a weapon on the floor is a
+   `Pickup` (`Pickup.weapon`) that stays where it is: anyone who hasn't
+   got one takes it (`WeaponPickedUp`, "Picked up the mop"), into their
+   hand, with its `given` ammo. A box of staples (`AMMO_PICKUPS`: 20) is
+   taken by anyone not full ("Staples +20", a `Refreshed`); in deathmatch
+   (`GameMode.pickups_return`) it's back 30 s later (`World.returns`,
+   the server's alone: not in snapshots).
+5. **Melee: the mop** [built] (`shared/attacks.py`): the simulation
+   decides that you swung (`Fired`); the server's tick then works out
+   what it hit (`resolve_attacks`, after `step`, as `respawn_due` is:
+   hurting can kill, and dying respawns through `shared/spawn.py`, which
+   depends on the simulation, so it can't be called from `step`).
+   Attacks are registered by weapon kind (`ATTACKS`). The mop hits
+   everyone within 0.85 of their body's edge, within 50 degrees of where
+   you face (widened by how wide they look from you), whose body the
+   swing's heights overlap (0.05-0.6 above your feet, lower crouched),
+   with no wall or block as tall as the swing between (the DDA): 25 a
+   hit, every 0.6 s. A shut door (or what of it is shut: its jambs, a
+   leaf not yet open; cubicle doors too) between stops it
+   (`sim.door_panels`, `collision.crosses`).
+6. **Projectiles: staples** [built] (`shared/projectiles.py`; the record
+   in `shared/shots.py`, so the `World` holds them without a cycle): an
+   entity in the `World` (`World.projectiles`, ids from `next_id`;
+   position, velocity, owner, the weapon that fired it), fired from the
+   eye the way you face and look, at 20 cells a second, 10 a hit, every
+   0.25 s; moved by the server's tick after `step` (`resolve_attacks`)
+   in sub-steps of 0.1, so it can't pass through anything; stopped by
+   walls, the floor, low blocks and furniture below their tops, the
+   ceiling; gone after 2 s. Hits players as cylinders (their radius),
+   as tall as they're drawn (`sim.hit_span`, `CombatConfig`): standing
+   0.67; crouched 0.52 (the squatting figure's head is above the 0.42
+   body you crouch under things with, which stays for collision); in
+   the air from 0.05 (the feet tucked up). Swings use the same (protocol
+   10: the config carries them). Never its owner.
+   Shut doors stop them: each sub-step's line is tested for crossing a
+   door's panels (a door, 0.02 thick, is thinner than a sub-step), as
+   are the client's stand-ins; a bot can't see through one either. The owner
+   is an id, so milestone 4's enemies fire them too. Snapshots carry
+   them. (The staple gun was to be hitscan; projectiles are needed for
+   enemies anyway, so it's built on them.) **Fired from the eye, drawn
+   from the gun**, as shooters long have drawn tracers: the real staple
+   (the server's) starts on the line from your eye along the way you
+   look (`projectiles.launch`: on it, not at eye height a step ahead,
+   which flew parallel to it, under the crosshair when you looked up or
+   down), so it hits what the crosshair's on. Your own are drawn as
+   **stand-ins** (`client/standin.py`), launched on the (predicted)
+   click from the drawn gun's muzzle (`viewmodel.muzzle`: forward,
+   right and up from the eye; as you look up or down the picture stays
+   put and the horizon moves, so the point does too) and bending onto
+   the real line within 1.5 cells (eased: ~0.075 s), then flying it by
+   the server's rules (the same start, speed, and what stops it, players
+   as last sent); your own server staples aren't drawn, so there's no
+   second copy and no jump. What one hit is the server's alone (a
+   stand-in that stops at someone who'd moved, or doesn't, is only
+   cosmetic). Others' staples are drawn **extrapolated to now** from
+   their last snapshot (a straight line at a known speed), not in the
+   past as players are.
+7. **Client** [built for the mop]: fire on the left mouse button (the
+   click that captures the mouse doesn't fire), number keys switch
+   (`ControlsConfig.weapons`). The weapon in hand is drawn
+   (`viewmodel.HeldWeapon`), shaded by the light where you stand
+   (`Renderer.light_at`), swaying as you walk. **Weapon prediction**
+   (`client/firing.py`), as Quake III and Half-Life did: your own
+   swing plays on the click, not a round trip later; what it hit is
+   never predicted (damage, deaths, frags: the server's alone), and
+   other players' swings wait for the server. The guess keeps the
+   server's rules: a local cooldown never ahead of the server's
+   (`GameSession.weapon_ready_in`, from the last snapshot: it covers a
+   switch, a pickup, and keeps held fire in the server's step). Each
+   predicted swing is matched to your next `Fired` from the server,
+   which isn't shown again; a `Fired` nothing predicted is shown when
+   it comes; a guess never confirmed in 0.5 s is forgotten (you died
+   that tick: the death screen shows instead). Measured over TCP on one
+   machine: the first swing shows 17 ms before the server's `Fired`
+   arrives; held, swings stay 0.6 s apart (every other one then shows
+   on the server's word: the server paces held fire from its first
+   swing, a round trip after the click, and the guess never runs
+   ahead of it). The HUD: the ammo of the weapon in hand over the
+   meters ("STAPLES 29"); a crosshair, four short green arms round a
+   clear middle, while alive. A staple in flight: a small chrome U
+   tumbling end over end as it flies (by the clock, cosmetic:
+   `standin.staple_in_flight`), drawn as pixel lines, not rendered
+   (`sprites.staple_frames`): at a few texels a rendered U, box or voxel,
+   came out as blobs. For each of 8 poses tumbling about the axis across
+   its flight and each of 16 views round it (picked by the renderer as
+   players' are), the U's centre line is turned and laid flat as seen and
+   drawn one pixel wide: from behind or in front the U, flipping; going
+   round to the side it narrows; side on, a line turning over. Facing its
+   flight; lit by itself, a glint. Your own isn't drawn until it's flown
+   half a cell (close up it's big; the gun's kick covers it).
+8. **Bots that fight** [built] (`shared/bots.py`): run by the server as
+   players with no connection (`GameServer.bots`; `ServerConfig.bots`,
+   `--bots`), deathmatch only; each tick a `Fighter` brain reads the world
+   and gives the input a player would. Empty-handed it goes for a weapon
+   (or staples, running low; under 6 with a box within 8 cells it breaks
+   off a fight to fetch it, rather than shoot itself dry); armed, it turns on the nearest player in
+   sight (the DDA, full walls), closes in (the mop's reach; with the
+   staple gun 2.5-6 cells, sidestepping) and uses it once lined up. Made
+   beatable: it walks at 0.8 of a player's speed, turns at 4 rad/s, aims
+   up to 0.08 rad off (changed now and then) and each shot up to 0.035
+   rad more, and fires only after 0.35 s in sight. (One bot at 4 cells or
+   so: 58% of staples hit someone standing still; a target strafing at
+   full speed, ~12%: it doesn't lead.) Harder to hit: it hops now and then (0.35 a
+   second in a gunfight, 0.3 running in with the mop, 0.08 wandering)
+   and in a gunfight ducks for 0.4-1.2 s (0.25 a second). Stuck (only while it's trying to move: standing to
+   fight isn't stuck), a jump, then a new heading for a while.
+   **Routes** (`shared/routes.py`): what it wants isn't in a straight
+   line (another room, round a counter), so it goes cell by cell: the
+   cells as a graph (neighbours within a jump, 0.3; stairs join what
+   they climb to), a breadth-first search out from each goal cell, kept
+   (~1 ms a goal), and it heads for the furthest cell along the route
+   it can see in a straight line, but never past a doorway's middle (a
+   door's opening is 0.6 for a body 0.5 wide: to the middle, then
+   straight through). It opens a shut door in front of it. Wandering
+   is to a random cell 6 or more away. A goal up on a counter is
+   reached from beside it. 5 bots: ~0.5 ms a tick. Names:
+   British office workers of the time (Gary, Sharon, Trevor...), never one
+   in use. The menu: deathmatch asks how many (none, 1, 3, 5), single
+   player or hosted; the network bot (`python -m ok_doomer.bot`) fights
+   with the same brain in deathmatch. Three alone in the arena: ~19 kills
+   in two minutes, ~0.1 ms a tick between them.
+   **Feedback** (`client/feedback.py`, from the `Hurt` events: nothing
+   new on the wire): your hit lands, a hit marker (an X of four short
+   ticks round the crosshair) for 0.2 s; you're hit, a flinch by how hard
+   (30 damage: full): the view washes red (as Doom's did) and fades over
+   0.4 s, and the camera jerks up and aside and settles over 0.2 s. The
+   jolt moves only the view, never your aim or what's sent.
+9. **Player looks** [built]
+   (`shared/looks.py`): body type (1: broader shoulders and a tie; 2:
+   narrower, an open collar), hair (quiff, short, long, bob, bald) and
+   its colour, skin (light, pale, tan, brown, dark), top, trousers; a
+   code ("1.quiff.dark.light.white.navy") in your Hello and your
+   player's state (protocol 8; unknown parts read as defaults, and an
+   older Hello without one still reads). Not sprites on the wire: each
+   machine bakes the sprites for each look it meets
+   (`client/looks.py`: one thread, a look at a time, ~0.7 s, kept in the
+   bake cache; the default look meanwhile). `people.py` builds the figure
+   from the look; the palette's ramps make the choices (skin from SAND
+   and, darker, WOOD). Bots get random looks. Other players are drawn in
+   their look, in a pain pose (thrown back, arms flung up) for 0.3 s
+   after a `Hurt`, and dead, lying where they fell (the standing figure
+   turned a quarter onto its back). The menu's LOOK page ("HOW YOU
+   LOOK"): a line per choice, left and right (or Enter, or a click) to
+   change it, kept in your settings at once; your figure turns beside it
+   (`looks.FigurePreview`: the standing pose re-baked on a thread as you
+   change it, ~80 ms, the last one turning meanwhile).
+   **Holding what they hold** (`client/holding.py`): not a sprite for
+   each look, pose and weapon, but a body and a weapon baked apart and
+   drawn together. Each pose is baked a second time armed
+   (`people.armed`: the arms forward), keeping its depth per pixel
+   (`models.Baked.depth`) and where its right hand is
+   (`people.right_hand`); each weapon is baked once as held
+   (`people.HELD_MODELS`: the red tacker held like a gun, as in your
+   own hands: base ahead, nose block up, the lever down its back the
+   grip; the mop head up, as you hold it to swing, leaning forward, the
+   handle's end by the knees), its grip at a fixed point. Holding one: the weapon's views moved to where the
+   hand projects in each view (as the baker projects) and drawn into
+   the body's, the nearer winning, so from behind the gun's hidden by
+   the body. Made the first time a look, pose and weapon are seen
+   together (~0.4 ms), kept with the sprites. A weapon that would reach
+   below the feet (the mop's end, crouching) slides up in the hand. Looks
+   bake ~1 s now (the armed poses too).
+10. **The scoreboard and the frag limit** [built]. The scoreboard
+   (`client/scoreboard.py`): F2, a small list top right on one dark
+   panel ("FIRST TO 10", then everyone, best first, you marked >), not
+   over the middle: you play with it showing. F1 is the controls alone;
+   F3 is the fps and network stats. Rounds (`combat.check_match`, each
+   tick after the hits, deathmatch only): the first to
+   `CombatConfig.frag_limit` (10) wins (`MatchWon`) and
+   `World.over_until` is set `intermission_seconds` (8) on; meanwhile
+   inputs only steer (nobody moves, fires or picks up), and the client
+   shows "ANN WINS" (or "YOU WIN") and "NEXT ROUND IN 5" across the
+   middle with the scoreboard. At `over_until` a fresh round
+   (`MatchStarted`): frags to nothing, everyone placed again at full
+   health, empty-handed, every pickup and dispenser back, nothing in
+   flight. The winner is drawn from the frags (most, the first in on a
+   tie, as the server picks), so someone joining mid-intermission sees
+   it too. `over_until` rides in snapshots (protocol 9).
+Classes and specials moved out to their own milestone (3c, on
+`claude/classes`), built a weapon at a time as the mop and the staple
+gun were. 3b's last steps, done: doors that stop attacks, hit heights
+by pose, bots fetching staples and finding their way (below), other
+players holding what they hold, the arena's mess room and WC.
+
 ## Gameplay defaults
 
-- Weapons: hitscan first (a server-side ray tested against players as circles;
-  reuses the DDA). No lag compensation needed on a LAN. Projectiles later.
+- Weapons: the mop (melee) and the staple gun (projectiles: see Combat).
+  No lag compensation needed on a LAN.
 - Respawn: deathmatch = spawn point farthest from other players; co-op = start.
 - Scoring: frags, first to N.
 - Sound: `pygame.mixer` on each client, triggered by events in snapshots
@@ -1156,8 +1488,10 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 1 ✅ | Map loader, fixed-timestep model, movement with wall sliding, flat-colour DDA raycaster at 320x200, mouse look | Walkable test map at 60 fps on Fedora; ray-distance and collision tests pass |
 | 1b ✅ | Textured walls by wall type | Wall types visibly differ |
 | 2 ✅ | Billboard sprites, depth-clipped; office furniture, office textures, office map | A static thing renders correctly in front of and behind walls |
-| 3 | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
-| 3b | Character classes, weapons (hitscan first), health, death/respawn, DM scoring | A playable deathmatch with the three characters |
+| 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
+| 3b | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
+| 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
+| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
 | 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design") | Co-op floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
@@ -1227,15 +1561,26 @@ Rules that have come out of it (details in the sections above):
 
 Noted at the end of a session, to pick up next:
 
+- **Option, if held fire feels uneven** (most likely with the staple
+  gun's 0.25 s cooldown): fold weapon timing into the movement
+  prediction, as Quake III did (`PM_Weapon` in its shared `bg_pmove`).
+  Today firing is predicted on its own (`client/firing.py`: a local
+  cooldown never ahead of the server's), and held fire hands over to the
+  server's timing every other swing (the server paces it from its first
+  swing, a round trip after the click): a frame or so off, unnoticeable
+  with the mop. The fix: `ready_at` and the switch delay advanced in
+  `predict_move`, a predicted shot when a replayed input fires (with
+  bookkeeping so a replay never shows one twice), `FirePrediction`
+  dropped: one mechanism, held fire paced exactly as the server paces it.
 - **The single-player loop is closed**: the ground floor, the lift ride,
   floor 1 (GAME.md, Game loop). Next: more floors; sound (lift music, the
-  ding); a start screen when networking needs one (host or join). Enemies, weapons and pickups (milestones 3b,
-  4) come after networking.
+  ding). Networking and the start screen are built (milestone 3); combat
+  (3b) is under way (Combat above), enemies (4) after it.
 - **Health and coffee** (GAME.md, Pickups; Networking above): two meters
   per player, coffee as armour (soaks a third of each hit). Built: the
   meters, coffee cups, the water cooler, the vending machine (a dispenser
-  that needs power: `DispenserType.needs_power`). To do: snack pickups,
-  damage and absorption with 3b, the meters on the HUD.
+  that needs power: `DispenserType.needs_power`), damage with coffee's
+  absorption and the HUD meters (Combat, 1). To do: snack pickups.
 - **Office objects to make** (GAME.md, Office furniture, the `planned`
   rows): a kitchen area (counter, sink, kettle, microwave, fridge, mugs);
   a photocopier, a fax
@@ -1308,13 +1653,14 @@ Noted at the end of a session, to pick up next:
   single-player on the in-process server, the CPU cut, the lag proxy and
   F3 stats, who's here and names). To do, in this order:
   1. **Host from the game, find games on the LAN, a start screen.**
-     [built: finding games, the start screen, hosting (Networking above)] Host
-     = `LocalSession`'s in-process server plus a TCP listener (no Pi or
-     server terminal needed). Servers announce themselves by UDP
-     broadcast about once a second; clients list what they hear (Fedora's
-     firewall needs that port opened too). A start screen in the green
-     terminal style: SINGLE PLAYER / HOST GAME / JOIN GAME (games found,
-     and an address to type as a fallback).
+     [built: finding games, the start screen, hosting (Networking above)].
+     Built differently from the first plan: hosting runs the dedicated
+     server as a child process (not `LocalSession`'s in-process server,
+     which ticks in lockstep, nor a thread, which slowed frames), and
+     clients ask by UDP broadcast rather than servers announcing
+     (Fedora's firewall needs the discovery port, 5028, opened). A start
+     screen in the green terminal style: SINGLE PLAYER / HOST GAME / JOIN
+     GAME (games found, and an address to type as a fallback).
   2. **Rejoin after a dropout** [built]: back within 30 s
      (`ServerConfig.rejoin_seconds`) with the same name (any case), you
      get your player back (where you were, health, coffee; beside it if
@@ -1346,10 +1692,10 @@ Noted at the end of a session, to pick up next:
   3. **Text chat** [built]: T, type, Enter (Esc drops it); `Say` to the
      server, a `Chat` event to everyone, in the HUD's stacked messages
      as "NAME: text" for 8 s. Keys typed aren't controls meanwhile.
-  4. **Close the milestone**: the Pi over Wi-Fi tested (the lag proxy
-     stands in until then), then a pull request of `claude/networking`
-     into `main`; milestone 3b next (the crouch sprite's head above the
-     body's height waits there: hit boxes).
+  4. **Close the milestone** [merged: `claude/networking` into `main`,
+     PRs #2-#6]: the Pi over Wi-Fi still to test (the lag proxy stands
+     in until then); milestone 3b on `claude/combat` (the crouch sprite's head above the
+     body's height: done there, `sim.hit_span`).
   5. **Playing over the internet, safely.** Recommended: no open port
      at all, but a private encrypted network between the players
      (Tailscale, or WireGuard / ZeroTier): install it on the Pi and each

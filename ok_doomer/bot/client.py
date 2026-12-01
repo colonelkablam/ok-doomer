@@ -6,9 +6,13 @@ import contextlib
 import logging
 import random
 import socket
+from collections.abc import Callable
 
 from ok_doomer.bot.brain import Wanderer
+from ok_doomer.shared.bots import Fighter
 from ok_doomer.shared.mirror import WorldMirror
+from ok_doomer.shared.modes import DEATHMATCH
+from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import (
     MAX_LINE,
     PROTOCOL_VERSION,
@@ -19,6 +23,7 @@ from ok_doomer.shared.protocol import (
     decode,
     encode,
 )
+from ok_doomer.shared.world import World
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +52,15 @@ async def run_bot(
         log.info("%s joined as player %d", name, mirror.player_id)
         listening = asyncio.create_task(_listen(reader, mirror))
         try:
-            await _play(writer, mirror, Wanderer(random.Random(seed)), seconds, listening)
+            # Deathmatch: it fights (shared/bots.py); the campaign: it wanders.
+            rng = random.Random(seed)
+            wanderer = Wanderer(rng)
+
+            def wander(_world: World, me: PlayerState) -> PlayerInput:
+                return wanderer.think(me)
+
+            brain: Brain = Fighter(rng).think if mirror.mode == DEATHMATCH.name else wander
+            await _play(writer, mirror, brain, seconds, listening)
         finally:
             listening.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -63,6 +76,10 @@ async def run_bot(
             await writer.wait_closed()
 
 
+# What a bot does each tick: the world (its mirror) and itself -> its input.
+Brain = Callable[[World, PlayerState], PlayerInput]
+
+
 async def _listen(reader: asyncio.StreamReader, mirror: WorldMirror) -> None:
     while mirror.bye is None and (line := await reader.readline()):
         mirror.handle(decode(line))
@@ -71,7 +88,7 @@ async def _listen(reader: asyncio.StreamReader, mirror: WorldMirror) -> None:
 async def _play(
     writer: asyncio.StreamWriter,
     mirror: WorldMirror,
-    brain: Wanderer,
+    brain: "Brain",
     seconds: float | None,
     listening: "asyncio.Task[None]",
 ) -> None:
@@ -81,7 +98,7 @@ async def _play(
     while not listening.done() and (seconds is None or loop.time() - start < seconds):
         me = mirror.player
         if me is not None:  # in the world (after the first update)
-            writer.write(encode(mirror.next_input(brain.think(me))))
+            writer.write(encode(mirror.next_input(brain(mirror.world, me))))
             await writer.drain()
         due += dt
         await asyncio.sleep(max(0.0, due - loop.time()))

@@ -23,12 +23,26 @@ pose holds it up (jumping: the feet tucked under, off the ground).
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from ok_doomer.client.models import GRID, VoxelModel
-from ok_doomer.client.palette import BLUE, BRICK, GREY, OCHRE, SAND, WOOD
+from ok_doomer.client.palette import (
+    BLUE,
+    BRICK,
+    CREAM,
+    GREY,
+    MOSS,
+    OCHRE,
+    ORANGE,
+    PINK,
+    SAND,
+    STEEL,
+    WARM_GREY,
+    WOOD,
+)
+from ok_doomer.shared.looks import DEFAULT, Look
 
 HIP_Z = 20  # standing: the hip joint's height (the belt sits on it)
 THIGH = 9  # voxels, hip to knee
@@ -42,6 +56,30 @@ LEFT_ARM_Y, RIGHT_ARM_Y = (-7, -5), (5, 7)
 TROUSERS = (BLUE, 3.5)
 SHIRT = (GREY, 13.5)
 SKIN = (SAND, 12.0)
+Colour = tuple[int, float]  # a ramp and its shade
+# A look's choices (shared/looks.py) as colours: (ramp, shade). Skin's shade
+# is the face's; the neck, ears and mouth are drawn darker from it.
+SKINS: dict[str, Colour] = {
+    "light": (SAND, 13.0), "pale": (SAND, 14.0), "tan": (SAND, 11.0),
+    "brown": (WOOD, 10.0), "dark": (WOOD, 7.0),
+}  # fmt: skip
+HAIR_COLOURS: dict[str, Colour] = {
+    "dark": (GREY, 2.5), "brown": (WOOD, 5.0), "fair": (OCHRE, 11.0),
+    "red": (ORANGE, 7.0), "grey": (GREY, 9.5),
+}  # fmt: skip
+TOPS: dict[str, Colour] = {
+    "white": SHIRT, "blue": (BLUE, 11.0), "pink": (PINK, 12.0),
+    "cream": (CREAM, 12.0), "green": (MOSS, 10.0), "grey": (GREY, 8.5),
+}  # fmt: skip
+LEG_COLOURS: dict[str, Colour] = {
+    "navy": TROUSERS, "grey": (GREY, 6.0), "black": (GREY, 2.0), "brown": (WOOD, 4.5),
+}  # fmt: skip
+
+
+def _shade(colour: Colour, by: float) -> Colour:
+    return colour[0], max(0.0, min(15.0, colour[1] + by))
+
+
 _HALF = GRID // 2
 
 
@@ -49,6 +87,7 @@ _HALF = GRID // 2
 class Leg:
     swing: float = 0.0  # degrees: the thigh forward (+) or back from straight down
     knee: float = 0.0  # degrees: the shin folded back from the thigh's line
+    out: float = 0.0  # degrees: the whole leg swung out to its side, about the hip
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +96,7 @@ class Stance:
     right: Leg = Leg()
     left_arm: float = 0.0  # degrees forward (+) or back
     right_arm: float = 0.0
+    arms_out: float = 0.0  # degrees: both arms raised out to their sides
     lean: float = 0.0  # degrees: the upper body forward about the hip
     hip: float | None = None  # hold the hip at this height (None: feet on the floor)
 
@@ -74,22 +114,50 @@ STAND = Stance()
 # Squatting, thighs level, leaning forward: 33 voxels (the game's crouch is 27:
 # the head is big, and a lean steep enough to reach 27 looks like falling).
 CROUCH = Stance(Leg(90, 120), Leg(85, 115), left_arm=25, right_arm=15, lean=30)
-# In the air: knees drawn up, feet off the ground, arms up a little.
-JUMP = Stance(Leg(40, 70), Leg(15, 60), left_arm=30, right_arm=30, hip=HIP_Z)
+# In the air: knees drawn up and apart (so it reads from the front too),
+# feet off the ground, arms forward a little (free for what's held).
+JUMP = Stance(Leg(40, 70, out=14), Leg(15, 60, out=14), left_arm=30, right_arm=30, hip=HIP_Z)
+# Hit: thrown back, arms flung up and out, a knee giving.
+PAIN = Stance(Leg(-8, 5), Leg(12, 25), left_arm=70, right_arm=55, lean=-18)
 
 
-def office_worker(stance: Stance = STAND) -> VoxelModel:
-    """A man in a white shirt and red tie, navy trousers, brown shoes, a
-    dark quiff, in `stance`."""
+def office_worker(stance: Stance = STAND, look: Look = DEFAULT) -> VoxelModel:
+    """An office worker as `look` has them (shared/looks.py: body type,
+    hair, skin, top, trousers; brown shoes), in `stance`."""
     hip = stance.hip if stance.hip is not None else _hip_height(stance)
+    legs = LEG_COLOURS[look.trousers]
     m = VoxelModel(smooth=2)  # leaned and swung parts are staircases
-    _place_upper_body(m, _upper_body(), hip, stance.lean)
-    m.box((-2, 2), (-4, 4), (round(hip) - 4, round(hip)), *TROUSERS)  # the seat
-    _leg(m, LEFT_Y, hip, stance.left)
-    _leg(m, RIGHT_Y, hip, stance.right)
+    _place_upper_body(m, _upper_body(look), hip, stance.lean)
+    m.box((-2, 2), (-4, 4), (round(hip) - 4, round(hip)), *legs)  # the seat
+    _leg(m, LEFT_Y, hip, stance.left, legs)
+    _leg(m, RIGHT_Y, hip, stance.right, legs)
     shoulder = _rotated(SHOULDER, hip, stance.lean)
-    _arm(m, LEFT_ARM_Y, shoulder, stance.left_arm)
-    _arm(m, RIGHT_ARM_Y, shoulder, stance.right_arm)
+    left_y, right_y = (LEFT_ARM_Y, RIGHT_ARM_Y) if look.body == "1" else ((-6, -4), (4, 6))
+    top, skin = TOPS[look.top], SKINS[look.skin]
+    _arm(m, left_y, shoulder, stance.left_arm, top, skin, stance.arms_out)
+    _arm(m, right_y, shoulder, stance.right_arm, top, skin, stance.arms_out)
+    return m
+
+
+def lying(look: Look = DEFAULT) -> VoxelModel:
+    """Dead: on their back on the floor, head towards -x (as standing, turned
+    a quarter about y: up becomes back, front becomes up)."""
+    standing = office_worker(STAND, look)
+    m = VoxelModel(smooth=2)
+    # Standing's (x, z) -> lying's (x, z) = (HEAD_BACK - z, x + _HALF): the
+    # model's front (+x) now faces up.
+    height = 46
+    for x in range(GRID):
+        for z in range(height):
+            lx, lz = _HALF + height // 2 - z, x - _HALF + 6
+            if 0 <= lx < GRID and 0 <= lz < GRID:
+                m.ramp[lx, :, lz] = standing.ramp[x, :, z]
+                m.shade[lx, :, lz] = standing.shade[x, :, z]
+    filled = np.nonzero((m.ramp >= 0).any(axis=(0, 1)))[0]
+    if len(filled):  # down onto the floor
+        drop = int(filled[0])
+        m.ramp = np.roll(m.ramp, -drop, axis=2)
+        m.shade = np.roll(m.shade, -drop, axis=2)
     return m
 
 
@@ -100,40 +168,75 @@ def _hip_height(stance: Stance) -> float:
 
 def _leg_drop(leg: Leg) -> float:
     a, b = math.radians(leg.swing), math.radians(leg.swing - leg.knee)
-    return THIGH * math.cos(a) + SHIN * math.cos(b)
+    return (THIGH * math.cos(a) + SHIN * math.cos(b)) * math.cos(math.radians(leg.out))
 
 
-def _upper_body() -> VoxelModel:
+def _upper_body(look: Look = DEFAULT) -> VoxelModel:
     """Belt up, upright, the hip at HIP_Z."""
     m = VoxelModel()
-    hair = (GREY, 2.5)
+    hair = HAIR_COLOURS[look.hair_colour]
+    skin = SKINS[look.skin]
+    top = TOPS[look.top]
     m.box((-2, 3), (-4, 4), (20, 21), GREY, 2.0)  # belt
     m.box((2, 3), (-1, 1), (20, 21), OCHRE, 10.0)  # buckle
-    m.box((-2, 3), (-5, 5), (21, 33), GREY, 14.0)  # white shirt
-    # Red tie down the front, a darker knot; the collar either side.
-    m.box((3, 4), (-1, 1), (23, 31), BRICK, 8.0)
-    m.box((3, 4), (0, 1), (22, 23), BRICK, 8.0)  # its point
-    m.box((3, 4), (-1, 1), (31, 33), BRICK, 6.0)  # knot
-    m.box((2, 4), (-3, -1), (32, 33), GREY, 15.0)
-    m.box((2, 4), (1, 3), (32, 33), GREY, 15.0)
+    if look.body == "1":
+        m.box((-2, 3), (-5, 5), (21, 33), *_shade(top, 0.5))  # shirt, broad shoulders
+        # Red tie down the front, a darker knot; the collar either side.
+        m.box((3, 4), (-1, 1), (23, 31), BRICK, 8.0)
+        m.box((3, 4), (0, 1), (22, 23), BRICK, 8.0)  # its point
+        m.box((3, 4), (-1, 1), (31, 33), BRICK, 6.0)  # knot
+        m.box((2, 4), (-3, -1), (32, 33), *_shade(top, 1.5))
+        m.box((2, 4), (1, 3), (32, 33), *_shade(top, 1.5))
+    else:
+        m.box((-2, 3), (-4, 4), (21, 33), *_shade(top, 0.5))  # top, narrower shoulders
+        m.box((2, 3), (-1, 1), (29, 33), *_shade(skin, -1.5))  # an open collar: a V of neck
+        m.box((2, 3), (-2, -1), (31, 33), *_shade(skin, -1.5))
+        m.box((2, 3), (1, 2), (31, 33), *_shade(skin, -1.5))
+        m.box((2, 4), (-3, -2), (32, 33), *_shade(top, 1.5))  # the collar's points
+        m.box((2, 4), (2, 3), (32, 33), *_shade(top, 1.5))
     # Neck and head.
-    m.box((-1, 2), (-2, 2), (33, 35), SAND, 11.0)
-    m.box((-3, 3), (-3, 3), (35, 42), SAND, 13.0)
+    m.box((-1, 2), (-2, 2), (33, 35), *_shade(skin, -2.0))
+    m.box((-3, 3), (-3, 3), (35, 42), *skin)
     for y in ((-4, -3), (3, 4)):
-        m.box((-1, 1), y, (37, 40), SAND, 11.5)  # ears
-    m.box((3, 4), (-1, 1), (37, 39), SAND, 12.0)  # nose
+        m.box((-1, 1), y, (37, 40), *_shade(skin, -1.5))  # ears
+    m.box((3, 4), (-1, 1), (37, 39), *_shade(skin, -1.0))  # nose
     m.box((2, 3), (-2, -1), (39, 40), GREY, 1.0)  # eyes
     m.box((2, 3), (1, 2), (39, 40), GREY, 1.0)
     m.box((2, 3), (-3, -1), (40, 41), *hair)  # eyebrows
     m.box((2, 3), (1, 3), (40, 41), *hair)
-    m.box((2, 3), (-1, 1), (36, 37), SAND, 8.0)  # mouth
-    # Dark hair: a quiff over the front, short at the back and sides.
-    m.box((-4, 3), (-3, 3), (42, 44), *hair)
-    m.box((0, 4), (-2, 2), (43, 45), *hair)  # quiff
-    m.box((-4, -3), (-3, 3), (36, 42), *hair)  # back
-    for y in ((-4, -3), (3, 4)):
-        m.box((-3, 1), y, (40, 43), *hair)  # sides, above the ears
+    m.box((2, 3), (-1, 1), (36, 37), *_shade(skin, -5.0))  # mouth
+    _hair(m, look.hair, hair)
     return m
+
+
+def _hair(m: VoxelModel, style: str, hair: Colour) -> None:
+    """The hair, in `style` (shared/looks.py)."""
+    sides = ((-4, -3), (3, 4))
+    if style == "bald":  # a fringe of it round the back, above the ears
+        m.box((-4, -3), (-3, 3), (38, 41), *hair)
+        for y in sides:
+            m.box((-3, 0), y, (39, 41), *hair)
+        return
+    m.box((-4, 3), (-3, 3), (42, 44), *hair)  # the top
+    if style == "quiff":  # over the front, short at the back and sides
+        m.box((0, 4), (-2, 2), (43, 45), *hair)
+        m.box((-4, -3), (-3, 3), (36, 42), *hair)
+        for y in sides:
+            m.box((-3, 1), y, (40, 43), *hair)
+    elif style == "short":
+        m.box((-4, -3), (-3, 3), (38, 42), *hair)
+        for y in sides:
+            m.box((-3, 1), y, (40, 43), *hair)
+    elif style == "bob":  # to the jaw, a fringe
+        m.box((-4, -3), (-3, 3), (36, 43), *hair)
+        for y in sides:
+            m.box((-4, 2), y, (36, 43), *hair)
+        m.box((2, 4), (-3, 3), (41, 43), *hair)
+    elif style == "long":  # down past the shoulders at the back, over the ears
+        m.box((-5, -3), (-4, 4), (29, 43), *hair)
+        for y in sides:
+            m.box((-4, 1), y, (33, 43), *hair)
+        m.box((2, 4), (-3, 3), (41, 43), *hair)
 
 
 def _rotated(point: tuple[float, float], hip: float, lean: float) -> tuple[float, float]:
@@ -174,35 +277,151 @@ def _segment(
     end: tuple[float, float],
     width: tuple[float, float],
     colour: tuple[int, float],
+    shift: tuple[float, float] = (0.0, 0.0),
 ) -> None:
     """A limb from `start` to `end` (x, z): a run of slabs, one per half
     voxel along it, each `width` (x from, to: about the line) wide, so a
-    steep swing leaves no gaps."""
+    steep swing leaves no gaps. `shift`: how far out to the side (y) it is
+    at its start and end (a limb swung out), `y` moved along by that."""
     (x0, z0), (x1, z1) = start, end
-    steps = max(1, math.ceil(2 * math.hypot(x1 - x0, z1 - z0)))
+    s0, s1 = shift
+    steps = max(1, math.ceil(2 * math.hypot(x1 - x0, z1 - z0, s1 - s0)))
     for k in range(steps + 1):
         f = k / steps
-        x, z = x0 + (x1 - x0) * f, z0 + (z1 - z0) * f
+        x, z, dy = x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, s0 + (s1 - s0) * f
         zi = math.floor(z)
-        m.box((round(x + width[0]), round(x + width[1])), y, (zi, zi + 1), *colour)
+        ys = (round(y[0] + dy), round(y[1] + dy))
+        m.box((round(x + width[0]), round(x + width[1])), ys, (zi, zi + 1), *colour)
 
 
-def _leg(m: VoxelModel, y: tuple[int, int], hip: float, leg: Leg) -> None:
+def _out(y: tuple[int, int], pivot_z: float, z: float, degrees: float) -> tuple[float, float]:
+    """A point of a limb hanging from `pivot_z`, now at height `z`, swung
+    `degrees` out to its side (the side `y` is on) about the pivot: (its
+    sideways shift, its new height)."""
+    if not degrees:
+        return 0.0, z
+    side = -1.0 if y[0] + y[1] < 0 else 1.0
+    t, below = math.radians(degrees), pivot_z - z
+    return side * below * math.sin(t), pivot_z - below * math.cos(t)
+
+
+def _leg(
+    m: VoxelModel, y: tuple[int, int], hip: float, leg: Leg, colour: Colour = TROUSERS
+) -> None:
     a, b = math.radians(leg.swing), math.radians(leg.swing - leg.knee)
     knee = (THIGH * math.sin(a), hip - THIGH * math.cos(a))
     ankle = (knee[0] + SHIN * math.sin(b), knee[1] - SHIN * math.cos(b))
-    _segment(m, y, (0.0, hip - 0.5), knee, (-2, 2), TROUSERS)
-    _segment(m, y, knee, ankle, (-2, 2), TROUSERS)
+    top = hip - 0.5
+    knee_dy, knee_z = _out(y, top, knee[1], leg.out)
+    ankle_dy, ankle_z = _out(y, top, ankle[1], leg.out)
+    knee, ankle = (knee[0], knee_z), (ankle[0], ankle_z)
+    _segment(m, y, (0.0, top), knee, (-2, 2), colour, (0.0, knee_dy))
+    _segment(m, y, knee, ankle, (-2, 2), colour, (knee_dy, ankle_dy))
     ax, az = ankle
     sole = math.floor(az) - SHOE
-    m.box((round(ax - 2), round(ax + 4)), y, (sole, sole + SHOE), WOOD, 4.0)  # shoe
-    m.box((round(ax - 2), round(ax + 4)), y, (sole, sole + 1), WOOD, 2.0)  # its sole
+    foot = (round(y[0] + ankle_dy), round(y[1] + ankle_dy))
+    m.box((round(ax - 2), round(ax + 4)), foot, (sole, sole + SHOE), WOOD, 4.0)  # shoe
+    m.box((round(ax - 2), round(ax + 4)), foot, (sole, sole + 1), WOOD, 2.0)  # its sole
 
 
-def _arm(m: VoxelModel, y: tuple[int, int], shoulder: tuple[float, float], swing: float) -> None:
+def _arm(
+    m: VoxelModel,
+    y: tuple[int, int],
+    shoulder: tuple[float, float],
+    swing: float,
+    sleeve: Colour = SHIRT,
+    skin: Colour = SKIN,
+    out: float = 0.0,
+) -> None:
     a = math.radians(swing)
     sx, sz = shoulder
+    top = sz - 0.5
     wrist = (sx + ARM * math.sin(a), sz - ARM * math.cos(a))
     hand = (wrist[0] + HAND * math.sin(a), wrist[1] - HAND * math.cos(a))
-    _segment(m, y, (sx, sz - 0.5), wrist, (-1.5, 1.5), SHIRT)
-    _segment(m, y, wrist, hand, (-1.5, 1.5), SKIN)
+    wrist_dy, wrist_z = _out(y, top, wrist[1], out)
+    hand_dy, hand_z = _out(y, top, hand[1], out)
+    wrist, hand = (wrist[0], wrist_z), (hand[0], hand_z)
+    _segment(m, y, (sx, top), wrist, (-1.5, 1.5), sleeve, (0.0, wrist_dy))
+    _segment(m, y, wrist, hand, (-1.5, 1.5), _shade(skin, -1.0), (wrist_dy, hand_dy))
+
+
+# Holding something (client/holding.py): both arms forward, the right hand
+# out in front at the waist, the left reaching after it, whatever the legs
+# are doing. One armed body for every weapon; the weapon's drawn into its
+# views at the right hand.
+ARMED_ARMS = (40.0, 50.0)  # degrees forward: left, right
+
+
+def armed(stance: Stance) -> Stance:
+    """`stance` holding something: the arms forward (ARMED_ARMS)."""
+    left, right = ARMED_ARMS
+    return replace(stance, left_arm=left, right_arm=right, arms_out=0.0)
+
+
+def right_hand(stance: Stance, look: Look = DEFAULT) -> tuple[float, float, float]:
+    """Where the right hand grips (x, y, z, model voxels: the middle of the
+    hand), as `office_worker(stance, look)` draws it."""
+    hip = stance.hip if stance.hip is not None else _hip_height(stance)
+    sx, sz = _rotated(SHOULDER, hip, stance.lean)
+    a = math.radians(stance.right_arm)
+    reach = ARM + HAND / 2
+    y = RIGHT_ARM_Y if look.body == "1" else (4, 6)
+    return sx + reach * math.sin(a), (y[0] + y[1]) / 2, sz - 0.5 - reach * math.cos(a)
+
+
+# The weapons as held, at the figure's scale (a voxel ~4 cm), each built
+# with the grip at GRIP: the model's middle across, GRIP_Z up, so the
+# weapon's drawn wherever the hand is.
+GRIP_Z = 32
+
+
+def held_staple_gun() -> VoxelModel:
+    """The red hand tacker held like a gun, as in your own hands (client/
+    viewmodel.py): its base (the steel staple track) facing ahead, the
+    nose block up top, the black lever down its back, its end the grip in
+    the hand."""
+    m = VoxelModel()
+    z = GRIP_Z
+    m.box((-1, 0), (-1, 1), (z - 2, z + 5), GREY, 2.0)  # the lever, down the back: the grip
+    m.box((0, 2), (-1, 1), (z, z + 6), BRICK, 9.0)  # the body
+    m.box((-1, 3), (-1, 1), (z + 6, z + 8), BRICK, 7.0)  # the nose block, on top
+    m.box((2, 3), (-1, 1), (z, z + 6), STEEL, 8.0)  # the base, its staple track: ahead
+    return m
+
+
+MOP_TILT = 20.0  # degrees: the handle leaning forward from upright
+MOP_BELOW, MOP_ABOVE = 16, 18  # voxels of handle from the grip to the clamp, the other way
+
+
+def held_mop() -> VoxelModel:
+    """The string mop held head up, as you hold it to swing (the view's
+    mop): the head up and a little forward, over the shoulder, the
+    handle's end down by the knees. Built head down, then turned over
+    about the grip."""
+    m = VoxelModel(smooth=1)
+    t = math.radians(MOP_TILT)
+    ux, uz = -math.sin(t), math.cos(t)  # up the handle: back and up
+
+    def at(along: float) -> tuple[float, float]:
+        return along * ux, GRIP_Z + along * uz
+
+    for k in range(-MOP_BELOW * 2, MOP_ABOVE * 2 + 1):  # the handle, half a voxel a step
+        x, z = at(k / 2)
+        m.box((round(x) - 1, round(x) + 1), (0, 2), (math.floor(z), math.floor(z) + 1), WOOD, 9.5)
+    x, z = at(-MOP_BELOW)
+    cx, cz = round(x), math.floor(z)
+    m.box((cx - 1, cx + 2), (-1, 2), (cz - 2, cz + 1), STEEL, 10.0)  # the clamp
+    for dx in range(-3, 4):  # the strings, hanging from it, a bit grubby
+        for dy in range(-2, 4):
+            if abs(dx) + abs(dy - 0.5) > 4.5:
+                continue
+            length = 6 - (abs(dx) + abs(dy)) // 2
+            ramp, shade = (WARM_GREY, 9.0) if (dx * 3 + dy) % 4 == 0 else (CREAM, 12.0)
+            m.box((cx + dx, cx + dx + 1), (dy - 1, dy), (cz - 2 - length, cz - 2), ramp, shade)
+    # Head up: mirrored top to bottom about the grip (GRIP_Z is the grid's
+    # middle, so that's the grid flipped), the strings now standing up.
+    m.ramp, m.shade = m.ramp[:, :, ::-1].copy(), m.shade[:, :, ::-1].copy()
+    return m
+
+
+HELD_MODELS = {"staple_gun": held_staple_gun, "mop": held_mop}

@@ -1,4 +1,5 @@
-"""The map checker: can a co-op floor be finished?
+"""The map checker: can a co-op floor be finished? Is a deathmatch arena
+playable?
 
 From the co-op start, flood the space a player can walk to, by the
 simulation's own rules (it calls the same collision and height tests): walls
@@ -15,6 +16,11 @@ car with the power on (and its pass, if it's locked), or to an exit. A
 floor the team arrives on by lift starts with them in its car, its doors
 open. Each problem comes back as a sentence.
 
+A deathmatch arena (`check_arena`; every door open to all, the power on):
+every spawn point can be walked to from the first, and no two are closer
+than `MIN_SPAWN_GAP` (spawning on top of someone isn't a fair start).
+`check_map` checks a map for each mode it supports.
+
 Standard library only: the server, tools and the level generator use it.
 """
 
@@ -27,14 +33,16 @@ from ok_doomer.shared.collision import Obstacle, ThinWall, move_box, obstacles_i
 from ok_doomer.shared.config import MovementConfig, SimConfig
 from ok_doomer.shared.doors import LIFT, Door, door_walls
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.modes import supported_modes
 from ok_doomer.shared.pickups import HEIGHT_REACH, REACH, Pickup
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.sim import _drops_away, cell_blocks, on_railed_floor, standing_height
 from ok_doomer.shared.switches import POWER, USE_REACH, Switch
-from ok_doomer.shared.things import EXIT
+from ok_doomer.shared.things import DM_SPAWN, EXIT
 from ok_doomer.shared.world import ModeNotSupported, World, new_world
 
+MIN_SPAWN_GAP = 4.0  # cells between deathmatch spawn points, at least
 SPACING = 0.25  # cells between the positions sampled: a quarter cell
 _NEIGHBOURS = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
 _EPS = 1e-6
@@ -78,6 +86,41 @@ def check_floor(game_map: GameMap, config: SimConfig | None = None) -> Report:
     problems = _problems(world, state, spots, start.x, start.y)
     cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
     return Report(tuple(problems), frozenset(state.passes), state.power, cells)
+
+
+def check_arena(game_map: GameMap, config: SimConfig | None = None) -> Report:
+    """Check a deathmatch arena: see the module docstring."""
+    try:
+        world = new_world(game_map, "deathmatch", config)
+    except ModeNotSupported as e:
+        return Report((str(e),), frozenset(), False, frozenset())
+    state = _State(set(world.passes), True)
+    spawns = game_map.things_of_type(DM_SPAWN.name)
+    first = spawns[0]
+    spots = _reachable(world, state, first.x, first.y)
+    problems = [
+        f"the dm_spawn at ({s.x:g}, {s.y:g}) can't be reached from the one at "
+        f"({first.x:g}, {first.y:g})"
+        for s in spawns[1:]
+        if not any(math.hypot(s.x - x, s.y - y) <= SPACING for x, y, _ in spots)
+    ]
+    problems += [
+        f"the dm_spawns at ({a.x:g}, {a.y:g}) and ({b.x:g}, {b.y:g}) are closer than "
+        f"{MIN_SPAWN_GAP:g} cells"
+        for i, a in enumerate(spawns)
+        for b in spawns[i + 1 :]
+        if math.hypot(a.x - b.x, a.y - b.y) < MIN_SPAWN_GAP
+    ]
+    cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
+    return Report(tuple(problems), frozenset(state.passes), True, cells)
+
+
+def check_map(game_map: GameMap, config: SimConfig | None = None) -> list[str]:
+    """Problems with a map, for each mode it supports (each prefixed by the
+    mode); a map that supports none is checked as a co-op floor."""
+    checks = {"coop": check_floor, "deathmatch": check_arena}
+    modes = [m for m in supported_modes(game_map) if m in checks] or ["coop"]
+    return [f"{mode}: {p}" for mode in modes for p in checks[mode](game_map, config).problems]
 
 
 def _problems(
@@ -209,24 +252,26 @@ def _step(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`python -m ok_doomer.shared.validate maps/office.map ...`: check floors,
-    say what's wrong; exit status 1 if any can't be finished."""
+    """`python -m ok_doomer.shared.validate maps/office.map ...`: check maps
+    (co-op floors, deathmatch arenas), say what's wrong; exit status 1 if
+    any has a problem."""
     import argparse
 
     from ok_doomer.shared.mapfile import load_map
 
-    parser = argparse.ArgumentParser(description="Check co-op floors can be finished.")
+    parser = argparse.ArgumentParser(description="Check co-op floors and deathmatch arenas.")
     parser.add_argument("maps", nargs="+", help="map files")
     args = parser.parse_args(argv)
     failed = 0
     for path in args.maps:
-        report = check_floor(load_map(path))
-        if report.ok:
-            print(f"{path}: OK (passes: {', '.join(sorted(report.passes)) or 'none'})")
+        game_map = load_map(path)
+        problems = check_map(game_map)
+        if not problems:
+            print(f"{path}: OK ({', '.join(supported_modes(game_map))})")
         else:
             failed += 1
-            print(f"{path}: can't be finished")
-            for problem in report.problems:
+            print(f"{path}: problems")
+            for problem in problems:
                 print(f"  - {problem}")
     return 1 if failed else 0
 

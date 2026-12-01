@@ -41,8 +41,10 @@ Controls: mouse to look around (including up and down), WASD to move, arrow
 keys also work, Space to jump (you can get onto desks), Ctrl or C to crouch.
 Esc opens the menu: RESUME (or Esc again), or leave the game (single-player
 pauses; on a server the game goes on while you're in the menu). F11 (or Alt+Enter)
-toggles full screen; the window can be resized too. Tab shows the map; F3 the
-network stats; the backquote key (`) a console of everything that happens.
+toggles full screen; the window can be resized too. Tab shows the map; F2 the
+scoreboard (deathmatch: first to 10 frags); F3 the fps and network stats; the
+backquote key (`) a console of everything that happens. F1 lists the controls;
+all these keys can be rebound (`[controls]` in `client.example.toml`).
 T to chat: type, Enter sends it to everyone (Esc drops it). Dropped out of
 a game you joined, or left it? REJOIN on the start screen, under LAST GAME,
 puts you back where you were, for as long as its countdown runs (30 s).

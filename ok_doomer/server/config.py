@@ -18,6 +18,8 @@ class ServerConfig:
     storey: str = "G"  # the floor the game starts on (shared/building.py)
     mode: str = "coop"
     max_players: int = 8
+    # Deathmatch: this many bots play too (shared/bots.py), run by the server.
+    bots: int = 0
     # Inputs waiting per client. One is used per tick, so this caps the lag a
     # client sending too fast can build up (8 at 60 Hz: 133 ms).
     input_queue: int = 8

@@ -17,11 +17,12 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
 from ok_doomer.client import people
-from ok_doomer.client.models import VoxelModel, bake, view_for
+from ok_doomer.client.bakecache import Arrays, load_or_bake
+from ok_doomer.client.models import VIEWS, VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
-    BRICK,
     CREAM,
     GREEN,
     GREY,
@@ -30,7 +31,9 @@ from ok_doomer.client.palette import (
     WOOD,
     U8Array,
 )
-from ok_doomer.client.pixelart import BoolArray, Canvas, noise
+from ok_doomer.client.pixelart import ART_SIZE, BoolArray, Canvas, noise
+from ok_doomer.shared.looks import DEFAULT as DEFAULT_LOOK
+from ok_doomer.shared.looks import Look
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +48,12 @@ class Sprite:
     # of the centre would hide the keyboard).
     sink: int = 0
     reach: float = 0.0
+    # For drawing one into another (client/holding.py): a body's or a held
+    # weapon's depth per pixel (models.Baked.depth), a body's right hand
+    # (people.right_hand, model voxels), a weapon's lowest voxel.
+    depth: npt.NDArray[np.float32] | None = None
+    hand: tuple[float, float, float] | None = None
+    lowest: float = 0.0
 
     def frame(self, viewer_angle: float, facing: float) -> int:
         """The frame to show to a viewer in direction `viewer_angle` from the
@@ -91,40 +100,6 @@ def desk() -> Sprite:
     return _finish(c)
 
 
-def terminal() -> Sprite:
-    """A beige 1980s PC on a desk: a desktop system unit with two floppy
-    drives, a green-screen CRT monitor on it, and a keyboard in front. Drawn
-    from its base up (it stands on a desk top); baked from a model.
-
-    Model axes (models.py): x out of the screen, y to the PC's right, z up.
-    Exaggerated ~1.5x in width, like the other sprites; about 24 deep, so two
-    terminals back to back on a desk pod (0.4 cells apart) don't overlap."""
-    m = VoxelModel()
-    # System unit, with a fan grille at the back and two drive bays in front.
-    m.box((-9, 7), (-12, 12), (0, 5), SAND, 10.0)
-    m.box((6, 7), (1, 11), (1, 4), SAND, 7.0)  # drive bay surround
-    for y0 in (2, 7):
-        m.box((6, 7), (y0, y0 + 3), (2, 3), GREY, 2.0)  # floppy slots
-    m.box((6, 7), (-10, -8), (1, 2), BRICK, 9.0)  # power light
-    m.box((-9, -8), (-9, -3), (1, 4), GREY, 3.0)  # fan grille
-    # Monitor: a boxy case with a tapering CRT behind, a bezel in front.
-    m.box((-6, 6), (-9, 9), (5, 19), SAND, 11.0)
-    m.box((-10, -6), (-6, 6), (7, 17), SAND, 10.0)  # tube housing
-    for z0 in (9, 11, 13, 15):
-        m.box((-10, -9), (-4, 4), (z0, z0 + 1), SAND, 5.0)  # vent slots
-    m.clear((5, 6), (-7, 7), (8, 17))  # bezel opening
-    m.box((4, 5), (-7, 7), (8, 17), GREEN, 1.5, glow=True)  # dark phosphor glass
-    # Green text, read left to right from the front: that's from the PC's +y.
-    for z0, length in ((15, 10), (13, 12), (11, 7), (9, 4)):
-        m.box((4, 5), (6 - length, 6), (z0, z0 + 1), GREEN, 13.0, glow=True)
-    # Keyboard in front, with rows of keys on top.
-    m.box((8, 15), (-11, 11), (0, 2), WARM_GREY, 11.0)
-    for x0 in (9, 11, 13):
-        m.box((x0, x0 + 1), (-10, 10), (1, 2), WARM_GREY, 7.0)
-    baked = bake(m)
-    return Sprite(baked.index, baked.opaque, sink=baked.sink, reach=baked.reach)
-
-
 def exit_sign() -> Sprite:
     c = Canvas()
     c.paint(c.rect(0, 8, 31, 33), GREY, 6.0)  # hanging rod
@@ -134,9 +109,21 @@ def exit_sign() -> Sprite:
     return _finish(c, fullbright=True, on_ceiling=True)
 
 
-def _baked(model: VoxelModel) -> Sprite:
+def _baked(
+    model: VoxelModel,
+    fullbright: bool = False,
+    hand: tuple[float, float, float] | None = None,
+    depth: bool = False,
+    lowest: float = 0.0,
+) -> Sprite:
+    """A model baked into its views; with its depth kept, for drawing into
+    or with another (`depth`: a weapon; a `hand`: a body that holds one)."""
     baked = bake(model)
-    return Sprite(baked.index, baked.opaque, sink=baked.sink, reach=baked.reach)
+    keep = baked.depth if depth or hand is not None else None
+    return Sprite(
+        baked.index, baked.opaque, fullbright, sink=baked.sink, reach=baked.reach,
+        depth=keep, hand=hand, lowest=lowest,
+    )  # fmt: skip
 
 
 # Other players: the office worker (client/people.py), a sprite per pose;
@@ -145,6 +132,70 @@ PLAYER_SPRITE = "office_worker"
 PLAYER_WALK = tuple(f"{PLAYER_SPRITE}_walk_{i + 1}" for i in range(len(people.WALK)))
 PLAYER_CROUCH = f"{PLAYER_SPRITE}_crouch"
 PLAYER_JUMP = f"{PLAYER_SPRITE}_jump"
+PLAYER_PAIN = f"{PLAYER_SPRITE}_pain"  # just hit
+PLAYER_DEAD = f"{PLAYER_SPRITE}_dead"  # lying on the floor
+
+
+# Each pose holding something (`people.armed`: the arms forward): the
+# sprite's name with ARMED after it. What's held is drawn in at the hand
+# (client/holding.py), one weapon sprite each (HELD_SPRITES).
+ARMED = "_armed"
+ARMED_STANCES: dict[str, people.Stance] = {
+    PLAYER_SPRITE: people.STAND,
+    **dict(zip(PLAYER_WALK, people.WALK, strict=True)),
+    PLAYER_CROUCH: people.CROUCH,
+    PLAYER_JUMP: people.JUMP,
+    PLAYER_PAIN: people.PAIN,
+}
+HELD_SPRITES = {weapon: f"held_{weapon}" for weapon in people.HELD_MODELS}
+
+
+def armed_name(pose: str) -> str:
+    """A pose's sprite holding something (as it is, if there's none)."""
+    return pose + ARMED if pose in ARMED_STANCES else pose
+
+
+def player_sprites(look: Look = DEFAULT_LOOK) -> dict[str, Sprite]:
+    """Every pose, and every pose armed (with its hand, and depth), baked,
+    by sprite name in the default look (`look_name` for another)."""
+    out = {name: _baked(model) for name, model in player_poses(look).items()}
+    for name, stance in ARMED_STANCES.items():
+        holding = people.armed(stance)
+        model = people.office_worker(holding, look)
+        out[armed_name(name)] = _baked(model, hand=people.right_hand(holding, look))
+    return out
+
+
+def held_sprites() -> dict[str, Sprite]:
+    """Each weapon as held, baked with its depth (and how low it reaches)."""
+    out = {}
+    for weapon, build in people.HELD_MODELS.items():
+        model = build()
+        lowest = float(np.nonzero((model.ramp >= 0).any(axis=(0, 1)))[0][0])
+        out[HELD_SPRITES[weapon]] = _baked(model, depth=True, lowest=lowest)
+    return out
+
+
+def player_poses(look: Look = DEFAULT_LOOK) -> dict[str, VoxelModel]:
+    """Every pose of the player figure in `look`, by its sprite name (for
+    the default look; another look's names are these with "@" and its code
+    after: `look_name`)."""
+    return {
+        PLAYER_SPRITE: people.office_worker(people.STAND, look),
+        **{
+            name: people.office_worker(st, look)
+            for name, st in zip(PLAYER_WALK, people.WALK, strict=True)
+        },
+        PLAYER_CROUCH: people.office_worker(people.CROUCH, look),
+        PLAYER_JUMP: people.office_worker(people.JUMP, look),
+        PLAYER_PAIN: people.office_worker(people.PAIN, look),
+        PLAYER_DEAD: people.lying(look),
+    }
+
+
+def look_name(pose: str, code: str) -> str:
+    """A pose's sprite name in the look with this code ("": the default)."""
+    return pose if not code or code == DEFAULT_LOOK.code else f"{pose}@{code}"
 
 
 def player_sprite_name(player_id: int) -> str:
@@ -152,15 +203,111 @@ def player_sprite_name(player_id: int) -> str:
     return PLAYER_SPRITE
 
 
-SPRITES: dict[str, Sprite] = {
-    "desk": desk(),
-    "terminal": terminal(),
-    "exit": exit_sign(),
-    PLAYER_SPRITE: _baked(people.office_worker(people.STAND)),
-    **{
-        name: _baked(people.office_worker(st))
-        for name, st in zip(PLAYER_WALK, people.WALK, strict=True)
-    },
-    PLAYER_CROUCH: _baked(people.office_worker(people.CROUCH)),
-    PLAYER_JUMP: _baked(people.office_worker(people.JUMP)),
-}
+# A staple in flight, drawn as pixel lines, not rendered: at its size (a
+# few texels) a rendered U comes out as blobs. For each of STAPLE_POSES
+# tumbling end over end (about the axis across its flight) and each view
+# round it (models.VIEWS, picked by the renderer as players' are), the U's
+# centre line is turned and laid flat as you'd see it, then drawn one pixel
+# wide: from behind or in front, the U, flipping; going round to the side
+# it narrows; side on, a line turning over. Lit by itself: a glint. Drawn
+# by client/standin.py.
+STAPLE_SPRITE = "staple"
+STAPLE_POSES = 8
+STAPLE_MIDDLE = 6  # texels: the tumble's centre above the sprite's base
+_STAPLE_HALF, _STAPLE_LEGS = 3.0, 3.5  # texels: half the crown's width, the legs' length
+
+
+def staple_frames(k: int) -> Sprite:
+    """Pose k (k / STAPLE_POSES of a turn end over end), every view."""
+    h, legs = _STAPLE_HALF, _STAPLE_LEGS
+    middle = -legs * legs / (2 * h + 2 * legs)  # along x: the wire's middle
+    turn = k * math.tau / STAPLE_POSES
+    cos_t, sin_t = math.cos(turn), math.sin(turn)
+
+    def placed(x: float, y: float) -> tuple[float, float, float]:
+        x -= middle  # turned about the y axis (across the flight): x forward, z up
+        return x * cos_t, y, x * sin_t
+
+    crown = (placed(0.0, -h), placed(0.0, h))
+    lines = [crown, (crown[0], placed(-legs, -h)), (crown[1], placed(-legs, h))]
+    index = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.uint8)
+    opaque = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.bool_)
+    for view in range(VIEWS):
+        # Seen from `view` steps round from its front, towards its right (+y):
+        # across the picture is the viewer's right, (sin, -cos) in x and y.
+        a = view * math.tau / VIEWS
+        right = (math.sin(a), -math.cos(a))
+        c = Canvas()
+        for (p, q), shade in zip(lines, (15.0, 12.0, 12.0), strict=True):
+            for t in np.linspace(0.0, 1.0, 24):
+                x, y, z = (p[i] + (q[i] - p[i]) * t for i in range(3))
+                u = round(ART_SIZE / 2 - 0.5 + x * right[0] + y * right[1])
+                v = round(ART_SIZE - 1 - STAPLE_MIDDLE - z)
+                c.paint(c.rect(v, v + 1, u, u + 1), GREY, shade)
+        index[view], opaque[view] = c.index.T, c.opaque.T
+    return Sprite(index, opaque, fullbright=True)
+
+
+def staple_name(k: int) -> str:
+    return f"{STAPLE_SPRITE}_{k % STAPLE_POSES}"
+
+
+STAPLE_NAMES = frozenset(staple_name(k) for k in range(STAPLE_POSES))  # every pose's
+
+
+def bake_sprites() -> dict[str, Sprite]:
+    """Every sprite, drawn and baked (~1.6 s: the voxel poses)."""
+    return {
+        "desk": desk(),
+        "exit": exit_sign(),
+        **player_sprites(),
+        **held_sprites(),
+        **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
+    }
+
+
+def _to_arrays(sprites: dict[str, Sprite]) -> Arrays:
+    out: Arrays = {}
+    for name, sp in sprites.items():
+        out[f"{name}/index"], out[f"{name}/opaque"] = sp.index, sp.opaque
+        hand = sp.hand if sp.hand is not None else (math.nan,) * 3
+        out[f"{name}/meta"] = np.array(
+            [sp.fullbright, sp.on_ceiling, sp.sink, sp.reach, *hand, sp.lowest]
+        )
+        if sp.depth is not None:
+            out[f"{name}/depth"] = sp.depth.astype(np.float16)  # half the size; voxels apart
+    return out
+
+
+def _from_arrays(arrays: Arrays) -> dict[str, Sprite]:
+    names = sorted({key.rsplit("/", 1)[0] for key in arrays})
+    out = {}
+    for name in names:
+        fullbright, on_ceiling, sink, reach, hx, hy, hz, lowest = arrays[f"{name}/meta"].tolist()
+        index, opaque = arrays[f"{name}/index"], arrays[f"{name}/opaque"]
+        depth = arrays.get(f"{name}/depth")
+        out[name] = Sprite(
+            index.astype(np.uint8), opaque.astype(np.bool_), bool(fullbright), bool(on_ceiling),
+            int(sink), float(reach),
+            None if depth is None else depth.astype(np.float32),
+            None if math.isnan(hx) else (hx, hy, hz), float(lowest),
+        )  # fmt: skip
+    return out
+
+
+# Baked once and kept (client/bakecache.py): the same pictures, next run, in
+# milliseconds.
+SPRITES: dict[str, Sprite] = _from_arrays(
+    load_or_bake("sprites", lambda: _to_arrays(bake_sprites()))
+)
+
+
+def bake_look(look: Look) -> dict[str, Sprite]:
+    """Every pose's sprite in `look`, by its sprite name (`look_name`); kept
+    in the bake cache (a look met before is there at once)."""
+    code = look.code
+
+    def bake_all() -> Arrays:
+        return _to_arrays({look_name(n, code): sp for n, sp in player_sprites(look).items()})
+
+    return _from_arrays(load_or_bake(f"look-{code}", bake_all))

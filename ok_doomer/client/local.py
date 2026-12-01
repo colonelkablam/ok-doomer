@@ -12,6 +12,7 @@ too. (Hosting a game from the client would be the same plus a listener.)
 import queue
 
 from ok_doomer.client.network import NetworkSession
+from ok_doomer.client.settings import load_look
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
 from ok_doomer.shared.config import SimConfig
@@ -29,7 +30,7 @@ class LocalLink:
 
     def __init__(self, server: GameServer, name: str) -> None:
         self.server = server
-        welcome = server.join(Hello(PROTOCOL_VERSION, name))
+        welcome = server.join(Hello(PROTOCOL_VERSION, name, load_look()))
         if isinstance(welcome, Reject):
             raise ValueError(welcome.reason)
         self.welcome = welcome
@@ -64,8 +65,10 @@ class LocalSession(NetworkSession):
         mode: str = "coop",
         seed: int = 0,
         config: SimConfig | None = None,
+        bots: int = 0,
     ) -> None:
-        self.server = GameServer(ServerConfig(mode=mode, sim=config or SimConfig()), seed, map_text)
+        server_config = ServerConfig(mode=mode, sim=config or SimConfig(), bots=bots)
+        self.server = GameServer(server_config, seed, map_text)
         super().__init__(LocalLink(self.server, player_name), max_sends=MAX_CATCH_UP)
         for message in self.connection.received():  # the first update: you're in the world
             self._take(message)

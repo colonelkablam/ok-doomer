@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.furniture import resting_height
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS
 
 PASS_PREFIX = "pass_"
 MAX_COFFEE = 100
@@ -46,6 +47,11 @@ class Pickup:
         return PICKUP_EFFECTS.get(self.type, {})
 
     @property
+    def weapon(self) -> str | None:
+        """The weapon it is, if it's one (they stay: shared/weapons.py)."""
+        return self.type if self.type in WEAPONS else None
+
+    @property
     def pass_colour(self) -> str | None:
         return self.type.removeprefix(PASS_PREFIX) if self.type.startswith(PASS_PREFIX) else None
 
@@ -53,7 +59,8 @@ class Pickup:
 def pickups_from_map(game_map: GameMap) -> list[Pickup]:
     out: list[Pickup] = []
     for t in game_map.things:
-        if t.type.startswith(PASS_PREFIX) or t.type in PICKUP_EFFECTS:
+        kinds = (PICKUP_EFFECTS, WEAPONS, AMMO_PICKUPS)
+        if t.type.startswith(PASS_PREFIX) or any(t.type in kind for kind in kinds):
             z = resting_height(game_map, t)
             out.append(Pickup(len(out), t.type, t.x, t.y, z, angle=t.angle))
     return out
@@ -67,12 +74,13 @@ def take_pickups(
     wants: Callable[[Pickup], bool] = lambda p: True,
 ) -> list[Pickup]:
     """The pickups a player at (x, y), feet at z, takes this tick: those in
-    reach that they `wants` (a full meter doesn't want more)."""
+    reach that they `wants` (a full meter doesn't want more). A weapon
+    stays where it is for the next player; the rest are gone."""
     taken = []
     for p in pickups:
         if p.taken or not wants(p):
             continue
         if math.hypot(p.x - x, p.y - y) <= REACH and abs(p.z - z) <= HEIGHT_REACH:
-            p.taken = True
+            p.taken = p.weapon is None
             taken.append(p)
     return taken

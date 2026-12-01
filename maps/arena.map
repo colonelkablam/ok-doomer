@@ -1,0 +1,211 @@
+name: Open Plan
+# A small deathmatch arena: an open-plan office, a storey and a half
+# high at the north end, with a railed balcony along the north wall
+# (stairs up at its west end; its east end leads down into the staff
+# mess room) to shoot down from. Cover on the floor: desk
+# pods (jump on them), a kitchen counter in a U (too high to jump: duck
+# into it from the south), two pairs of pillars, and partitions across the
+# south end with a strip behind them. Deathmatch only (no start or exit).
+# Wall types: d = two desks back to back, 2 = counter, h = stairs (facing
+# uphill), i = balcony. [ceiling] g = two storeys.
+
+[walls]
+################################
+#.hhiiiiiiiiiiiiiiiiiii###222..#
+#...iiiiiiiiiiiiiiiiiiiihh.....#
+#......................###..a..#
+#......................###.....#
+#...ddd....##....ddd...###.....#
+#..........##..........####.####
+#...ddd..........ddd...........#
+#......................#.......#
+#..#.....2222......#...####.####
+#..#.....2..2......#...###.....#
+#......................###.....#
+#...ddd..........ddd...###.....#
+#..........##..........###.....#
+#...ddd....##....ddd...#########
+#......................#########
+#.....####....####.....#########
+#......................#########
+################################
+
+[floor]
+00000000000000000000000000000000
+00488888888888888888888000333000
+00008888888888888888888884000000
+00000000000000000000000000002000
+00000000000000000000000000000000
+00002220000000000222000000000000
+00000000000000000000000000000000
+00002220000000000222000000000000
+00000000000000000000000000000000
+00000000033330000000000000000000
+00000000030030000000000000000000
+00000000000000000000000000000000
+00002220000000000222000000000000
+00000000000000000000000000000000
+00002220000000000222000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+
+[ceiling]
+gggggggggggggggggggggggg88888888
+gggggggggggggggggggggggg88888888
+gggggggggggggggggggggggggg888888
+gggggggggggggggggggggggg88888888
+gggggggggggggggggggggggg88888888
+gggggggggggggggggggggggg88888888
+gggggggggggggggggggggggg88868888
+ggggggggggggggggggggggg688888888
+gggggggggggggggggggggggg88888888
+gggggggggggggggggggggggg88868888
+gggggggggggggggggggggggg88888888
+88888888888888888888888888888888
+88888888888888888888888888888888
+88888888888888888888888888888888
+88888888888888888888888888888888
+88888888888888888888888888888888
+88888888888888888888888888888888
+88888888888888888888888888888888
+88888888888888888888888888888888
+
+[facing]
+................................
+..ee......................sss...
+........................ww......
+................................
+................................
+....nnn..........nnn............
+................................
+....nnn..........nnn............
+................................
+.........ssss...................
+.........s..s...................
+................................
+....nnn..........nnn............
+................................
+....nnn..........nnn............
+................................
+................................
+................................
+................................
+
+[areas]
+................................
+................................
+.......................sss......
+................................
+................................
+................................
+...........................s....
+.......................ssssssss.
+........................sssssss.
+...........................s....
+..........................wwwww.
+..........................wwwww.
+..........................wwwww.
+..........................wwwww.
+................................
+................................
+................................
+................................
+................................
+
+[things]
+# type          x     y     angle
+dm_spawn        2.5   4.5   0
+dm_spawn        21.5  4.5   180
+dm_spawn        2.5   14.5  0
+dm_spawn        21.5  14.5  180
+dm_spawn        11.5  17.5  270
+dm_spawn        11.5  1.5   90
+ceiling_light   4.5   3.5   0
+ceiling_light   11.5  3.5   0
+ceiling_light   19.5  3.5   0
+ceiling_light   4.5   8.5   0
+ceiling_light   11.5  8.5   0
+ceiling_light   19.5  8.5   0
+ceiling_light   4.5   13.5  0
+ceiling_light   19.5  13.5  0
+ceiling_light   11.5  15.5  0
+ceiling_light   8.5   17.5  0
+ceiling_light   15.5  17.5  0
+mac             4.68  5.25  270
+mac             5.32  5.75  90
+mac             17.68 7.25  270
+mac             18.32 7.75  90
+mac             5.68  12.25 270
+mac             17.32 14.75 90
+chair           4.7   4.62  95
+chair           5.3   6.4   268
+chair           17.66 6.6   85
+chair           18.3  8.38  280
+water_cooler    22.5  11.5  0     at=e
+filing_cabinet  1.5   11.5  0     at=w
+filing_cabinet  1.5   11.85 0     at=w
+ficus           1.5   17.5  0     at=sw
+ficus           22.5  17.5  0     at=se
+coffee_cup      10.5  9.6   30
+coffee_cup      12.2  16.4  0
+coffee_cup      5.5   7.4   200
+coffee_cup      18.5  12.6  20
+coffee_cup      4.6   14.4  110
+coffee_cup      19.3  5.5   290
+coffee_cup      8.5   2.5   60
+coffee_cup      12.6  10.4  150
+coffee_cup      20.5  16.5  0
+bin             6.5   8.2   0
+bin             17.5  11.8  0
+# Weapons and ammo: a staple gun in the counter's U (the middle, fought
+# over) and another up on the balcony; the mop behind the south
+# partitions; staples on the balcony, by the side pillars, either side of
+# the counter and behind the partitions.
+staple_gun      11.0  10.5  90
+staple_gun      15.5  1.5   270
+mop             5.5   17.5  0
+staples         6.5   2.5   20
+staples         17.5  2.5   160
+staples         1.5   9.5   0
+staples         21.5  9.5   0
+staples         7.5   10.5  0
+staples         16.5  10.5  180
+staples         18.5  17.5  90
+# Off the east side, through a door (it swings into its recess, towards
+# the corridor): a back corridor, the staff mess room to the north (a
+# kitchen counter with coffee on it, the vending machine, a table, a sofa)
+# and the WC to the south. Fights round the doors: a shut one stops
+# staples and swings.
+door_hinged     23.5  7.5   0
+door_hinged     27.5  6.5   90
+door_hinged     27.5  9.5   270
+ceiling_light   25.5  7.5   0
+ceiling_light   29.5  8.5   0
+staples         30.5  8.5   0
+poster          26.5  8.5   0     kind=gents at=s
+# The balcony's east end runs on to the wall (its east stairs gone), and
+# a narrow way leads off it, one cell wide: through the wall, then two
+# steps down into the mess room. So the rooms loop: arena -> the west
+# stairs -> balcony -> down into the mess room -> corridor -> door ->
+# arena (or round the other way).
+ceiling_light   24.5  2.5   0
+# The mess room
+vending_machine 30.5  2.5   0     at=e
+coffee_cup      26.4  1.45  200
+coffee_cup      27.6  1.5   40
+coffee_cup      28.5  3.45  120
+sofa_two        30.5  4.5   0     at=e
+bin_tall        26.5  5.5   0     kind=orange at=sw
+ceiling_light   28.5  3.5   0
+dm_spawn        26.5  3.5   0
+# The WC: five cubicles along the south wall, two urinals, basins under a
+# mirror, a dryer, a chrome bin, a WET FLOOR sign someone left out
+cubicles_five   27.5  13.5  0     kind=gents at=s
+urinals_two     26.5  11.5  0     at=w
+basins_three    30.5  11.5  0     at=e
+hand_dryer      29.5  10.5  0     at=n
+bin             30.5  13.5  0     kind=chrome at=se
+wet_floor_sign  28.6  11.4  20
+ceiling_light   28.5  11.5  0

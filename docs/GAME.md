@@ -119,19 +119,29 @@ Planned, roughly in order [planned]:
 - **A start screen** [built]: the title, single player, host a game, join
   one (found on the LAN, or an address), your name (DESIGN.md,
   Networking). Single player and host each ask which mode: **campaign**
-  [built] or **deathmatch** [planned, shown greyed: "DEATHMATCH -
-  COMING"]. Joining takes the mode of the game joined: the games found
+  [built] or **deathmatch** [built: the arena]. Joining takes the mode of the game joined: the games found
   are listed under a heading for each mode (CAMPAIGN, each game with the
   floor it's on; DEATHMATCH, with its map; OTHER VERSIONS, those that
   can't be joined until one side updates).
 - **Two modes**:
   - **Campaign** (the code's `coop`) [built, growing]: the building, floor
     by floor, as designed here (Game loop above; DESIGN.md, Runs).
-  - **Deathmatch** [planned]: one floor, a random map (from the generator,
-    LEVELS.md), every player for themselves; pickups come back (Pickups).
-    Single-player deathmatch is against bots (the bot client grown into
-    opponents that aim and fight: with milestone 3b's weapons). The mode
-    itself is registered already (`shared/modes.py`: spawns, no enemies).
+  - **Deathmatch** [built, growing]: one floor, every player for
+    themselves; pickups come back (Pickups). For now a hand-made arena,
+    "Open Plan" (`maps/arena.map`: an open-plan office with a balcony to
+    shoot down from, desk pods and a counter for cover; through a door
+    off its east side a back corridor, the staff mess room with the
+    vending machine and coffee, and the WC; a narrow way from the
+    balcony's east end steps down into the mess room, so it all loops); later a random
+    map (from the generator, LEVELS.md).
+    Single-player deathmatch is against bots [built]: office workers of the
+    1980s and '90s (Gary, Sharon, Trevor, Tracey, Nigel...), up to five,
+    chosen on the menu; they arm themselves and fight (DESIGN.md, Combat).
+    Rounds [built]: first to 10 frags wins; "ANN WINS" across the middle
+    and the scoreboard for 8 s (nobody moves), then a fresh round: frags
+    to nothing, everyone back in empty-handed, every pickup back.
+    The scoreboard [built]: F2, a small list top right, best first, you
+    marked; you can play with it up.
 - **Later floors** reuse the loop with variations: a stairwell as an
   alternative exit, a different blocker (a jammed lift, a fire door).
 - **Enemies** on the route (see Enemies), so the passes and breaker are
@@ -238,7 +248,6 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Executive desk (kneehole desk: drawer pedestals, open in the middle) | yes | [built] |
 | The boss's desk (`executive_desk`, box model): absurdly big, two cells (~5.4 m) of mahogany: a thick top with a brass inlay strip and green leather tooled in gold, two carved raised-panel pedestals (drawers with brass pulls on the boss's side), a grand panelled front, a brass BOSS nameplate, and a high-backed buttoned oxblood leather chair behind | yes | [built] |
 | Reception counter (low block, wood, 1 m) | yes | [built] |
-| Beige PC terminal (stands on a desk pod or counter; rotating sprite, 16 views, faces its map angle) | no | [built] |
 | Apple Macintosh SE/30 with keyboard and mouse (on a desk; solid box model, faces its map angle) | no | [built] |
 | Desk with beige PC (single desk, sprite) | yes | [built] |
 | Office door: wood veneer, lever handle, kick plate; swings open on use (E) | yes, until opened | [built] (prototype) |
@@ -264,7 +273,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Posters and pictures (box model, `poster`, one thin box on a wall, `kind=`): motivational posters (SYNERGY over an eagle at sunset, "1 + 1 = 3"; TEAMWORK, a rowing crew; EXCELLENCE, a snowy peak); Employee of the Month, three frames, the same moustached chap in big glasses every month; the founder's portrait in oils in a gilt frame (lobby); a DAYS SINCE LAST ACCIDENT: 0 board (plant room); DANGER HIGH VOLTAGE signs (by the plant room door and the breaker: they point the way to the power); a fire plan of the floor itself, a red dot where it hangs | no | [built] |
 | Lobby sofas (box models, `sofa_two`, `sofa_three`, `sofa_corner`): a 1970s-80s modular group in rust velvet, button-tufted seat and back cushions on a brushed steel plinth with a dark wood rim; runs and a corner unit make an L; three boxes a seat | yes | [built] |
 | Coffee table (`coffee_table`): amber glass in a dark frame on four chrome legs, three magazines at one end, upright to someone walking up from the open side: two side by side, one fanned over them, each a masthead band, a picture (a skyline, a chart, a portrait) and cover lines; things rest on it, the fern at the other end. A small fern (`fern`) in a copper bowl, for a table or a desk | yes (the fern: no) | [built] |
-| Coffee cup (`coffee_cup`, a pickup): a chunky white office mug with a blue band, full of coffee, its handle turned to its map angle; on the odd desk beside the keyboard. Walk up to it: +5 coffee (a HUD message, "Coffee +5"); left lying if your coffee's full. Four boxes and a handle | no | [built] |
+| Coffee cup (`coffee_cup`, a pickup): a chunky white office mug with a blue band, full of coffee, its handle turned to its map angle; on the odd desk beside the keyboard. Walk up to it: +5 coffee (a HUD message, "Coffee +5"); left lying if your coffee's full. Four boxes and a handle: a box whose faces across it have a dark square in them, a square loop (see-through, as a C, looked wrong). ~1.9x real size (16 cm across: bigger than the desk things' 1.6x, to catch the eye) | no | [built] |
 | Kitchen area (kitchenette): a run of counter units with a sink, a kettle, a microwave, a fridge, a few mugs, a "PLEASE WASH YOUR OWN CUPS" sign | yes | planned |
 | Washrooms (loos), box models against the walls: runs of toilet cubicles (`cubicles_two` to `_five`, a run of five across a room's end wall, `kind=gents` or `ladies`), big enough to step into: beige laminate partitions on a gap above the floor under a chrome headrail, a lighter return either side of each, so the door between is narrower than the cubicle; a close-coupled WC in each (the pan one solid block of white porcelain, a black lid down on top, a white cistern with a chrome lever); a loo roll on a chrome arm on the partition beside it (drawn, never in the way); a door each, hinged on the left as you face it, opening outwards on use (E), with a small VACANT/ENGAGED slot and knob by the latch on the right, a thumb-turn inside. The first of a run starts open; the second is ENGAGED for good, with feet under the door: black shoes and trousers round the ankles in the gents, red court shoes and a handbag in the ladies ("Engaged: someone's in there"). Step in, shut the door, jump onto the loo: hidden, your feet off the floor. Square wall-hung urinals (`urinals_two` to `_four`), low on the wall, a blue deodorising block, a chrome flush valve and pipe, screens between and at the ends. Vanity units (`basins_two` to `_four`): brown wood-grain doors with chrome knobs, a dark marbled counter with white basins let in, a chrome pillar tap and spout over each, a mirror (a grey sheen: no reflections) the unit's width. White hand dryers (PRESS), in rows. A yellow CAUTION WET FLOOR A-frame. Door plates (`poster kind=gents`, `ladies`): bold white pictograms on blue or red enamel, no words (they'd be a smudge at this resolution); a WASH HANDS card (`kind=wash_hands`) with a tap and cupped hands. The ground floor: Gents (5 cubicles, 6 urinals clear of the cubicle doors, 4 basins, 4 dryers), Ladies (5 cubicles, 4 basins, 4 dryers) | yes (not the dryers, plates or card); the toilets, a sofa or a coffee table can be stood on | [built] |
 | Office bins (`bin`, and `bin_tall`: ~80 cm, for lounges, corridors, washrooms and plant rooms; box model, one box, `kind=`): a rectangular bin, RUBBISH lettered on its front and back, an open top (a black hole, a screwed-up sheet of paper in it). Charcoal steel with a white stencil (`steel`, the default: offices, plant room), brown wood-effect with cream letters (`wood`: the executive suite), orange moulded plastic (`orange`: lounge, corridor), brushed steel with a swing-flap top (`chrome`: washrooms). At pod ends and by desks, never in an aisle | yes (small; you can hop onto one) | [built] |
@@ -376,7 +385,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
     wear off (a caffeine crash is an option to add if it proves too strong).
   - **Pickups** (one-off: walk over it, it's gone): a **coffee cup** (+5
     coffee; small, so cups can be on lots of desks) [built: the cup and the
-    coffee meter; it soaks damage once there's damage], **biscuits** (+10
+    coffee meter; it soaks damage once there's damage; in deathmatch a
+    cup's back 30 s after it's taken], **biscuits** (+10
     health), a **box of doughnuts** (+25 health, rare), a **sick note**
     (full health, very rare).
   - **Dispensers** (fixed; use with E; each has a budget per player, so one
@@ -395,7 +405,24 @@ of the floor, round buttons under it, the top one lit as it rides up.
 - **Armour**: coffee is the armour (above); shoulder pads, if ever, would be
   a rare big coffee-like boost.
 - **Ammo** [planned]: box of floppies (IT Guy), tea bags (Tea Trolley), fire
-  extinguisher refill (Caretaker).
+  extinguisher refill (Caretaker). A **box of staples** for the staple gun
+  [built: +20 staples; in deathmatch it's back 30 s after it's taken]:
+  maroon card, a yellow oval with
+  a staple in it, STAPLES across the top, no maker's name.
+- **Weapons as pickups** [built: the mop, picked up, held, swung (25 a
+  hit, every 0.6 s, a wide arc, about an arm and a mop's reach); the
+  staple gun, staples at 20 cells a second, 10 a hit, 4 a second, 30
+  with the gun, 20 a box, 100 at most]: the
+  **staple gun**, a red hand tacker (a flat body, the grip slot through
+  it, a straight black rubber-grip lever along the top), held
+  like a gun at the bottom right (as a tacker's held to a wall: base
+  forward, nose block up, the lever's end the grip), staples out of its
+  base; the
+  **mop**, a caretaker's string mop (varnished handle, steel clamp,
+  grubby off-white strings), swung across the view right to left. Lying
+  about they spin slowly and hover, bigger than in your hands so they
+  read across a room. In deathmatch they stay (anyone without one can
+  take it); ammo is taken, and comes back.
 
 ## NPC design (how enemies will work in code)
 
@@ -427,7 +454,7 @@ Built to the code design rules in `DESIGN.md`.
   sounds and barks on the client; the AI never touches audio.
 - **Sprites**: frame chosen by state (walk, attack, pain, death) and, for
   enemies that face somewhere, by viewing angle, as in Doom (16 rotations,
-  baked from voxel models, `client/models.py`, as the PC terminal's are
+  baked from voxel models, `client/models.py`, as the players' are
   [built]; animation poses would be one model each). Boxy enemies (the
   photocopier) could instead be box models (`client/boxes.py`) [planned].
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the

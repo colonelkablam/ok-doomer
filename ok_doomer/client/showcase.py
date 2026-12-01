@@ -1,6 +1,6 @@
 """Beside the start screen's menu: one of the game's own objects, picked at
 random each time, turning slowly. The Mac SE/30, the boss's computer, a
-cup of coffee, the water cooler, a desk phone.
+cup of coffee, the water cooler, a desk phone, the staple gun, the mop.
 
 They're box models (client/boxes.py), drawn by the renderer itself, so
 they're shown as they are in the game: rendered in an empty room from
@@ -23,7 +23,7 @@ from ok_doomer.client.palette import U8Array
 from ok_doomer.client.render import Camera, Renderer, SpriteInstance
 from ok_doomer.shared.mapfile import parse_map
 
-SHOWPIECES = ("mac", "pc", "coffee_cup", "water_cooler", "phone")
+SHOWPIECES = ("mac", "pc", "coffee_cup", "water_cooler", "phone", "staple_gun", "mop")
 VIEWS = 48  # round it: a step of 7.5 degrees
 TURN_SECONDS = 12.0  # once round
 SIZE = 120  # pixels: the square it's drawn in

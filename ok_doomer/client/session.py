@@ -65,12 +65,46 @@ class GameSession(Protocol):
         Chat event."""
         ...
 
+    def you(self) -> PlayerState | None:
+        """Your own state as last known (health, coffee, frags, dead)."""
+        ...
+
+    def respawn_in(self) -> float | None:
+        """Dead: seconds until you're back; alive: None."""
+        ...
+
+    def shoot(self, camera: Camera, muzzle: tuple[float, float, float]) -> None:
+        """You fired (predicted) a weapon that shoots: its stand-in, from the
+        drawn gun's `muzzle` (client/standin.py)."""
+        ...
+
+    def weapon_ready_in(self) -> float:
+        """Seconds until the server says your weapon can next fire (0 if it
+        can now), as of its last snapshot."""
+        ...
+
     def solo(self) -> bool:
         """Is the game yours alone (single-player)? Then it can pause."""
         ...
 
     def names(self) -> dict[int, str]:
         """Every player's name by id, including those who've left."""
+        ...
+
+    def players(self) -> list[PlayerState]:
+        """Everyone in the game now, you too, by id (the scoreboard's list)."""
+        ...
+
+    def frag_limit(self) -> int:
+        """Deathmatch: the frags that win a round."""
+        ...
+
+    def round_over_in(self) -> float | None:
+        """Deathmatch, between rounds: seconds until the next starts; else None."""
+        ...
+
+    def mode(self) -> str:
+        """The game's mode: "coop" or "deathmatch"."""
         ...
 
     def people(self) -> list[tuple[str, float, float]]:

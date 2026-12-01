@@ -1,0 +1,127 @@
+"""What a weapon hits, by its kind: registered functions (ATTACKS).
+
+The simulation decides that a player fired (`Fired`, shared/sim.py); the
+server's tick then works out what each shot or swing hit (`resolve_attacks`,
+right after `step`, as `respawn_due` is), and hurts them (shared/combat.py).
+Kept out of `step` because hurting can kill, and dying respawns through
+shared/spawn.py, which the simulation is a dependency of.
+
+Projectiles (staples): fired from the eye (shared/projectiles.py), they
+fly on each tick, and whoever one hits is hurt by its weapon's damage.
+
+Melee (the mop): everyone whose body is within reach (cells, from your
+centre to the edge of theirs), inside the arc in front of you (widened by
+how wide they look from where you are, so someone right in front of you is
+hit even a little off centre), whose body the swing's heights overlap, and
+not behind a wall (the DDA, as the renderer sees walls) or a block taller
+than the swing, or a shut door. A wide arc hits everyone in it.
+"""
+
+import math
+from collections.abc import Callable
+
+from ok_doomer.shared.collision import ThinWall, crosses
+from ok_doomer.shared.combat import hurt
+from ok_doomer.shared.events import Fired
+from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.projectiles import fire, flight
+from ok_doomer.shared.raycast import cast_ray
+from ok_doomer.shared.sim import body_height, door_panels, hit_span
+from ok_doomer.shared.weapons import WEAPONS, WeaponType
+from ok_doomer.shared.world import World
+
+Attack = Callable[[World, PlayerState, WeaponType], None]
+ATTACKS: dict[str, Attack] = {}
+
+
+def register_attack(kind: str) -> Callable[[Attack], Attack]:
+    def register(attack: Attack) -> Attack:
+        ATTACKS[kind] = attack
+        return attack
+
+    return register
+
+
+def resolve_attacks(world: World) -> None:
+    """The hits of everything fired in the step just taken (the server, each
+    tick, after `step`), then everything in flight moves on, and hits."""
+    fired = [e for e in world.events if isinstance(e, Fired) and e.tick == world.tick - 1]
+    for event in fired:
+        attacker = world.players.get(event.player_id)
+        if attacker is None or attacker.dead:
+            continue  # killed by an earlier swing this same tick
+        weapon = WEAPONS[event.weapon]
+        ATTACKS[weapon.kind](world, attacker, weapon)
+    for shot, victim in flight(world):
+        hurt(world, victim, WEAPONS[shot.kind].damage, by=shot.owner)
+
+
+@register_attack("projectile")
+def projectile(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
+    fire(world, attacker, weapon.name, weapon.speed)
+
+
+@register_attack("melee")
+def melee(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
+    move = world.config.movement
+    top = min(weapon.sweep[1], body_height(attacker, move) * 0.95)
+    low, high = attacker.z + weapon.sweep[0], attacker.z + top
+    for target in in_reach(world, attacker, weapon.reach, weapon.arc, (low, high)):
+        hurt(world, target, weapon.damage, by=attacker.id)
+
+
+def in_reach(
+    world: World,
+    attacker: PlayerState,
+    reach: float,
+    arc_degrees: float,
+    heights: tuple[float, float],
+) -> list[PlayerState]:
+    """The living players a swing from `attacker` reaches (see the module
+    docstring), by id."""
+    move = world.config.movement
+    radius = move.radius
+    doors = door_panels(world)
+    out = []
+    for target in sorted(world.players.values(), key=lambda p: p.id):
+        if target is attacker or target.dead:
+            continue
+        dx, dy = target.x - attacker.x, target.y - attacker.y
+        distance = math.hypot(dx, dy)
+        if distance - radius > reach:
+            continue
+        if distance > 1e-9:
+            off = _angle_between(math.atan2(dy, dx), attacker.angle)
+            looks = math.asin(min(1.0, radius / distance))  # half their width, seen from here
+            if off > math.radians(arc_degrees) + looks:
+                continue
+        bottom, top = hit_span(target, world.config)
+        if target.z + bottom >= heights[1] or target.z + top <= heights[0]:
+            continue
+        if not _clear(world.map, doors, attacker.x, attacker.y, target.x, target.y, heights[1]):
+            continue
+        out.append(target)
+    return out
+
+
+def _angle_between(a: float, b: float) -> float:
+    return abs((a - b + math.pi) % math.tau - math.pi)
+
+
+def _clear(
+    game_map: GameMap, doors: list[ThinWall], x: float, y: float, tx: float, ty: float, top: float
+) -> bool:
+    """Nothing between (x, y) and (tx, ty) stops a swing whose top is at
+    height `top`: no wall, no block as tall, no shut door."""
+    distance = math.hypot(tx - x, ty - y)
+    if distance < 1e-9:
+        return True
+    if crosses(doors, x, y, tx, ty):
+        return False
+    for hit in cast_ray(game_map, x, y, math.atan2(ty - y, tx - x), max_distance=distance):
+        if hit.distance >= distance:
+            break
+        if hit.full or hit.top >= top:
+            return False
+    return True

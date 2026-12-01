@@ -271,3 +271,9 @@ def test_same_seed_same_inputs_same_game() -> None:
         return sent
 
     assert play() == play()
+
+
+def test_deathmatch_without_a_map_plays_the_arena() -> None:
+    server = GameServer(ServerConfig(mode="deathmatch"))
+    assert server.world.map.name == "Open Plan" and server.world.mode == "deathmatch"
+    assert GameServer(ServerConfig()).world.map.name == "Ground Floor"  # the campaign

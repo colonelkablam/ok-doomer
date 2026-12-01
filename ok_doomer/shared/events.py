@@ -120,6 +120,61 @@ class PlayerSpawned(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class Hurt(Event):
+    """A player took a hit: `amount` before coffee soaked some (`soaked`);
+    `by` who did it (0: nobody, the world); `health` what's left."""
+
+    player_id: int
+    amount: int
+    soaked: int
+    by: int
+    health: int
+
+
+@dataclass(frozen=True, slots=True)
+class Died(Event):
+    """A player died. `by` killed them (0: the world; themselves: a
+    suicide); `by_name` too, as they may have left by the time it's read."""
+
+    player_id: int
+    name: str
+    by: int
+    by_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class WeaponPickedUp(Event):
+    """A player picked up a weapon they hadn't got (it stays for others)."""
+
+    player_id: int
+    weapon: str
+
+
+@dataclass(frozen=True, slots=True)
+class Fired(Event):
+    """A player used their weapon (swung the mop): the server then works out
+    what it hit (shared/attacks.py); the client animates it."""
+
+    player_id: int
+    weapon: str
+
+
+@dataclass(frozen=True, slots=True)
+class MatchWon(Event):
+    """Deathmatch: someone reached the frag limit. The round's over; the next
+    starts after the intermission (`World.over_until`)."""
+
+    player_id: int
+    name: str
+    frags: int
+
+
+@dataclass(frozen=True, slots=True)
+class MatchStarted(Event):
+    """Deathmatch: a new round, everyone back to nothing."""
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerJoined(Event):
     """Someone joined the game (the server says; the HUD tells the rest).
     `rejoined`: they'd left a moment ago and have their player back."""

@@ -22,7 +22,7 @@ class RenderConfig:
     # entry): cheaper, and tests use it to tell floor from ceiling.
     ceiling_colour: Colour | None = None
     floor_colour: Colour | None = None
-    show_fps: bool = True
+    show_fps: bool = False  # always (the stats toggle shows it too)
     # Other players' names over their heads: the terminals' green pixel font,
     # `name_scale` frame pixels a font pixel (1: 3x5 letters), on a black
     # panel (False: a black outline round the letters).
@@ -78,7 +78,17 @@ class ControlsConfig:
     jump: tuple[str, ...] = ("space",)
     crouch: tuple[str, ...] = ("left ctrl", "c")
     use: tuple[str, ...] = ("e",)  # open and close doors
+    fire: tuple[str, ...] = ()  # keys that fire, as well as the left mouse button
+    # Weapon keys: the first picks the weapon in slot 1 (the mop), and so on.
+    weapons: tuple[str, ...] = ("1", "2", "3", "4", "5")
     chat: tuple[str, ...] = ("t",)  # type a message to everyone; Enter sends it
+    # Toggles in the game (F11 / Alt+Enter, full screen, is fixed: it works
+    # in the menus too).
+    help: tuple[str, ...] = ("f1",)  # the controls
+    scoreboard: tuple[str, ...] = ("f2",)  # who's playing, top right
+    stats: tuple[str, ...] = ("f3",)  # fps and the connection's stats, top left
+    automap: tuple[str, ...] = ("tab",)
+    console: tuple[str, ...] = ("`",)  # every event, everyone's
 
 
 @dataclass(frozen=True, slots=True)

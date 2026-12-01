@@ -579,6 +579,14 @@ class Renderer:
         result: FloatArray = np.minimum(light.at(x, y), 1.0)
         return result
 
+    def light_at(self, x: float, y: float) -> float:
+        """The light (0..1) at a point of the last frame's floor: the light
+        map's, power and all; 1 without lighting."""
+        light = getattr(self, "_light", None)
+        if light is None:
+            return 1.0
+        return float(np.minimum(light.at(np.array(x), np.array(y)), 1.0))
+
     def eye_level_rays(self, stride: int) -> tuple[FloatArray, FloatArray]:
         """After a frame: the angle of every `stride`th column's ray and how
         far it went at eye level before it hit something (the z-buffer at

@@ -30,6 +30,8 @@ from typing import Protocol
 
 from ok_doomer.client.animation import Stride
 from ok_doomer.client.boxes import PlacedBox
+from ok_doomer.client.holding import holding
+from ok_doomer.client.looks import look_sprites
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
     ease_eye,
@@ -37,11 +39,14 @@ from ok_doomer.client.session import (
     static_sprites,
     world_boxes,
 )
-from ok_doomer.shared.events import Event, PlayerJoined, PlayersHere
+from ok_doomer.client.settings import load_look
+from ok_doomer.client.sprites import HELD_SPRITES, PLAYER_DEAD, PLAYER_PAIN, armed_name
+from ok_doomer.client.standin import StandIns, staple_in_flight
+from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
-from ok_doomer.shared.player import PlayerInput
+from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.prediction import Predictor
 from ok_doomer.shared.protocol import (
     MAX_LINE,
@@ -61,12 +66,15 @@ from ok_doomer.shared.protocol import (
 from ok_doomer.shared.sim import eye_height
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.timestep import FixedTimestep
+from ok_doomer.shared.weapons import WEAPONS
 
 log = logging.getLogger(__name__)
 
 CONNECT_SECONDS = 5.0
 OWN_DELAY_TICKS = 1.0
 OTHERS_DELAY_TICKS = 3.0
+PAIN_SECONDS = 0.3  # a player just hit is drawn in pain this long
+EXTRAPOLATE_SECONDS = 0.2  # staples are carried on at most this far ahead of a snapshot
 HISTORY = 32  # snapshots of positions kept (~0.5 s)
 MAX_SENDS = 2  # inputs sent in one frame, at most
 LOST = "the connection to the server was lost"
@@ -95,7 +103,7 @@ class Connection:
             raise JoinFailed(f"can't reach {host}:{port}: {e}") from e
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            sock.sendall(encode(Hello(PROTOCOL_VERSION, name)))
+            sock.sendall(encode(Hello(PROTOCOL_VERSION, name, load_look())))
             answer = decode(sock.makefile("rb").readline(MAX_LINE + 1))
         except (OSError, ProtocolError) as e:
             sock.close()
@@ -228,6 +236,9 @@ class NetworkSession:
         self.connection = connection
         self.predict = predict
         self.predictor = Predictor()
+        self.standins = StandIns()  # your own staples, drawn from the gun
+        self.looks = look_sprites()  # each player drawn in their own look (one baker)
+        self._hurt_at: dict[int, float] = {}  # player id -> when last hurt (this clock)
         self.mirror = WorldMirror.from_welcome(connection.welcome)
         # At most MAX_SENDS inputs a frame: a long frame (loading, a stall)
         # mustn't become a burst the server would have to merge.
@@ -283,7 +294,11 @@ class NetworkSession:
         events, self._news = self._news, []
         for message in self.connection.received():
             events += self._take(message)
+        for e in events:
+            if isinstance(e, Hurt):  # drawn in pain a moment (sprites)
+                self._hurt_at[e.player_id] = self._clock
         self.predictor.fade(real_dt)
+        self.standins.fly(self.mirror.world, real_dt)
         me = self.predictor.player if self.predict else None
         me = me or self.mirror.player
         if me is not None:
@@ -377,18 +392,54 @@ class NetworkSession:
         when = self._server_now() - OTHERS_DELAY_TICKS * self.mirror.config.dt
         others = []
         self._people = []
-        for pid in self.mirror.world.players:
+        for pid, player in self.mirror.world.players.items():
             if pid == self.mirror.player_id:
+                continue
+            if player.dead:  # lying where they fell, in their look
+                dead = self.looks.name(PLAYER_DEAD, player.look)
+                others.append(SpriteInstance(dead, player.x, player.y, player.z, player.angle))
                 continue
             pose = pose_at(self.history, pid, when)
             if pose is not None:
                 stride = self._strides.setdefault(pid, Stride())
                 name = stride.pose(pose.x, pose.y, pose.angle, pose.crouching, pose.airborne)
+                if self._clock - self._hurt_at.get(pid, -1e9) < PAIN_SECONDS:
+                    name = PLAYER_PAIN  # just hit: thrown back
+                armed = player.weapon in HELD_SPRITES  # what they hold, in their hands
+                name = self.looks.name(armed_name(name) if armed else name, player.look)
+                if armed:
+                    name = holding(name, player.weapon)
                 others.append(SpriteInstance(name, pose.x, pose.y, pose.z, pose.angle))
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):
             del self._strides[gone]
-        return self._static + lying_pickups(self.mirror.world) + others
+        staples = self._staples() + self.standins.sprites()
+        return self._static + lying_pickups(self.mirror.world) + others + staples
+
+    def _staples(self) -> list[SpriteInstance]:
+        """Staples in flight, drawn where they are now, not where the last
+        snapshot had them: their flight is a straight line at a known speed,
+        so it's carried on (by the time since that snapshot, plus half the
+        round trip it took to arrive; capped) rather than drawn in the past
+        as players are. What they hit is the server's: one that's hit
+        something goes with the next snapshot. (DESIGN.md, Combat 6.)"""
+        trips = sorted(self._round_trips)
+        half_trip = trips[len(trips) // 2] / 2 if trips else 0.0
+        world = self.mirror.world
+        ahead = self._server_now() + half_trip - world.tick * self.mirror.config.dt
+        ahead = max(0.0, min(ahead, EXTRAPOLATE_SECONDS))
+        now = world.tick * self.mirror.config.dt + ahead
+        return [
+            staple_in_flight(
+                s.x + s.vx * ahead,
+                s.y + s.vy * ahead,
+                s.z + s.vz * ahead,
+                math.atan2(s.vy, s.vx),
+                now - s.born * self.mirror.config.dt,
+            )
+            for s in world.projectiles
+            if s.owner != self.mirror.player_id  # yours: the stand-ins (client/standin.py)
+        ]
 
     def people(self) -> list[tuple[str, float, float]]:
         return list(self._people)
@@ -402,6 +453,31 @@ class NetworkSession:
     def solo(self) -> bool:
         return False
 
+    def you(self) -> PlayerState | None:
+        return self.mirror.player
+
+    def shoot(self, camera: Camera, muzzle: tuple[float, float, float]) -> None:
+        me = self.mirror.player
+        if me is None or me.weapon not in WEAPONS or WEAPONS[me.weapon].kind != "projectile":
+            return
+        weapon = WEAPONS[me.weapon]
+        world = self.mirror.world
+        self.standins.launch(
+            world, self.mirror.player_id, camera, muzzle, weapon.name, weapon.speed
+        )
+
+    def weapon_ready_in(self) -> float:
+        me = self.mirror.player
+        if me is None:
+            return 0.0
+        return max(0.0, (me.ready_at - self.mirror.world.tick) * self.mirror.config.dt)
+
+    def respawn_in(self) -> float | None:
+        me = self.mirror.player
+        if me is None or not me.dead:
+            return None
+        return max(0.0, (me.respawn_at - self.mirror.world.tick) * self.mirror.config.dt)
+
     def renamed(self) -> str | None:
         """Your name, if it isn't the one you joined with: someone in had
         it already, so the server numbered yours (BOB002)."""
@@ -413,6 +489,21 @@ class NetworkSession:
 
     def names(self) -> dict[int, str]:
         return dict(self._names)
+
+    def players(self) -> list[PlayerState]:
+        return sorted(self.mirror.world.players.values(), key=lambda p: p.id)
+
+    def mode(self) -> str:
+        return self.mirror.mode
+
+    def frag_limit(self) -> int:
+        return self.mirror.config.combat.frag_limit
+
+    def round_over_in(self) -> float | None:
+        world = self.mirror.world
+        if world.over_until < 0:
+            return None
+        return max(0.0, (world.over_until - world.tick) * self.mirror.config.dt)
 
     def boxes(self) -> list[PlacedBox]:
         return world_boxes(self.mirror.world)

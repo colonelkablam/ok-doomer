@@ -30,12 +30,13 @@ from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
 from ok_doomer.shared.pickups import Pickup
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.switches import Switch
 from ok_doomer.shared.world import World
 
-# A field's value as sent: JSON-able scalars (a dispenser's `used` dict goes
-# as sorted (player id, given) pairs).
-Value = int | float | bool | str | None | tuple[tuple[int, int], ...]
+# A field's value as sent: JSON-able scalars (a dict, a dispenser's `used`
+# or a player's `ammo`, goes as sorted (key, number) pairs).
+Value = int | float | bool | str | None | tuple[tuple[int | str, int], ...]
 Row = tuple[Value, ...]
 
 # Per entity type: the fields that change during play (sent), and those the
@@ -54,13 +55,15 @@ FIXED: dict[type, tuple[str, ...]] = {
     Switch: ("id", "type", "x", "y", "facing", "flag"),
     Dispenser: ("id", "type", "x", "y"),
 }
-# Players go whole: every field, `id` first.
+# Players go whole: every field, `id` first. So do projectiles (they come
+# and go: their ids say which is which).
 PLAYER_FIELDS = tuple(f.name for f in dataclasses.fields(PlayerState))
+PROJECTILE_FIELDS = tuple(f.name for f in dataclasses.fields(Projectile))
 
 # The World's own fields: in the snapshot, or not (and why).
 WORLD_SENT = (
     "players", "tick", "doors", "pickups", "passes", "switches", "dispensers",
-    "cubicle_doors", "flags", "ride", "complete",
+    "cubicle_doors", "flags", "ride", "complete", "projectiles", "over_until",
 )  # fmt: skip
 WORLD_NOT_SENT = {
     "map": "the client loads it from the map the server sent",
@@ -70,6 +73,8 @@ WORLD_NOT_SENT = {
     "events": "sent alongside, in the same message",
     "obstacles": "fixed by the map",
     "screens": "fixed by the map",
+    "next_id": "the server's alone: it numbers what comes and goes",
+    "returns": "the server's alone: when taken pickups come back",
 }
 
 
@@ -86,6 +91,8 @@ class Snapshot:
     flags: tuple[str, ...]  # sorted
     ride: float
     complete: bool
+    projectiles: tuple[Row, ...] = ()  # PROJECTILE_FIELDS values, by id
+    over_until: int = -1  # deathmatch: the next round's tick (between rounds)
 
 
 class SnapshotMismatch(ValueError):
@@ -109,6 +116,11 @@ def capture(world: World) -> Snapshot:
         flags=tuple(sorted(world.flags)),
         ride=world.ride,
         complete=world.complete,
+        projectiles=tuple(
+            tuple(_out(getattr(s, f)) for f in PROJECTILE_FIELDS)
+            for s in sorted(world.projectiles, key=lambda s: s.id)
+        ),
+        over_until=world.over_until,
     )
 
 
@@ -137,6 +149,8 @@ def apply(world: World, snap: Snapshot) -> None:
     world.flags = set(snap.flags)
     world.ride = snap.ride
     world.complete = snap.complete
+    world.projectiles = [projectile_from_row(row) for row in snap.projectiles]
+    world.over_until = snap.over_until
 
 
 def player_from_row(row: Row) -> PlayerState:
@@ -146,7 +160,19 @@ def player_from_row(row: Row) -> PlayerState:
     values: dict[str, Any] = dict(zip(PLAYER_FIELDS, row, strict=True))
     if not isinstance(values["id"], int):
         raise SnapshotMismatch(f"player id {values['id']!r}")
+    ammo = values["ammo"]
+    if not isinstance(ammo, tuple):
+        raise SnapshotMismatch(f"ammo {ammo!r}")
+    values["ammo"] = {str(k): int(v) for k, v in ammo}
     return PlayerState(**values)
+
+
+def projectile_from_row(row: Row) -> Projectile:
+    """A projectile as a snapshot sent it (PROJECTILE_FIELDS values)."""
+    if len(row) != len(PROJECTILE_FIELDS):
+        raise SnapshotMismatch(f"a projectile has {len(row)} fields")
+    values: dict[str, Any] = dict(zip(PROJECTILE_FIELDS, row, strict=True))
+    return Projectile(**values)
 
 
 def _rows(entities: list[Any], kind: type) -> tuple[Row, ...]:

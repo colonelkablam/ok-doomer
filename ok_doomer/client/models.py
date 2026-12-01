@@ -93,6 +93,11 @@ class Baked:
     opaque: BoolArray  # [view][u][v]
     sink: int  # image rows below the thing's base line (nearest parts, seen from above)
     reach: float  # how far the model extends from its centre, in cells
+    # [view][u][v]: how near the viewer each pixel's voxel is (voxels, along
+    # the view; -inf where nothing's drawn), for drawing one baked model
+    # into another's views, each hiding the other where it's nearer
+    # (client/holding.py: what players hold).
+    depth: npt.NDArray[np.float32]
 
 
 def bake(model: VoxelModel, views: int = VIEWS) -> Baked:
@@ -121,6 +126,7 @@ def bake(model: VoxelModel, views: int = VIEWS) -> Baked:
 
     index = np.zeros((views, ART_SIZE, ART_SIZE), dtype=np.uint8)
     opaque = np.zeros((views, ART_SIZE, ART_SIZE), dtype=np.bool_)
+    depth = np.full((views, ART_SIZE, ART_SIZE), -np.inf, dtype=np.float32)
     for k in range(views):
         phi = k * math.tau / views
         # The viewer stands at direction phi from the thing, looking back at
@@ -137,8 +143,9 @@ def bake(model: VoxelModel, views: int = VIEWS) -> Baked:
         uu, vv, cc = u[keep][order], v[keep][order], colour[keep][order]
         index[k, uu, vv] = cc
         opaque[k, uu, vv] = True
-        _fill_pinholes(index[k], opaque[k])
-    return Baked(index, opaque, sink, reach / GRID)
+        depth[k, uu, vv] = nearness[keep][order]
+        _fill_pinholes(index[k], opaque[k], depth[k])
+    return Baked(index, opaque, sink, reach / GRID, depth)
 
 
 def _normals(solid: BoolArray) -> npt.NDArray[np.float64]:
@@ -177,9 +184,12 @@ def _box_blur(a: npt.NDArray[np.float64], radius: int, axis: int) -> npt.NDArray
     return (hi - lo) / (2 * radius + 1)
 
 
-def _fill_pinholes(index: U8Array, opaque: BoolArray) -> None:
+def _fill_pinholes(
+    index: U8Array, opaque: BoolArray, depth: npt.NDArray[np.float32] | None = None
+) -> None:
     """Rotated voxels can miss a pixel inside a surface; fill a pixel whose
-    left and right (or upper and lower) neighbours are both drawn."""
+    left and right (or upper and lower) neighbours are both drawn (its
+    depth, theirs)."""
     hole = ~opaque
     for axis in (0, 1):
         before = np.roll(opaque, 1, axis=axis)
@@ -190,6 +200,8 @@ def _fill_pinholes(index: U8Array, opaque: BoolArray) -> None:
         else:
             fill[:, 0] = fill[:, -1] = False
         index[fill] = np.roll(index, 1, axis=axis)[fill]
+        if depth is not None:
+            depth[fill] = np.roll(depth, 1, axis=axis)[fill]
         opaque |= fill
         hole = ~opaque
 

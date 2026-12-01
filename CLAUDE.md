@@ -3,7 +3,7 @@
 OK Doomer: Doom-style LAN shooter in Python, set in a 1980s office. Engine design and
 milestones: `docs/DESIGN.md`. Game content (characters, enemies, furniture): `docs/GAME.md`.
 Level design rules and engine limits (for maps and the future generator): `docs/LEVELS.md`.
-Read both before starting work, and update them when a decision changes (including
+Read all three before starting work, and update them when a decision changes (including
 the [built]/[planned] markers in GAME.md).
 
 ## Git
@@ -11,8 +11,9 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/networking` (milestone 3: server, handshake, snapshots,
-  interpolation, bot client). Work and
+- Active branch: `claude/combat` (milestone 3b: weapons, health, death
+  and respawn, bots, deathmatch scoring). Next: `claude/classes` (3c:
+  character classes), then `claude/audio` (3d). Work and
   push there, whatever branch name the session was started with. Update this
   line when a new milestone branch starts.
 
@@ -22,7 +23,10 @@ the [built]/[planned] markers in GAME.md).
   only, no pygame or numpy. The server imports it unchanged.
 - `ok_doomer/client/`: pygame-ce rendering and input. numpy allowed.
 - `ok_doomer/server/`: asyncio server. Standard library + `ok_doomer.shared` only.
-- `ok_doomer/editor/`: level editor (pygame-ce).
+  The client may import `server/game.py` (single-player runs it in-process);
+  the server never imports the client (`tests/test_architecture.py`).
+- `ok_doomer/bot/`: headless bot clients. Standard library + `ok_doomer.shared` only.
+- `ok_doomer/editor/`: level editor (pygame-ce). Empty until milestone 5.
 - `maps/`: `*.map` files (format in `docs/DESIGN.md`).
 - `tests/`: pytest.
 

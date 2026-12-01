@@ -26,13 +26,20 @@ import dataclasses
 import hashlib
 import json
 import math
+import sys
 import typing
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from ok_doomer.shared.config import ConfigError, MovementConfig, SimConfig, from_dict
+from ok_doomer.shared.config import (
+    CombatConfig,
+    ConfigError,
+    MovementConfig,
+    SimConfig,
+    from_dict,
+)
 from ok_doomer.shared.events import Event
-from ok_doomer.shared.player import PlayerInput
+from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.snapshot import Row, Snapshot
 
 # Bump whenever the wire format changes (a message, an event, a field):
@@ -40,7 +47,7 @@ from ok_doomer.shared.snapshot import Row, Snapshot
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 4
+PROTOCOL_VERSION = 10
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
 
@@ -56,6 +63,7 @@ class Hello:
     TYPE: ClassVar[str] = "hello"
     version: int
     name: str
+    look: str = ""  # how they'd look (shared/looks.py)
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,7 +252,9 @@ def _message_to_dict(m: Message) -> dict[str, Any]:
 
 def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
     if kind is Hello:
-        return Hello(_int(d["version"]), _str(d["name"]))
+        # The look's optional: an older client without one still reads, and
+        # is told the versions differ (rather than that its hello's broken).
+        return Hello(_int(d["version"]), _str(d["name"]), _str(d.get("look", "")))
     if kind is Welcome:
         config = d["config"]
         if not isinstance(config, dict):
@@ -302,14 +312,27 @@ def input_from_dict(d: dict[str, Any]) -> PlayerInput:
     values: dict[str, Any] = {}
     for name, value in d.items():
         hint = _INPUT_FIELDS[name]
-        values[name] = _bool(value) if hint in (bool, "bool") else _float(value)
+        if hint in (bool, "bool"):
+            values[name] = _bool(value)
+        elif hint in (int, "int"):
+            values[name] = _int(value)
+        else:
+            values[name] = _float(value)
     return PlayerInput(**values)
 
 
 # -- snapshots ------------------------------------------------------------
 
 _SNAPSHOT_FIELDS = [f.name for f in dataclasses.fields(Snapshot)]
-_ROW_FIELDS = ("players", "doors", "cubicle_doors", "pickups", "switches", "dispensers")
+_ROW_FIELDS = (
+    "players",
+    "doors",
+    "cubicle_doors",
+    "pickups",
+    "switches",
+    "dispensers",
+    "projectiles",
+)
 
 
 def snapshot_from_dict(d: Any) -> Snapshot:
@@ -329,21 +352,27 @@ def snapshot_from_dict(d: Any) -> Snapshot:
     values["tick"] = _int(d["tick"])
     values["ride"] = _float(d["ride"])
     values["complete"] = _bool(d["complete"])
+    values["over_until"] = _int(d["over_until"])
     return Snapshot(**values)
 
 
 def _row(row: list[Any]) -> Row:
-    """A row's values: JSON scalars, and lists (a dispenser's pairs) back
-    into tuples."""
+    """A row's values: JSON scalars, and lists (a dict's (key, number)
+    pairs: a dispenser's, by player id; a player's ammo, by type) back into
+    tuples."""
     out: list[Any] = []
     for v in row:
         if isinstance(v, list):
-            out.append(tuple((_int(k), _int(n)) for k, n in (_pair(p) for p in v)))
+            out.append(tuple((_key(k), _int(n)) for k, n in (_pair(p) for p in v)))
         elif v is None or isinstance(v, bool | int | str):
             out.append(v)
         else:
             out.append(_float(v))
     return tuple(out)
+
+
+def _key(k: Any) -> int | str:
+    return k if isinstance(k, str) else _int(k)
 
 
 def _pair(p: Any) -> tuple[Any, Any]:
@@ -357,13 +386,20 @@ def _pair(p: Any) -> tuple[Any, Any]:
 
 def _all_event_types() -> dict[str, type[Event]]:
     """Every Event subclass (all of shared/events.py, loaded by importing
-    Event), by class name. New events need no change here."""
+    Event), by class name. New events need no change here.
+
+    Only the class its module holds under its name counts: `@dataclass(slots=
+    True)` can't add slots to a class, so it makes a new one, and the class it
+    started from stays among `__subclasses__()`, with the same name, until the
+    garbage collector frees it. Decoded as that stale twin, an event fails
+    every `isinstance` (the HUD said nothing of a decoded `Dispensed`)."""
     found: dict[str, type[Event]] = {}
     pending = list(Event.__subclasses__())
     while pending:
         cls = pending.pop()
-        found[cls.__name__] = cls
         pending += cls.__subclasses__()
+        if getattr(sys.modules.get(cls.__module__), cls.__qualname__, None) is cls:
+            found[cls.__name__] = cls
     return found
 
 
@@ -428,7 +464,8 @@ def schema_fingerprint() -> str:
     when the format does (so PROTOCOL_VERSION must too)."""
     parts = []
     shapes: list[type] = [*MESSAGES.values(), *EVENT_TYPES.values(), PlayerInput, Snapshot]
-    shapes += [SimConfig, MovementConfig]  # the config the welcome carries
+    shapes += [PlayerState]  # snapshots carry players as rows of its fields
+    shapes += [SimConfig, MovementConfig, CombatConfig]  # the config the welcome carries
     for cls in sorted(shapes, key=lambda c: c.__name__):
         hints = typing.get_type_hints(cls)
         fields = [f"{f.name}:{hints[f.name]}" for f in dataclasses.fields(cls)]

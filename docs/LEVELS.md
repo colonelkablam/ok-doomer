@@ -62,8 +62,7 @@ units at most). Anything higher with no stairs is unreachable.
 | `exit` | Co-op level exit (drawn as a hanging EXIT sign) | Exactly 1 for co-op. Must be reachable on foot from `coop_start` |
 | `dm_spawn` | Deathmatch spawn | At least 4 for deathmatch. Reachable; spread out (see checks) |
 | `desk`, `water_cooler`, `filing_cabinet`, `ficus` | Blocking furniture | Square footprints, half-widths 0.32 / 0.12 / 0.16 / 0.16. Cabinets, coolers and ficuses are box models: against a wall use `at=` (it turns them to face into the room); a ficus in a corner `at=nw` etc.; the ficus's crown spreads wider than its footprint |
-| `terminal` | PC on a desk | Put it in a desk/counter cell; it stands on the top. Its angle is where the screen faces (towards the sitter): in a pod, 270 on the north half, 90 on the south |
-| `mac` | Macintosh SE/30, keyboard and mouse | As `terminal` (same angle rule). Solid boxes: costs more than a sprite per thing in view, fine for dozens. Its screen is blank until the power's on; `circuit=emergency` (also on `pc`, `terminal`) keeps it lit in a power cut: use it for one that matters (security, reception) |
+| `mac` | Macintosh SE/30, keyboard and mouse | Put it in a desk/counter cell; it stands on the top. Its angle is where the screen faces (towards the sitter): in a pod, 270 on the north half, 90 on the south. Solid boxes: costs more than a sprite per thing in view, fine for dozens. Its screen is blank until the power's on; `circuit=emergency` (also on `pc`) keeps it lit in a power cut: use it for one that matters (security, reception) |
 | `welcome_sign` | "Boomer Industries" in lit letters | Stand it just in front of a wall's face (e.g. x = 7.99 for the face at 8), angle out of the wall. About 4 cells wide, 1.09 to 1.46 storeys up: needs a two-storey wall |
 | `reception_desk` | Two-level reception desk | Angle: the way its front (the visitors' side) faces. 1.84 cells long, 0.61 deep (0.31 in front of its position, 0.30 behind). Things placed over it rest on it: the ledge (front 0.17 cells) or the work surface (behind). Leave the receptionist a way round to the back |
 | `pass_blue`, `pass_red`, `pass_gold` | ID passes: staff, facilities, executive | Walk over (or reach) to take; the team shares it. On a counter or desk, put it within 0.5 of the edge you approach from (you're stopped at the edge; reach is 0.75 from your centre) |
@@ -84,6 +83,8 @@ units at most). Anything higher with no stairs is unreachable.
 | `wet_floor_sign` | Yellow CAUTION WET FLOOR A-frame | Anywhere on a floor, any angle; blocks (radius 0.08) |
 | `sofa_two`, `sofa_three`, `sofa_corner`; `coffee_table`; `fern` | Lobby seating: modular sofa runs (0.28 a seat, 0.32 deep) and a corner unit; a low table; a small fern | Angle = the way the sitters face, backs against a wall. Make an L: a corner unit in the room's corner (backs west and north at angle 0), runs either side of it, the table in front, 0.2 or so clear of the seats (a nook: you needn't fit between). Keep it out of the way in: the map checker tells you if it cuts the route. The fern on the table: it rests on its top |
 | `coffee_cup` | A cup of coffee: a pickup, +5 coffee | On a desk or counter, within reach of where a player stands (0.75 from their centre: near the edge they walk up to), clear of the Mac and keyboard; angle turns its handle. A few on a floor, not every desk |
+| `staple_gun`, `mop` | Weapons: walk over one to take it (it stays for the next player). Both work. They spin and hover; don't block | On open floor or a raised floor, in the open (they're seen by their spin). Deathmatch: one of each per arena is enough (weapons stay); put the staple gun somewhere contested, not on the high ground |
+| `staples` | A box of staples: staple gun ammo; doesn't block | A few round the map, some on the high ground (it's taken and comes back) |
 | `vending_machine` | Snack machine: a health dispenser (10 a use, 40 a player), working once the power's on | `at=` a solid wall (0.36 wide, blocks 0.3 out): in a corridor where it widens, a kitchen, a break area. Not on the critical path: it's a reward |
 | `exit_sign` | Green EXIT sign over a door, always lit; in a power cut, a dim emergency light (a pool ~1-2 cells round it) | At the face of the wall over the doorway, on the side people leave from (e.g. x = 9.02 for a doorway whose office-side wall face is x = 9), angle out of the wall. One per main door on the route: office -> lobby -> street, and the plant room. Over glazed doors that run up to the storey line (the entrance's), `kind=transom`: on the transom bar above them, not on the glass |
 | `ceiling_light` | Light panel in the ceiling; lights the room (baked light map). `circuit=emergency`: stays lit without power | Marks the cell; drawn at that cell's ceiling height. Space them 3-6 cells apart for pools of light with darker gaps (every 2 cells saturates a room flat). Light stops at full walls, goes through doorways, and reaches ~6 cells. A room with none sits at ambient (dark): use that on purpose |
@@ -225,14 +226,15 @@ What costs:
 4. **No blocked passages**: covered by 3 where it matters (furniture that
    cuts off the route fails it); still worth keeping blocking furniture out
    of 1-cell-wide passages and the ends of stairs. Deathmatch spawns
-   reachable from each other: not checked yet.
+   reachable from each other [built: `check_arena`, with check 7's
+   spacing; `check_map` runs the checks for each mode a map supports].
 5. **Stairs are well formed**: the cell before the low end is at the low
    height; the cell beyond the top end is level with the top (a landing,
    balcony or raised floor).
 6. **Desks and pods**: every `d` has an open aisle cell on both long sides;
    every `c`/`b` has an open cell on its front.
-7. **Spawns**: `dm_spawn`s at least ~4 cells apart; none on a 1-cell ledge or
-   in a crouch-only space.
+7. **Spawns**: `dm_spawn`s at least 4 cells apart [built]; none on a
+   1-cell ledge or in a crouch-only space.
 8. **Exit away from start**: path length from `coop_start` to `exit` above a
    minimum (a level shouldn't end in the first room).
 9. **Performance**: estimate changes-of-space per ray over a sample of

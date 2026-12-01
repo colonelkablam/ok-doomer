@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from ok_doomer.shared.building import ARENA_MAP
 from ok_doomer.shared.mapfile import (
     DEFAULT_CEILING,
     DEFAULT_FLOOR,
@@ -109,9 +110,12 @@ def test_mode_readiness() -> None:
     assert missing_requirements(bare, "deathmatch") == ["needs 3 more DM spawns"]
 
 
-def test_shipped_maps_load_and_support_both_modes() -> None:
+def test_shipped_maps_load_and_support_their_modes() -> None:
+    """Floors of the building (and the test rooms) play both modes; the
+    arena only deathmatch."""
     for path in MAPS.glob("*.map"):
-        assert set(supported_modes(load_map(path))) == {"coop", "deathmatch"}, path.name
+        want = {"deathmatch"} if path.name == ARENA_MAP else {"coop", "deathmatch"}
+        assert set(supported_modes(load_map(path))) == want, path.name
 
 
 BLOCKS = """\
