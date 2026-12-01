@@ -16,15 +16,19 @@ through a wall or a player between ticks), and stopped by:
   to the top of their body (shorter crouched). That one's hit (`flight`
   returns who; shared/attacks.py hurts them).
 
-Doors and cubicle doors don't stop them yet (thin walls; the arena has
-none). One that's flown LIFE_SECONDS is gone.
+- a shut door or cubicle door (what of it is shut: a door's jambs always,
+  its leaf until it's open; `sim.door_panels`), tested as the line it
+  flew this sub-step crossing it (a door's thinner than a sub-step).
+
+One that's flown LIFE_SECONDS is gone.
 """
 
 import math
 
+from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
-from ok_doomer.shared.sim import body_height, eye_height
+from ok_doomer.shared.sim import all_obstacles, body_height, door_panels, eye_height
 from ok_doomer.shared.world import World
 
 SUBSTEP = 0.1  # cells (or walls) at most between collision tests
@@ -69,6 +73,7 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
     life = round(LIFE_SECONDS * world.config.tick_rate)
     hits = []
     flying = []
+    doors = door_panels(world) if world.projectiles else []
     for shot in world.projectiles:
         if world.tick - shot.born >= life:
             continue
@@ -76,6 +81,7 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
         steps = max(1, math.ceil(speed * dt / SUBSTEP))
         stopped = False
         for _ in range(steps):
+            x0, y0 = shot.x, shot.y
             shot.x += shot.vx * dt / steps
             shot.y += shot.vy * dt / steps
             shot.z += shot.vz * dt / steps
@@ -84,7 +90,7 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
                 hits.append((shot, victim))
                 stopped = True
                 break
-            if solid(world, shot):
+            if solid(world, shot) or crosses(doors, x0, y0, shot.x, shot.y):
                 stopped = True
                 break
         if not stopped:
@@ -103,7 +109,7 @@ def solid(world: World, shot: Projectile) -> bool:
         return True  # a wall (its floor's infinite), a block, the floor; the ceiling
     return any(
         abs(shot.x - ob.x) <= ob.half_x and abs(shot.y - ob.y) <= ob.half_y and shot.z < ob.top
-        for ob in world.obstacles
+        for ob in all_obstacles(world)
     )
 
 

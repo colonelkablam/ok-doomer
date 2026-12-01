@@ -241,3 +241,45 @@ def test_the_boss_door_opens_from_either_side_once_youre_against_it(
     drain_events(world)
     run(world, 1, use=True, angle=angle)
     assert any(isinstance(e, DoorToggled) and e.opening for e in drain_events(world))
+
+
+def test_a_line_through_a_thin_wall_crosses_it_one_short_of_it_doesnt() -> None:
+    from ok_doomer.shared.collision import ThinWall, crosses
+
+    wall = [ThinWall(1, 4.0, 3.0, 4.0, 0.01)]  # the plane y = 4, x 3..4
+    assert crosses(wall, 3.5, 4.3, 3.5, 3.7)  # straight through (longer than it's thick)
+    assert crosses(wall, 3.2, 4.5, 3.8, 3.5)  # slanting through
+    assert not crosses(wall, 3.5, 4.3, 3.5, 4.05)  # short of it
+    assert not crosses(wall, 4.5, 4.5, 4.5, 3.5)  # past its end
+
+
+def _fight(open_fraction: float) -> tuple[World, PlayerState, PlayerState]:
+    """Ann south of the hinged door, Bob just north of it."""
+    world = new_world(parse_map(ROOMS), "coop")
+    world.doors[0].open = open_fraction
+    ann = world.players[1] = PlayerState(1, "ann", 3.5, 5.6, NORTH)
+    bob = world.players[2] = PlayerState(2, "bob", 3.5, 4.2, 0.0)
+    return world, ann, bob
+
+
+def test_a_shut_door_stops_a_staple_an_open_one_doesnt() -> None:
+    from ok_doomer.shared.projectiles import fire, flight
+
+    for open_fraction, hits in ((0.0, False), (1.0, True)):
+        world, ann, bob = _fight(open_fraction)
+        fire(world, ann, "staple_gun", 20.0)
+        hit = []
+        for _ in range(20):
+            world.tick += 1
+            hit += flight(world)
+        assert bool(hit) == hits, open_fraction
+        assert not world.projectiles  # stopped either way: the door, or Bob
+
+
+def test_a_shut_door_stops_a_swing() -> None:
+    from ok_doomer.shared.attacks import in_reach
+
+    for open_fraction, reached in ((0.0, False), (1.0, True)):
+        world, ann, bob = _fight(open_fraction)
+        ann.y = 5.2  # within the mop's reach of Bob, the door between them
+        assert (bob in in_reach(world, ann, 0.85, 50.0, (0.1, 1.0))) == reached

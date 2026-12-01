@@ -20,8 +20,10 @@ from dataclasses import dataclass
 from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.sprites import STAPLE_MIDDLE, staple_name
+from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, launch, player_hit, solid
 from ok_doomer.shared.shots import Projectile
+from ok_doomer.shared.sim import door_panels
 from ok_doomer.shared.world import World
 
 CONVERGE = 1.5  # cells flown by which a stand-in is on the real line
@@ -85,6 +87,7 @@ class StandIns:
     def fly(self, world: World, real_dt: float) -> None:
         """On by `real_dt`, in sub-steps, stopped as the server's would be."""
         still = []
+        doors = door_panels(world) if self.flying else []
         for s in self.flying:
             s.age += real_dt
             shot = s.shot
@@ -94,11 +97,16 @@ class StandIns:
             for _ in range(steps):
                 if stopped:
                     break
+                x0, y0 = shot.x, shot.y
                 shot.x += shot.vx * real_dt / steps
                 shot.y += shot.vy * real_dt / steps
                 shot.z += shot.vz * real_dt / steps
                 s.flown += speed * real_dt / steps
-                stopped = player_hit(world, shot) is not None or solid(world, shot)
+                stopped = (
+                    player_hit(world, shot) is not None
+                    or solid(world, shot)
+                    or crosses(doors, x0, y0, shot.x, shot.y)
+                )
             if not stopped:
                 still.append(s)
         self.flying = still

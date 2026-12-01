@@ -1291,8 +1291,9 @@ once: the mop first [built], then the staple gun.
    you face (widened by how wide they look from you), whose body the
    swing's heights overlap (0.05-0.6 above your feet, lower crouched),
    with no wall or block as tall as the swing between (the DDA): 25 a
-   hit, every 0.6 s. Doors don't stop it yet (thin walls; the arena has
-   none).
+   hit, every 0.6 s. A shut door (or what of it is shut: its jambs, a
+   leaf not yet open; cubicle doors too) between stops it
+   (`sim.door_panels`, `collision.crosses`).
 6. **Projectiles: staples** [built] (`shared/projectiles.py`; the record
    in `shared/shots.py`, so the `World` holds them without a cycle): an
    entity in the `World` (`World.projectiles`, ids from `next_id`;
@@ -1303,7 +1304,9 @@ once: the mop first [built], then the staple gun.
    walls, the floor, low blocks and furniture below their tops, the
    ceiling; gone after 2 s. Hits players as cylinders (their radius,
    feet to the top of the body, shorter crouched), never its owner.
-   Doors don't stop them yet (thin walls; the arena has none). The owner
+   Shut doors stop them: each sub-step's line is tested for crossing a
+   door's panels (a door, 0.02 thick, is thinner than a sub-step), as
+   are the client's stand-ins; a bot can't see through one either. The owner
    is an id, so milestone 4's enemies fire them too. Snapshots carry
    them. (The staple gun was to be hitscan; projectiles are needed for
    enemies anyway, so it's built on them.) **Fired from the eye, drawn
@@ -1419,7 +1422,11 @@ once: the mop first [built], then the staple gun.
    flight. The winner is drawn from the frags (most, the first in on a
    tie, as the server picks), so someone joining mid-intermission sees
    it too. `over_until` rides in snapshots (protocol 9).
-11. Then classes, specials.
+Classes and specials moved out to their own milestone (3c, on
+`claude/classes`), built a weapon at a time as the mop and the staple
+gun were. Left on 3b: hit boxes that match the jump and crouch poses,
+other players drawn holding what they hold, bots fetching staples, and
+the arena's staff mess room (a vending machine) and WC through a door.
 
 ## Gameplay defaults
 
@@ -1445,7 +1452,9 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 1b ✅ | Textured walls by wall type | Wall types visibly differ |
 | 2 ✅ | Billboard sprites, depth-clipped; office furniture, office textures, office map | A static thing renders correctly in front of and behind walls |
 | 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
-| 3b | Character classes, weapons (hitscan first), health, death/respawn, DM scoring | A playable deathmatch with the three characters |
+| 3b | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
+| 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
+| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
 | 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design") | Co-op floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |

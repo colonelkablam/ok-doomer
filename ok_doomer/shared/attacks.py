@@ -14,19 +14,20 @@ centre to the edge of theirs), inside the arc in front of you (widened by
 how wide they look from where you are, so someone right in front of you is
 hit even a little off centre), whose body the swing's heights overlap, and
 not behind a wall (the DDA, as the renderer sees walls) or a block taller
-than the swing. A wide arc hits everyone in it.
+than the swing, or a shut door. A wide arc hits everyone in it.
 """
 
 import math
 from collections.abc import Callable
 
+from ok_doomer.shared.collision import ThinWall, crosses
 from ok_doomer.shared.combat import hurt
 from ok_doomer.shared.events import Fired
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import fire, flight
 from ok_doomer.shared.raycast import cast_ray
-from ok_doomer.shared.sim import body_height
+from ok_doomer.shared.sim import body_height, door_panels
 from ok_doomer.shared.weapons import WEAPONS, WeaponType
 from ok_doomer.shared.world import World
 
@@ -81,6 +82,7 @@ def in_reach(
     docstring), by id."""
     move = world.config.movement
     radius = move.radius
+    doors = door_panels(world)
     out = []
     for target in sorted(world.players.values(), key=lambda p: p.id):
         if target is attacker or target.dead:
@@ -96,7 +98,7 @@ def in_reach(
                 continue
         if target.z >= heights[1] or target.z + body_height(target, move) <= heights[0]:
             continue
-        if not _clear(world.map, attacker.x, attacker.y, target.x, target.y, heights[1]):
+        if not _clear(world.map, doors, attacker.x, attacker.y, target.x, target.y, heights[1]):
             continue
         out.append(target)
     return out
@@ -106,12 +108,16 @@ def _angle_between(a: float, b: float) -> float:
     return abs((a - b + math.pi) % math.tau - math.pi)
 
 
-def _clear(game_map: GameMap, x: float, y: float, tx: float, ty: float, top: float) -> bool:
+def _clear(
+    game_map: GameMap, doors: list[ThinWall], x: float, y: float, tx: float, ty: float, top: float
+) -> bool:
     """Nothing between (x, y) and (tx, ty) stops a swing whose top is at
-    height `top`: no wall, no block as tall."""
+    height `top`: no wall, no block as tall, no shut door."""
     distance = math.hypot(tx - x, ty - y)
     if distance < 1e-9:
         return True
+    if crosses(doors, x, y, tx, ty):
+        return False
     for hit in cast_ray(game_map, x, y, math.atan2(ty - y, tx - x), max_distance=distance):
         if hit.distance >= distance:
             break

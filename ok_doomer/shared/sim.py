@@ -492,6 +492,14 @@ def _update_crouch(
         player.crouching = room < move.height - _EPS
 
 
+def door_panels(world: World) -> list[ThinWall]:
+    """What of every doorway is shut (doors and cubicle doors), as thin
+    walls: they stop a swing, a staple or a bot's sight as they stop you.
+    Full height (a door's lintel is over it)."""
+    walls = [wall for door in world.doors for wall in door_walls(door)]
+    return walls + cubicle_door_walls(world.cubicle_doors)
+
+
 def all_obstacles(world: World) -> list[Obstacle]:
     """The furniture, and the leaves of open cubicle doors."""
     return [*world.obstacles, *cubicle_door_leaves(world.cubicle_doors)]

@@ -30,9 +30,10 @@ import math
 import random
 from dataclasses import dataclass
 
+from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.raycast import cast_ray
-from ok_doomer.shared.sim import eye_height
+from ok_doomer.shared.sim import door_panels, eye_height
 from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS, held
 from ok_doomer.shared.world import World
 
@@ -202,7 +203,9 @@ def _nearest_in_sight(world: World, me: PlayerState) -> PlayerState | None:
 
 
 def _clear(world: World, x: float, y: float, tx: float, ty: float, distance: float) -> bool:
-    """No full wall between (as the renderer sees walls)."""
+    """No full wall between (as the renderer sees walls), no shut door."""
+    if (world.doors or world.cubicle_doors) and crosses(door_panels(world), x, y, tx, ty):
+        return False
     for hit in cast_ray(world.map, x, y, math.atan2(ty - y, tx - x), max_distance=distance):
         if hit.distance >= distance:
             break
