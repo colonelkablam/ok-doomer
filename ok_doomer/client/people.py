@@ -85,6 +85,7 @@ _HALF = GRID // 2
 class Leg:
     swing: float = 0.0  # degrees: the thigh forward (+) or back from straight down
     knee: float = 0.0  # degrees: the shin folded back from the thigh's line
+    out: float = 0.0  # degrees: the whole leg swung out to its side, about the hip
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +94,7 @@ class Stance:
     right: Leg = Leg()
     left_arm: float = 0.0  # degrees forward (+) or back
     right_arm: float = 0.0
+    arms_out: float = 0.0  # degrees: both arms raised out to their sides
     lean: float = 0.0  # degrees: the upper body forward about the hip
     hip: float | None = None  # hold the hip at this height (None: feet on the floor)
 
@@ -129,8 +131,8 @@ def office_worker(stance: Stance = STAND, look: Look = DEFAULT) -> VoxelModel:
     shoulder = _rotated(SHOULDER, hip, stance.lean)
     left_y, right_y = (LEFT_ARM_Y, RIGHT_ARM_Y) if look.body == "1" else ((-6, -4), (4, 6))
     top, skin = TOPS[look.top], SKINS[look.skin]
-    _arm(m, left_y, shoulder, stance.left_arm, top, skin)
-    _arm(m, right_y, shoulder, stance.right_arm, top, skin)
+    _arm(m, left_y, shoulder, stance.left_arm, top, skin, stance.arms_out)
+    _arm(m, right_y, shoulder, stance.right_arm, top, skin, stance.arms_out)
     return m
 
 
@@ -163,7 +165,7 @@ def _hip_height(stance: Stance) -> float:
 
 def _leg_drop(leg: Leg) -> float:
     a, b = math.radians(leg.swing), math.radians(leg.swing - leg.knee)
-    return THIGH * math.cos(a) + SHIN * math.cos(b)
+    return (THIGH * math.cos(a) + SHIN * math.cos(b)) * math.cos(math.radians(leg.out))
 
 
 def _upper_body(look: Look = DEFAULT) -> VoxelModel:
@@ -272,17 +274,32 @@ def _segment(
     end: tuple[float, float],
     width: tuple[float, float],
     colour: tuple[int, float],
+    shift: tuple[float, float] = (0.0, 0.0),
 ) -> None:
     """A limb from `start` to `end` (x, z): a run of slabs, one per half
     voxel along it, each `width` (x from, to: about the line) wide, so a
-    steep swing leaves no gaps."""
+    steep swing leaves no gaps. `shift`: how far out to the side (y) it is
+    at its start and end (a limb swung out), `y` moved along by that."""
     (x0, z0), (x1, z1) = start, end
-    steps = max(1, math.ceil(2 * math.hypot(x1 - x0, z1 - z0)))
+    s0, s1 = shift
+    steps = max(1, math.ceil(2 * math.hypot(x1 - x0, z1 - z0, s1 - s0)))
     for k in range(steps + 1):
         f = k / steps
-        x, z = x0 + (x1 - x0) * f, z0 + (z1 - z0) * f
+        x, z, dy = x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, s0 + (s1 - s0) * f
         zi = math.floor(z)
-        m.box((round(x + width[0]), round(x + width[1])), y, (zi, zi + 1), *colour)
+        ys = (round(y[0] + dy), round(y[1] + dy))
+        m.box((round(x + width[0]), round(x + width[1])), ys, (zi, zi + 1), *colour)
+
+
+def _out(y: tuple[int, int], pivot_z: float, z: float, degrees: float) -> tuple[float, float]:
+    """A point of a limb hanging from `pivot_z`, now at height `z`, swung
+    `degrees` out to its side (the side `y` is on) about the pivot: (its
+    sideways shift, its new height)."""
+    if not degrees:
+        return 0.0, z
+    side = -1.0 if y[0] + y[1] < 0 else 1.0
+    t, below = math.radians(degrees), pivot_z - z
+    return side * below * math.sin(t), pivot_z - below * math.cos(t)
 
 
 def _leg(
@@ -291,12 +308,17 @@ def _leg(
     a, b = math.radians(leg.swing), math.radians(leg.swing - leg.knee)
     knee = (THIGH * math.sin(a), hip - THIGH * math.cos(a))
     ankle = (knee[0] + SHIN * math.sin(b), knee[1] - SHIN * math.cos(b))
-    _segment(m, y, (0.0, hip - 0.5), knee, (-2, 2), colour)
-    _segment(m, y, knee, ankle, (-2, 2), colour)
+    top = hip - 0.5
+    knee_dy, knee_z = _out(y, top, knee[1], leg.out)
+    ankle_dy, ankle_z = _out(y, top, ankle[1], leg.out)
+    knee, ankle = (knee[0], knee_z), (ankle[0], ankle_z)
+    _segment(m, y, (0.0, top), knee, (-2, 2), colour, (0.0, knee_dy))
+    _segment(m, y, knee, ankle, (-2, 2), colour, (knee_dy, ankle_dy))
     ax, az = ankle
     sole = math.floor(az) - SHOE
-    m.box((round(ax - 2), round(ax + 4)), y, (sole, sole + SHOE), WOOD, 4.0)  # shoe
-    m.box((round(ax - 2), round(ax + 4)), y, (sole, sole + 1), WOOD, 2.0)  # its sole
+    foot = (round(y[0] + ankle_dy), round(y[1] + ankle_dy))
+    m.box((round(ax - 2), round(ax + 4)), foot, (sole, sole + SHOE), WOOD, 4.0)  # shoe
+    m.box((round(ax - 2), round(ax + 4)), foot, (sole, sole + 1), WOOD, 2.0)  # its sole
 
 
 def _arm(
@@ -306,10 +328,15 @@ def _arm(
     swing: float,
     sleeve: Colour = SHIRT,
     skin: Colour = SKIN,
+    out: float = 0.0,
 ) -> None:
     a = math.radians(swing)
     sx, sz = shoulder
+    top = sz - 0.5
     wrist = (sx + ARM * math.sin(a), sz - ARM * math.cos(a))
     hand = (wrist[0] + HAND * math.sin(a), wrist[1] - HAND * math.cos(a))
-    _segment(m, y, (sx, sz - 0.5), wrist, (-1.5, 1.5), sleeve)
-    _segment(m, y, wrist, hand, (-1.5, 1.5), _shade(skin, -1.0))
+    wrist_dy, wrist_z = _out(y, top, wrist[1], out)
+    hand_dy, hand_z = _out(y, top, hand[1], out)
+    wrist, hand = (wrist[0], wrist_z), (hand[0], hand_z)
+    _segment(m, y, (sx, top), wrist, (-1.5, 1.5), sleeve, (0.0, wrist_dy))
+    _segment(m, y, wrist, hand, (-1.5, 1.5), _shade(skin, -1.0), (wrist_dy, hand_dy))

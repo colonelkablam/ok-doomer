@@ -111,3 +111,14 @@ def test_a_hurt_event_marks_who_to_draw_in_pain() -> None:
     session.server.world.events.append(Hurt(session.server.world.tick, bot.id, 10, 0, 0, 90))
     session.update(1 / 60, PlayerInput())
     assert bot.id in session._hurt_at
+
+
+def test_limbs_swung_out_reach_further_to_the_sides() -> None:
+    from ok_doomer.client import people
+
+    def width(stance: people.Stance) -> int:
+        ys = (people.office_worker(stance).ramp >= 0).any(axis=(0, 2)).nonzero()[0]
+        return int(ys[-1] - ys[0])
+
+    out = people.Stance(people.Leg(out=20), people.Leg(out=20), arms_out=60)
+    assert width(out) > width(people.STAND) + 10
