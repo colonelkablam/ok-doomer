@@ -26,6 +26,8 @@ from ok_doomer.shared.bots import Fighter, bot_names
 from ok_doomer.shared.building import arena_map_text, floor_map_text
 from ok_doomer.shared.combat import respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
+from ok_doomer.shared.looks import parse as parse_look
+from ok_doomer.shared.looks import random_look
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerInput, PlayerState
@@ -168,6 +170,7 @@ class GameServer:
             return_player(self.world, player_id, back.state)
         else:
             spawn_player(self.world, player_id, name)
+        self.world.players[player_id].look = parse_look(hello.look).code
         self.clients[player_id] = Client(player_id, name, last_heard=self.ticks)
         rejoined = back is not None
         self.world.events.append(PlayerJoined(self.world.tick, player_id, name, rejoined))
@@ -199,6 +202,7 @@ class GameServer:
             player_id = self._next_id
             self._next_id += 1
             spawn_player(self.world, player_id, name)
+            self.world.players[player_id].look = random_look(rng).code
             self.bots[player_id] = Fighter(random.Random(rng.random()))
             self.world.events.append(PlayerJoined(self.world.tick, player_id, name))
             ids.append(player_id)

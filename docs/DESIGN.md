@@ -1367,8 +1367,25 @@ once: the mop first [built], then the staple gun.
    (30 damage: full): the view washes red (as Doom's did) and fades over
    0.4 s, and the camera jerks up and aside and settles over 0.2 s. The
    jolt moves only the view, never your aim or what's sent.
-9. **The scoreboard and the frag limit** (F1 shows frags meanwhile). Then
-   classes, specials.
+9. **Player looks** [built: in the game; the menu page next]
+   (`shared/looks.py`): body type (1: broader shoulders and a tie; 2:
+   narrower, an open collar), hair (quiff, short, long, bob, bald) and
+   its colour, skin (light, pale, tan, brown, dark), top, trousers; a
+   code ("1.quiff.dark.light.white.navy") in your Hello and your
+   player's state (protocol 8; unknown parts read as defaults, and an
+   older Hello without one still reads). Not sprites on the wire: each
+   machine bakes the sprites for each look it meets
+   (`client/looks.py`: one thread, a look at a time, ~0.7 s, kept in the
+   bake cache; the default look meanwhile). `people.py` builds the figure
+   from the look; the palette's ramps make the choices (skin from SAND
+   and, darker, WOOD). Bots get random looks. Other players are drawn in
+   their look, in a pain pose (thrown back, arms flung up) for 0.3 s
+   after a `Hurt`, and dead, lying where they fell (the standing figure
+   turned a quarter onto its back).
+10. **The scoreboard and the frag limit** (F1 shows frags meanwhile). The
+   scoreboard: off F1 (F1 stays the controls), on F3, as a small list in a
+   corner, not over the middle: you can play with it showing. (F3's
+   network stats move: F4, say.) Then classes, specials.
 
 ## Gameplay defaults
 

@@ -31,6 +31,8 @@ from ok_doomer.client.palette import (
     U8Array,
 )
 from ok_doomer.client.pixelart import ART_SIZE, BoolArray, Canvas, noise
+from ok_doomer.shared.looks import DEFAULT as DEFAULT_LOOK
+from ok_doomer.shared.looks import Look
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +113,30 @@ PLAYER_SPRITE = "office_worker"
 PLAYER_WALK = tuple(f"{PLAYER_SPRITE}_walk_{i + 1}" for i in range(len(people.WALK)))
 PLAYER_CROUCH = f"{PLAYER_SPRITE}_crouch"
 PLAYER_JUMP = f"{PLAYER_SPRITE}_jump"
+PLAYER_PAIN = f"{PLAYER_SPRITE}_pain"  # just hit
+PLAYER_DEAD = f"{PLAYER_SPRITE}_dead"  # lying on the floor
+
+
+def player_poses(look: Look = DEFAULT_LOOK) -> dict[str, VoxelModel]:
+    """Every pose of the player figure in `look`, by its sprite name (for
+    the default look; another look's names are these with "@" and its code
+    after: `look_name`)."""
+    return {
+        PLAYER_SPRITE: people.office_worker(people.STAND, look),
+        **{
+            name: people.office_worker(st, look)
+            for name, st in zip(PLAYER_WALK, people.WALK, strict=True)
+        },
+        PLAYER_CROUCH: people.office_worker(people.CROUCH, look),
+        PLAYER_JUMP: people.office_worker(people.JUMP, look),
+        PLAYER_PAIN: people.office_worker(people.PAIN, look),
+        PLAYER_DEAD: people.lying(look),
+    }
+
+
+def look_name(pose: str, code: str) -> str:
+    """A pose's sprite name in the look with this code ("": the default)."""
+    return pose if not code or code == DEFAULT_LOOK.code else f"{pose}@{code}"
 
 
 def player_sprite_name(player_id: int) -> str:
@@ -175,13 +201,7 @@ def bake_sprites() -> dict[str, Sprite]:
     return {
         "desk": desk(),
         "exit": exit_sign(),
-        PLAYER_SPRITE: _baked(people.office_worker(people.STAND)),
-        **{
-            name: _baked(people.office_worker(st))
-            for name, st in zip(PLAYER_WALK, people.WALK, strict=True)
-        },
-        PLAYER_CROUCH: _baked(people.office_worker(people.CROUCH)),
-        PLAYER_JUMP: _baked(people.office_worker(people.JUMP)),
+        **{name: _baked(model) for name, model in player_poses().items()},
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
     }
 
@@ -212,3 +232,14 @@ def _from_arrays(arrays: Arrays) -> dict[str, Sprite]:
 SPRITES: dict[str, Sprite] = _from_arrays(
     load_or_bake("sprites", lambda: _to_arrays(bake_sprites()))
 )
+
+
+def bake_look(look: Look) -> dict[str, Sprite]:
+    """Every pose's sprite in `look`, by its sprite name (`look_name`); kept
+    in the bake cache (a look met before is there at once)."""
+    code = look.code
+
+    def bake_all() -> Arrays:
+        return _to_arrays({look_name(n, code): _baked(m) for n, m in player_poses(look).items()})
+
+    return _from_arrays(load_or_bake(f"look-{code}", bake_all))

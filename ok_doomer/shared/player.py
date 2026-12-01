@@ -24,6 +24,7 @@ class PlayerState:
     weapon: str = ""
     ready_at: int = 0
     ammo: dict[str, int] = field(default_factory=dict)  # by type: {"staples": 30}
+    look: str = ""  # how they look (shared/looks.py: a code; "": the default)
 
     @property
     def dead(self) -> bool:

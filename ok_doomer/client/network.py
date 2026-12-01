@@ -30,6 +30,7 @@ from typing import Protocol
 
 from ok_doomer.client.animation import Stride
 from ok_doomer.client.boxes import PlacedBox
+from ok_doomer.client.looks import look_sprites
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
     ease_eye,
@@ -37,8 +38,10 @@ from ok_doomer.client.session import (
     static_sprites,
     world_boxes,
 )
+from ok_doomer.client.settings import load_look
+from ok_doomer.client.sprites import PLAYER_DEAD, PLAYER_PAIN
 from ok_doomer.client.standin import StandIns, staple_in_flight
-from ok_doomer.shared.events import Event, PlayerJoined, PlayersHere
+from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
@@ -69,6 +72,7 @@ log = logging.getLogger(__name__)
 CONNECT_SECONDS = 5.0
 OWN_DELAY_TICKS = 1.0
 OTHERS_DELAY_TICKS = 3.0
+PAIN_SECONDS = 0.3  # a player just hit is drawn in pain this long
 EXTRAPOLATE_SECONDS = 0.2  # staples are carried on at most this far ahead of a snapshot
 HISTORY = 32  # snapshots of positions kept (~0.5 s)
 MAX_SENDS = 2  # inputs sent in one frame, at most
@@ -98,7 +102,7 @@ class Connection:
             raise JoinFailed(f"can't reach {host}:{port}: {e}") from e
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            sock.sendall(encode(Hello(PROTOCOL_VERSION, name)))
+            sock.sendall(encode(Hello(PROTOCOL_VERSION, name, load_look())))
             answer = decode(sock.makefile("rb").readline(MAX_LINE + 1))
         except (OSError, ProtocolError) as e:
             sock.close()
@@ -232,6 +236,8 @@ class NetworkSession:
         self.predict = predict
         self.predictor = Predictor()
         self.standins = StandIns()  # your own staples, drawn from the gun
+        self.looks = look_sprites()  # each player drawn in their own look (one baker)
+        self._hurt_at: dict[int, float] = {}  # player id -> when last hurt (this clock)
         self.mirror = WorldMirror.from_welcome(connection.welcome)
         # At most MAX_SENDS inputs a frame: a long frame (loading, a stall)
         # mustn't become a burst the server would have to merge.
@@ -287,6 +293,9 @@ class NetworkSession:
         events, self._news = self._news, []
         for message in self.connection.received():
             events += self._take(message)
+        for e in events:
+            if isinstance(e, Hurt):  # drawn in pain a moment (sprites)
+                self._hurt_at[e.player_id] = self._clock
         self.predictor.fade(real_dt)
         self.standins.fly(self.mirror.world, real_dt)
         me = self.predictor.player if self.predict else None
@@ -383,12 +392,19 @@ class NetworkSession:
         others = []
         self._people = []
         for pid, player in self.mirror.world.players.items():
-            if pid == self.mirror.player_id or player.dead:  # (no corpse sprite yet)
+            if pid == self.mirror.player_id:
+                continue
+            if player.dead:  # lying where they fell, in their look
+                dead = self.looks.name(PLAYER_DEAD, player.look)
+                others.append(SpriteInstance(dead, player.x, player.y, player.z, player.angle))
                 continue
             pose = pose_at(self.history, pid, when)
             if pose is not None:
                 stride = self._strides.setdefault(pid, Stride())
                 name = stride.pose(pose.x, pose.y, pose.angle, pose.crouching, pose.airborne)
+                if self._clock - self._hurt_at.get(pid, -1e9) < PAIN_SECONDS:
+                    name = PLAYER_PAIN  # just hit: thrown back
+                name = self.looks.name(name, player.look)
                 others.append(SpriteInstance(name, pose.x, pose.y, pose.z, pose.angle))
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):

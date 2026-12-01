@@ -47,7 +47,7 @@ from ok_doomer.shared.snapshot import Row, Snapshot
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 7
+PROTOCOL_VERSION = 8
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
 
@@ -63,6 +63,7 @@ class Hello:
     TYPE: ClassVar[str] = "hello"
     version: int
     name: str
+    look: str = ""  # how they'd look (shared/looks.py)
 
 
 @dataclass(frozen=True, slots=True)
@@ -251,7 +252,9 @@ def _message_to_dict(m: Message) -> dict[str, Any]:
 
 def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
     if kind is Hello:
-        return Hello(_int(d["version"]), _str(d["name"]))
+        # The look's optional: an older client without one still reads, and
+        # is told the versions differ (rather than that its hello's broken).
+        return Hello(_int(d["version"]), _str(d["name"]), _str(d.get("look", "")))
     if kind is Welcome:
         config = d["config"]
         if not isinstance(config, dict):

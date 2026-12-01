@@ -28,7 +28,19 @@ from dataclasses import dataclass
 import numpy as np
 
 from ok_doomer.client.models import GRID, VoxelModel
-from ok_doomer.client.palette import BLUE, BRICK, GREY, OCHRE, SAND, WOOD
+from ok_doomer.client.palette import (
+    BLUE,
+    BRICK,
+    CREAM,
+    GREY,
+    MOSS,
+    OCHRE,
+    ORANGE,
+    PINK,
+    SAND,
+    WOOD,
+)
+from ok_doomer.shared.looks import DEFAULT, Look
 
 HIP_Z = 20  # standing: the hip joint's height (the belt sits on it)
 THIGH = 9  # voxels, hip to knee
@@ -42,6 +54,30 @@ LEFT_ARM_Y, RIGHT_ARM_Y = (-7, -5), (5, 7)
 TROUSERS = (BLUE, 3.5)
 SHIRT = (GREY, 13.5)
 SKIN = (SAND, 12.0)
+Colour = tuple[int, float]  # a ramp and its shade
+# A look's choices (shared/looks.py) as colours: (ramp, shade). Skin's shade
+# is the face's; the neck, ears and mouth are drawn darker from it.
+SKINS: dict[str, Colour] = {
+    "light": (SAND, 13.0), "pale": (SAND, 14.0), "tan": (SAND, 11.0),
+    "brown": (WOOD, 10.0), "dark": (WOOD, 7.0),
+}  # fmt: skip
+HAIR_COLOURS: dict[str, Colour] = {
+    "dark": (GREY, 2.5), "brown": (WOOD, 5.0), "fair": (OCHRE, 11.0),
+    "red": (ORANGE, 7.0), "grey": (GREY, 9.5),
+}  # fmt: skip
+TOPS: dict[str, Colour] = {
+    "white": SHIRT, "blue": (BLUE, 11.0), "pink": (PINK, 12.0),
+    "cream": (CREAM, 12.0), "green": (MOSS, 10.0), "grey": (GREY, 8.5),
+}  # fmt: skip
+LEG_COLOURS: dict[str, Colour] = {
+    "navy": TROUSERS, "grey": (GREY, 6.0), "black": (GREY, 2.0), "brown": (WOOD, 4.5),
+}  # fmt: skip
+
+
+def _shade(colour: Colour, by: float) -> Colour:
+    return colour[0], max(0.0, min(15.0, colour[1] + by))
+
+
 _HALF = GRID // 2
 
 
@@ -76,20 +112,47 @@ STAND = Stance()
 CROUCH = Stance(Leg(90, 120), Leg(85, 115), left_arm=25, right_arm=15, lean=30)
 # In the air: knees drawn up, feet off the ground, arms up a little.
 JUMP = Stance(Leg(40, 70), Leg(15, 60), left_arm=30, right_arm=30, hip=HIP_Z)
+# Hit: thrown back, arms flung up and out, a knee giving.
+PAIN = Stance(Leg(-8, 5), Leg(12, 25), left_arm=70, right_arm=55, lean=-18)
 
 
-def office_worker(stance: Stance = STAND) -> VoxelModel:
-    """A man in a white shirt and red tie, navy trousers, brown shoes, a
-    dark quiff, in `stance`."""
+def office_worker(stance: Stance = STAND, look: Look = DEFAULT) -> VoxelModel:
+    """An office worker as `look` has them (shared/looks.py: body type,
+    hair, skin, top, trousers; brown shoes), in `stance`."""
     hip = stance.hip if stance.hip is not None else _hip_height(stance)
+    legs = LEG_COLOURS[look.trousers]
     m = VoxelModel(smooth=2)  # leaned and swung parts are staircases
-    _place_upper_body(m, _upper_body(), hip, stance.lean)
-    m.box((-2, 2), (-4, 4), (round(hip) - 4, round(hip)), *TROUSERS)  # the seat
-    _leg(m, LEFT_Y, hip, stance.left)
-    _leg(m, RIGHT_Y, hip, stance.right)
+    _place_upper_body(m, _upper_body(look), hip, stance.lean)
+    m.box((-2, 2), (-4, 4), (round(hip) - 4, round(hip)), *legs)  # the seat
+    _leg(m, LEFT_Y, hip, stance.left, legs)
+    _leg(m, RIGHT_Y, hip, stance.right, legs)
     shoulder = _rotated(SHOULDER, hip, stance.lean)
-    _arm(m, LEFT_ARM_Y, shoulder, stance.left_arm)
-    _arm(m, RIGHT_ARM_Y, shoulder, stance.right_arm)
+    left_y, right_y = (LEFT_ARM_Y, RIGHT_ARM_Y) if look.body == "1" else ((-6, -4), (4, 6))
+    top, skin = TOPS[look.top], SKINS[look.skin]
+    _arm(m, left_y, shoulder, stance.left_arm, top, skin)
+    _arm(m, right_y, shoulder, stance.right_arm, top, skin)
+    return m
+
+
+def lying(look: Look = DEFAULT) -> VoxelModel:
+    """Dead: on their back on the floor, head towards -x (as standing, turned
+    a quarter about y: up becomes back, front becomes up)."""
+    standing = office_worker(STAND, look)
+    m = VoxelModel(smooth=2)
+    # Standing's (x, z) -> lying's (x, z) = (HEAD_BACK - z, x + _HALF): the
+    # model's front (+x) now faces up.
+    height = 46
+    for x in range(GRID):
+        for z in range(height):
+            lx, lz = _HALF + height // 2 - z, x - _HALF + 6
+            if 0 <= lx < GRID and 0 <= lz < GRID:
+                m.ramp[lx, :, lz] = standing.ramp[x, :, z]
+                m.shade[lx, :, lz] = standing.shade[x, :, z]
+    filled = np.nonzero((m.ramp >= 0).any(axis=(0, 1)))[0]
+    if len(filled):  # down onto the floor
+        drop = int(filled[0])
+        m.ramp = np.roll(m.ramp, -drop, axis=2)
+        m.shade = np.roll(m.shade, -drop, axis=2)
     return m
 
 
@@ -103,37 +166,72 @@ def _leg_drop(leg: Leg) -> float:
     return THIGH * math.cos(a) + SHIN * math.cos(b)
 
 
-def _upper_body() -> VoxelModel:
+def _upper_body(look: Look = DEFAULT) -> VoxelModel:
     """Belt up, upright, the hip at HIP_Z."""
     m = VoxelModel()
-    hair = (GREY, 2.5)
+    hair = HAIR_COLOURS[look.hair_colour]
+    skin = SKINS[look.skin]
+    top = TOPS[look.top]
     m.box((-2, 3), (-4, 4), (20, 21), GREY, 2.0)  # belt
     m.box((2, 3), (-1, 1), (20, 21), OCHRE, 10.0)  # buckle
-    m.box((-2, 3), (-5, 5), (21, 33), GREY, 14.0)  # white shirt
-    # Red tie down the front, a darker knot; the collar either side.
-    m.box((3, 4), (-1, 1), (23, 31), BRICK, 8.0)
-    m.box((3, 4), (0, 1), (22, 23), BRICK, 8.0)  # its point
-    m.box((3, 4), (-1, 1), (31, 33), BRICK, 6.0)  # knot
-    m.box((2, 4), (-3, -1), (32, 33), GREY, 15.0)
-    m.box((2, 4), (1, 3), (32, 33), GREY, 15.0)
+    if look.body == "1":
+        m.box((-2, 3), (-5, 5), (21, 33), *_shade(top, 0.5))  # shirt, broad shoulders
+        # Red tie down the front, a darker knot; the collar either side.
+        m.box((3, 4), (-1, 1), (23, 31), BRICK, 8.0)
+        m.box((3, 4), (0, 1), (22, 23), BRICK, 8.0)  # its point
+        m.box((3, 4), (-1, 1), (31, 33), BRICK, 6.0)  # knot
+        m.box((2, 4), (-3, -1), (32, 33), *_shade(top, 1.5))
+        m.box((2, 4), (1, 3), (32, 33), *_shade(top, 1.5))
+    else:
+        m.box((-2, 3), (-4, 4), (21, 33), *_shade(top, 0.5))  # top, narrower shoulders
+        m.box((2, 3), (-1, 1), (29, 33), *_shade(skin, -1.5))  # an open collar: a V of neck
+        m.box((2, 3), (-2, -1), (31, 33), *_shade(skin, -1.5))
+        m.box((2, 3), (1, 2), (31, 33), *_shade(skin, -1.5))
+        m.box((2, 4), (-3, -2), (32, 33), *_shade(top, 1.5))  # the collar's points
+        m.box((2, 4), (2, 3), (32, 33), *_shade(top, 1.5))
     # Neck and head.
-    m.box((-1, 2), (-2, 2), (33, 35), SAND, 11.0)
-    m.box((-3, 3), (-3, 3), (35, 42), SAND, 13.0)
+    m.box((-1, 2), (-2, 2), (33, 35), *_shade(skin, -2.0))
+    m.box((-3, 3), (-3, 3), (35, 42), *skin)
     for y in ((-4, -3), (3, 4)):
-        m.box((-1, 1), y, (37, 40), SAND, 11.5)  # ears
-    m.box((3, 4), (-1, 1), (37, 39), SAND, 12.0)  # nose
+        m.box((-1, 1), y, (37, 40), *_shade(skin, -1.5))  # ears
+    m.box((3, 4), (-1, 1), (37, 39), *_shade(skin, -1.0))  # nose
     m.box((2, 3), (-2, -1), (39, 40), GREY, 1.0)  # eyes
     m.box((2, 3), (1, 2), (39, 40), GREY, 1.0)
     m.box((2, 3), (-3, -1), (40, 41), *hair)  # eyebrows
     m.box((2, 3), (1, 3), (40, 41), *hair)
-    m.box((2, 3), (-1, 1), (36, 37), SAND, 8.0)  # mouth
-    # Dark hair: a quiff over the front, short at the back and sides.
-    m.box((-4, 3), (-3, 3), (42, 44), *hair)
-    m.box((0, 4), (-2, 2), (43, 45), *hair)  # quiff
-    m.box((-4, -3), (-3, 3), (36, 42), *hair)  # back
-    for y in ((-4, -3), (3, 4)):
-        m.box((-3, 1), y, (40, 43), *hair)  # sides, above the ears
+    m.box((2, 3), (-1, 1), (36, 37), *_shade(skin, -5.0))  # mouth
+    _hair(m, look.hair, hair)
     return m
+
+
+def _hair(m: VoxelModel, style: str, hair: Colour) -> None:
+    """The hair, in `style` (shared/looks.py)."""
+    sides = ((-4, -3), (3, 4))
+    if style == "bald":  # a fringe of it round the back, above the ears
+        m.box((-4, -3), (-3, 3), (38, 41), *hair)
+        for y in sides:
+            m.box((-3, 0), y, (39, 41), *hair)
+        return
+    m.box((-4, 3), (-3, 3), (42, 44), *hair)  # the top
+    if style == "quiff":  # over the front, short at the back and sides
+        m.box((0, 4), (-2, 2), (43, 45), *hair)
+        m.box((-4, -3), (-3, 3), (36, 42), *hair)
+        for y in sides:
+            m.box((-3, 1), y, (40, 43), *hair)
+    elif style == "short":
+        m.box((-4, -3), (-3, 3), (38, 42), *hair)
+        for y in sides:
+            m.box((-3, 1), y, (40, 43), *hair)
+    elif style == "bob":  # to the jaw, a fringe
+        m.box((-4, -3), (-3, 3), (36, 43), *hair)
+        for y in sides:
+            m.box((-4, 2), y, (36, 43), *hair)
+        m.box((2, 4), (-3, 3), (41, 43), *hair)
+    elif style == "long":  # down past the shoulders at the back, over the ears
+        m.box((-5, -3), (-4, 4), (29, 43), *hair)
+        for y in sides:
+            m.box((-4, 1), y, (33, 43), *hair)
+        m.box((2, 4), (-3, 3), (41, 43), *hair)
 
 
 def _rotated(point: tuple[float, float], hip: float, lean: float) -> tuple[float, float]:
@@ -187,22 +285,31 @@ def _segment(
         m.box((round(x + width[0]), round(x + width[1])), y, (zi, zi + 1), *colour)
 
 
-def _leg(m: VoxelModel, y: tuple[int, int], hip: float, leg: Leg) -> None:
+def _leg(
+    m: VoxelModel, y: tuple[int, int], hip: float, leg: Leg, colour: Colour = TROUSERS
+) -> None:
     a, b = math.radians(leg.swing), math.radians(leg.swing - leg.knee)
     knee = (THIGH * math.sin(a), hip - THIGH * math.cos(a))
     ankle = (knee[0] + SHIN * math.sin(b), knee[1] - SHIN * math.cos(b))
-    _segment(m, y, (0.0, hip - 0.5), knee, (-2, 2), TROUSERS)
-    _segment(m, y, knee, ankle, (-2, 2), TROUSERS)
+    _segment(m, y, (0.0, hip - 0.5), knee, (-2, 2), colour)
+    _segment(m, y, knee, ankle, (-2, 2), colour)
     ax, az = ankle
     sole = math.floor(az) - SHOE
     m.box((round(ax - 2), round(ax + 4)), y, (sole, sole + SHOE), WOOD, 4.0)  # shoe
     m.box((round(ax - 2), round(ax + 4)), y, (sole, sole + 1), WOOD, 2.0)  # its sole
 
 
-def _arm(m: VoxelModel, y: tuple[int, int], shoulder: tuple[float, float], swing: float) -> None:
+def _arm(
+    m: VoxelModel,
+    y: tuple[int, int],
+    shoulder: tuple[float, float],
+    swing: float,
+    sleeve: Colour = SHIRT,
+    skin: Colour = SKIN,
+) -> None:
     a = math.radians(swing)
     sx, sz = shoulder
     wrist = (sx + ARM * math.sin(a), sz - ARM * math.cos(a))
     hand = (wrist[0] + HAND * math.sin(a), wrist[1] - HAND * math.cos(a))
-    _segment(m, y, (sx, sz - 0.5), wrist, (-1.5, 1.5), SHIRT)
-    _segment(m, y, wrist, hand, (-1.5, 1.5), SKIN)
+    _segment(m, y, (sx, sz - 0.5), wrist, (-1.5, 1.5), sleeve)
+    _segment(m, y, wrist, hand, (-1.5, 1.5), _shade(skin, -1.0))
