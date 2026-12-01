@@ -1805,7 +1805,9 @@ that takes and built the first pieces.
   `VERSION`, which `pyproject.toml` must match: tested). Bump the version
   for a release, or installed players keep stale pictures.
 - **CI**: `.github/workflows/release.yml` builds all three on a `v*` tag
-  (or by hand) and attaches the archives to a GitHub release. macOS is
+  (or by hand) and attaches the archives to a GitHub release. Proven on
+  the branch (1 Dec 2026): Windows 76 MB, macOS 63 MB, Linux 112 MB, each
+  started headless on its runner. macOS is
   `macos-latest` (Apple silicon); an Intel Mac build needs a second
   runner. Builds are unsigned: Gatekeeper and SmartScreen warn until
   there's a developer certificate (Apple ~£80 a year; Windows a
