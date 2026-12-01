@@ -7,7 +7,8 @@ anyone else. Deathmatch only (milestone 4's enemies are another thing).
 The brain (`Fighter`), as a beatable office worker might play:
 
 - empty-handed (or out of staples and no mop): to the nearest weapon it
-  hasn't got, or a box of staples;
+  hasn't got, or a box of staples; low on staples with a box near
+  (RELOAD_AT, FETCH_RANGE), it breaks off a fight to fetch it;
 - armed and someone in sight (not behind a wall: the DDA, as the renderer
   sees walls): turn towards them, close in (into the mop's reach; with
   the staple gun, to a few cells, sidestepping now and then), and use it
@@ -58,6 +59,10 @@ GUN_RANGE = (2.5, 6.0)  # cells: with the staple gun, closer than this, back off
 # Now and then, to be harder to hit (chances a second): a hop in a gunfight
 # or running in with the mop, ducking for a moment in a gunfight, and a hop
 # now and then wandering, for something to do.
+# Low on staples (fewer than RELOAD_AT) with a box within FETCH_RANGE: it
+# breaks off a fight to fetch it rather than shooting itself dry.
+RELOAD_AT = 6
+FETCH_RANGE = 8.0  # cells
 JUMP_RATE = {"gun": 0.35, "mop": 0.3, "wander": 0.08}
 DUCK_RATE = 0.25
 DUCK_SECONDS = (0.4, 1.2)
@@ -104,6 +109,8 @@ class Fighter:
         weapon = _best_weapon(me)
         switch = WEAPONS[weapon].slot if weapon and weapon != me.weapon else 0
         enemy = None if weapon is None else _nearest_in_sight(world, me)
+        if enemy is not None and _needs_staples(world, me):
+            enemy = None  # off to the box (`_nearest_wanted_pickup` wants it)
         jump = False
         if self.stuck >= STUCK_TICKS:  # a desk in the way? try a jump; then a new way
             jump = self.stuck == STUCK_TICKS
@@ -212,6 +219,16 @@ def _clear(world: World, x: float, y: float, tx: float, ty: float, distance: flo
         if hit.full:
             return False
     return True
+
+
+def _needs_staples(world: World, me: PlayerState) -> bool:
+    """Holding the staple gun, low, and a box near enough to fetch?"""
+    if "staple_gun" not in held(me.weapons) or me.ammo.get("staples", 0) >= RELOAD_AT:
+        return False
+    return any(
+        not p.taken and p.type in AMMO_PICKUPS and math.hypot(p.x - me.x, p.y - me.y) <= FETCH_RANGE
+        for p in world.pickups
+    )
 
 
 def _nearest_wanted_pickup(world: World, me: PlayerState) -> tuple[float, float] | None:

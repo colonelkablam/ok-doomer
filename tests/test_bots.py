@@ -15,6 +15,7 @@ from ok_doomer.shared.events import Event, Fired, Hurt
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import PROTOCOL_VERSION, Hello, Welcome
+from ok_doomer.shared.sim import step
 from ok_doomer.shared.world import World, new_world
 
 # A room; a mop at its west end, the bot beside it, someone east.
@@ -147,3 +148,29 @@ def test_bots_walk_slower_than_a_player() -> None:
         strengths.append(math.hypot(given.forward, given.strafe))
         server.tick()
     assert max(strengths) <= SPEED + 1e-9 < 1.0 and max(strengths) > 0.5
+
+
+def test_low_on_staples_with_a_box_near_it_breaks_off_to_fetch_it() -> None:
+    world = new_world(parse_map(arena_map_text()), "deathmatch")
+    bot = world.players[1] = PlayerState(1, "gary", 2.5, 11.5, 0.0)
+    world.players[2] = PlayerState(2, "ann", 8.5, 11.5, math.pi)  # in sight, east
+    bot.weapons, bot.weapon, bot.ammo = "staple_gun", "staple_gun", {"staples": 2}
+    brain = Fighter(random.Random(1))
+
+    def run(ticks: int) -> list[PlayerInput]:
+        out = []
+        for _ in range(ticks):
+            out.append(brain.think(world, bot))
+            step(world, {1: out[-1]})
+        return out
+
+    staples = next(p for p in world.pickups if (p.x, p.y) == (1.5, 9.5))  # by the west pillar
+    for _ in range(150):
+        assert not run(1)[0].fire  # no shooting itself dry
+        if staples.taken:
+            break
+    assert staples.taken and bot.ammo["staples"] > 2  # fetched
+    staples.taken = False
+    bot.x, bot.y = 2.5, 11.5
+    bot.ammo = {"staples": 50}  # plenty: it fights
+    assert any(g.fire for g in run(120))

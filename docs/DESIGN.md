@@ -1368,7 +1368,8 @@ once: the mop first [built], then the staple gun.
    players with no connection (`GameServer.bots`; `ServerConfig.bots`,
    `--bots`), deathmatch only; each tick a `Fighter` brain reads the world
    and gives the input a player would. Empty-handed it goes for a weapon
-   (or staples, running low); armed, it turns on the nearest player in
+   (or staples, running low; under 6 with a box within 8 cells it breaks
+   off a fight to fetch it, rather than shoot itself dry); armed, it turns on the nearest player in
    sight (the DDA, full walls), closes in (the mop's reach; with the
    staple gun 2.5-6 cells, sidestepping) and uses it once lined up. Made
    beatable: it walks at 0.8 of a player's speed, turns at 4 rad/s, aims
@@ -1428,7 +1429,7 @@ once: the mop first [built], then the staple gun.
    it too. `over_until` rides in snapshots (protocol 9).
 Classes and specials moved out to their own milestone (3c, on
 `claude/classes`), built a weapon at a time as the mop and the staple
-gun were. Left on 3b: other players drawn holding what they hold, bots fetching staples, and
+gun were. Left on 3b: other players drawn holding what they hold, and
 the arena's staff mess room (a vending machine) and WC through a door.
 
 ## Gameplay defaults
