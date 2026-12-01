@@ -122,3 +122,20 @@ def test_the_campaign_has_no_rounds() -> None:
     world.players[session.me()].frags = 99
     check_match(world)
     assert world.over_until == -1 and session.round_over_in() is None
+
+
+def test_stacked_lines_are_one_shaded_block_with_no_gap() -> None:
+    from ok_doomer.client.hud import TextStack, text_box
+
+    pixels = np.full((320, 200), 7, dtype=np.uint8)
+    stack = TextStack(pixels)
+    stack.text("HELLO THERE", 160.0, 60)
+    stack.text("HI", 160.0, 70)  # a gap of a few rows between their panels
+    first, second = (
+        text_box("HELLO THERE", FONT_5X7, 160.0, 60),
+        text_box("HI", FONT_5X7, 160.0, 70),
+    )
+    assert first is not None and second is not None and second[1] > first[3]
+    gap = pixels[second[0] : second[2], first[3] : second[1]]
+    assert (gap != 7).all()  # shaded
+    assert (pixels[: first[0], :] == 7).all()  # nothing outside

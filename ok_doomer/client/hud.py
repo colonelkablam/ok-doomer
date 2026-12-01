@@ -222,7 +222,7 @@ NAME_BACK = colour_index(GREY, 0)  # black: an outline, or a panel behind
 # each letter outlined in black), "outline" (just the outline), "solid"
 # (black).
 PANEL_STYLE = "shade"
-SHADE = LIGHT_LEVELS * 5 // 8  # a shaded panel: the game this far towards black
+SHADE = LIGHT_LEVELS * 15 // 32  # a shaded panel: the game this far towards black
 
 
 def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) -> None:
@@ -266,13 +266,13 @@ def draw_text(
     space), phosphor green on a black panel (or outlined, or bare): centred on
     `column` (or starting at it), its last row at `bottom`. How tall it
     came out, panel and all (0: nothing)."""
-    text = "".join(c if c in font else " " for c in text.upper()).rstrip()
+    text = _drawable(text, font)
     if not text:
         return 0
     w, h = pixels.shape
     glyphs = text_mask(text, font, scale)
     tw, th = glyphs.shape
-    left, top = round(column - tw / 2) if centre else round(column), bottom + 1 - th
+    left, top = _placed(tw, th, column, bottom, centre)
     border = 1
     back = np.ones((tw + 2 * border, th + 2 * border), dtype=bool)
     if not panel and not outline:  # just the letters
@@ -289,6 +289,66 @@ def draw_text(
     _blit(pixels, back, left - border, top - border, NAME_BACK, w, h)
     _blit(pixels, glyphs, left, top, colour, w, h)
     return int(th) + 2 * border
+
+
+def _drawable(text: str, font: Font) -> str:
+    """Capitals; what the font can't draw, a space; no trailing spaces."""
+    return "".join(c if c in font else " " for c in text.upper()).rstrip()
+
+
+def _placed(tw: int, th: int, column: float, bottom: int, centre: bool) -> tuple[int, int]:
+    """(left, top) of text `tw` x `th` pixels, centred on `column` or starting
+    at it, its last row at `bottom`."""
+    return (round(column - tw / 2) if centre else round(column)), bottom + 1 - th
+
+
+Box = tuple[int, int, int, int]  # left, top, right, bottom: [left, right) x [top, bottom)
+
+
+def text_box(
+    text: str, font: Font, column: float, bottom: int, scale: int = 1, centre: bool = True
+) -> Box | None:
+    """Where draw_text's panel for `text` goes (None: nothing to draw)."""
+    text = _drawable(text, font)
+    if not text:
+        return None
+    tw, th = text_width(text, font, scale), len(next(iter(font.values()))) * scale
+    left, top = _placed(tw, th, column, bottom, centre)
+    return left - 1, top - 1, left + tw + 1, top + th + 1
+
+
+class TextStack:
+    """Lines of words one over another whose panels join: the gap between a
+    line's panel and the one before is shaded too, as wide as both span, so
+    a stack of messages reads as one shaded block (the spacing kept)."""
+
+    def __init__(self, pixels: U8Array) -> None:
+        self.pixels = pixels
+        self._last: Box | None = None
+
+    def text(
+        self,
+        text: str,
+        column: float,
+        bottom: int,
+        scale: int = 1,
+        centre: bool = True,
+        colour: int = NAME_COLOUR,
+        font: Font = FONT_5X7,
+    ) -> int:
+        """draw_text, joined to the line before. How tall it came out."""
+        box = text_box(text, font, column, bottom, scale, centre)
+        if box is not None and self._last is not None:
+            left, right = max(box[0], self._last[0]), min(box[2], self._last[2])
+            if box[1] >= self._last[3]:  # under the last
+                draw_panel(self.pixels, left, self._last[3], right, box[1])
+            elif box[3] <= self._last[1]:  # over it
+                draw_panel(self.pixels, left, box[3], right, self._last[1])
+        drawn = draw_text(self.pixels, text, font, column, bottom, scale, centre=centre,
+                          colour=colour)  # fmt: skip
+        if box is not None:
+            self._last = box
+        return drawn
 
 
 def text_width(text: str, font: Font, scale: int = 1) -> int:
@@ -386,7 +446,7 @@ class Hud:
 
     def draw_frame(self, pixels: U8Array, now: float, scale: int = 1) -> None:
         """All the HUD's words, into the frame before it's scaled up, in the
-        5x7 font, green on black panels (`scale`: messages and small lines;
+        5x7 font, green on shaded panels, joined (`scale`: messages and small lines;
         titles twice that): the "complete" banner across the middle, or a
         floor's name on arrival; then the messages, under the name."""
         w, h = pixels.shape
@@ -400,15 +460,16 @@ class Hud:
             draw_text(pixels, "More floors to come", FONT_5X7, w / 2, mid + line, scale)
             draw_text(pixels, "Esc to quit", FONT_5X7, w / 2, mid + 2 * line + 2, scale)
         row = h // 6  # the top of what's next
+        stack = TextStack(pixels)  # the title and messages: one shaded block
         if not self.complete and self._title is not None and now < self._title_until:
             storey, name = self._title
-            row += draw_text(pixels, storey, FONT_5X7, w / 2, row + 2 * line, big) + 1
+            row += stack.text(storey, w / 2, row + 2 * line, big) + 1
             if name.upper() != storey.upper():  # "FLOOR 1", "SALES FLOOR"; not twice
-                row += draw_text(pixels, name, FONT_5X7, w / 2, row + line, scale)
+                row += stack.text(name, w / 2, row + line, scale)
             row += 3
         for text in self.messages(now):
             for part in wrap(text, FONT_5X7, w - 8, scale):
-                row += draw_text(pixels, part, FONT_5X7, w / 2, row + line, scale) + 1
+                row += stack.text(part, w / 2, row + line, scale) + 1
 
     def draw_status(
         self,
@@ -431,16 +492,16 @@ class Hud:
             meters.append(f"{ammo.upper()} {you.ammo.get(ammo, 0)}")
         if respawn_in is None:
             draw_crosshair(pixels)
+        stack = TextStack(pixels)
         for i, text in enumerate(meters):
             width = text_width(text, FONT_5X7, scale)
-            draw_text(pixels, text, FONT_5X7, w - 4 - width, h - 4 - i * (line + 4), scale,
-                      centre=False)  # fmt: skip
+            stack.text(text, w - 4 - width, h - 4 - i * (line + 4), scale, centre=False)
         if respawn_in is not None:
             mid = h // 2
             title = f"KILLED BY {self.killed_by}" if self.killed_by else "YOU DIED"
-            draw_text(pixels, title, FONT_5X7, w / 2, mid, 2 * scale)
-            back = f"BACK IN {max(1, math.ceil(respawn_in))}"
-            draw_text(pixels, back, FONT_5X7, w / 2, mid + line + 6, scale)
+            stack = TextStack(pixels)
+            stack.text(title, w / 2, mid, 2 * scale)
+            stack.text(f"BACK IN {max(1, math.ceil(respawn_in))}", w / 2, mid + line + 6, scale)
 
     def draw(self, window: pygame.Surface, passes: Collection[str]) -> None:
         """What goes on the window once it's scaled: the passes held, a card

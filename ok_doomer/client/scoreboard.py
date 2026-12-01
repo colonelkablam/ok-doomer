@@ -9,7 +9,14 @@ order they joined, no frags), you marked with a >; over them the target
 import math
 
 from ok_doomer.client import hud
-from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_panel, draw_text, text_width
+from ok_doomer.client.hud import (
+    DIM_COLOUR,
+    NAME_COLOUR,
+    TextStack,
+    draw_panel,
+    draw_text,
+    text_width,
+)
 from ok_doomer.client.palette import U8Array
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.shared.player import PlayerState
@@ -80,6 +87,6 @@ def draw_round_over(
         return
     title = "YOU WIN" if best.id == me else f"{best.name.upper()[:NAME_FITS]} WINS"
     mid = h // 2 - 12  # above the crosshair
-    draw_text(pixels, title, FONT_5X7, w / 2, mid, 2 * scale)
-    nxt = f"NEXT ROUND IN {max(1, math.ceil(over_in))}"
-    draw_text(pixels, nxt, FONT_5X7, w / 2, mid + 7 * scale + 6, scale)
+    stack = TextStack(pixels)
+    stack.text(title, w / 2, mid, 2 * scale)
+    stack.text(f"NEXT ROUND IN {max(1, math.ceil(over_in))}", w / 2, mid + 7 * scale + 6, scale)
