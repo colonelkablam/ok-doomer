@@ -42,7 +42,7 @@ jobs:
         run: ./dist/ok-doomer/ok-doomer --find
       - name: Smoke test (macOS)
         if: runner.os == 'macOS'
-        run: "./dist/OK Doomer.app/Contents/MacOS/ok-doomer --find"
+        run: ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --find
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar czf ok-doomer-${{ matrix.label }}.tar.gz -C dist ok-doomer
