@@ -132,3 +132,18 @@ def test_bots_hop_and_duck_now_and_then() -> None:
                 crouched += p.crouching
     assert 0.02 < airborne / alive < 0.4
     assert 0.01 < crouched / alive < 0.3
+
+
+def test_bots_walk_slower_than_a_player() -> None:
+    from ok_doomer.shared.bots import SPEED
+
+    server = GameServer(ServerConfig(mode="deathmatch", bots=1), seed=2)
+    (bot_id,) = server.bots
+    bot = server.world.players[bot_id]
+    brain = server.bots[bot_id]
+    strengths = []
+    for _ in range(300):
+        given = brain.think(server.world, bot)
+        strengths.append(math.hypot(given.forward, given.strafe))
+        server.tick()
+    assert max(strengths) <= SPEED + 1e-9 < 1.0 and max(strengths) > 0.5

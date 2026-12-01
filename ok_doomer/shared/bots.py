@@ -18,8 +18,9 @@ To be harder to hit it hops now and then (JUMP_RATE: in a gunfight, running
 in with the mop, a little when wandering) and, in a gunfight, ducks for a
 moment (DUCK_RATE, DUCK_SECONDS).
 
-It turns at TURN_RATE (no snapping onto you), aims a little off (AIM_ERROR,
-changed now and then), and fires only after it's had you in sight for
+It walks at SPEED (slower than you), turns at TURN_RATE (no snapping onto
+you), aims a little off (AIM_ERROR, changed now and then, and each shot by
+up to SHOT_SCATTER more), and fires only after it's had you in sight for
 REACTION. It walks straight at what it wants; stuck (a desk, a pillar), it
 tries a jump, then a new heading for a while. (No pathfinding yet: flow
 fields come with milestone 4's enemies.) Deterministic for a given seed.
@@ -45,7 +46,9 @@ OFFICE_NAMES = (
 
 TURN_RATE = 4.0  # radians a second a bot can turn
 REACTION = 0.35  # seconds it must have you in sight before it fires
-AIM_ERROR = 0.06  # radians: how far off it aims at most (changed now and then)
+AIM_ERROR = 0.08  # radians: how far off it aims at most (changed now and then)
+SHOT_SCATTER = 0.035  # radians: each shot off by up to this more (so a burst spreads)
+SPEED = 0.8  # of a player's walking speed (its input's strength)
 SIGHT = 14.0  # cells it can see
 STUCK_TICKS = 12  # ticks of barely moving: stuck
 STUCK_DISTANCE = 0.01  # cells a tick that counts as barely moving
@@ -154,10 +157,16 @@ class Fighter:
         turn = max(-TURN_RATE * dt, min(TURN_RATE * dt, _off(self.aim, want)))
         self.aim = (self.aim + turn) % math.tau
         self.walking = forward != 0.0 or strafe != 0.0
+        length = math.hypot(forward, strafe)
+        if length > 0.0:  # slower than a player (diagonals no faster)
+            forward, strafe = (v * SPEED / max(1.0, length) for v in (forward, strafe))
+        angle = self.aim
+        if fire:
+            angle += self.rng.uniform(-SHOT_SCATTER, SHOT_SCATTER)
         return PlayerInput(
             forward=forward,
             strafe=strafe,
-            angle=self.aim,
+            angle=angle,
             pitch=max(-0.4, min(0.4, pitch)),
             jump=jump,
             crouch=crouch,

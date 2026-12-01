@@ -1361,8 +1361,11 @@ once: the mop first [built], then the staple gun.
    (or staples, running low); armed, it turns on the nearest player in
    sight (the DDA, full walls), closes in (the mop's reach; with the
    staple gun 2.5-6 cells, sidestepping) and uses it once lined up. Made
-   beatable: it turns at 4 rad/s, aims up to 0.06 rad off, and fires only
-   after 0.35 s in sight. Harder to hit: it hops now and then (0.35 a
+   beatable: it walks at 0.8 of a player's speed, turns at 4 rad/s, aims
+   up to 0.08 rad off (changed now and then) and each shot up to 0.035
+   rad more, and fires only after 0.35 s in sight. (One bot at 4 cells or
+   so: 58% of staples hit someone standing still; a target strafing at
+   full speed, ~12%: it doesn't lead.) Harder to hit: it hops now and then (0.35 a
    second in a gunfight, 0.3 running in with the mop, 0.08 wandering)
    and in a gunfight ducks for 0.4-1.2 s (0.25 a second). Straight lines (no pathfinding until milestone
    4's flow fields): stuck (only while it's trying to move: standing to
