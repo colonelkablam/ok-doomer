@@ -1248,7 +1248,12 @@ Built in steps on `claude/combat`:
    high at the north end with a railed balcony along the wall (stairs at
    each end) to shoot down from; desk pods (jumpable cover), a counter in
    a U (too high to jump), pillars, partitions across the south end.
-   Stocked with two staple guns (in the counter's U, and on the
+   Off its east side, through a hinged door: a back corridor (two
+   cells wide), the staff mess room north of it (a kitchen counter with
+   coffee on it, the vending machine, a table, a sofa, a spawn) and the
+   WC south (five cubicles, urinals, basins, a dryer), each through its
+   own door. Shut doors stop staples and swings, so the doors are the
+   fights. Stocked with two staple guns (in the counter's U, and on the
    balcony), the mop (behind the partitions), seven boxes of staples and
    nine cups of coffee; in deathmatch a box or cup taken is back 30 s
    later (`sim.PICKUP_RETURN_SECONDS`). A server playing deathmatch with no `--map` plays it; `HostedServer`
@@ -1378,9 +1383,18 @@ once: the mop first [built], then the staple gun.
    so: 58% of staples hit someone standing still; a target strafing at
    full speed, ~12%: it doesn't lead.) Harder to hit: it hops now and then (0.35 a
    second in a gunfight, 0.3 running in with the mop, 0.08 wandering)
-   and in a gunfight ducks for 0.4-1.2 s (0.25 a second). Straight lines (no pathfinding until milestone
-   4's flow fields): stuck (only while it's trying to move: standing to
-   fight isn't stuck), a jump, then a new heading for a while. Names:
+   and in a gunfight ducks for 0.4-1.2 s (0.25 a second). Stuck (only while it's trying to move: standing to
+   fight isn't stuck), a jump, then a new heading for a while.
+   **Routes** (`shared/routes.py`): what it wants isn't in a straight
+   line (another room, round a counter), so it goes cell by cell: the
+   cells as a graph (neighbours within a jump, 0.3; stairs join what
+   they climb to), a breadth-first search out from each goal cell, kept
+   (~1 ms a goal), and it heads for the furthest cell along the route
+   it can see in a straight line, but never past a doorway's middle (a
+   door's opening is 0.6 for a body 0.5 wide: to the middle, then
+   straight through). It opens a shut door in front of it. Wandering
+   is to a random cell 6 or more away. A goal up on a counter is
+   reached from beside it. 5 bots: ~0.5 ms a tick. Names:
    British office workers of the time (Gary, Sharon, Trevor...), never one
    in use. The menu: deathmatch asks how many (none, 1, 3, 5), single
    player or hosted; the network bot (`python -m ok_doomer.bot`) fights
@@ -1445,8 +1459,9 @@ once: the mop first [built], then the staple gun.
    it too. `over_until` rides in snapshots (protocol 9).
 Classes and specials moved out to their own milestone (3c, on
 `claude/classes`), built a weapon at a time as the mop and the staple
-gun were. Left on 3b: the arena's staff mess room (a vending machine)
-and WC through a door.
+gun were. 3b's last steps, done: doors that stop attacks, hit heights
+by pose, bots fetching staples and finding their way (below), other
+players holding what they hold, the arena's mess room and WC.
 
 ## Gameplay defaults
 

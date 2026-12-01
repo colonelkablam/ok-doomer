@@ -13,18 +13,22 @@ The brain (`Fighter`), as a beatable office worker might play:
   sees walls): turn towards them, close in (into the mop's reach; with
   the staple gun, to a few cells, sidestepping now and then), and use it
   once it's lined up;
-- otherwise: wander.
+- otherwise: wander, to somewhere a way off it can get to.
+
+Not in a straight line (another room, round a counter), it goes the way
+shared/routes.py finds, cell by cell, through doorways.
 
 To be harder to hit it hops now and then (JUMP_RATE: in a gunfight, running
 in with the mop, a little when wandering) and, in a gunfight, ducks for a
 moment (DUCK_RATE, DUCK_SECONDS).
 
+It opens a shut door in front of it (use), as you would.
+
 It walks at SPEED (slower than you), turns at TURN_RATE (no snapping onto
 you), aims a little off (AIM_ERROR, changed now and then, and each shot by
 up to SHOT_SCATTER more), and fires only after it's had you in sight for
-REACTION. It walks straight at what it wants; stuck (a desk, a pillar), it
-tries a jump, then a new heading for a while. (No pathfinding yet: flow
-fields come with milestone 4's enemies.) Deterministic for a given seed.
+REACTION. Stuck (a desk, a pillar, furniture: not in the routes), it tries a
+jump, then a new heading for a while. Deterministic for a given seed.
 """
 
 import math
@@ -32,8 +36,10 @@ import random
 from dataclasses import dataclass
 
 from ok_doomer.shared.collision import crosses
+from ok_doomer.shared.doors import DOUBLE, HINGED, USE_REACH
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.raycast import cast_ray
+from ok_doomer.shared.routes import Routes
 from ok_doomer.shared.sim import door_panels, eye_height
 from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS, held
 from ok_doomer.shared.world import World
@@ -63,6 +69,8 @@ GUN_RANGE = (2.5, 6.0)  # cells: with the staple gun, closer than this, back off
 # breaks off a fight to fetch it rather than shooting itself dry.
 RELOAD_AT = 6
 FETCH_RANGE = 8.0  # cells
+ROAM_AWAY = 6  # cells: wandering, somewhere at least this far
+ROAM_SECONDS = 12.0  # then somewhere else, there or not
 JUMP_RATE = {"gun": 0.35, "mop": 0.3, "wander": 0.08}
 DUCK_RATE = 0.25
 DUCK_SECONDS = (0.4, 1.2)
@@ -90,6 +98,9 @@ class Fighter:
     strafe: float = 0.0
     walking: bool = False  # last tick's input asked to move (standing still to fight isn't stuck)
     ducking: int = 0  # ticks left crouched
+    routes: Routes | None = None  # the ways round the map (shared/routes.py)
+    roam: tuple[float, float] | None = None  # wandering: where to
+    roam_ticks: int = 0  # how long left on the way there
 
     def think(self, world: World, me: PlayerState) -> PlayerInput:
         if not self.started:
@@ -150,11 +161,11 @@ class Fighter:
         else:
             self.seen_for = 0
             goal = _nearest_wanted_pickup(world, me)
-            if goal is not None:
-                want = math.atan2(goal[1] - me.y, goal[0] - me.x)
-            else:  # wander: mostly on, now and then a new way
-                want = self.aim if self.rng.random() > 0.01 else self.rng.uniform(0, math.tau)
+            if goal is None:  # wander: somewhere a way off, then somewhere else
+                goal = self._roam(world, me)
                 hop = "wander"
+            tx, ty = self._routes(world).toward(me.x, me.y, *goal)  # round, through doors
+            want = math.atan2(ty - me.y, tx - me.x)
         if not hop:
             self.ducking = 0  # (out of a gunfight: up)
         crouch = self.ducking > 0
@@ -178,9 +189,30 @@ class Fighter:
             pitch=max(-0.4, min(0.4, pitch)),
             jump=jump,
             crouch=crouch,
+            use=_shut_door_ahead(world, me, self.aim),
             fire=fire,
             weapon=switch,
         )
+
+    def _routes(self, world: World) -> Routes:
+        if self.routes is None or self.routes.map is not world.map:
+            self.routes = Routes(world.map)
+        return self.routes
+
+    def _roam(self, world: World, me: PlayerState) -> tuple[float, float]:
+        """Where it's wandering to: a cell it can get to, ROAM_AWAY cells or
+        more off; a new one once there, or after ROAM_SECONDS."""
+        here = (math.floor(me.x), math.floor(me.y))
+        if self.roam is not None and self.roam_ticks > 0:
+            self.roam_ticks -= 1
+            if math.dist(self.roam, (me.x, me.y)) > 1.0:
+                return self.roam
+        cells = self._routes(world).distances(here)
+        far = sorted(c for c, d in cells.items() if d >= ROAM_AWAY) or sorted(cells)
+        cell = self.rng.choice(far)
+        self.roam = (cell[0] + 0.5, cell[1] + 0.5)
+        self.roam_ticks = round(ROAM_SECONDS / world.config.dt)
+        return self.roam
 
 
 def _off(have: float, want: float) -> float:
@@ -219,6 +251,19 @@ def _clear(world: World, x: float, y: float, tx: float, ty: float, distance: flo
         if hit.full:
             return False
     return True
+
+
+def _shut_door_ahead(world: World, me: PlayerState, aim: float) -> bool:
+    """A shut door (one you open: hinged, double) just ahead, the way it's
+    looking? Then use it (sim opens the one in reach in front)."""
+    for door in world.doors:
+        if door.kind not in (HINGED, DOUBLE) or door.open > 0.0 or door.opening:
+            continue
+        dx, dy = door.x - me.x, door.y - me.y
+        distance = math.hypot(dx, dy)
+        if distance < USE_REACH and abs(_off(aim, math.atan2(dy, dx))) < math.radians(50):
+            return True
+    return False
 
 
 def _needs_staples(world: World, me: PlayerState) -> bool:

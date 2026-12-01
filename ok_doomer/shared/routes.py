@@ -1,0 +1,140 @@
+"""Routes: which way to go, cell by cell, for a bot whose goal isn't in a
+straight line (in another room, round a counter).
+
+The map's cells as a graph: a cell you can stand in joins each of its four
+neighbours you could walk, step or jump to (floors within CLIMB of each
+other; stairs join what they climb to). A doorway is a cell like any
+other: a shut door is opened on the way (bots use doors in front of them).
+For each goal cell, a breadth-first search out from it gives every cell's
+distance to it, kept, so a goal's worked out once (a few hundred cells: a
+millisecond or so). Furniture isn't in it: a bot walks round that, or
+jumps, as it always has.
+
+`toward` gives the point to walk to: the furthest cell along the route
+that's in a straight line from where the bot is (so it cuts corners rather
+than zigzag from cell middle to cell middle), or the goal itself once
+that's in a straight line. Never past a doorway's middle, though: a door's
+opening is barely wider than you (0.6 for 0.5), so it's to the middle,
+then straight through along it. Milestone 4's enemies get flow fields; this is
+the same idea, small.
+"""
+
+import math
+from collections import deque
+
+from ok_doomer.shared.mapfile import GameMap
+
+CLIMB = 0.3  # walls: a desk (0.25) can be jumped onto; a counter (0.375) can't
+STAIR_CLIMB = 0.51  # walls: a stair cell's rise (half a storey), and a bit
+LOOK_AHEAD = 6  # cells along the route to try for a straight line
+SAMPLE = 0.2  # cells between the points tested along a straight line
+
+Cell = tuple[int, int]
+_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+
+class Routes:
+    """Routes over one map (each goal's distances worked out once, kept)."""
+
+    def __init__(self, game_map: GameMap) -> None:
+        self.map = game_map
+        self._to: dict[Cell, dict[Cell, int]] = {}
+
+    def joined(self, a: Cell, b: Cell) -> bool:
+        """Can you get between neighbouring cells a and b (either way)?"""
+        m = self.map
+        ha, hb = m.floor_height(*a), m.floor_height(*b)
+        if math.isinf(ha) or math.isinf(hb):
+            return False
+        climb = STAIR_CLIMB if m.is_stairs(*a) or m.is_stairs(*b) else CLIMB
+        return abs(ha - hb) <= climb
+
+    def distances(self, goal: Cell) -> dict[Cell, int]:
+        """Every cell the goal can be reached from, and how many cells away."""
+        known = self._to.get(goal)
+        if known is not None:
+            return known
+        out = {goal: 0}
+        queue = deque([goal])
+        top = self.map.floor_height(*goal)
+        for cell in _around(goal):  # up on a counter, say: reached from beside it
+            below = self.map.floor_height(*cell)
+            if cell not in out and not math.isinf(below) and below <= top + CLIMB:
+                out[cell] = 1
+                queue.append(cell)
+        while queue:
+            cell = queue.popleft()
+            for dx, dy in _STEPS:
+                nxt = (cell[0] + dx, cell[1] + dy)
+                if nxt not in out and self.joined(cell, nxt):
+                    out[nxt] = out[cell] + 1
+                    queue.append(nxt)
+        self._to[goal] = out
+        return out
+
+    def toward(self, x: float, y: float, gx: float, gy: float) -> tuple[float, float]:
+        """The point to head for, at (x, y), to get to (gx, gy)."""
+        here, goal = (math.floor(x), math.floor(y)), (math.floor(gx), math.floor(gy))
+        distance = self.distances(goal)
+        if here not in distance or self._straight(x, y, gx, gy, distance):
+            return gx, gy  # in a straight line, or no route known: straight there
+        target = (gx, gy)
+        cell = here
+        for _ in range(LOOK_AHEAD):
+            cell = self._next(cell, distance)
+            point = (cell[0] + 0.5, cell[1] + 0.5)
+            if self.doorway(here):  # in a doorway: straight out along it, to the next cell
+                return point
+            if cell == goal or not self._straight(x, y, *point, distance):
+                break
+            target = point
+            if self.doorway(cell):  # a doorway: to its middle, not cutting its corner
+                break
+        if target == (gx, gy):  # not even the next cell's in a line: its middle
+            nearer = min(_around(here), key=lambda c: distance.get(c, math.inf))
+            target = (nearer[0] + 0.5, nearer[1] + 0.5)
+        return target
+
+    def doorway(self, cell: Cell) -> bool:
+        """A one-cell gap in a wall line (where doors go): full walls either
+        side, across it."""
+        m, (x, y) = self.map, cell
+        if math.isinf(m.floor_height(x, y)):
+            return False
+        return (m.is_full_wall(x - 1, y) and m.is_full_wall(x + 1, y)) or (
+            m.is_full_wall(x, y - 1) and m.is_full_wall(x, y + 1)
+        )
+
+    def _next(self, cell: Cell, distance: dict[Cell, int]) -> Cell:
+        """The neighbour a step nearer the goal (the cell itself at the goal)."""
+        return min(
+            (c for c in _around(cell) if distance.get(c, math.inf) < distance[cell]),
+            key=lambda c: (distance[c], c),
+            default=cell,
+        )
+
+    def _straight(
+        self, x: float, y: float, tx: float, ty: float, distance: dict[Cell, int]
+    ) -> bool:
+        """Is the line from (x, y) to (tx, ty) over cells on the way to the
+        goal, each step one you can make?"""
+        length = math.hypot(tx - x, ty - y)
+        steps = max(1, math.ceil(length / SAMPLE))
+        last = (math.floor(x), math.floor(y))
+        for k in range(1, steps + 1):
+            f = k / steps
+            cell = (math.floor(x + (tx - x) * f), math.floor(y + (ty - y) * f))
+            if cell == last:
+                continue
+            if cell not in distance or not self.joined(last, cell):
+                return False
+            if abs(cell[0] - last[0]) + abs(cell[1] - last[1]) > 1:  # a corner: both ways round
+                side_a, side_b = (cell[0], last[1]), (last[0], cell[1])
+                if side_a not in distance or side_b not in distance:
+                    return False
+            last = cell
+        return True
+
+
+def _around(cell: Cell) -> list[Cell]:
+    return [(cell[0] + dx, cell[1] + dy) for dx, dy in _STEPS]

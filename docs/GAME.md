@@ -129,7 +129,9 @@ Planned, roughly in order [planned]:
   - **Deathmatch** [built, growing]: one floor, every player for
     themselves; pickups come back (Pickups). For now a hand-made arena,
     "Open Plan" (`maps/arena.map`: an open-plan office with a balcony to
-    shoot down from, desk pods and a counter for cover); later a random
+    shoot down from, desk pods and a counter for cover; through a door
+    off its east side a back corridor, the staff mess room with the
+    vending machine and coffee, and the WC); later a random
     map (from the generator, LEVELS.md).
     Single-player deathmatch is against bots [built]: office workers of the
     1980s and '90s (Gary, Sharon, Trevor, Tracey, Nigel...), up to five,
