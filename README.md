@@ -140,3 +140,11 @@ Render a frame without a display:
 ```bash
 .venv/bin/python -m ok_doomer.client.screenshot maps/office.map --at 20.5,11.2,90 --out out/frame.png
 ```
+
+## Licence
+
+OK Doomer is free software: copyright (C) 2026 Nick Harding, released under
+the GNU General Public License, version 3 or (at your option) any later
+version. You may play it, copy it, change it and share it, changed or not,
+so long as what you share stays under the same licence with its source.
+It comes with no warranty. The full text is in `LICENSE`.

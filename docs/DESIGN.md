@@ -1845,19 +1845,23 @@ that takes and built the first pieces.
 - **Still to do** before a first release, in order (2 Dec 2026). A tag
   today gives a working release for people who'll put up with a warning
   and a pause; these make it one for strangers:
-  1. Run a build on a real screen (only proven headless): a window, full
-     screen, the mouse grab, hosting from the menu, on the laptop and the
-     desktop.
+  1. Run a build on a real screen: a window, full screen, the mouse
+     grab, hosting from the menu. Linux: done (2 Dec 2026, the laptop:
+     "works perfectly"). Windows and Mac: still only proven headless.
   2. Unsigned builds: Windows and Mac warn before running them. A README
      sentence for friends; a certificate once there's income.
   3. First launch is blind for seconds (the bakes, numba's compile) and
      can trip the hang watchdog: a loading screen that pets it.
   4. No "a new version is out" in the game: a small check against
      GitHub's releases, so players know to download again.
-  5. A LICENSE file (open source: MIT or similar, the owner's choice);
-     without one the repo is public, not open source.
+  5. A licence: done. GPL 3 or later (`LICENSE`), chosen over MIT so
+     that nobody can take the game, close its source and sell that:
+     copies and changed versions stay open. Donations need no licence's
+     leave. The owner isn't bound by it (may relicense, or link a
+     shop's closed SDK) while the code is all theirs: decide on a
+     contributor agreement before merging anyone else's work.
   6. Size: 63-112 MB a download, most of it numba's LLVM. Tolerable; a
      reason not to compile more of the renderer.
   Also: the version shown on the start screen; the README's install
-  section for the downloads; an Intel Mac build if anyone has one. 1, 3
-  and 5 are about a day's work and would make it fit for itch.io.
+  section for the downloads; an Intel Mac build if anyone has one. 3
+  (and trying Windows) would make it fit for itch.io.
