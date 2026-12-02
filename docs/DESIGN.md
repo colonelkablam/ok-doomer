@@ -339,8 +339,8 @@ means adding a module and registering it, not editing a dozen files.
 - **The start screen** (`client/menu.py`; `python -m ok_doomer.client`
   with no map and no `--connect`, which still go straight in): SINGLE
   PLAYER, HOST GAME (below), JOIN GAME (the games found, live, and an
-  address to type), NAME (remembered: `client/settings.py`,
-  `~/.ok-doomer/settings.json`), QUIT; keys or the mouse, Esc back a
+  address to type), YOU (your name, remembered: `client/settings.py`;
+  and your look), ABOUT (Packaging, below), QUIT; keys or the mouse, Esc back a
   screen. Green 5x7 text, bare (no panels), on flat navy: the title in
   the middle, the items down the left, a `>` before the selected (the
   others indented to line up). On the right (main and name screens; the
@@ -1861,8 +1861,8 @@ that takes and built the first pieces.
   start screen** [built] (`client/updates.py`): an installed build asks
   GitHub once as it starts, on a thread (3 s at most), what the latest
   release is; newer than `VERSION`, the start screen says "VERSION 0.2.0
-  IS OUT: GITHUB.COM/COLONELKABLAM/OK-DOOMER" over its hint (and every
-  start screen shows this version, top right). Only that: nothing is
+  IS OUT - SEE ABOUT" over its hint, and its ABOUT page where to get it
+  (every start screen shows this version, top right). Only that: nothing is
   downloaded or installed, and what's written is built from the
   version's numbers, never GitHub's text. No network, no releases yet,
   an odd answer: no notice and no complaint (LAN games are often
@@ -1874,6 +1874,21 @@ that takes and built the first pieces.
 - **Size, looked at again**: stripping LLVM's library saves 19 of its 179 MB
   (10%), and stripping bundled libraries is a known way to break them:
   not done.
+- **Who made it, on the menus** [built] (`client/about.py`: the names
+  and addresses in one place). The start screen's ABOUT page: the
+  version (and a newer one, if it's out), BUILT BY UMWELT STUDIO, the
+  licence in two lines (the GNU GPL, 3 or later; share it and change
+  it; no warranty), where the source, the licence and new versions are
+  (the repository), and donations: "not open yet", until `about.DONATE`
+  is given an address (none was made up: a guessed one could be
+  someone else's). The pause menu carries one dim line along the
+  bottom: OK DOOMER V0.1.0 - UMWELT STUDIO. To fit ABOUT in, the start
+  screen's NAME and LOOK became one item, YOU: NICK, a page with your
+  name first (Enter to type it) and your look under it; the main list
+  stays six items, which is what fits at twice size with REJOIN's block
+  above them. A SETTINGS page, when it comes, is a seventh: the list
+  will need its lower items at normal size, or the three ways to play
+  kept big and the rest small.
 - **Still to do** before a first release, in order (2 Dec 2026). A tag
   today gives a working release for people who'll put up with a warning
   and a pause; these make it one for strangers:

@@ -62,8 +62,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 That opens the start screen: single player, host a game (others on your
 network can then join you: no separate server needed), join a game on
-your network (or type an address), and your name (remembered). Arrow keys and Enter or
-the mouse; Esc goes back.
+your network (or type an address), YOU (your name and how you look,
+remembered) and ABOUT (the version, the licence, where the game lives).
+Arrow keys and Enter or the mouse; Esc goes back.
 
 Controls: mouse to look around (including up and down), WASD to move, arrow
 keys also work, Space to jump (you can get onto desks), Ctrl or C to crouch.
@@ -168,6 +169,12 @@ Render a frame without a display:
 ```bash
 .venv/bin/python -m ok_doomer.client.screenshot maps/office.map --at 20.5,11.2,90 --out out/frame.png
 ```
+
+## Support
+
+OK Doomer is built by Umwelt Studio and is free to play, share and change.
+Donations aren't open yet; when they are, the link will be here and on the
+game's ABOUT page.
 
 ## Licence
 

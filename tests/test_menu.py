@@ -10,6 +10,7 @@ import pytest
 
 from ok_doomer.client import menu as menu_mod
 from ok_doomer.client import settings
+from ok_doomer.client.about import HOME, STUDIO, about_lines, credit
 from ok_doomer.client.app import Display
 from ok_doomer.client.config import ClientConfig, RenderConfig
 from ok_doomer.client.discovery import FoundGame
@@ -139,10 +140,15 @@ def test_parse_address() -> None:
 def test_your_name_is_typed_and_remembered(_home: Path) -> None:
     menu = Menu(settings.load_name())
     assert menu.name == "player"
-    menu.selected = 3  # NAME
+    menu.selected = [i.action for i in menu.items()].index("you")  # YOU: PLAYER
+    _keys(menu, pygame.K_RETURN)  # the YOU page: NAME first
+    assert menu.screen == "you" and menu.items()[0].label == "NAME: player"
     _keys(menu, pygame.K_RETURN, *[pygame.K_BACKSPACE] * 10, "Ws Nick!", pygame.K_RETURN)
     assert menu.name == "Ws Nick"  # W and S typed as letters; "!" isn't in the font
-    assert menu.screen == "main" and settings.load_name() == "Ws Nick"
+    assert menu.screen == "you" and settings.load_name() == "Ws Nick"  # back on its page
+    assert menu.items()[menu.selected].label == "NAME: Ws Nick"
+    _keys(menu, pygame.K_ESCAPE)
+    assert menu.screen == "main" and menu.items()[menu.selected].label == "YOU: Ws Nick"
     assert Menu(settings.load_name()).name == "Ws Nick"  # next time
 
 
@@ -233,12 +239,13 @@ def test_everything_the_menu_writes_is_in_the_font() -> None:
     from ok_doomer.client.pixelart import FONT_5X7
 
     texts = []
-    for screen in ("main", "single", "host", "join", "address", "name"):
+    for screen in ("main", "single", "host", "join", "address", "name", "you", "about", "bots"):
         menu = Menu("ann")
         menu.go(screen, "192.168.1.20:5029")
         menu.set_games([_game("desk", "192.168.1.20"), _game("old", "1.2.3.4", 2)])
         texts += [f"> {i.label}" for i in menu.items()] + [menu.title()]
     texts.append("ARROWS AND ENTER, OR THE MOUSE - ESC GOES BACK")
+    texts += [words for words, _ in about_lines("10.20.30")] + [credit()]
     missing = {c for t in texts for c in t.upper()} - set(FONT_5X7)
     assert not missing, missing
 
@@ -273,16 +280,17 @@ def test_the_look_page_changes_your_look_and_keeps_it(_home: Path) -> None:
     menu = Menu("ann")
     menu.go("main")
     menu.activate([i.action for i in menu.items()].index("you"))
-    assert menu.screen == "you" and menu.title() == "HOW YOU LOOK" and menu.shows_figure()
+    assert menu.screen == "you" and menu.title() == "YOU" and menu.shows_figure()
     labels = [i.label for i in menu.items()]
-    assert labels[0] == "BODY: < TYPE 1 >" and labels[1] == "HAIR: < QUIFF >"
-    menu.move(1)  # to HAIR
+    assert labels[0] == "NAME: ann"  # your name, then how you look
+    assert labels[1] == "BODY: < TYPE 1 >" and labels[2] == "HAIR: < QUIFF >"
+    menu.move(2)  # to HAIR
     _keys(menu, pygame.K_RIGHT)
     assert menu.look.hair == OPTIONS["hair"][1]
     _keys(menu, pygame.K_LEFT, pygame.K_LEFT)
     assert menu.look.hair == OPTIONS["hair"][-1]
     assert load_look() == menu.look.code != DEFAULT.code  # kept as it changes
-    menu.activate(0)  # Enter or a click: the next body type
+    menu.activate(1)  # Enter or a click: the next body type
     assert menu.look.body == "2"
 
 
@@ -301,3 +309,27 @@ def test_your_figure_turns_and_follows_your_look() -> None:
     figure.draw(a, 0.0, (255, 118))
     figure.draw(b, figure.TURN_SECONDS / 4, (255, 118))  # a quarter turn on
     assert a.any() and not np.array_equal(a, b)
+
+
+def test_the_about_page_says_who_what_terms_and_where() -> None:
+    from ok_doomer.version import VERSION
+
+    menu = Menu("ann")
+    menu.activate([i.action for i in menu.items()].index("about"))
+    assert menu.screen == "about" and menu.title() == "ABOUT"
+    assert [i.label for i in menu.items()] == ["BACK"]
+    words = " ".join(line for line, _ in about_lines())
+    assert f"VERSION {VERSION}" in words and STUDIO.upper() in words.upper()
+    assert "GPL" in words and "NO WARRANTY" in words and HOME in words
+    assert "DONATIONS" in words
+    assert "IS OUT" not in words and "9.9.9 IS OUT" in " ".join(w for w, _ in about_lines("9.9.9"))
+    assert max(len(line) for line, _ in about_lines("10.20.30")) <= 48  # fits the frame
+    page, other = np.zeros((320, 200), dtype=np.uint8), np.zeros((320, 200), dtype=np.uint8)
+    menu.draw(page)
+    assert menu.rows and menu.rows[-1][1] < 185  # BACK, clear of the hint
+    menu.go("single")
+    menu.draw(other)
+    assert (page != other)[:, 60:160].any()  # the page's lines are drawn
+    menu.go("about")
+    _keys(menu, pygame.K_ESCAPE)  # back on ABOUT
+    assert menu.screen == "main" and menu.items()[menu.selected].action == "about"

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 import pygame
 
+from ok_doomer.client.about import about_lines
 from ok_doomer.client.app import Display, _is_fullscreen_toggle, play
 from ok_doomer.client.config import ClientConfig
 from ok_doomer.client.discovery import FoundGame, GameFinder
@@ -209,8 +210,8 @@ class Menu:
                 Item("SINGLE PLAYER", "single"),
                 Item("HOST GAME", "host"),
                 Item("JOIN GAME", "join"),
-                Item(f"NAME: {self.name}", "name"),
-                Item("LOOK", "you"),
+                Item(f"YOU: {self.name}", "you"),  # your name and how you look
+                Item("ABOUT", "about"),
                 Item("QUIT", "quit"),
             ]
         if self.screen in ("single", "host"):
@@ -225,8 +226,11 @@ class Menu:
                 ),
                 Item("BACK", "back"),
             ]
+        if self.screen == "about":  # the page is its lines (draw): only a way back
+            return [Item("BACK", "back")]
         if self.screen == "you":
             return [
+                Item(f"NAME: {self.name}", "name"),
                 *(
                     Item(f"{LOOK_LABELS[n]}: < {_value(n, getattr(self.look, n))} >", f"look {n}")
                     for n in OPTIONS
@@ -258,7 +262,8 @@ class Menu:
             "single": "SINGLE PLAYER",
             "host": "HOST A GAME",
             "bots": "HOW MANY BOTS?",
-            "you": "HOW YOU LOOK",
+            "you": "YOU",
+            "about": "ABOUT",
             "join": "GAMES ON THIS NETWORK",
             "address": "JOIN BY ADDRESS (HOST:PORT)",
             "name": "YOUR NAME",
@@ -318,8 +323,8 @@ class Menu:
         if action.startswith("look "):  # Enter or a click: the next choice
             self.change_look(action.split()[1], 1)
             return None
-        if action == "you":
-            self.go("you")
+        if action in ("you", "about"):
+            self.go(action)
         elif action == "join":
             self.go("join")
         elif action == "name":
@@ -340,7 +345,7 @@ class Menu:
         if self.screen == "name":
             self.name = " ".join(self.typing.split())[:MAX_NAME] or self.name
             save_name(self.name)
-            self.go("main")
+            self.go("you")  # where the name's kept: back on it
             self.selected = [i.action for i in self.items()].index("name")
             return None
         address = parse_address(self.typing)
@@ -363,7 +368,8 @@ class Menu:
             self.go(self.choosing)
             self.selected = list(MODE_NAMES).index("deathmatch")
             return None
-        self.go("join" if self.screen == "address" else "main")
+        # A typing box goes back to the page it's part of.
+        self.go({"address": "join", "name": "you"}.get(self.screen, "main"))
         if self.screen == "main":  # back on what you'd chosen
             actions = [i.action for i in self.items()]
             if came_from in actions:
@@ -448,6 +454,11 @@ class Menu:
         if self.title():
             row += text(self.title(), w / 2, row + 6, colour=DIM) + 8
         scale = 2 if self.screen in ("main", "single", "host") else 1  # short lists: big
+        if self.screen == "about":  # who, what terms, where: then the way back
+            for words, lit in about_lines(self.update):
+                colour = NAME_COLOUR if lit else DIM
+                row += text(words, LEFT, row + 6, centre=False, colour=colour) + 3 if words else 5
+            row += 4
         self.rows = []
         for i, item in enumerate(self.items()):
             chosen = i == self.selected and item.enabled

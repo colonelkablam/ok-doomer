@@ -22,7 +22,6 @@ log = logging.getLogger(__name__)
 
 REPOSITORY = "colonelkablam/ok-doomer"
 LATEST_RELEASE = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
-DOWNLOADS = f"GITHUB.COM/{REPOSITORY.upper()}"  # as the start screen writes it
 TIMEOUT_SECONDS = 3.0
 MAX_ANSWER = 256 * 1024  # bytes of GitHub's answer read, at most
 _TAG = re.compile(r"v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})")
@@ -46,8 +45,9 @@ def newer(latest: str | None, current: str = VERSION) -> str | None:
 
 
 def notice(version: str) -> str:
-    """What the start screen says of a newer version."""
-    return f"VERSION {version} IS OUT: {DOWNLOADS}"
+    """What the start screen says of a newer version: a line; where to get
+    it is on its ABOUT page (client/about.py)."""
+    return f"VERSION {version} IS OUT - SEE ABOUT"
 
 
 def fetch_latest_tag(timeout: float = TIMEOUT_SECONDS) -> str | None:

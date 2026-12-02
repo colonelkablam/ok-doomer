@@ -95,7 +95,7 @@ def test_the_menu_says_a_newer_version_is_out_and_which_this_is() -> None:
     assert plain[280:, :12].any()  # this version, top right
     menu.update = "0.2.0"
     menu.draw(told)
-    assert (told != plain)[:, 165:190].any()  # the notice, over the hint
+    assert (told != plain)[:, 172:186].any()  # the notice: a line over the hint
     assert not (told != plain)[:, :160].any()  # and nothing else moved
     menu.go("single")  # only the main screen says so
     other = np.zeros((320, 200), dtype=np.uint8)
