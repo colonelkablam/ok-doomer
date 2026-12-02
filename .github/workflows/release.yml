@@ -33,16 +33,22 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements-build.txt
       - run: pyinstaller --noconfirm packaging/ok-doomer.spec
-      # The build runs headless once: imports, the start-up bakes, the maps
-      # found. It can't open a window here; it must get as far as reading its
-      # arguments and listing games, and exit cleanly.
+      # The build runs once, headless (SDL's dummy screen): --check loads
+      # everything the loading screen loads (the bakes, the box models, a
+      # frame rendered so numba compiles, the maps found) and stops where
+      # the start screen would open. Then the dedicated server, by the same
+      # program, for a moment (how HOST GAME starts it).
       - name: Smoke test (Linux, Windows)
         if: runner.os != 'macOS'
         shell: bash
-        run: ./dist/ok-doomer/ok-doomer --find
+        run: |
+          ./dist/ok-doomer/ok-doomer --check
+          ./dist/ok-doomer/ok-doomer --find
       - name: Smoke test (macOS)
         if: runner.os == 'macOS'
-        run: ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --find
+        run: |
+          ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --check
+          ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --find
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar czf ok-doomer-${{ matrix.label }}.tar.gz -C dist ok-doomer

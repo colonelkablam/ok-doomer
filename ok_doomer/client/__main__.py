@@ -26,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--connect", metavar="HOST:PORT", help="join a server instead")
     parser.add_argument("--find", action="store_true", help="list games on the LAN, and stop")
     parser.add_argument(
+        "--check",
+        action="store_true",
+        help="start up as far as the start screen (load everything), and stop: tests a build",
+    )
+    parser.add_argument(
         "--no-predict", action="store_true", help="on a server: wait for it to move you"
     )
     args = parser.parse_args(argv)
@@ -51,6 +56,12 @@ def main(argv: list[str] | None = None) -> int:
         display = boot(config)  # the window, and everything slow, a line for each
         if display is None:
             return 0  # closed while loading
+        if args.check:  # it all loaded: that's the test
+            import pygame
+
+            display.close()
+            pygame.quit()
+            return 0
         from ok_doomer.client.menu import start
 
         start(config, args.name, not args.no_predict, display)

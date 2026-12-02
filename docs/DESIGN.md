@@ -1850,7 +1850,9 @@ that takes and built the first pieces.
 - **CI**: `.github/workflows/release.yml` builds all three on a `v*` tag
   (or by hand) and attaches the archives to a GitHub release. Proven on
   the branch (1 Dec 2026): Windows 76 MB, macOS 63 MB, Linux 112 MB, each
-  started headless on its runner. macOS is
+  started headless on its runner: `ok-doomer --check` loads everything
+  the loading screen loads (so numba compiles there) and stops where the
+  start screen would open. macOS is
   `macos-latest` (Apple silicon); an Intel Mac build needs a second
   runner. Builds are unsigned: Gatekeeper and SmartScreen warn until
   there's a developer certificate (Apple ~£80 a year; Windows a

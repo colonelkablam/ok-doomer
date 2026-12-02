@@ -133,3 +133,21 @@ def test_a_first_run_is_one_with_nothing_kept(tmp_path, monkeypatch) -> None:  #
     assert not loading.first_run()
     monkeypatch.setenv(bakecache.ENV, "off")
     assert loading.first_run()  # nothing's kept without a cache
+
+
+def test_check_loads_everything_then_stops_before_the_start_screen(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """`--check` (how a build is tested: packaging/): the loading, then out."""
+    from ok_doomer.client.__main__ import main
+
+    closed: list[str] = []
+
+    class Loaded:
+        def close(self) -> None:
+            closed.append("closed")
+
+    def no_start_screen(*args: object) -> None:
+        raise AssertionError("--check went on to the start screen")
+
+    monkeypatch.setattr(loading, "boot", lambda config: Loaded())
+    monkeypatch.setattr("ok_doomer.client.menu.start", no_start_screen)
+    assert main(["--check"]) == 0 and closed == ["closed"]
