@@ -92,7 +92,16 @@ class ControlsConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class UpdatesConfig:
+    # An installed build asks GitHub, once as it starts, whether a newer
+    # release is out, and says so on the start screen (client/updates.py).
+    # A checkout never asks: it's updated by git.
+    check: bool = True
+
+
+@dataclass(frozen=True, slots=True)
 class ClientConfig:
     render: RenderConfig = field(default_factory=RenderConfig)
     controls: ControlsConfig = field(default_factory=ControlsConfig)
     lighting: LightingConfig = field(default_factory=LightingConfig)
+    updates: UpdatesConfig = field(default_factory=UpdatesConfig)

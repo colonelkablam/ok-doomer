@@ -40,6 +40,11 @@ class Watchdog:
         if self._file is not None:
             faulthandler.dump_traceback_later(HANG_SECONDS, repeat=True, file=self._file)
 
+    def rest(self) -> None:
+        """No deadline until the next `pet`: something known to be slow is
+        about to happen (the loading screen's steps on a first run)."""
+        faulthandler.cancel_dump_traceback_later()
+
     def close(self) -> None:
         faulthandler.cancel_dump_traceback_later()
         if self._file is not None:

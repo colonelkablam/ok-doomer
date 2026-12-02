@@ -77,6 +77,7 @@ from ok_doomer.client.boxes import (
     stair_boxes,
 )
 from ok_doomer.client.config import LightingConfig, RenderConfig
+from ok_doomer.client.display import make_frame_surface as make_frame_surface
 from ok_doomer.client.lighting import LightMap, bake_light_map
 from ok_doomer.client.palette import (
     COLORMAP,
@@ -219,13 +220,6 @@ def _powered(p: PlacedBox, power: bool, now: float) -> PlacedBox | None:
     if not live and p.box.mains and p.box.off_faces is not None:
         return p._replace(box=dataclasses.replace(p.box, faces=p.box.off_faces, glow=False))
     return p
-
-
-def make_frame_surface(config: RenderConfig) -> pygame.Surface:
-    """An 8-bit surface carrying the game palette, for Renderer.render to fill."""
-    surface = pygame.Surface((config.width, config.height), depth=8)
-    surface.set_palette([tuple(int(c) for c in rgb) for rgb in PALETTE])
-    return surface
 
 
 @dataclass(frozen=True, slots=True)

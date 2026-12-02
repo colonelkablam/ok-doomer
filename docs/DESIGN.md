@@ -1806,11 +1806,31 @@ that takes and built the first pieces.
   works but leaves files behind an uninstall). Every stage compiled with
   numba deepens this dependency; weigh it against the GPU renderer (a
   future version) before compiling more of the renderer.
-- **Start-up, measured** (the frozen game on the cloud VM): first ever
-  launch 3.8 s to the game loop (baking the sprites and held weapons),
-  then numba's compile on the first frame; after that 1.2 s. The watchdog
-  logs a hang after 10 s without a frame, which a first launch can trip:
-  a loading screen that pets it is to do.
+- **Start-up, measured** (the frozen game on the cloud VM, with the
+  loading screen): the window at once; a first ever launch 5.9 s to the
+  start screen (the sprites 1.2 s, numba compiling the renderer ~3.5 s,
+  the rest), every later one 1.3 s. (Before the loading screen: 3.8 s of
+  nothing, then the compile inside the first frame.)
+- **The loading screen** [built] (`client/loading.py`): the window first,
+  then everything slow, a line for each. Before it, the bakes ran as
+  modules were imported (before any window) and numba compiled inside
+  the first frame: a first launch showed nothing, then froze. Now the
+  way in (`client/__main__.py`) imports only what draws letters
+  (`client/display.py`: the window and the 8-bit frame, moved out of
+  app.py and render.py; `client/text.py`: the plain text drawing, out of
+  hud.py; a test checks nothing that bakes or compiles is imported
+  before the window), opens the window, and does four steps, the screen
+  saying which over a bar: DRAWING THE STAFF (the sprites), BUILDING THE
+  FURNITURE (the box models' textures), WARMING UP THE RENDERER (a frame
+  of the lobby thrown away: every compiled part used once, tested),
+  POLISHING THE WEAPONS (the held frames). Nothing is done that wouldn't
+  be done anyway: each step only makes it happen now. On a first run
+  (nothing of this version in the bake cache: `bakecache.kept`), or once
+  2 s have passed, it adds THE FIRST RUN TAKES A LITTLE LONGER. The hang
+  watchdog is rested while a step runs (`Watchdog.rest`: slow isn't
+  stuck) and armed again by the next frame shown. Closing the window
+  while it loads quits. A map or `--connect` on the command line (for
+  testing) goes straight in, as before.
 - **The bake cache's key**: a hash of every source file; an installed build
   has none, so it hashes the version instead (`ok_doomer/version.py`,
   `VERSION`, which `pyproject.toml` must match: tested). Bump the version
@@ -1837,23 +1857,34 @@ that takes and built the first pieces.
   code-signing certificate). Players right-click, Open (Mac) or "More
   info, Run anyway" (Windows) until then.
 - **Updates**: `play.bat` and `play.sh` pull from git, right for a few
-  friends, wrong for an installed game. To do: an in-game "a new version
-  is out" check against GitHub's releases, and itch.io (free to list,
+  friends, wrong for an installed game. **A newer version is said on the
+  start screen** [built] (`client/updates.py`): an installed build asks
+  GitHub once as it starts, on a thread (3 s at most), what the latest
+  release is; newer than `VERSION`, the start screen says "VERSION 0.2.0
+  IS OUT: GITHUB.COM/COLONELKABLAM/OK-DOOMER" over its hint (and every
+  start screen shows this version, top right). Only that: nothing is
+  downloaded or installed, and what's written is built from the
+  version's numbers, never GitHub's text. No network, no releases yet,
+  an odd answer: no notice and no complaint (LAN games are often
+  offline). `[updates] check = false` turns it off; a checkout never
+  asks. Tags must be `v1.2.3`. To do: itch.io (free to list,
   pay-what-you-want and donations, `butler` pushes patches) as the shop
   front; Steam later, if ever. The protocol version already keeps
   mismatched versions from half-playing together.
+- **Size, looked at again**: stripping LLVM's library saves 19 of its 179 MB
+  (10%), and stripping bundled libraries is a known way to break them:
+  not done.
 - **Still to do** before a first release, in order (2 Dec 2026). A tag
   today gives a working release for people who'll put up with a warning
   and a pause; these make it one for strangers:
   1. Run a build on a real screen: a window, full screen, the mouse
      grab, hosting from the menu. Linux: done (2 Dec 2026, the laptop:
      "works perfectly"). Windows and Mac: still only proven headless.
-  2. Unsigned builds: Windows and Mac warn before running them. A README
-     sentence for friends; a certificate once there's income.
-  3. First launch is blind for seconds (the bakes, numba's compile) and
-     can trip the hang watchdog: a loading screen that pets it.
-  4. No "a new version is out" in the game: a small check against
-     GitHub's releases, so players know to download again.
+  2. Unsigned builds: Windows and Mac warn before running them. Done for
+     friends: the README's "Play (download)" says what each warning is
+     and how to get past it. A certificate once there's income.
+  3. A loading screen for the first launch: done (above).
+  4. "A new version is out" in the game: done (Updates, above).
   5. A licence: done. GPL 3 or later (`LICENSE`), chosen over MIT so
      that nobody can take the game, close its source and sell that:
      copies and changed versions stay open. Donations need no licence's
@@ -1862,6 +1893,6 @@ that takes and built the first pieces.
      contributor agreement before merging anyone else's work.
   6. Size: 63-112 MB a download, most of it numba's LLVM. Tolerable; a
      reason not to compile more of the renderer.
-  Also: the version shown on the start screen; the README's install
-  section for the downloads; an Intel Mac build if anyone has one. 3
-  (and trying Windows) would make it fit for itch.io.
+  Also: an Intel Mac build if anyone has one; the box models' textures
+  kept in the bake cache (0.5 s of every start). What's left before
+  itch.io is 1: someone trying the Windows and Mac builds.

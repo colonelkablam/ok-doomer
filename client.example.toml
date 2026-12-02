@@ -36,3 +36,6 @@ scoreboard = ["f2"]    # who's playing, top right
 stats = ["f3"]         # fps and the connection's stats, top left
 automap = ["tab"]
 console = ["`"]
+
+[updates]
+check = true            # an installed build asks GitHub at start if a newer release is out

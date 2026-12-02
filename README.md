@@ -14,6 +14,34 @@ with the main doors, a reception desk and stairs up to a railed balcony; desk
 pods you can jump onto; look up/down, jump and crouch. Multiplayer: a server,
 the game joining it, and bots.
 
+## Play (download)
+
+No Python or git needed. Once there's a release, get the archive for your
+machine from the [releases page](https://github.com/colonelkablam/ok-doomer/releases),
+unpack it, and run the game inside it. The first start takes a few seconds
+longer than later ones (the loading screen says so); the start screen shows
+the version, and says when a newer one is out.
+
+- **Windows** (`ok-doomer-windows-x86_64.zip`): unpack it and run
+  `ok-doomer.exe` in the `ok-doomer` folder. Windows may say "Windows
+  protected your PC": choose *More info*, then *Run anyway*. To host a
+  game, allow it through the firewall on *Private* networks when asked.
+- **Mac** (`ok-doomer-macos-arm64.zip`, Apple silicon): unpack it,
+  right-click *OK Doomer* and choose *Open*, then *Open* again. If macOS
+  still refuses: System Settings, Privacy & Security, *Open Anyway*.
+- **Linux** (`ok-doomer-linux-x86_64.tar.gz`): `tar xzf` it and run
+  `ok-doomer/ok-doomer`.
+
+The warnings are because the builds aren't signed: signing is a yearly
+fee to Microsoft's and Apple's certificate schemes, which a free game
+doesn't yet pay. The source of every build is this repository, at the
+release's tag. Players on a download and players on a checkout (below) can
+share a game when they're on the same version.
+
+An installed game asks GitHub once as it starts whether a newer release is
+out (nothing else is sent); `[updates] check = false` in a settings file
+(`--config`) turns that off.
+
 ## Play (Linux)
 
 ```bash

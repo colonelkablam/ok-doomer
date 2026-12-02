@@ -61,6 +61,13 @@ def source_key() -> str:
     return _KEY[0]
 
 
+def kept(name: str) -> bool:
+    """Is `name` in the cache already, baked by this code? (False without
+    a cache.) The loading screen asks, to say when a start will be slow."""
+    folder = cache_dir()
+    return folder is not None and (folder / f"{name}-{source_key()}.npz").is_file()
+
+
 def load_or_bake(name: str, bake: Callable[[], Arrays]) -> Arrays:
     """The arrays `bake` makes, from the cache if this code baked them
     before; else baked now and saved (a cache that can't be read or

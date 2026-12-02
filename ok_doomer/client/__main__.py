@@ -7,18 +7,13 @@ import logging
 import sys
 from pathlib import Path
 
-from ok_doomer.client.app import run
 from ok_doomer.client.config import ClientConfig
 from ok_doomer.client.discovery import find
-from ok_doomer.client.local import LocalSession
-from ok_doomer.client.menu import start
-from ok_doomer.client.network import JoinFailed, NetworkSession
-from ok_doomer.client.session import GameSession
-from ok_doomer.client.settings import load_name
 from ok_doomer.shared.config import ConfigError, load_toml
-from ok_doomer.shared.mapfile import MapError, parse_map
-from ok_doomer.shared.modes import supported_modes
-from ok_doomer.shared.world import ModeNotSupported
+
+# The rest of the game is imported inside main(), after the window's open:
+# importing it bakes sprites and paints textures (seconds, the first run),
+# and the loading screen (client/loading.py) should be up to say so.
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,8 +46,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     if args.map is None and not args.connect:
-        start(config, args.name, not args.no_predict)
+        from ok_doomer.client.loading import boot
+
+        display = boot(config)  # the window, and everything slow, a line for each
+        if display is None:
+            return 0  # closed while loading
+        from ok_doomer.client.menu import start
+
+        start(config, args.name, not args.no_predict, display)
         return 0
+
+    from ok_doomer.client.app import run
+    from ok_doomer.client.local import LocalSession
+    from ok_doomer.client.network import JoinFailed, NetworkSession
+    from ok_doomer.client.session import GameSession
+    from ok_doomer.client.settings import load_name
+    from ok_doomer.shared.mapfile import MapError, parse_map
+    from ok_doomer.shared.modes import supported_modes
+    from ok_doomer.shared.world import ModeNotSupported
 
     name = args.name or load_name()
     session: GameSession
