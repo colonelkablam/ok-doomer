@@ -49,16 +49,27 @@ jobs:
         run: |
           ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --check
           ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --find
+      # GitHub zips whatever a job uploads. Windows: the folder itself, so
+      # that zip is the only one (a zip uploaded came out as a zip in a
+      # zip). Linux and macOS: an archive of our own inside GitHub's, as
+      # its zip keeps no permissions (the program wouldn't run) and a Mac
+      # app needs its links kept too.
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar czf ok-doomer-${{ matrix.label }}.tar.gz -C dist ok-doomer
-      - name: Archive (Windows)
-        if: runner.os == 'Windows'
-        run: Compress-Archive -Path dist/ok-doomer -DestinationPath ok-doomer-${{ matrix.label }}.zip
       - name: Archive (macOS)
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent "dist/OK Doomer.app" ok-doomer-${{ matrix.label }}.zip
-      - uses: actions/upload-artifact@v4
+      - name: Upload (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ok-doomer-${{ matrix.label }}
+          path: dist/
+          if-no-files-found: error
+      - name: Upload (Linux, macOS)
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
         with:
           name: ok-doomer-${{ matrix.label }}
           path: ok-doomer-${{ matrix.label }}.*
@@ -73,9 +84,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
-          merge-multiple: true
+          path: artifacts  # a folder for each platform's upload
+      - name: One archive per platform
+        run: |
+          mkdir release
+          (cd artifacts/ok-doomer-windows-x86_64 && zip -qr ../../release/ok-doomer-windows-x86_64.zip ok-doomer)
+          cp artifacts/ok-doomer-linux-x86_64/*.tar.gz artifacts/ok-doomer-macos-arm64/*.zip release/
+          ls -la release
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/*
+          files: release/*
           generate_release_notes: true
