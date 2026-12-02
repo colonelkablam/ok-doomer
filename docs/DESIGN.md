@@ -1544,6 +1544,17 @@ Rules that have come out of it (details in the sections above):
 - Flat things are textures (desk paperwork, Post-its on screens); things
   with height are boxes (the Mac, the boss's desk); a one-off centrepiece
   of a dozen boxes is cheap, dozens of repeated boxes aren't.
+- Which kind of model (decided 2 Dec 2026). Nothing in a map is drawn as
+  voxels: voxels are a workshop for making sprites. Boxy, static, seen
+  close or walked round: a box model (`client/boxes.py`), right from every
+  angle. Organic, posed or animated (people, enemies that walk): a voxel
+  model baked to 16-view sprites (`client/models.py`, `people.py`), a
+  model per pose, cheap however many are on screen. A boxy enemy can be
+  either: a box model if it only slides about, sprites baked from its box
+  model if it needs frames. One model per thing, never both: a sprite of
+  a box model is baked from that box model by the renderer (as the held
+  weapons and the start screen's showpiece are), not from a second,
+  voxel copy.
 - Light: the light map is a floor plan; faces take their light from the
   floor in front of them, faces above head height from a second map in
   which lintels and doors stop light. Shut opaque doors block light at
@@ -1804,6 +1815,18 @@ that takes and built the first pieces.
   has none, so it hashes the version instead (`ok_doomer/version.py`,
   `VERSION`, which `pyproject.toml` must match: tested). Bump the version
   for a release, or installed players keep stale pictures.
+- **Baking stays in the game** (decided 2 Dec 2026): no separate asset
+  pipeline. The art is code, so the baker and the game are one program;
+  a build step making asset files would be a second path that could
+  disagree with the first (the stale picture the cache key prevents).
+  And the two costs that matter can't be shipped anyway: players' looks
+  are too many to bake ahead, numba's compiled code is the player's
+  CPU's. So: bake on demand, keep it (`bakecache.py`), and say so on the
+  first launch (the loading screen, to do). To do with it: keep the box
+  models' textures in the cache too (0.5 s of every launch). Optional:
+  the release build arrives warm, the workflow running the game's own
+  bake once and shipping the files where the same lookup finds them
+  (default resolution only: the held weapons' frames depend on it).
 - **CI**: `.github/workflows/release.yml` builds all three on a `v*` tag
   (or by hand) and attaches the archives to a GitHub release. Proven on
   the branch (1 Dec 2026): Windows 76 MB, macOS 63 MB, Linux 112 MB, each
