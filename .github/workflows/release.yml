@@ -7,7 +7,6 @@ name: Release builds
 on:
   push:
     tags: ["v*"]
-    branches: [claude/packaging]  # while the spike is proven; taken out at merge
   workflow_dispatch:
 
 jobs:

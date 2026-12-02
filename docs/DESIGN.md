@@ -1891,6 +1891,41 @@ that takes and built the first pieces.
   above them. A SETTINGS page, when it comes, is a seventh: the list
   will need its lower items at normal size, or the three ways to play
   kept big and the rest small.
+- **Parked** (2 Dec 2026: releases wait; the optimisation branch is
+  next). Nothing here is broken; each is a decision or a job for later:
+  - *The first release.* No tag has been pushed, so the workflow's
+    `release` job (one archive per platform, attached to a GitHub
+    release) has never run: the first `v*` tag is its test. To test the
+    newer-version notice end to end: tag `v0.1.0` and install that
+    build (no notice); bump `VERSION` and `pyproject.toml` to 0.1.1, tag
+    `v0.1.1`; the 0.1.0 build then says "VERSION 0.1.1 IS OUT - SEE
+    ABOUT". Only ordinary releases count (GitHub's "latest" skips
+    drafts and pre-releases), and only installed builds ask.
+  - *Windows and Mac on a real screen.* Proven headless on their
+    runners (`--check`); nobody has looked at them. Linux has been.
+  - *Signing* (Windows, Mac): when there's income.
+  - *Donations*: no address yet (`about.DONATE`; the ABOUT page says
+    "not open yet"). itch.io as the shop front, pay-what-you-want.
+  - *Whose name*: "Umwelt Studio" is the credit; the copyright line
+    names Nick Harding (right unless the studio is a company). A
+    contributor agreement, before anyone else's code is merged
+    (relicensing, or a shop's closed SDK, needs the code all yours).
+    For a lawyer, if the money ever matters: "Doom" in the name is id
+    Software's trademark; how copyright stands for code written with
+    AI help is unsettled.
+  - *A SETTINGS page*: a seventh item on the start screen, which fits
+    six at twice size (see "Who made it", above).
+  - *Start-up, smaller things*: the box models' textures in the bake
+    cache (0.5 s of every start); a release build that arrives with its
+    cache already made. Known wart: a checkout and an installed build
+    on one machine share the cache folder under different keys, and
+    each clears the other's bakes as old, so alternating between them
+    bakes every time (a few seconds; its own subfolder for installed
+    builds would fix it). Left as it is: only a developer runs both.
+  - *An Intel Mac build*: a second macOS runner, if anyone wants one.
+  - *numba*: nothing more of the renderer compiled until the GPU
+    question (a future version) is talked through: it's 170 MB of every
+    download already.
 - **Still to do** before a first release, in order (2 Dec 2026). A tag
   today gives a working release for people who'll put up with a warning
   and a pause; these make it one for strangers:
