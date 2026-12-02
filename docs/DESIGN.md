@@ -1819,7 +1819,22 @@ that takes and built the first pieces.
   pay-what-you-want and donations, `butler` pushes patches) as the shop
   front; Steam later, if ever. The protocol version already keeps
   mismatched versions from half-playing together.
-- **Still to do** before a first release: a LICENSE file (open source:
-  MIT or similar, the owner's choice); the version shown on the start
-  screen; the loading screen; the README's install section for the
-  built downloads; an Intel Mac build if anyone has one.
+- **Still to do** before a first release, in order (2 Dec 2026). A tag
+  today gives a working release for people who'll put up with a warning
+  and a pause; these make it one for strangers:
+  1. Run a build on a real screen (only proven headless): a window, full
+     screen, the mouse grab, hosting from the menu, on the laptop and the
+     desktop.
+  2. Unsigned builds: Windows and Mac warn before running them. A README
+     sentence for friends; a certificate once there's income.
+  3. First launch is blind for seconds (the bakes, numba's compile) and
+     can trip the hang watchdog: a loading screen that pets it.
+  4. No "a new version is out" in the game: a small check against
+     GitHub's releases, so players know to download again.
+  5. A LICENSE file (open source: MIT or similar, the owner's choice);
+     without one the repo is public, not open source.
+  6. Size: 63-112 MB a download, most of it numba's LLVM. Tolerable; a
+     reason not to compile more of the renderer.
+  Also: the version shown on the start screen; the README's install
+  section for the downloads; an Intel Mac build if anyone has one. 1, 3
+  and 5 are about a day's work and would make it fit for itch.io.
