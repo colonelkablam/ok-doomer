@@ -1,7 +1,8 @@
 # Installable builds of the game for Windows, macOS and Linux
 # (packaging/ok-doomer.spec, PyInstaller), on a version tag (v0.1.0) or by
-# hand (Actions, "Run workflow"). A tag also publishes a GitHub release with
-# the three archives attached. See docs/DESIGN.md, "Packaging".
+# hand (Actions, "Run workflow"). A tag also makes a draft GitHub release with
+# the three archives attached, for the owner to try, title and publish. See
+# docs/DESIGN.md, "Packaging", "Releasing".
 name: Release builds
 
 on:
@@ -96,7 +97,11 @@ jobs:
           (cd artifacts/ok-doomer-windows-x86_64 && zip -qr ../../release/ok-doomer-windows-x86_64.zip ok-doomer)
           cp artifacts/ok-doomer-linux-x86_64/*.tar.gz artifacts/ok-doomer-macos-arm64/*.zip release/
           ls -la release
+      # A draft: only the repository's people see it, and installed games
+      # don't (GitHub's "latest" skips drafts). Try its downloads, give it a
+      # title and notes, then publish it from the Releases page.
       - uses: softprops/action-gh-release@v2
         with:
           files: release/*
           generate_release_notes: true
+          draft: true

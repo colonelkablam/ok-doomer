@@ -1848,7 +1848,8 @@ that takes and built the first pieces.
   bake once and shipping the files where the same lookup finds them
   (default resolution only: the held weapons' frames depend on it).
 - **CI**: `.github/workflows/release.yml` builds all three on a `v*` tag
-  (or by hand) and attaches the archives to a GitHub release. Proven on
+  (or by hand) and attaches the archives to a draft GitHub release
+  (Releasing, above). Proven on
   the branch (1 Dec 2026): Windows 76 MB, macOS 63 MB, Linux 112 MB, each
   started headless on its runner: `ok-doomer --check` loads everything
   the loading screen loads (so numba compiles there) and stops where the
@@ -1893,13 +1894,23 @@ that takes and built the first pieces.
   `pyproject.toml`, and a test fails if they differ. For a release:
   bump both on a branch and merge it as any change; then tag `main`
   with the same number and push the tag (`git tag v0.2.0 && git push
-  origin v0.2.0`). The workflow builds the three, makes the GitHub
-  release and attaches them; nobody makes the release by hand. Its first
+  origin v0.2.0`). The workflow builds the three and makes a **draft**
+  release with them attached, its notes the pull requests merged since
+  the last release (decided 3 Dec 2026: drafts, so the owner publishes).
+  A draft is seen only by the repository's people, and installed games
+  can't see it (GitHub's "latest" skips drafts), so nothing is
+  announced yet: download the builds from it and try them (Windows and
+  Mac on a real screen, each release), give it a title and notes in
+  place of the generated ones, then Publish release. Only then is it
+  public, and the start screens of older versions say it's out. A draft
+  left unpublished is a release nobody hears of. Its first
   step, `packaging/check_version.py`, fails the build, before anything's
   published, if the tag isn't `v` + `VERSION` (or pyproject.toml
   disagrees): a build whose number is wrong would tell its own players
   that their version is out. Then delete the tag (`git push origin
-  --delete v0.2.0 && git tag -d v0.2.0`), fix it and tag again. Bump the
+  --delete v0.2.0 && git tag -d v0.2.0`), fix it and tag again; if a
+  build was bad after the check passed, delete its draft too (Releases
+  page, the bin), or the next push of the tag makes a second. Bump the
   version for anything shipped: installed builds key their baked
   pictures on it. Leave releases ordinary (not drafts or pre-releases):
   GitHub's "latest", which the notice reads, skips those.
