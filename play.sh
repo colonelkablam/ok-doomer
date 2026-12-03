@@ -5,15 +5,29 @@
 # every run updates the game first, from the branch this folder is on, so
 # it matches everyone else's (different versions can't play together),
 # then starts it. Started from the menu (no terminal), what it prints goes
-# to ~/.ok-doomer/play.log, and a failure pops up a notification.
+# to play.log in the game's data folder (~/.local/share/ok-doomer), and a
+# failure pops up a notification.
 set -u
 
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 here="$(pwd)"
 
+# The game's data folder, by the game's own rule (ok_doomer/client/paths.py;
+# a test keeps them in step): OK_DOOMER_HOME if set, else $XDG_DATA_HOME's
+# (~/.local/share's) ok-doomer; but an older ~/.ok-doomer while there's no
+# new folder, so an update doesn't lose anyone's name. Making the folder
+# here first would decide that for the game, so this follows it.
+# --- data folder ---
+data="${OK_DOOMER_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/ok-doomer}"
+if [ -z "${OK_DOOMER_HOME:-}" ] && [ ! -d "$data" ] && [ -d "$HOME/.ok-doomer" ]; then
+    data="$HOME/.ok-doomer"
+fi
+# --- end ---
+log="$data/play.log"
+
 if [ ! -t 1 ]; then
-    mkdir -p "$HOME/.ok-doomer"
-    exec >>"$HOME/.ok-doomer/play.log" 2>&1
+    mkdir -p "$data"
+    exec >>"$log" 2>&1
     echo "--- $(date)"
 fi
 
@@ -23,7 +37,7 @@ fail() {
     if [ -t 0 ]; then
         read -rp "Press Enter to close. " _
     elif command -v notify-send >/dev/null; then
-        notify-send "OK Doomer" "$1 (more in ~/.ok-doomer/play.log)"
+        notify-send "OK Doomer" "$1 (more in $log)"
     fi
     exit 1
 }

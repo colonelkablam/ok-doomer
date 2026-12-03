@@ -34,7 +34,7 @@ class Display:
         self.fullscreen = config.fullscreen
         self.window = _open_window(self.windowed_size, config.vsync, self.fullscreen)
         pygame.display.set_caption("OK Doomer")
-        self.watchdog = Watchdog()  # a freeze is logged: ~/.ok-doomer/hang.log
+        self.watchdog = Watchdog()  # a freeze is logged: hang.log in the data folder
 
     def toggle_fullscreen(self) -> None:
         """Full screen, or back to a window: the window's mode switched in

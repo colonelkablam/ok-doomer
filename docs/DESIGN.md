@@ -334,7 +334,7 @@ means adding a module and registering it, not editing a dozen files.
   place fails. A
   freeze can't say where it is, so `client/watchdog.py` does: each frame
   puts a deadline back; none for 10 s and Python's faulthandler writes
-  every thread's stack to `~/.ok-doomer/hang.log` (from a thread of its
+  every thread's stack to `hang.log` in the data folder (from a thread of its
   own: it works while the game's is stuck inside SDL).
 - **The start screen** (`client/menu.py`; `python -m ok_doomer.client`
   with no map and no `--connect`, which still go straight in): SINGLE
@@ -375,7 +375,7 @@ means adding a module and registering it, not editing a dozen files.
   game outright and sees the server go; without the flag it stays). Port
   5029 if free, else another (discovery says which); a server whose
   discovery port is taken plays on, unfound. Its log:
-  `~/.ok-doomer/host.log`; a failure to start says why on the menu. The
+  `host.log` in the data folder; a failure to start says why on the menu. The
   HUD starts with where others can join ("Hosting: others can join at
   192.168.1.20:5029", 8 s).
 - **TCP and JSON lines** are fine on a LAN. Their weakness, head-of-line
@@ -841,7 +841,7 @@ dm_spawn      1.5   3.5   0
   diagonal glint: high contrast is what reads as chrome in a few shades.
 - **Baked pictures are kept** (`client/bakecache.py`): the voxel sprites
   (0.56 s to bake) and the held weapons' frames (~0.6 s) are saved as numpy
-  arrays in ~/.ok-doomer/cache/ and loaded next run (0.08 s), under a key
+  arrays in cache/ in the data folder and loaded next run (0.08 s), under a key
   hashing every source file of the game: hashing only the files thought
   to matter is how a cache goes stale; hashing all means any code change
   bakes once more, and a stale picture can't happen. Unreadable or

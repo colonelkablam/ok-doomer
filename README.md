@@ -53,7 +53,7 @@ environment and adds *OK Doomer*, with its icon, to the applications menu
 (once: delete `.shortcut-made` to have it added again); every run updates
 the game first (from the branch the folder is on: keep a folder for playing
 on `main`), then starts it. From the menu, its output goes to
-`~/.ok-doomer/play.log`. By hand instead:
+`play.log` in the game's data folder (`~/.local/share/ok-doomer`). By hand instead:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
