@@ -2,26 +2,38 @@
 checkout does (play.sh, play.bat: git), so once as it starts it asks GitHub
 what the latest release is, and the start screen says if that's newer.
 
-Only that: nothing's downloaded or installed, and what's shown is built
-from the numbers of the version (never GitHub's text). Asked on a thread,
-with a short timeout; no network, no answer, anything odd: no notice, no
-complaint (a LAN game is often offline). `[updates] check = false` in the
-client's settings turns it off; a checkout never asks.
+Only that: nothing's downloaded or installed by the game, and what's shown
+is built from the numbers of the version (never GitHub's text). Asked on a
+thread, with a short timeout; no network, no answer, anything odd: no
+notice, no complaint (a LAN game is often offline). `[updates] check =
+false` in the client's settings turns it off; a checkout never asks.
+
+Getting it is the player's: the ABOUT page's button opens the release's
+page in their browser (`open_page`, a fixed address, never one from
+GitHub's answer), where they download it as they did the first time.
+Their settings live apart from the game's folder (client/paths.py), so
+they carry over.
 """
 
 import json
 import logging
+import os
 import re
+import subprocess
+import sys
 import threading
 import urllib.request
+import webbrowser
 from collections.abc import Callable
 
+from ok_doomer.client.paths import frozen
 from ok_doomer.version import VERSION
 
 log = logging.getLogger(__name__)
 
 REPOSITORY = "colonelkablam/ok-doomer"
 LATEST_RELEASE = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+DOWNLOAD_PAGE = f"https://github.com/{REPOSITORY}/releases/latest"  # for people
 TIMEOUT_SECONDS = 3.0
 MAX_ANSWER = 256 * 1024  # bytes of GitHub's answer read, at most
 _TAG = re.compile(r"v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})")
@@ -64,6 +76,41 @@ def fetch_latest_tag(timeout: float = TIMEOUT_SECONDS) -> str | None:
         return None
     tag = data.get("tag_name") if isinstance(data, dict) else None
     return tag if isinstance(tag, str) else None
+
+
+def open_page(url: str = DOWNLOAD_PAGE) -> bool:
+    """`url` in the player's browser; False if nothing would open it.
+
+    An installed build on Linux has its own copies of system libraries on
+    the library path (PyInstaller puts them there, keeping the path it
+    found in LD_LIBRARY_PATH_ORIG); a browser started with that path can
+    load them in place of its own and crash. So there the browser gets
+    the path the game was started with."""
+    if sys.platform.startswith("linux") and frozen():
+        env = dict(os.environ)
+        original = env.pop("LD_LIBRARY_PATH_ORIG", None)
+        if original is None:
+            env.pop("LD_LIBRARY_PATH", None)
+        else:
+            env["LD_LIBRARY_PATH"] = original
+        try:
+            subprocess.Popen(
+                ["xdg-open", url],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,  # not the game's: closing it leaves the browser
+            )
+        except OSError as e:
+            log.info("couldn't open a browser: %s", e)
+            return False
+        return True
+    try:
+        return webbrowser.open(url)
+    except webbrowser.Error as e:
+        log.info("couldn't open a browser: %s", e)
+        return False
 
 
 class UpdateCheck:

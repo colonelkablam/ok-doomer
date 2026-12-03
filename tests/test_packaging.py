@@ -4,6 +4,7 @@ the bake cache's key without source files."""
 
 import tomllib
 from pathlib import Path
+from typing import Any
 
 from ok_doomer.__main__ import pick
 from ok_doomer.client import bakecache, hosting
@@ -65,3 +66,49 @@ def test_bake_key_without_sources_is_the_version(monkeypatch) -> None:  # type: 
     monkeypatch.setattr(bakecache, "_KEY", [])
     monkeypatch.setattr(bakecache, "VERSION", "9.9.9")
     assert bakecache.source_key() != installed  # a new version bakes again
+
+
+def _check_version() -> Any:
+    """packaging/check_version.py, loaded by path: `packaging` is also an
+    installed library's name, so it can't be imported as a package."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "check_version", ROOT / "packaging" / "check_version.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _project(root: Path, code: str, listed: str) -> Path:
+    (root / "ok_doomer").mkdir()
+    (root / "ok_doomer" / "version.py").write_text(f'"""x"""\n\nVERSION = "{code}"\n')
+    (root / "pyproject.toml").write_text(f'[project]\nname = "x"\nversion = "{listed}"\n')
+    return root
+
+
+def test_a_release_tag_must_be_the_code_s_version(tmp_path: Path) -> None:
+    check = _check_version()
+    assert check.problems(f"v{VERSION}") == []  # this repository, as it is
+    root = _project(tmp_path, "0.2.0", "0.2.0")
+    assert check.problems("v0.2.0", root) == []
+    [wrong] = check.problems("v0.3.0", root)  # tagged without bumping
+    assert "v0.3.0" in wrong and "0.2.0" in wrong and "ok_doomer/version.py" in wrong
+    assert "isn't a version" in check.problems("0.2.0", root)[0]  # the v is needed
+    assert "isn't a version" in check.problems("v0.2", root)[0]
+
+
+def test_pyproject_and_the_code_must_agree_for_a_release(tmp_path: Path) -> None:
+    check = _check_version()
+    root = _project(tmp_path, "0.2.0", "0.1.0")  # bumped in one place only
+    assert any("pyproject.toml says 0.1.0" in p for p in check.problems("v0.2.0", root))
+
+
+def test_the_check_fails_the_build_with_a_message(capsys) -> None:  # type: ignore[no-untyped-def]
+    check = _check_version()
+    assert check.main([f"v{VERSION}"]) == 0
+    assert check.main(["v999.0.0"]) == 1
+    assert "error: tag v999.0.0" in capsys.readouterr().err
+    assert check.main([]) == 2

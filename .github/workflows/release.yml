@@ -30,6 +30,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+      # A release's tag must be the code's version (packaging/check_version.py
+      # says why): checked first, so a mismatch publishes nothing.
+      - name: The tag matches the version in the code
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: python packaging/check_version.py "${{ github.ref_name }}"
       - run: pip install -r requirements-build.txt
       - run: pyinstaller --noconfirm packaging/ok-doomer.spec
       # The build runs once, headless (SDL's dummy screen): --check loads

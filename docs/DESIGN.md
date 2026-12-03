@@ -1863,19 +1863,46 @@ that takes and built the first pieces.
   start screen** [built] (`client/updates.py`): an installed build asks
   GitHub once as it starts, on a thread (3 s at most), what the latest
   release is; newer than `VERSION`, the start screen says "VERSION 0.2.0
-  IS OUT - SEE ABOUT" over its hint, and its ABOUT page where to get it
-  (every start screen shows this version, top right). Only that: nothing is
+  IS OUT - SEE ABOUT" over its hint, and its ABOUT page has a button,
+  GET VERSION 0.2.0 - OPENS YOUR BROWSER (`updates.open_page`: the
+  releases page, a fixed address), where the player downloads it as the
+  first time; settings carry over, being in the data folder, not the
+  game's. (An installed Linux build hands the browser the library path
+  from before PyInstaller changed it, `LD_LIBRARY_PATH_ORIG`: given the
+  bundle's, a browser can crash.) Every start screen shows this version,
+  top right. Only that: nothing is
   downloaded or installed, and what's written is built from the
   version's numbers, never GitHub's text. No network, no releases yet,
   an odd answer: no notice and no complaint (LAN games are often
   offline). `[updates] check = false` turns it off; a checkout never
-  asks. Tags must be `v1.2.3`. To do: itch.io (free to list,
+  asks. Tags must be `v1.2.3`. **The game updating itself** from that
+  button (download, check, swap the folder, restart) was weighed (3 Dec
+  2026) and not built: a running program can't replace itself on
+  Windows (a helper would), an unsigned Mac app can be refused again
+  after a swap, and running downloaded code is trusted only as far as
+  the GitHub account is secure. itch.io's app updates and patches games
+  for us when the game's there; build our own only if not. To do: itch.io (free to list,
   pay-what-you-want and donations, `butler` pushes patches) as the shop
   front; Steam later, if ever. The protocol version already keeps
   mismatched versions from half-playing together.
 - **Size, looked at again**: stripping LLVM's library saves 19 of its 179 MB
   (10%), and stripping bundled libraries is a known way to break them:
   not done.
+- **Releasing** (the steps; the first hasn't been done: Parked, below).
+  The version is in two places, `ok_doomer/version.py` (`VERSION`) and
+  `pyproject.toml`, and a test fails if they differ. For a release:
+  bump both on a branch and merge it as any change; then tag `main`
+  with the same number and push the tag (`git tag v0.2.0 && git push
+  origin v0.2.0`). The workflow builds the three, makes the GitHub
+  release and attaches them; nobody makes the release by hand. Its first
+  step, `packaging/check_version.py`, fails the build, before anything's
+  published, if the tag isn't `v` + `VERSION` (or pyproject.toml
+  disagrees): a build whose number is wrong would tell its own players
+  that their version is out. Then delete the tag (`git push origin
+  --delete v0.2.0 && git tag -d v0.2.0`), fix it and tag again. Bump the
+  version for anything shipped: installed builds key their baked
+  pictures on it. Leave releases ordinary (not drafts or pre-releases):
+  GitHub's "latest", which the notice reads, skips those.
 - **Who made it, on the menus** [built] (`client/about.py`: the names
   and addresses in one place). The start screen's ABOUT page: the
   version (and a newer one, if it's out), BUILT BY UMWELT STUDIO, the

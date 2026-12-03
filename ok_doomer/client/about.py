@@ -21,14 +21,13 @@ def credit() -> str:
 def about_lines(newer: str | None = None) -> list[Line]:
     """The ABOUT page, a line at a time ("": a gap). `newer`: a version
     that's out and isn't this one (client/updates.py)."""
-    version: list[Line] = [(f"VERSION {VERSION}", True)]
-    if newer is not None:
-        version.append((f"VERSION {newer} IS OUT: THE ADDRESS IS BELOW", True))
+    # One line either way: with a newer one out, the page also has its button.
+    version = f"VERSION {VERSION}" + (f" - {newer} IS OUT" if newer is not None else "")
     donations = (
         f"DONATIONS: {DONATE}" if DONATE else "DONATIONS: NOT OPEN YET. THEY'LL BE THERE TOO."
     )
     return [
-        *version,
+        (version, True),
         (f"BUILT BY {STUDIO}", True),
         ("", False),
         ("FREE SOFTWARE: THE GNU GPL, VERSION 3 OR LATER.", False),

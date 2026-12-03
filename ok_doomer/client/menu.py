@@ -17,6 +17,7 @@ program: the menu, a game, the menu again.
 import contextlib
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pygame
@@ -37,7 +38,7 @@ from ok_doomer.client.render import make_frame_surface
 from ok_doomer.client.session import GameSession
 from ok_doomer.client.settings import MAX_NAME, load_look, load_name, save_look, save_name
 from ok_doomer.client.showcase import Showcase
-from ok_doomer.client.updates import UpdateCheck, notice
+from ok_doomer.client.updates import UpdateCheck, notice, open_page
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.net import SHUTTING_DOWN
 from ok_doomer.shared.building import arena_map_text, floor_map_text
@@ -172,6 +173,7 @@ class Menu:
         self.message = ""  # a line under the items: why a join failed
         self.update: str | None = None  # a newer version that's out ("0.2.0"), if known
         self.update_check: UpdateCheck | None = None  # the question put to GitHub
+        self.open_page: Callable[[], bool] = open_page  # the download page, in a browser
         self.games: list[FoundGame] = []
         self.rows: list[tuple[int, int]] = []  # each item's rows, as last drawn (for the mouse)
         self.rejoin: JoinGame | None = None  # the game just left, while it keeps your player
@@ -226,8 +228,9 @@ class Menu:
                 ),
                 Item("BACK", "back"),
             ]
-        if self.screen == "about":  # the page is its lines (draw): only a way back
-            return [Item("BACK", "back")]
+        if self.screen == "about":  # the page is its lines (draw), then what to do
+            get = [Item(f"GET VERSION {self.update} - OPENS YOUR BROWSER", "download")]
+            return [*(get if self.update else []), Item("BACK", "back")]
         if self.screen == "you":
             return [
                 Item(f"NAME: {self.name}", "name"),
@@ -322,6 +325,15 @@ class Menu:
             return self.rejoin
         if action.startswith("look "):  # Enter or a click: the next choice
             self.change_look(action.split()[1], 1)
+            return None
+        if action == "download":  # the newer version's page, in the player's browser
+            opened = self.open_page()
+            # One line each (the page is full): the address is on it already.
+            self.message = (
+                "OPENED IN YOUR BROWSER: SETTINGS CARRY OVER."
+                if opened
+                else "NO BROWSER OPENED: THE ADDRESS IS ABOVE."
+            )
             return None
         if action in ("you", "about"):
             self.go(action)

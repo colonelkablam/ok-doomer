@@ -1,7 +1,10 @@
 """Is a newer version out (client/updates.py)? Asked of GitHub by an
 installed build; here, of stand-ins: no test touches the network."""
 
+import subprocess
+import sys
 import urllib.request
+import webbrowser
 
 import numpy as np
 
@@ -113,3 +116,93 @@ def test_the_notice_is_in_the_font() -> None:
 def test_the_check_can_be_turned_off_in_the_settings() -> None:
     assert ClientConfig().updates.check
     assert not from_dict(ClientConfig, {"updates": {"check": False}}).updates.check
+
+
+def test_about_offers_the_newer_version_and_opens_its_page() -> None:
+    menu = Menu("ann")
+    menu.go("about")
+    assert [i.action for i in menu.items()] == ["back"]  # nothing newer: just back
+    menu.update = "0.2.0"
+    labels = [i.label for i in menu.items()]
+    assert labels[0] == "GET VERSION 0.2.0 - OPENS YOUR BROWSER" and labels[-1] == "BACK"
+    opened: list[str] = []
+
+    def opens() -> bool:
+        opened.append("page")
+        return True
+
+    menu.open_page = opens
+    assert menu.activate(0) is None and opened == ["page"]
+    assert menu.screen == "about" and "YOUR BROWSER" in menu.message  # stays put, says so
+    menu.open_page = lambda: False
+    menu.activate(0)
+    assert "ADDRESS IS ABOVE" in menu.message  # no browser: the page has the address
+
+
+def test_the_button_s_words_are_in_the_font_and_fit() -> None:
+    from ok_doomer.client.about import about_lines
+    from ok_doomer.client.pixelart import FONT_5X7
+
+    menu = Menu("ann")
+    menu.go("about")
+    menu.update = "10.20.30"
+    messages = []
+    for result in (True, False):
+        menu.open_page = (lambda: True) if result else (lambda: False)
+        menu.activate(0)
+        messages.append(menu.message)
+    words = [menu.items()[0].label, *messages, *(w for w, _ in about_lines("10.20.30"))]
+    assert not {c for w in words for c in w.upper()} - set(FONT_5X7)  # drawn in capitals
+    assert max(len(w) for w in words) <= 48  # each one line, at the page's size
+    quiet = np.zeros((320, 200), dtype=np.uint8)
+    menu.message = ""
+    menu.draw(quiet)
+    for message in messages:  # the fullest the page gets: the button and a message
+        menu.message = message
+        page = np.zeros((320, 200), dtype=np.uint8)
+        menu.draw(page)
+        assert menu.rows[-1][1] < 175  # BACK
+        assert (page[:, 186:] == quiet[:, 186:]).all()  # the message stops above the hint
+        assert (page != quiet).any()  # and is drawn
+
+
+def test_the_page_opened_is_ours_whatever_github_says(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    opened: list[str] = []
+    monkeypatch.setattr(updates, "frozen", lambda: False)
+
+    def browser(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    monkeypatch.setattr(webbrowser, "open", browser)
+    assert updates.open_page() and opened == [
+        "https://github.com/colonelkablam/ok-doomer/releases/latest"
+    ]
+
+
+def test_an_installed_linux_build_gives_the_browser_the_system_s_libraries(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """PyInstaller's own library path would be inherited by the browser
+    (and can crash it): the path from before the game started is put back."""
+    started: list[tuple[list[str], dict[str, str]]] = []
+
+    def popen(args: list[str], env: dict[str, str], **kwargs: object) -> None:
+        started.append((args, env))
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(updates, "frozen", lambda: True)
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/game/_internal")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/usr/local/lib")
+    assert updates.open_page("https://example.invalid/x")
+    args, env = started[0]
+    assert args == ["xdg-open", "https://example.invalid/x"]
+    assert env["LD_LIBRARY_PATH"] == "/usr/local/lib" and "LD_LIBRARY_PATH_ORIG" not in env
+    monkeypatch.delenv("LD_LIBRARY_PATH_ORIG")  # there was none before: none for the browser
+    updates.open_page("https://example.invalid/x")
+    assert "LD_LIBRARY_PATH" not in started[1][1]
+
+    def no_xdg_open(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("xdg-open")
+
+    monkeypatch.setattr(subprocess, "Popen", no_xdg_open)
+    assert not updates.open_page("https://example.invalid/x")
