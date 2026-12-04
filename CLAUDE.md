@@ -11,11 +11,13 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/combat` (milestone 3b: weapons, health, death
-  and respawn, bots, deathmatch scoring). Next: `claude/classes` (3c:
-  character classes), then `claude/audio` (3d). Work and
-  push there, whatever branch name the session was started with. Update this
-  line when a new milestone branch starts.
+- Active branch: `claude/optimisation` (frame time and structure, from
+  the review of `main`; branch it from `main` if it isn't there yet).
+  Merged: milestone 3b (combat), and packaging (installable builds,
+  releases: DESIGN.md, Packaging; releasing is parked). Next milestones:
+  `claude/classes` (3c: character classes), then `claude/audio` (3d).
+  Work and push there, whatever branch name the session was started
+  with. Update this line when a new milestone branch starts.
 
 ## Layout
 

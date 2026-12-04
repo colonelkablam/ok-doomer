@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import pygame
 
+from ok_doomer.client.about import credit
 from ok_doomer.client.hud import DIM_COLOUR as DIM
 from ok_doomer.client.hud import NAME_COLOUR, draw_text, text_width
 from ok_doomer.client.palette import COLORMAP, LIGHT_LEVELS, U8Array
@@ -100,3 +101,4 @@ class PauseMenu:
                 draw_text(pixels, ">", FONT_5X7, left, row + 13, 2, panel=False, centre=False)
             self.rows.append((row, row + height))
             row += height + 8
+        text(credit(), h - 5, 1, DIM)  # which game this is, and whose

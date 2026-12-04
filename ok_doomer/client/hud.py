@@ -15,8 +15,14 @@ import pygame
 
 from ok_doomer.client.boxes import pass_card_rgba
 from ok_doomer.client.palette import COLORMAP, GREEN, GREY, LIGHT_LEVELS, U8Array, colour_index
-from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7, BoolArray
+from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7
 from ok_doomer.client.render import Renderer
+from ok_doomer.client.text import Font as Font
+from ok_doomer.client.text import blit as _blit
+from ok_doomer.client.text import drawable as _drawable
+from ok_doomer.client.text import placed as _placed
+from ok_doomer.client.text import text_mask as text_mask
+from ok_doomer.client.text import text_width as text_width
 from ok_doomer.shared.building import floor_name
 from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.events import (
@@ -236,9 +242,6 @@ def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) ->
     region[:] = NAME_BACK if PANEL_STYLE == "solid" else COLORMAP[SHADE][region]
 
 
-Font = dict[str, tuple[str, ...]]  # glyph rows of "#" and "." (pixelart)
-
-
 def draw_name_tags(
     pixels: U8Array, tags: list[NameTag], scale: int = 1, panel: bool = True
 ) -> None:
@@ -291,17 +294,6 @@ def draw_text(
     return int(th) + 2 * border
 
 
-def _drawable(text: str, font: Font) -> str:
-    """Capitals; what the font can't draw, a space; no trailing spaces."""
-    return "".join(c if c in font else " " for c in text.upper()).rstrip()
-
-
-def _placed(tw: int, th: int, column: float, bottom: int, centre: bool) -> tuple[int, int]:
-    """(left, top) of text `tw` x `th` pixels, centred on `column` or starting
-    at it, its last row at `bottom`."""
-    return (round(column - tw / 2) if centre else round(column)), bottom + 1 - th
-
-
 Box = tuple[int, int, int, int]  # left, top, right, bottom: [left, right) x [top, bottom)
 
 
@@ -351,26 +343,6 @@ class TextStack:
         return drawn
 
 
-def text_width(text: str, font: Font, scale: int = 1) -> int:
-    """Pixels across: each glyph and a column between."""
-    glyph = len(next(iter(font.values()))[0])
-    return (len(text) * (glyph + 1) - 1) * scale
-
-
-def text_mask(text: str, font: Font, scale: int = 1) -> BoolArray:
-    """[column][row]: where the text's pixels are."""
-    sample = next(iter(font.values()))
-    glyph, rows = len(sample[0]), len(sample)
-    mask = np.zeros((text_width(text, font, scale), rows * scale), dtype=bool)
-    for i, ch in enumerate(text):
-        for gy, row in enumerate(font[ch]):
-            for gx, bit in enumerate(row):
-                if bit == "#":
-                    u = (i * (glyph + 1) + gx) * scale
-                    mask[u : u + scale, gy * scale : gy * scale + scale] = True
-    return mask
-
-
 def wrap(text: str, font: Font, width: int, scale: int = 1) -> list[str]:
     """Lines of `text`, broken between words, each no wider than `width`
     pixels (a word longer than that goes alone)."""
@@ -381,19 +353,6 @@ def wrap(text: str, font: Font, width: int, scale: int = 1) -> list[str]:
         else:
             lines.append(word)
     return lines
-
-
-def _blit(
-    pixels: U8Array, mask: BoolArray, left: int, top: int, index: int, w: int, h: int
-) -> None:
-    """Set `index` where `mask` is, placed at (left, top), clipped to the frame."""
-    mw, mh = mask.shape
-    u0, v0 = max(0, -left), max(0, -top)
-    u1, v1 = min(mw, w - left), min(mh, h - top)
-    if u0 >= u1 or v0 >= v1:
-        return
-    region = pixels[left + u0 : left + u1, top + v0 : top + v1]
-    region[mask[u0:u1, v0:v1]] = index
 
 
 class Hud:

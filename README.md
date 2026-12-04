@@ -14,6 +14,34 @@ with the main doors, a reception desk and stairs up to a railed balcony; desk
 pods you can jump onto; look up/down, jump and crouch. Multiplayer: a server,
 the game joining it, and bots.
 
+## Play (download)
+
+No Python or git needed. Once there's a release, get the archive for your
+machine from the [releases page](https://github.com/colonelkablam/ok-doomer/releases),
+unpack it, and run the game inside it. The first start takes a few seconds
+longer than later ones (the loading screen says so); the start screen shows
+the version, and says when a newer one is out.
+
+- **Windows** (`ok-doomer-windows-x86_64.zip`): unpack it and run
+  `ok-doomer.exe` in the `ok-doomer` folder. Windows may say "Windows
+  protected your PC": choose *More info*, then *Run anyway*. To host a
+  game, allow it through the firewall on *Private* networks when asked.
+- **Mac** (`ok-doomer-macos-arm64.zip`, Apple silicon): unpack it,
+  right-click *OK Doomer* and choose *Open*, then *Open* again. If macOS
+  still refuses: System Settings, Privacy & Security, *Open Anyway*.
+- **Linux** (`ok-doomer-linux-x86_64.tar.gz`): `tar xzf` it and run
+  `ok-doomer/ok-doomer`.
+
+The warnings are because the builds aren't signed: signing is a yearly
+fee to Microsoft's and Apple's certificate schemes, which a free game
+doesn't yet pay. The source of every build is this repository, at the
+release's tag. Players on a download and players on a checkout (below) can
+share a game when they're on the same version.
+
+An installed game asks GitHub once as it starts whether a newer release is
+out (nothing else is sent); `[updates] check = false` in a settings file
+(`--config`) turns that off.
+
 ## Play (Linux)
 
 ```bash
@@ -25,7 +53,7 @@ environment and adds *OK Doomer*, with its icon, to the applications menu
 (once: delete `.shortcut-made` to have it added again); every run updates
 the game first (from the branch the folder is on: keep a folder for playing
 on `main`), then starts it. From the menu, its output goes to
-`~/.ok-doomer/play.log`. By hand instead:
+`play.log` in the game's data folder (`~/.local/share/ok-doomer`). By hand instead:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -34,8 +62,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 That opens the start screen: single player, host a game (others on your
 network can then join you: no separate server needed), join a game on
-your network (or type an address), and your name (remembered). Arrow keys and Enter or
-the mouse; Esc goes back.
+your network (or type an address), YOU (your name and how you look,
+remembered) and ABOUT (the version, the licence, where the game lives).
+Arrow keys and Enter or the mouse; Esc goes back.
 
 Controls: mouse to look around (including up and down), WASD to move, arrow
 keys also work, Space to jump (you can get onto desks), Ctrl or C to crouch.
@@ -71,6 +100,15 @@ made from the player sprite: `python -m ok_doomer.client.icon` remakes
 `ok-doomer.ico` (and `ok-doomer.png`, Linux's). Hosting a game: when Windows Defender Firewall asks,
 allow Python on *Private* networks, and make sure your Wi-Fi is a Private
 network (Settings, Network & internet, its properties), not Public.
+
+## Installable builds
+
+`packaging/` builds the game into one folder (or a Mac app) with Python
+inside it, nothing to install: `pip install -r requirements-build.txt`,
+then `pyinstaller packaging/ok-doomer.spec` gives `dist/ok-doomer/`. A
+version tag (`v0.1.0`) has GitHub Actions build it for Windows, macOS and
+Linux and attach the archives to a release. Details and what's still to
+do: `docs/DESIGN.md`, "Packaging".
 
 ## Server and bots
 
@@ -131,3 +169,17 @@ Render a frame without a display:
 ```bash
 .venv/bin/python -m ok_doomer.client.screenshot maps/office.map --at 20.5,11.2,90 --out out/frame.png
 ```
+
+## Support
+
+OK Doomer is built by Umwelt Studio and is free to play, share and change.
+Donations aren't open yet; when they are, the link will be here and on the
+game's ABOUT page.
+
+## Licence
+
+OK Doomer is free software: copyright (C) 2026 Nick Harding, released under
+the GNU General Public License, version 3 or (at your option) any later
+version. You may play it, copy it, change it and share it, changed or not,
+so long as what you share stays under the same licence with its source.
+It comes with no warranty. The full text is in `LICENSE`.

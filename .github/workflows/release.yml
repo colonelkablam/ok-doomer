@@ -1,0 +1,107 @@
+# Installable builds of the game for Windows, macOS and Linux
+# (packaging/ok-doomer.spec, PyInstaller), on a version tag (v0.1.0) or by
+# hand (Actions, "Run workflow"). A tag also makes a draft GitHub release with
+# the three archives attached, for the owner to try, title and publish. See
+# docs/DESIGN.md, "Packaging", "Releasing".
+name: Release builds
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x86_64
+          - os: windows-latest
+            label: windows-x86_64
+          - os: macos-latest
+            label: macos-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      # A release's tag must be the code's version (packaging/check_version.py
+      # says why): checked first, so a mismatch publishes nothing.
+      - name: The tag matches the version in the code
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: python packaging/check_version.py "${{ github.ref_name }}"
+      - run: pip install -r requirements-build.txt
+      - run: pyinstaller --noconfirm packaging/ok-doomer.spec
+      # The build runs once, headless (SDL's dummy screen): --check loads
+      # everything the loading screen loads (the bakes, the box models, a
+      # frame rendered so numba compiles, the maps found) and stops where
+      # the start screen would open. Then the dedicated server, by the same
+      # program, for a moment (how HOST GAME starts it).
+      - name: Smoke test (Linux, Windows)
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          ./dist/ok-doomer/ok-doomer --check
+          ./dist/ok-doomer/ok-doomer --find
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --check
+          ./dist/"OK Doomer.app"/Contents/MacOS/ok-doomer --find
+      # GitHub zips whatever a job uploads. Windows: the folder itself, so
+      # that zip is the only one (a zip uploaded came out as a zip in a
+      # zip). Linux and macOS: an archive of our own inside GitHub's, as
+      # its zip keeps no permissions (the program wouldn't run) and a Mac
+      # app needs its links kept too.
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        run: tar czf ok-doomer-${{ matrix.label }}.tar.gz -C dist ok-doomer
+      - name: Archive (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "dist/OK Doomer.app" ok-doomer-${{ matrix.label }}.zip
+      - name: Upload (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ok-doomer-${{ matrix.label }}
+          path: dist/
+          if-no-files-found: error
+      - name: Upload (Linux, macOS)
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ok-doomer-${{ matrix.label }}
+          path: ok-doomer-${{ matrix.label }}.*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts  # a folder for each platform's upload
+      - name: One archive per platform
+        run: |
+          mkdir release
+          (cd artifacts/ok-doomer-windows-x86_64 && zip -qr ../../release/ok-doomer-windows-x86_64.zip ok-doomer)
+          cp artifacts/ok-doomer-linux-x86_64/*.tar.gz artifacts/ok-doomer-macos-arm64/*.zip release/
+          ls -la release
+      # A draft: only the repository's people see it, and installed games
+      # don't (GitHub's "latest" skips drafts). Try its downloads, give it a
+      # title and notes, then publish it from the Releases page.
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          draft: true

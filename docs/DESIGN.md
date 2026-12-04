@@ -334,13 +334,13 @@ means adding a module and registering it, not editing a dozen files.
   place fails. A
   freeze can't say where it is, so `client/watchdog.py` does: each frame
   puts a deadline back; none for 10 s and Python's faulthandler writes
-  every thread's stack to `~/.ok-doomer/hang.log` (from a thread of its
+  every thread's stack to `hang.log` in the data folder (from a thread of its
   own: it works while the game's is stuck inside SDL).
 - **The start screen** (`client/menu.py`; `python -m ok_doomer.client`
   with no map and no `--connect`, which still go straight in): SINGLE
   PLAYER, HOST GAME (below), JOIN GAME (the games found, live, and an
-  address to type), NAME (remembered: `client/settings.py`,
-  `~/.ok-doomer/settings.json`), QUIT; keys or the mouse, Esc back a
+  address to type), YOU (your name, remembered: `client/settings.py`;
+  and your look), ABOUT (Packaging, below), QUIT; keys or the mouse, Esc back a
   screen. Green 5x7 text, bare (no panels), on flat navy: the title in
   the middle, the items down the left, a `>` before the selected (the
   others indented to line up). On the right (main and name screens; the
@@ -375,7 +375,7 @@ means adding a module and registering it, not editing a dozen files.
   game outright and sees the server go; without the flag it stays). Port
   5029 if free, else another (discovery says which); a server whose
   discovery port is taken plays on, unfound. Its log:
-  `~/.ok-doomer/host.log`; a failure to start says why on the menu. The
+  `host.log` in the data folder; a failure to start says why on the menu. The
   HUD starts with where others can join ("Hosting: others can join at
   192.168.1.20:5029", 8 s).
 - **TCP and JSON lines** are fine on a LAN. Their weakness, head-of-line
@@ -841,7 +841,7 @@ dm_spawn      1.5   3.5   0
   diagonal glint: high contrast is what reads as chrome in a few shades.
 - **Baked pictures are kept** (`client/bakecache.py`): the voxel sprites
   (0.56 s to bake) and the held weapons' frames (~0.6 s) are saved as numpy
-  arrays in ~/.ok-doomer/cache/ and loaded next run (0.08 s), under a key
+  arrays in cache/ in the data folder and loaded next run (0.08 s), under a key
   hashing every source file of the game: hashing only the files thought
   to matter is how a cache goes stale; hashing all means any code change
   bakes once more, and a stale picture can't happen. Unreadable or
@@ -1544,6 +1544,17 @@ Rules that have come out of it (details in the sections above):
 - Flat things are textures (desk paperwork, Post-its on screens); things
   with height are boxes (the Mac, the boss's desk); a one-off centrepiece
   of a dozen boxes is cheap, dozens of repeated boxes aren't.
+- Which kind of model (decided 2 Dec 2026). Nothing in a map is drawn as
+  voxels: voxels are a workshop for making sprites. Boxy, static, seen
+  close or walked round: a box model (`client/boxes.py`), right from every
+  angle. Organic, posed or animated (people, enemies that walk): a voxel
+  model baked to 16-view sprites (`client/models.py`, `people.py`), a
+  model per pose, cheap however many are on screen. A boxy enemy can be
+  either: a box model if it only slides about, sprites baked from its box
+  model if it needs frames. One model per thing, never both: a sprite of
+  a box model is baked from that box model by the renderer (as the held
+  weapons and the start screen's showpiece are), not from a second,
+  voxel copy.
 - Light: the light map is a floor plan; faces take their light from the
   floor in front of them, faces above head height from a second map in
   which lintels and doors stop light. Shut opaque doors block light at
@@ -1760,3 +1771,218 @@ Noted at the end of a session, to pick up next:
 - Server on the Pi: standard library only, no install step:
   `python3 -m ok_doomer.server` from the checkout (port 5029). Bots:
   `python3 -m ok_doomer.bot --connect HOST:5029 --count 3`.
+- Installed builds (no Python needed): `packaging/`, below.
+- The game's own files (settings.json: your name and look; cache/: baked
+  pictures and numba's compiled ray caster; hang.log, host.log) live in
+  one data folder per platform (`client/paths.py`): `%APPDATA%\OK Doomer`,
+  `~/Library/Application Support/OK Doomer`, `~/.local/share/ok-doomer`
+  (or `$XDG_DATA_HOME`). A machine with the old `~/.ok-doomer` and no new
+  folder keeps using the old one. `OK_DOOMER_HOME` names another.
+
+## Packaging [spike, built]
+
+The aim (decided 1 Dec 2026): a game anyone can install on Windows, Mac
+and Linux and get updates for, open source, donations welcome; this build
+is a proof of concept, but a good one. A packaging spike measured what
+that takes and built the first pieces.
+
+- **Build**: PyInstaller, one folder (`pyinstaller packaging/ok-doomer.spec`
+  after `pip install -r requirements-build.txt`): `dist/ok-doomer/` with
+  the game, Python and the maps inside it (`OK Doomer.app` on a Mac).
+  `packaging/launcher.py` runs `ok_doomer/__main__.py`, one door in:
+  `ok-doomer` is the game, `ok-doomer server ...` the dedicated server,
+  `ok-doomer bot ...` a bot (from a checkout `python -m ok_doomer client
+  ...` is the same; the old `python -m ok_doomer.client` still works).
+  HOST GAME starts the server that way when installed
+  (`hosting.server_command`; `python -m ok_doomer.server` has no meaning
+  there). pygame-ce, numpy and numba all freeze with their own hooks; the
+  frozen game ran headless on Linux, reached the game loop, and hosted.
+- **The cost of numba**: 273 MB on disk, 103 MB compressed, of which
+  llvmlite (LLVM) is 171 MB; without it the game would be ~100 MB / ~35 MB.
+  numba compiles the ray caster on first launch (~3 s) and must cache it
+  somewhere writable: inside an install it can't (a Mac app bundle,
+  Program Files), so `client/__init__.py` points `NUMBA_CACHE_DIR` at the
+  data folder's cache/ when frozen (numba's own fallback, ~/.cache/numba,
+  works but leaves files behind an uninstall). Every stage compiled with
+  numba deepens this dependency; weigh it against the GPU renderer (a
+  future version) before compiling more of the renderer.
+- **Start-up, measured** (the frozen game on the cloud VM, with the
+  loading screen): the window at once; a first ever launch 5.9 s to the
+  start screen (the sprites 1.2 s, numba compiling the renderer ~3.5 s,
+  the rest), every later one 1.3 s. (Before the loading screen: 3.8 s of
+  nothing, then the compile inside the first frame.)
+- **The loading screen** [built] (`client/loading.py`): the window first,
+  then everything slow, a line for each. Before it, the bakes ran as
+  modules were imported (before any window) and numba compiled inside
+  the first frame: a first launch showed nothing, then froze. Now the
+  way in (`client/__main__.py`) imports only what draws letters
+  (`client/display.py`: the window and the 8-bit frame, moved out of
+  app.py and render.py; `client/text.py`: the plain text drawing, out of
+  hud.py; a test checks nothing that bakes or compiles is imported
+  before the window), opens the window, and does four steps, the screen
+  saying which over a bar: DRAWING THE STAFF (the sprites), BUILDING THE
+  FURNITURE (the box models' textures), WARMING UP THE RENDERER (a frame
+  of the lobby thrown away: every compiled part used once, tested),
+  POLISHING THE WEAPONS (the held frames). Nothing is done that wouldn't
+  be done anyway: each step only makes it happen now. On a first run
+  (nothing of this version in the bake cache: `bakecache.kept`), or once
+  2 s have passed, it adds THE FIRST RUN TAKES A LITTLE LONGER. The hang
+  watchdog is rested while a step runs (`Watchdog.rest`: slow isn't
+  stuck) and armed again by the next frame shown. Closing the window
+  while it loads quits. A map or `--connect` on the command line (for
+  testing) goes straight in, as before.
+- **The bake cache's key**: a hash of every source file; an installed build
+  has none, so it hashes the version instead (`ok_doomer/version.py`,
+  `VERSION`, which `pyproject.toml` must match: tested). Bump the version
+  for a release, or installed players keep stale pictures.
+- **Baking stays in the game** (decided 2 Dec 2026): no separate asset
+  pipeline. The art is code, so the baker and the game are one program;
+  a build step making asset files would be a second path that could
+  disagree with the first (the stale picture the cache key prevents).
+  And the two costs that matter can't be shipped anyway: players' looks
+  are too many to bake ahead, numba's compiled code is the player's
+  CPU's. So: bake on demand, keep it (`bakecache.py`), and say so on the
+  first launch (the loading screen, to do). To do with it: keep the box
+  models' textures in the cache too (0.5 s of every launch). Optional:
+  the release build arrives warm, the workflow running the game's own
+  bake once and shipping the files where the same lookup finds them
+  (default resolution only: the held weapons' frames depend on it).
+- **CI**: `.github/workflows/release.yml` builds all three on a `v*` tag
+  (or by hand) and attaches the archives to a draft GitHub release
+  (Releasing, above). Proven on
+  the branch (1 Dec 2026): Windows 76 MB, macOS 63 MB, Linux 112 MB, each
+  started headless on its runner: `ok-doomer --check` loads everything
+  the loading screen loads (so numba compiles there) and stops where the
+  start screen would open. macOS is
+  `macos-latest` (Apple silicon); an Intel Mac build needs a second
+  runner. Builds are unsigned: Gatekeeper and SmartScreen warn until
+  there's a developer certificate (Apple ~£80 a year; Windows a
+  code-signing certificate). Players right-click, Open (Mac) or "More
+  info, Run anyway" (Windows) until then.
+- **Updates**: `play.bat` and `play.sh` pull from git, right for a few
+  friends, wrong for an installed game. **A newer version is said on the
+  start screen** [built] (`client/updates.py`): an installed build asks
+  GitHub once as it starts, on a thread (3 s at most), what the latest
+  release is; newer than `VERSION`, the start screen says "VERSION 0.2.0
+  IS OUT - SEE ABOUT" over its hint, and its ABOUT page has a button,
+  GET VERSION 0.2.0 - OPENS YOUR BROWSER (`updates.open_page`: the
+  releases page, a fixed address), where the player downloads it as the
+  first time; settings carry over, being in the data folder, not the
+  game's. (An installed Linux build hands the browser the library path
+  from before PyInstaller changed it, `LD_LIBRARY_PATH_ORIG`: given the
+  bundle's, a browser can crash.) Every start screen shows this version,
+  top right. Only that: nothing is
+  downloaded or installed, and what's written is built from the
+  version's numbers, never GitHub's text. No network, no releases yet,
+  an odd answer: no notice and no complaint (LAN games are often
+  offline). `[updates] check = false` turns it off; a checkout never
+  asks. Tags must be `v1.2.3`. **The game updating itself** from that
+  button (download, check, swap the folder, restart) was weighed (3 Dec
+  2026) and not built: a running program can't replace itself on
+  Windows (a helper would), an unsigned Mac app can be refused again
+  after a swap, and running downloaded code is trusted only as far as
+  the GitHub account is secure. itch.io's app updates and patches games
+  for us when the game's there; build our own only if not. To do: itch.io (free to list,
+  pay-what-you-want and donations, `butler` pushes patches) as the shop
+  front; Steam later, if ever. The protocol version already keeps
+  mismatched versions from half-playing together.
+- **Size, looked at again**: stripping LLVM's library saves 19 of its 179 MB
+  (10%), and stripping bundled libraries is a known way to break them:
+  not done.
+- **Releasing** (the steps; the first hasn't been done: Parked, below).
+  The version is in two places, `ok_doomer/version.py` (`VERSION`) and
+  `pyproject.toml`, and a test fails if they differ. For a release:
+  bump both on a branch and merge it as any change; then tag `main`
+  with the same number and push the tag (`git tag v0.2.0 && git push
+  origin v0.2.0`). The workflow builds the three and makes a **draft**
+  release with them attached, its notes the pull requests merged since
+  the last release (decided 3 Dec 2026: drafts, so the owner publishes).
+  A draft is seen only by the repository's people, and installed games
+  can't see it (GitHub's "latest" skips drafts), so nothing is
+  announced yet: download the builds from it and try them (Windows and
+  Mac on a real screen, each release), give it a title and notes in
+  place of the generated ones, then Publish release. Only then is it
+  public, and the start screens of older versions say it's out. A draft
+  left unpublished is a release nobody hears of. Its first
+  step, `packaging/check_version.py`, fails the build, before anything's
+  published, if the tag isn't `v` + `VERSION` (or pyproject.toml
+  disagrees): a build whose number is wrong would tell its own players
+  that their version is out. Then delete the tag (`git push origin
+  --delete v0.2.0 && git tag -d v0.2.0`), fix it and tag again; if a
+  build was bad after the check passed, delete its draft too (Releases
+  page, the bin), or the next push of the tag makes a second. Bump the
+  version for anything shipped: installed builds key their baked
+  pictures on it. Leave releases ordinary (not drafts or pre-releases):
+  GitHub's "latest", which the notice reads, skips those.
+- **Who made it, on the menus** [built] (`client/about.py`: the names
+  and addresses in one place). The start screen's ABOUT page: the
+  version (and a newer one, if it's out), BUILT BY UMWELT STUDIO, the
+  licence in two lines (the GNU GPL, 3 or later; share it and change
+  it; no warranty), where the source, the licence and new versions are
+  (the repository), and donations: "not open yet", until `about.DONATE`
+  is given an address (none was made up: a guessed one could be
+  someone else's). The pause menu carries one dim line along the
+  bottom: OK DOOMER V0.1.0 - UMWELT STUDIO. To fit ABOUT in, the start
+  screen's NAME and LOOK became one item, YOU: NICK, a page with your
+  name first (Enter to type it) and your look under it; the main list
+  stays six items, which is what fits at twice size with REJOIN's block
+  above them. A SETTINGS page, when it comes, is a seventh: the list
+  will need its lower items at normal size, or the three ways to play
+  kept big and the rest small.
+- **Parked** (2 Dec 2026: releases wait; the optimisation branch is
+  next). Nothing here is broken; each is a decision or a job for later:
+  - *The first release.* No tag has been pushed, so the workflow's
+    `release` job (one archive per platform, attached to a GitHub
+    release) has never run: the first `v*` tag is its test. To test the
+    newer-version notice end to end: tag `v0.1.0` and install that
+    build (no notice); bump `VERSION` and `pyproject.toml` to 0.1.1, tag
+    `v0.1.1`; the 0.1.0 build then says "VERSION 0.1.1 IS OUT - SEE
+    ABOUT". Only ordinary releases count (GitHub's "latest" skips
+    drafts and pre-releases), and only installed builds ask.
+  - *Windows and Mac on a real screen.* Proven headless on their
+    runners (`--check`); nobody has looked at them. Linux has been.
+  - *Signing* (Windows, Mac): when there's income.
+  - *Donations*: no address yet (`about.DONATE`; the ABOUT page says
+    "not open yet"). itch.io as the shop front, pay-what-you-want.
+  - *Whose name*: "Umwelt Studio" is the credit; the copyright line
+    names Nick Harding (right unless the studio is a company). A
+    contributor agreement, before anyone else's code is merged
+    (relicensing, or a shop's closed SDK, needs the code all yours).
+    For a lawyer, if the money ever matters: "Doom" in the name is id
+    Software's trademark; how copyright stands for code written with
+    AI help is unsettled.
+  - *A SETTINGS page*: a seventh item on the start screen, which fits
+    six at twice size (see "Who made it", above).
+  - *Start-up, smaller things*: the box models' textures in the bake
+    cache (0.5 s of every start); a release build that arrives with its
+    cache already made. Known wart: a checkout and an installed build
+    on one machine share the cache folder under different keys, and
+    each clears the other's bakes as old, so alternating between them
+    bakes every time (a few seconds; its own subfolder for installed
+    builds would fix it). Left as it is: only a developer runs both.
+  - *An Intel Mac build*: a second macOS runner, if anyone wants one.
+  - *numba*: nothing more of the renderer compiled until the GPU
+    question (a future version) is talked through: it's 170 MB of every
+    download already.
+- **Still to do** before a first release, in order (2 Dec 2026). A tag
+  today gives a working release for people who'll put up with a warning
+  and a pause; these make it one for strangers:
+  1. Run a build on a real screen: a window, full screen, the mouse
+     grab, hosting from the menu. Linux: done (2 Dec 2026, the laptop:
+     "works perfectly"). Windows and Mac: still only proven headless.
+  2. Unsigned builds: Windows and Mac warn before running them. Done for
+     friends: the README's "Play (download)" says what each warning is
+     and how to get past it. A certificate once there's income.
+  3. A loading screen for the first launch: done (above).
+  4. "A new version is out" in the game: done (Updates, above).
+  5. A licence: done. GPL 3 or later (`LICENSE`), chosen over MIT so
+     that nobody can take the game, close its source and sell that:
+     copies and changed versions stay open. Donations need no licence's
+     leave. The owner isn't bound by it (may relicense, or link a
+     shop's closed SDK) while the code is all theirs: decide on a
+     contributor agreement before merging anyone else's work.
+  6. Size: 63-112 MB a download, most of it numba's LLVM. Tolerable; a
+     reason not to compile more of the renderer.
+  Also: an Intel Mac build if anyone has one; the box models' textures
+  kept in the bake cache (0.5 s of every start). What's left before
+  itch.io is 1: someone trying the Windows and Mac builds.

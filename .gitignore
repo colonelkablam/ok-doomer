@@ -6,3 +6,6 @@ out/
 client.toml
 # play.bat: the desktop shortcut has been made once (Windows)
 .shortcut-made
+# PyInstaller (packaging/ok-doomer.spec) builds here
+build/
+dist/

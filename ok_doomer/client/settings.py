@@ -1,6 +1,6 @@
 """What the game remembers between runs (your name, how you look), in a small JSON file
-in your home folder: ~/.ok-doomer/settings.json, on Linux and Windows
-alike. Settings you edit by hand are client.toml's; this is the game's.
+in the game's data folder (client/paths.py): settings.json. Settings you
+edit by hand are client.toml's; this is the game's.
 Anything wrong with the file (missing, unreadable, odd) means defaults:
 it's never worth failing to start over."""
 
@@ -9,6 +9,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from ok_doomer.client.paths import data_dir
 from ok_doomer.shared.looks import DEFAULT as DEFAULT_LOOK
 from ok_doomer.shared.looks import parse as parse_look
 
@@ -19,7 +20,7 @@ MAX_NAME = 16  # as the server keeps
 
 
 def settings_path() -> Path:
-    return Path.home() / ".ok-doomer" / "settings.json"
+    return data_dir() / "settings.json"
 
 
 def _load() -> dict[str, Any]:

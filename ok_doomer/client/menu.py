@@ -17,24 +17,28 @@ program: the menu, a game, the menu again.
 import contextlib
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pygame
 
+from ok_doomer.client.about import about_lines
 from ok_doomer.client.app import Display, _is_fullscreen_toggle, play
 from ok_doomer.client.config import ClientConfig
 from ok_doomer.client.discovery import FoundGame, GameFinder
 from ok_doomer.client.hosting import HostedServer, HostFailed
-from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_text, wrap
+from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_text, text_width, wrap
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.looks import FigurePreview
 from ok_doomer.client.network import JoinFailed, NetworkSession
 from ok_doomer.client.palette import BLUE, GREY, U8Array, colour_index
+from ok_doomer.client.paths import frozen
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import make_frame_surface
 from ok_doomer.client.session import GameSession
 from ok_doomer.client.settings import MAX_NAME, load_look, load_name, save_look, save_name
 from ok_doomer.client.showcase import Showcase
+from ok_doomer.client.updates import UpdateCheck, notice, open_page
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.net import SHUTTING_DOWN
 from ok_doomer.shared.building import arena_map_text, floor_map_text
@@ -42,6 +46,7 @@ from ok_doomer.shared.looks import DEFAULT as DEFAULT_LOOK
 from ok_doomer.shared.looks import OPTIONS, Look
 from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.protocol import DISCOVERY_PORT
+from ok_doomer.version import VERSION
 
 log = logging.getLogger(__name__)
 
@@ -166,6 +171,9 @@ class Menu:
         self.typing = ""  # the address or name being typed
         self.address = ""  # the last address joined by hand
         self.message = ""  # a line under the items: why a join failed
+        self.update: str | None = None  # a newer version that's out ("0.2.0"), if known
+        self.update_check: UpdateCheck | None = None  # the question put to GitHub
+        self.open_page: Callable[[], bool] = open_page  # the download page, in a browser
         self.games: list[FoundGame] = []
         self.rows: list[tuple[int, int]] = []  # each item's rows, as last drawn (for the mouse)
         self.rejoin: JoinGame | None = None  # the game just left, while it keeps your player
@@ -204,8 +212,8 @@ class Menu:
                 Item("SINGLE PLAYER", "single"),
                 Item("HOST GAME", "host"),
                 Item("JOIN GAME", "join"),
-                Item(f"NAME: {self.name}", "name"),
-                Item("LOOK", "you"),
+                Item(f"YOU: {self.name}", "you"),  # your name and how you look
+                Item("ABOUT", "about"),
                 Item("QUIT", "quit"),
             ]
         if self.screen in ("single", "host"):
@@ -220,8 +228,12 @@ class Menu:
                 ),
                 Item("BACK", "back"),
             ]
+        if self.screen == "about":  # the page is its lines (draw), then what to do
+            get = [Item(f"GET VERSION {self.update} - OPENS YOUR BROWSER", "download")]
+            return [*(get if self.update else []), Item("BACK", "back")]
         if self.screen == "you":
             return [
+                Item(f"NAME: {self.name}", "name"),
                 *(
                     Item(f"{LOOK_LABELS[n]}: < {_value(n, getattr(self.look, n))} >", f"look {n}")
                     for n in OPTIONS
@@ -253,7 +265,8 @@ class Menu:
             "single": "SINGLE PLAYER",
             "host": "HOST A GAME",
             "bots": "HOW MANY BOTS?",
-            "you": "HOW YOU LOOK",
+            "you": "YOU",
+            "about": "ABOUT",
             "join": "GAMES ON THIS NETWORK",
             "address": "JOIN BY ADDRESS (HOST:PORT)",
             "name": "YOUR NAME",
@@ -313,8 +326,17 @@ class Menu:
         if action.startswith("look "):  # Enter or a click: the next choice
             self.change_look(action.split()[1], 1)
             return None
-        if action == "you":
-            self.go("you")
+        if action == "download":  # the newer version's page, in the player's browser
+            opened = self.open_page()
+            # One line each (the page is full): the address is on it already.
+            self.message = (
+                "OPENED IN YOUR BROWSER: SETTINGS CARRY OVER."
+                if opened
+                else "NO BROWSER OPENED: THE ADDRESS IS ABOVE."
+            )
+            return None
+        if action in ("you", "about"):
+            self.go(action)
         elif action == "join":
             self.go("join")
         elif action == "name":
@@ -335,7 +357,7 @@ class Menu:
         if self.screen == "name":
             self.name = " ".join(self.typing.split())[:MAX_NAME] or self.name
             save_name(self.name)
-            self.go("main")
+            self.go("you")  # where the name's kept: back on it
             self.selected = [i.action for i in self.items()].index("name")
             return None
         address = parse_address(self.typing)
@@ -358,7 +380,8 @@ class Menu:
             self.go(self.choosing)
             self.selected = list(MODE_NAMES).index("deathmatch")
             return None
-        self.go("join" if self.screen == "address" else "main")
+        # A typing box goes back to the page it's part of.
+        self.go({"address": "join", "name": "you"}.get(self.screen, "main"))
         if self.screen == "main":  # back on what you'd chosen
             actions = [i.action for i in self.items()]
             if came_from in actions:
@@ -443,6 +466,11 @@ class Menu:
         if self.title():
             row += text(self.title(), w / 2, row + 6, colour=DIM) + 8
         scale = 2 if self.screen in ("main", "single", "host") else 1  # short lists: big
+        if self.screen == "about":  # who, what terms, where: then the way back
+            for words, lit in about_lines(self.update):
+                colour = NAME_COLOUR if lit else DIM
+                row += text(words, LEFT, row + 6, centre=False, colour=colour) + 3 if words else 5
+            row += 4
         self.rows = []
         for i, item in enumerate(self.items()):
             chosen = i == self.selected and item.enabled
@@ -469,6 +497,14 @@ class Menu:
             else "ARROWS AND ENTER, OR THE MOUSE - ESC GOES BACK"
         )
         text(hint, w / 2, h - 5, colour=DIM)
+        if self.screen == "main":  # which version this is; a newer one, if it's out
+            version = f"V{VERSION}"
+            text(version, w - 3 - text_width(version, FONT_5X7), 9, centre=False, colour=DIM)
+            lines = wrap(notice(self.update), FONT_5X7, w - 2 * LEFT) if self.update else []
+            # Over the hint, if the items leave room (REJOIN's block may not).
+            if lines and row <= h - 18 - 9 * (len(lines) - 1):  # `row`: 4 past the last
+                for i, line in enumerate(lines):
+                    text(line, w / 2, h - 16 - 9 * (len(lines) - 1 - i))
 
 
 def _typeable(screen: str, text: str) -> bool:
@@ -503,6 +539,8 @@ def run_menu(
             clock.tick(min(rc.max_fps or 60, 60))
             now = pygame.time.get_ticks() / 1000.0
             menu.expire(now)
+            if menu.update_check is not None:  # word from GitHub, when it comes
+                menu.update = menu.update_check.newer
             for event in pygame.event.get():
                 choice: Choice | None = None
                 if event.type == pygame.QUIT:
@@ -558,14 +596,22 @@ def _connecting(display: Display, config: ClientConfig, text: str) -> None:
     pygame.display.flip()
 
 
-def start(config: ClientConfig, name: str | None = None, predict: bool = True) -> None:
+def start(
+    config: ClientConfig,
+    name: str | None = None,
+    predict: bool = True,
+    display: Display | None = None,
+) -> None:
     """The game: the start screen, a game, back to the start screen, until
-    you quit."""
+    you quit. `display`: the window, if it's open already (the loading
+    screen's: client/loading.py); it's closed here either way."""
     pygame.init()
-    display: Display | None = None
     try:
-        display = Display(config.render)
+        display = display or Display(config.render)
+        # An installed build asks if a newer one's out; a checkout updates by git.
         menu = Menu(name or load_name(), parse_look(load_look()))
+        if config.updates.check and frozen():
+            menu.update_check = UpdateCheck()
         while True:
             choice = run_menu(display, config, menu)
             session: GameSession
