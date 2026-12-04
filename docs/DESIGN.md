@@ -1939,6 +1939,21 @@ that takes and built the first pieces.
     `v0.1.1`; the 0.1.0 build then says "VERSION 0.1.1 IS OUT - SEE
     ABOUT". Only ordinary releases count (GitHub's "latest" skips
     drafts and pre-releases), and only installed builds ask.
+  - *Two routes, named, at the first release* (decided 4 Dec 2026):
+    **stable** is the released downloads, the players' route, and the
+    README leads with it; **latest** is the git route (`play.sh`,
+    `play.bat`: `main` on every launch, Python and git needed), for the
+    owner and testers, in a section lower down framed that way. Most
+    open-source games do the same: built downloads for players, the
+    source for those who want today's. Why name them: a git player runs
+    unreleased code under the last release's number (`main` says 0.1.0
+    until the next bump), so "same version" means something only for
+    downloads (the protocol version still refuses a mismatch cleanly),
+    and two routes drift apart unless each has its job (the `play.sh`
+    data-folder bug was that). Later, maybe: nightly builds (the
+    workflow builds `main` on each merge, a pre-release called
+    "nightly") so testers need no Python either; pre-releases don't set
+    off the update notice.
   - *Windows and Mac on a real screen.* Proven headless on their
     runners (`--check`); nobody has looked at them. Linux has been.
   - *Signing* (Windows, Mac): when there's income.
