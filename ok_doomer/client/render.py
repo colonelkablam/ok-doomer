@@ -479,49 +479,27 @@ class Renderer:
             self.surfaces.mips,
         )
 
-    def _dithered(
-        self,
-        colour: npt.NDArray[np.integer],
-        depth: FloatArray,
-        cols: IntArray,
-        r0: int,
-        r1: int,
-        light: FloatArray | float = 1.0,
-    ) -> U8Array:
-        """Distance-shaded, dithered palette indices for a horizontal surface:
-        `colour` per column, `depth` per pixel of the (cols, r0:r1) block. Same
-        ordered dithering as the background, so large floors and ceilings at
-        other heights don't show hard bands. `light`: per pixel, or 1."""
-        brightness = self._brightness(np.nan_to_num(depth, nan=np.inf, posinf=1e9)) * light
-        base = colour if colour.ndim == 2 else colour[:, None]  # per pixel, or per column
-        exact = ((base & 0x0F) + 1) * brightness - 1
-        shade = np.floor(exact + self._dither[cols, r0:r1]).clip(0, 15).astype(np.intp)
-        result: U8Array = ((base & 0xF0) | shade).astype(np.uint8)
-        return result
-
     def _ceiling_light(
         self, cols: IntArray, depth: FloatArray, height: FloatArray
     ) -> FloatArray | float:
-        """Light on a ceiling at per-pixel `depth` in columns `cols` (a block
-        of rows), each column's ceiling at `height`: the light map below it,
-        square-rooted (bounce light, as the background's ceiling), or 1
-        without lighting. A ceiling lower than a storey (the soffit of a
-        lintel over a door) sits in shadow: the plain light, a little less."""
+        """Light on ceiling pixels, each in screen column `cols`, at
+        perpendicular `depth`, its ceiling at `height` (all per pixel): the
+        light map below it, square-rooted (bounce light, as the background's
+        ceiling), or 1 without lighting. A ceiling lower than a storey (the
+        soffit of a lintel over a door) sits in shadow: the plain light, a
+        little less."""
         if self._light is None:
             return 1.0
-        along = np.minimum(
-            np.nan_to_num(depth, nan=64.0, posinf=64.0) / self._cos[cols][:, None], 64.0
-        )
+        along = np.minimum(np.nan_to_num(depth, nan=64.0, posinf=64.0) / self._cos[cols], 64.0)
         camera = self._frame_camera
-        x = camera.x + self._ray_dx[cols][:, None] * along
-        y = camera.y + self._ray_dy[cols][:, None] * along
+        x = camera.x + self._ray_dx[cols] * along
+        y = camera.y + self._ray_dy[cols] * along
         # Ceilings take the walls' light (no light through a door reaches
         # them); soffits, low over a doorway, the floor's.
-        low = (height < 1.0)[:, None]
-        soffit = low[:, 0]
+        low = height < 1.0
         light = np.empty(x.shape)
-        light[soffit] = self._light.at(x[soffit], y[soffit])
-        light[~soffit] = self._light.wall_faces().at(x[~soffit], y[~soffit])
+        light[low] = self._light.at(x[low], y[low])
+        light[~low] = self._light.wall_faces().at(x[~low], y[~low])
         light = np.minimum(light, 1.0)
         shade = self.lighting.soffit_shade if self.lighting else 1.0
         bounce = np.sqrt(light) if self._power else light  # (as the background's ceiling)
@@ -1271,13 +1249,18 @@ class Renderer:
         sub_z = zbuffer[cols, r0:r1]
         near, far = s.near, s.far
 
+        rows_y = self._pixel_y[r0:r1]
+        # As the lower pass: masks by cheap comparisons over the band, then
+        # textures, light and dithering only at the pixels that pass.
+
         # Bulkhead face: where the ceiling comes down, prev ceiling .. this ceiling.
         bulk = (py >= y_prev_ceiling[:, None]) & (py < y_ceiling[:, None]) & (near[:, None] < sub_z)
-        if bulk.any():
-            which, vi = self._face_texels(py, near, s.upper, s.upper, horizon, eye)
-            texel = self.atlas[which, s.u[:, None], vi]
-            sub_frame = np.where(bulk, COLORMAP[s.level_high[:, None], texel], sub_frame)
-            sub_z = np.where(bulk, near[:, None], sub_z)
+        ci, ri = np.nonzero(bulk)
+        if ci.size:
+            which, vi = self._texel_at(rows_y[ri], near[ci], s.upper[ci], s.upper[ci], horizon, eye)
+            texel = self.atlas[which, s.u[ci], vi]
+            sub_frame[ci, ri] = COLORMAP[s.level_high[ci], texel]
+            sub_z[ci, ri] = near[ci]
 
         # Ceiling surface at this span's height, if it isn't the default.
         lifted = (s.ceiling != 1.0) & (s.ceiling > eye)
@@ -1291,28 +1274,28 @@ class Renderer:
                 & (row_depth <= far[:, None])
                 & (row_depth < sub_z)
             )
-            if on_ceiling.any():
-                colour: npt.NDArray[np.integer] = np.full(len(cols), self.ceiling_colour)
+            ci, ri = np.nonzero(on_ceiling)
+            if ci.size:
+                depth = row_depth[ci, ri]
+                c = cols[ci]  # each pixel's screen column
+                colour: npt.NDArray[np.integer] = np.full(ci.size, self.ceiling_colour)
                 if self.textured:
-                    seen = np.where(on_ceiling, row_depth, near[:, None])  # finite everywhere
-                    cos = self._cos[cols][:, None]
-                    along = np.minimum(seen / cos, 64.0)
+                    cos = self._cos[c]
+                    along = np.minimum(depth / cos, 64.0)
                     # Lower than a storey: a soffit (over a doorway), lined, not tiled.
-                    kind = np.where(s.ceiling < 1.0, SOFFIT, CEILING)[:, None]
+                    kind = np.where(s.ceiling < 1.0, SOFFIT, CEILING)[ci]
                     colour = self._surface_texels(
-                        self._frame_camera.x + self._ray_dx[cols][:, None] * along,
-                        self._frame_camera.y + self._ray_dy[cols][:, None] * along,
-                        seen,
-                        (s.ceiling - eye)[:, None],
+                        self._frame_camera.x + self._ray_dx[c] * along,
+                        self._frame_camera.y + self._ray_dy[c] * along,
+                        depth,
+                        (s.ceiling - eye)[ci],
                         cos,
                         kind,
-                        self._mip_dither[cols, r0:r1],
+                        self._mip_dither[c, r0 + ri],
                     )
-                lit = self._dithered(
-                    colour, row_depth, cols, r0, r1, self._ceiling_light(cols, row_depth, s.ceiling)
-                )
-                sub_frame = np.where(on_ceiling, lit, sub_frame)
-                sub_z = np.where(on_ceiling, row_depth, sub_z)
+                light = self._ceiling_light(c, depth, s.ceiling[ci])
+                sub_frame[ci, ri] = self._dithered_at(colour, depth, c, r0 + ri, light)
+                sub_z[ci, ri] = depth
 
         frame[cols, r0:r1] = sub_frame
         zbuffer[cols, r0:r1] = sub_z

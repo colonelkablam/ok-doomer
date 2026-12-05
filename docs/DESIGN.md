@@ -1706,6 +1706,24 @@ Noted at the end of a session, to pick up next:
      and understates numpy; the VM's speed also drifts by 10-20% over a
      day. A change's gain is the old and new benchmarked side by side,
      alternating; the stages only say where to look.
+  1b. **The upper pass, sparse** (5 Dec 2026). `_draw_upper` (bulkheads
+     where a ceiling steps down, ceilings not at the default height:
+     the atrium, soffits over doorways) worked out the texel, the light
+     and the dither for every pixel of its band, then kept the few that
+     passed; the lower pass already worked only on those (`np.nonzero`
+     of the masks). Now the upper does the same: masks by comparisons over
+     the band, the rest per pixel drawn (`_ceiling_light` takes pixels,
+     `_dithered` went: `_dithered_at` serves both passes). Every golden
+     frame unchanged, and the twelve views drawn flat-coloured, unlit and
+     both match the commit before too. **Measured** (the fastest of 200
+     frames, the old and new alternated: the median was too noisy on the
+     VM to see 2 ms; a view without the pass read 1.9 ms "slower"): the
+     pass itself, lobby 3.9 -> 2.3 ms, towards the stairs 4.2 -> 2.1,
+     looking up 6.4 -> 4.5; the open plan and corridor 0.3-0.6 ms less;
+     the arena 0.2 ms more (its two-storey ceiling fills much of the
+     band, so most pixels pass and gathering them costs a little more
+     than doing them all; not worth a second way for 0.2 ms). The worst
+     view's whole frame, 17.3 -> 14.8 ms.
   2. **Then the other hot stages with numba**, as the ray casting was
      (`client/fastcast.py`, now 0.25 ms): light lookups, what's in view,
      sprites, floors and ceilings, a stage at a time, the dearest first,
