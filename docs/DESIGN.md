@@ -1682,6 +1682,30 @@ Noted at the end of a session, to pick up next:
      that don't move would save ~0.5 ms at most: an early guess said
      more; drawing them 5.6 ms, 28%: the biggest stage). Compile
      `_draw_boxes` with numba; cache static placements along the way.
+     **Done instead without numba** (5 Dec 2026; numba waits on the GPU
+     question, Packaging): boxes as rows of arrays (`client/boxrows.py`).
+     Every frame had gathered ~1,200 boxes into a list (each thing's
+     model placed again), filtered them for power a box at a time, culled
+     them in a Python loop (`_in_view`) and read each one's fields back
+     out into arrays. Now each thing's boxes are made into rows the first
+     time it's seen and kept (a taken pickup isn't in the next frame's
+     sprites, so its rows go too; a spinning one's height and turn are
+     put right each frame by `_placed`'s own sums), the map's once a map,
+     the doors' each frame; then the distance cut, the power (lamps by
+     the clock, blank screens) and the culling are numpy over all rows at
+     once, in the order the list had (first drawn wins a tied pixel).
+     Every golden frame is unchanged; `tests/test_boxrows.py` holds the
+     rows to `_placed` and `_powered` (kept as the reference) at five
+     times, power on and off, and the culling to the old loop, column for
+     column, from 19 cameras. Saved, the old and new alternated three
+     times on the cloud VM: 0.7-3.1 ms a frame, mostly 1.5-2 (balcony
+     15.9 -> 13.0, open plan crouched 16.4 -> 13.3, the worst view, the
+     lobby towards the stairs, 19.2 -> 17.7). **Measuring, learnt here**:
+     the profiler (`bench --stages`) halves this stage, but it charges
+     every Python call it traces, so it overstates loops of Python calls
+     and understates numpy; the VM's speed also drifts by 10-20% over a
+     day. A change's gain is the old and new benchmarked side by side,
+     alternating; the stages only say where to look.
   2. **Then the other hot stages with numba**, as the ray casting was
      (`client/fastcast.py`, now 0.25 ms): light lookups, what's in view,
      sprites, floors and ceilings, a stage at a time, the dearest first,

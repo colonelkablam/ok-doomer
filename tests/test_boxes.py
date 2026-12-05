@@ -6,7 +6,8 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
-from ok_doomer.client.boxes import BOX_MODELS, PlacedBox
+from ok_doomer.client.boxes import BOX_MODELS
+from ok_doomer.client.boxrows import Rows
 from ok_doomer.client.config import RenderConfig
 from ok_doomer.client.render import EYE_HEIGHT, Camera, Renderer, SpriteInstance
 from ok_doomer.shared.mapfile import parse_map
@@ -157,8 +158,8 @@ def test_testing_only_each_boxs_columns_draws_the_same_as_testing_all(
     culled = [R.render_indices(office, cam, things).copy() for cam in views]
 
     def every_column(
-        self: Renderer, boxes: list[PlacedBox], camera: Camera
-    ) -> tuple[list[PlacedBox], npt.NDArray[np.intp], npt.NDArray[np.intp]]:
+        self: Renderer, boxes: Rows, camera: Camera
+    ) -> tuple[Rows, npt.NDArray[np.intp], npt.NDArray[np.intp]]:
         n = len(boxes)
         return boxes, np.zeros(n, dtype=np.intp), np.full(n, self.config.width, dtype=np.intp)
 

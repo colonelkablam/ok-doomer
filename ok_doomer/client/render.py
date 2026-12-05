@@ -40,7 +40,6 @@ Everything per-pixel is whole-array numpy, which runs in C.
 """
 
 import dataclasses
-import functools
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -50,6 +49,7 @@ import numpy as np
 import numpy.typing as npt
 import pygame
 
+from ok_doomer.client import boxrows
 from ok_doomer.client import fastcast as fc
 from ok_doomer.client.areas import (
     AREA_FACES,
@@ -65,7 +65,6 @@ from ok_doomer.client.areas import (
     window_type,
 )
 from ok_doomer.client.boxes import (
-    BOX_MODELS,
     SPINNING,
     TOP,
     Box,
@@ -297,6 +296,8 @@ class Renderer:
         self._seam_map: GameMap | None = None
         self._seam_grid: IntArray = np.zeros((0, 0), dtype=np.intp)
         self._map_boxes: list[PlacedBox] = []
+        self._map_box_rows = boxrows.rows_of([])
+        self._things = boxrows.ThingBoxes()  # each thing's model, as rows (boxrows.py)
         self._map_arrays: fc.MapArrays | None = None
         self._cell_tops_map: GameMap | None = None
         self._door_cells_map: GameMap | None = None
@@ -692,20 +693,8 @@ class Renderer:
 
         self._draw_ceiling_lights(frame, zbuffer, game_map, camera, horizon, eye)
         sprites = list(sprites)
-        moving = list(boxes)
-        boxes = (
-            moving
-            + self._map_boxes_for(game_map)
-            + [
-                _placed(s, box, now)
-                for s in sprites
-                for box in BOX_MODELS.get(s.name, ())
-                if (s.x - camera.x) ** 2 + (s.y - camera.y) ** 2 < MAX_BOX_DISTANCE**2
-            ]
-        )
-        # Lamps only while lit, screens blank on a dead circuit.
-        boxes = [q for p in boxes if (q := _powered(p, power, now)) is not None]
-        self._draw_boxes(frame, zbuffer, camera, boxes, horizon, eye)
+        rows = self._box_rows(game_map, camera, sprites, list(boxes), power, now)
+        self._draw_boxes(frame, zbuffer, camera, rows, horizon, eye)
         self._draw_sprites(frame, zbuffer, camera, sprites, horizon, eye)
         self.zbuffer = zbuffer
         return frame
@@ -1442,15 +1431,41 @@ class Renderer:
             self._map_boxes = (
                 stair_boxes(game_map) + desk_screens(game_map) + poster_plans(game_map)
             )
+            self._map_box_rows = boxrows.rows_of(self._map_boxes)
+            self._things.clear()  # another map's things
             self._map_boxes_map = game_map
         return self._map_boxes
+
+    def _box_rows(
+        self,
+        game_map: GameMap,
+        camera: Camera,
+        sprites: list[SpriteInstance],
+        moving: list[PlacedBox],
+        power: bool,
+        now: float,
+    ) -> boxrows.Rows:
+        """Every box this frame, as rows (boxrows.py), in drawing order:
+        the moving ones (doors), the map's (stairs, screens, plans), then
+        each thing's model, in sprite order, within MAX_BOX_DISTANCE of the
+        camera; lamps only while lit, screens blank on a dead circuit."""
+        self._map_boxes_for(game_map)
+        parts = [boxrows.rows_of(moving), self._map_box_rows]
+        things = self._things.gather(sprites, now)
+        if things is not None:
+            parts.append(things)
+        rows = boxrows.concat(parts)
+        near = ~rows.culled | (
+            (rows.x - camera.x) ** 2 + (rows.y - camera.y) ** 2 < MAX_BOX_DISTANCE**2
+        )
+        return boxrows.powered(rows.take(np.flatnonzero(near)), power, now)
 
     def _draw_boxes(
         self,
         frame: U8Array,
         zbuffer: FloatArray,
         camera: Camera,
-        boxes: list[PlacedBox],
+        placed: boxrows.Rows,
         horizon: float,
         eye: float,
     ) -> None:
@@ -1464,19 +1479,16 @@ class Renderer:
         are then z-tested together, nearest wins. Used for box-model things
         and for the steps of stairs."""
         box_tex, box_opaque = box_textures()
-        boxes, c0, c1 = self._in_view(boxes, camera)
-        if not boxes:
+        boxes, c0, c1 = self._in_view(placed, camera)
+        if not len(boxes):
             return
         h = self.config.height
         proj = self.projection
 
-        def per_box(values: list[float]) -> FloatArray:
-            return np.array(values)  # (B,)
-
-        turned_b = per_box([p.angle + p.box.turn for p in boxes])
+        turned_b = boxes.angle + boxes.turn  # (B,)
         ca, sa = np.cos(turned_b), np.sin(turned_b)
-        rel_x = per_box([camera.x - p.x for p in boxes])
-        rel_y = per_box([camera.y - p.y for p in boxes])
+        rel_x = camera.x - boxes.x
+        rel_y = camera.y - boxes.y
         # Camera into each box's frame (rotate by -angle).
         ox_b, oy_b = rel_x * ca + rel_y * sa, -rel_x * sa + rel_y * ca
 
@@ -1494,10 +1506,10 @@ class Renderer:
         dx = np.where(np.abs(dx) < 1e-12, 1e-12, dx)
         dy = np.where(np.abs(dy) < 1e-12, 1e-12, dy)
         ox, oy = ox_b[pair_box], oy_b[pair_box]
-        x0 = per_box([p.box.x[0] for p in boxes])[pair_box]
-        x1 = per_box([p.box.x[1] for p in boxes])[pair_box]
-        y0 = per_box([p.box.y[0] for p in boxes])[pair_box]
-        y1 = per_box([p.box.y[1] for p in boxes])[pair_box]
+        x0 = boxes.x0[pair_box]
+        x1 = boxes.x1[pair_box]
+        y0 = boxes.y0[pair_box]
+        y1 = boxes.y1[pair_box]
         tx0, tx1 = (x0 - ox) / dx, (x1 - ox) / dx
         ty0, ty1 = (y0 - oy) / dy, (y1 - oy) / dy
         in_x, in_y = np.minimum(tx0, tx1), np.minimum(ty0, ty1)
@@ -1511,14 +1523,14 @@ class Renderer:
         dx, dy, ox, oy = dx[hit], dy[hit], ox[hit], oy[hit]
         x0, x1, y0, y1 = x0[hit], x1[hit], y0[hit], y1[hit]
         in_x, in_y, t_in, t_out, near_t = in_x[hit], in_y[hit], t_in[hit], t_out[hit], near_t[hit]
-        faces = np.array([p.box.faces for p in boxes])  # (B, 5)
-        tiled = np.array([p.box.tiled_sides for p in boxes])
-        riser = np.array([p.box.riser for p in boxes])
+        faces = boxes.faces  # (B, 5)
+        tiled = boxes.tiled
+        riser = boxes.riser
         cos_c = self._cos[ci]
         d_near = near_t * cos_c  # perpendicular depths, as in the z-buffer
         d_far = t_out * cos_c
-        zt = per_box([p.z + p.box.z[1] for p in boxes])[bi]
-        zb = per_box([p.z + p.box.z[0] for p in boxes])[bi]
+        zt = (boxes.z + boxes.z1)[bi]
+        zb = (boxes.z + boxes.z0)[bi]
 
         # Which face the ray enters by, where along it (u), and its light.
         from_x = in_x > in_y
@@ -1544,8 +1556,8 @@ class Renderer:
         depths: list[FloatArray] = []
         texels: list[npt.NDArray[np.uint8]] = []
         solid: list[npt.NDArray[np.bool_]] = []  # False: see-through (leaves)
-        live = [self._power or p.emergency or not p.box.mains for p in boxes]
-        glow_b = np.array([p.box.glow and on for p, on in zip(boxes, live, strict=True)])
+        live = self._power | boxes.emergency | ~boxes.mains
+        glow_b = boxes.glow & live
         glows: list[npt.NDArray[np.bool_]] = []  # lit signs: full brightness
         lights: list[FloatArray] = []
 
@@ -1631,37 +1643,30 @@ class Renderer:
         zbuffer[col, row] = depth
 
     def _in_view(
-        self, boxes: list[PlacedBox], camera: Camera
-    ) -> tuple[list[PlacedBox], IntArray, IntArray]:
+        self, rows: boxrows.Rows, camera: Camera
+    ) -> tuple[boxrows.Rows, IntArray, IntArray]:
         """Boxes that may be on screen, and the screen columns [c0, c1) each
         can cover: from its bounding circle (round the placement, so turns
         don't matter), the angles it spans either side of its centre.
         Conservative, so nothing visible is dropped; most boxes are behind or
-        beside you, or far away and a few columns wide."""
+        beside you, or far away and a few columns wide. All rows at once."""
         w = self.config.width
         cos_a, sin_a = math.cos(camera.angle), math.sin(camera.angle)
         half_fov = math.atan((w / 2) / self.projection)
-        kept, c0s, c1s = [], [], []
-        for p in boxes:
-            reach = _box_reach(p.box)
-            dx, dy = p.x - camera.x, p.y - camera.y
-            depth = dx * cos_a + dy * sin_a
-            lateral = -dx * sin_a + dy * cos_a
-            dist = math.hypot(depth, lateral)
-            if dist <= reach + NEAR_PLANE:
-                lo, hi = -half_fov, half_fov  # around the camera: anywhere
-            else:
-                centre, spread = math.atan2(lateral, depth), math.asin(reach / dist)
-                lo, hi = max(centre - spread, -half_fov), min(centre + spread, half_fov)
-                if lo >= hi:
-                    continue  # outside the field of view (or behind)
-            c0 = max(0, math.floor(w / 2 + math.tan(lo) * self.projection - 1))
-            c1 = min(w, math.ceil(w / 2 + math.tan(hi) * self.projection + 1))
-            if c0 < c1:
-                kept.append(p)
-                c0s.append(c0)
-                c1s.append(c1)
-        return kept, np.array(c0s, dtype=np.intp), np.array(c1s, dtype=np.intp)
+        dx, dy = rows.x - camera.x, rows.y - camera.y
+        depth = dx * cos_a + dy * sin_a
+        lateral = -dx * sin_a + dy * cos_a
+        dist = np.hypot(depth, lateral)
+        around = dist <= rows.reach + NEAR_PLANE  # around the camera: anywhere
+        with np.errstate(divide="ignore", invalid="ignore"):
+            centre = np.arctan2(lateral, depth)
+            spread = np.arcsin(np.where(around, 0.0, rows.reach / dist))
+        lo = np.where(around, -half_fov, np.maximum(centre - spread, -half_fov))
+        hi = np.where(around, half_fov, np.minimum(centre + spread, half_fov))
+        c0 = np.maximum(0, np.floor(w / 2 + np.tan(lo) * self.projection - 1)).astype(np.intp)
+        c1 = np.minimum(w, np.ceil(w / 2 + np.tan(hi) * self.projection + 1)).astype(np.intp)
+        keep = np.flatnonzero((lo < hi) & (c0 < c1))  # in the field of view, and on screen
+        return rows.take(keep), c0[keep], c1[keep]
 
     def _runs(self, start: FloatArray, end: FloatArray) -> tuple[IntArray, IntArray]:
         """Screen rows covered from row `start` to `end` (pixel centres in
@@ -1755,12 +1760,6 @@ class _Span:
     exit_y_side: npt.NDArray[np.bool_]
     exits_to_floor: npt.NDArray[np.bool_]
     back_slot: IntArray
-
-
-@functools.cache
-def _box_reach(box: Box) -> float:
-    """How far a box reaches from its model's origin, in any direction."""
-    return max(math.hypot(x, y) for x in box.x for y in box.y)
 
 
 def _texel_clamped(v: FloatArray) -> IntArray:
