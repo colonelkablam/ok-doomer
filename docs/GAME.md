@@ -456,6 +456,6 @@ Built to the code design rules in `DESIGN.md`.
   enemies that face somewhere, by viewing angle, as in Doom (16 rotations,
   baked from voxel models, `client/models.py`, as the players' are
   [built]; animation poses would be one model each). Boxy enemies (the
-  photocopier) could instead be box models (`client/boxes.py`) [planned].
+  photocopier) could instead be box models (`client/boxes/`) [planned].
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the
   map, like other mode-specific things.

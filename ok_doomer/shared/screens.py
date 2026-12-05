@@ -4,7 +4,7 @@ One down the middle of each pair (between its two sitters, perpendicular to
 the cell's facing) and one across the pair at each cell edge, shared edges
 once, so every sitter has a three-sided booth. They're part of the map's
 geometry, worked out here once so the simulation (collision) and the client
-(drawing, ok_doomer/client/boxes.py) agree on where they are.
+(drawing, ok_doomer/client/boxes/screens.py) agree on where they are.
 
 Collision follows the railing rule: a screen stops you only while your feet
 are between the desk top and the screen's top, i.e. walking about on the

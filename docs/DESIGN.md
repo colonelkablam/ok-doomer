@@ -801,7 +801,25 @@ dm_spawn      1.5   3.5   0
   (a model per animation pose) and irregular things; the players (a
   model per pose) use it. (The beige PC, `terminal`, did too, until the
   Mac and the boss's PC, box models, replaced it.)
-- **Box models** (`client/boxes.py`): small box-shaped things drawn as real
+- **Box models** (`client/boxes/`, a file per family: split from one
+  3,600-line `boxes.py` on 5 Dec 2026): `core.py` (Box, PlacedBox, the
+  texture registry, helpers the families share), then `computers` (Mac,
+  PC, phone), `posters`, `seating` (chair, sofas, coffee table, fern),
+  `pickups` (coffee, passes, weapons, SPINNING), `stairs`, `screens`,
+  `furniture` (filing cabinet, cooler, ficus, vending machine, bins),
+  `doors` (and lifts, card readers), `lobby` (reception desk, welcome
+  sign), `executive`, `signs` (exit signs), `plant_room` (breaker,
+  servers), `washrooms`. `__init__.py` gathers them into BOX_MODELS and
+  stacks the textures; what the rest of the game imports is its
+  `__all__`, so `from ok_doomer.client.boxes import ...` is as it was. A
+  new model: its boxes and textures in its family's file (or a new one),
+  a line in BOX_MODELS. Families import from core and only one way from
+  each other (the reception desk and welcome sign share their lettering,
+  so they're one family, the lobby). Moved statement by statement with
+  their comments, no line changed: the 70 models' 587 boxes identical
+  in geometry and every face's picture (only texture id numbers, the
+  order textures are painted in, differ), every golden frame unchanged.
+  They are small box-shaped things drawn as real
   geometry: a few axis-aligned boxes in the thing's frame, turned to its map
   angle, a 64x64 texture per face (with an opacity mask). Each box gets the
   screen columns its bounding circle can cover (`_in_view`; conservative,
@@ -825,7 +843,7 @@ dm_spawn      1.5   3.5   0
   thin boxes with see-through leaf textures, four upright at 45 degrees to
   each other and two flat, as games have long done for plants. Big
   furniture stays as map cells.
-- **Weapons** (`boxes.py`, "Weapons"): the staple gun (a red hand
+- **Weapons** (`boxes/pickups.py`, "Weapons"): the staple gun (a red hand
   tacker: a steel base track, a frame with the grip slot see-through in
   its side textures, the nose block, and the lever one straight bar of
   black ribbed rubber along the top, overhanging the back: box models
@@ -851,7 +869,7 @@ dm_spawn      1.5   3.5   0
   keeping the models too.
 - **Working on the held weapons**: `python -m ok_doomer.client.heldview
   [staple_gun|mop]` shows them as the game draws them, over the room
-  they're baked in, and bakes again whenever viewmodel.py or boxes.py is
+  they're baked in, and bakes again whenever viewmodel.py or a file of boxes/ is
   saved (in a fresh process, ~2 s); Space uses it, Tab the other one, Z
   zooms on it.
 - **The weapon in your hands** (`client/viewmodel.py`): a picture over the
@@ -1547,7 +1565,7 @@ Rules that have come out of it (details in the sections above):
   of a dozen boxes is cheap, dozens of repeated boxes aren't.
 - Which kind of model (decided 2 Dec 2026). Nothing in a map is drawn as
   voxels: voxels are a workshop for making sprites. Boxy, static, seen
-  close or walked round: a box model (`client/boxes.py`), right from every
+  close or walked round: a box model (`client/boxes/`), right from every
   angle. Organic, posed or animated (people, enemies that walk): a voxel
   model baked to 16-view sprites (`client/models.py`, `people.py`), a
   model per pose, cheap however many are on screen. A boxy enemy can be

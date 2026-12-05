@@ -1459,7 +1459,7 @@ class Renderer:
         horizon: float,
         eye: float,
     ) -> None:
-        """Box models (boxes.py), drawn as solid geometry. Each box is tested
+        """Box models (boxes/), drawn as solid geometry. Each box is tested
         against the rays of the columns it can cover, all at once (numpy, one
         row per box-column pair): the slab test, in each box's own frame.
         Where a ray enters a box by a side, that face is a vertical run of
