@@ -1555,6 +1555,12 @@ How decisions get made here, so a new session carries on the same way:
 
 Rules that have come out of it (details in the sections above):
 
+- Gameplay speed before launch speed, always (the owner's rule, 5 Dec
+  2026): slow work goes up front, behind the loading screen, or into a
+  cache, never into play. A faster start is only worth having when it
+  costs nothing in play (keeping baked results), never by doing work at
+  first use mid-game: lazy box textures (~0.4 s off a start, a hitch the
+  first time a model is drawn) were weighed and dropped for that.
 - Textures: gentle variation sits mid-shade (10.0 +- 0.25, never 8.5 +- 0.5)
   or it blotches up close; avoid gradients and noise on things seen close
   (doors, surrounds); thin lines read best near the axes; small things are
