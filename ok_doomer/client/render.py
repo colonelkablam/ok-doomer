@@ -42,7 +42,7 @@ Everything per-pixel is whole-array numpy, which runs in C.
 import dataclasses
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -896,16 +896,8 @@ class Renderer:
             slot=i[fc.SLOT].astype(np.intp),
             upper=i[fc.UPPER_SLOT].astype(np.intp),
             u=_texel_u(f[fc.U]),
-            level_near=light_level(
-                self._brightness(near)
-                * np.where(i[fc.Y_SIDE] != 0, Y_SIDE_SHADE, 1.0)
-                * self._ray_light(cols, distance)
-            ),
-            level_high=light_level(
-                self._brightness(near)
-                * np.where(i[fc.Y_SIDE] != 0, Y_SIDE_SHADE, 1.0)
-                * self._ray_light(cols, distance, high=True)
-            ),
+            distance=distance,
+            y_side=i[fc.Y_SIDE] != 0,
             wall_type=wall_type,
             exit_distance=f[fc.EXIT_DISTANCE],
             exit_u=f[fc.EXIT_U],
@@ -917,6 +909,21 @@ class Renderer:
             self._draw_lower(frame, zbuffer, span, horizon, eye)
         if (span.ceiling != 1.0).any() or (span.prev_ceiling > span.ceiling).any():
             self._draw_upper(frame, zbuffer, span, horizon, eye)
+
+    def _face_level(self, s: "_Span", high: bool) -> IntArray:
+        """The colormap level, per column, of the faces where a layer's space
+        begins: shaded by distance, north and south faces darker, and lit
+        from the light map just in front (`high`: the one for faces above
+        head height). Worked out the first time it's wanted, then kept."""
+        level = s.levels.get(high)
+        if level is None:
+            level = light_level(
+                self._brightness(s.near)
+                * np.where(s.y_side, Y_SIDE_SHADE, 1.0)
+                * self._ray_light(s.cols, s.distance, high=high)
+            )
+            s.levels[high] = level
+        return level
 
     def _crop(self, lows: list[FloatArray], highs: list[FloatArray]) -> tuple[int, int]:
         """The band of screen rows [r0, r1) that rows in `lows`..`highs` can reach.
@@ -979,7 +986,7 @@ class Renderer:
             keep = self.opacity[which, uu, vi]
             ci, ri = ci[keep], ri[keep]
             texel = self.atlas[which[keep], uu[keep], vi[keep]]
-            sub_frame[ci, ri] = COLORMAP[s.level_near[ci], texel]
+            sub_frame[ci, ri] = COLORMAP[self._face_level(s, high=False)[ci], texel]
             sub_z[ci, ri] = near[ci]
 
         # Back face of see-through blocks (an open desk's back legs), from the
@@ -1259,7 +1266,7 @@ class Renderer:
         if ci.size:
             which, vi = self._texel_at(rows_y[ri], near[ci], s.upper[ci], s.upper[ci], horizon, eye)
             texel = self.atlas[which, s.u[ci], vi]
-            sub_frame[ci, ri] = COLORMAP[s.level_high[ci], texel]
+            sub_frame[ci, ri] = COLORMAP[self._face_level(s, high=True)[ci], texel]
             sub_z[ci, ri] = near[ci]
 
         # Ceiling surface at this span's height, if it isn't the default.
@@ -1735,14 +1742,18 @@ class _Span:
     slot: IntArray
     upper: IntArray
     u: IntArray
-    level_near: IntArray
-    level_high: IntArray  # for faces above head height (bulkheads): lintels stop light
+    distance: FloatArray  # along the ray, to where the space changes
+    y_side: npt.NDArray[np.bool_]  # entered by a north or south face
     wall_type: Int64Array
     exit_distance: FloatArray
     exit_u: FloatArray
     exit_y_side: npt.NDArray[np.bool_]
     exits_to_floor: npt.NDArray[np.bool_]
     back_slot: IntArray
+    # Light levels of its faces at `near` (Renderer._face_level), each made
+    # the first time a pixel wants it: False, a riser's; True, a bulkhead's
+    # (above head height: lintels stop light). Most layers draw neither.
+    levels: dict[bool, IntArray] = field(default_factory=dict)
 
 
 def _texel_clamped(v: FloatArray) -> IntArray:

@@ -1724,6 +1724,22 @@ Noted at the end of a session, to pick up next:
      band, so most pixels pass and gathering them costs a little more
      than doing them all; not worth a second way for 0.2 ms). The worst
      view's whole frame, 17.3 -> 14.8 ms.
+  1c. **Light lookups, fewer and cheaper** (5 Dec 2026). A frame asked
+     the light map 12-31 times (counted per view; ~2 ms in the lobby and
+     the arena). Each layer of changes of space worked out two light
+     levels for its faces up front, a riser's and a bulkhead's, and most
+     layers draw neither: now each is made the first time a pixel wants
+     it (`Renderer._face_level`), 2-7 fewer lookups a frame. And
+     `LightMap.at` reads its four samples from a copy of the map padded
+     by its last row and column and flattened, made once (a map's values
+     never change): flat indices, no clamping at the edges (the copies
+     are what clamping read). The same to the last bit as before, at
+     20,000 points and on and off the edges (tested against the old
+     lookup); 1.24-1.48x faster at the sizes the game asks for (115 to
+     18,376 points, timed alternately in one process). Every golden frame
+     unchanged, and flat, unlit and both match the commit before. The
+     frame: 0.5-1 ms less in most views (the fastest of 200, alternated;
+     the VM was busy, so a few tenths either way is noise).
   2. **Then the other hot stages with numba**, as the ray casting was
      (`client/fastcast.py`, now 0.25 ms): light lookups, what's in view,
      sprites, floors and ceilings, a stage at a time, the dearest first,
