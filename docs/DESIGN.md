@@ -1524,7 +1524,8 @@ How decisions get made here, so a new session carries on the same way:
    doorway, faced by how they open); config knobs for taste (lift,
    integer_scaling) rather than hard-coded choices.
 4. **Be honest about costs and mistakes.** Benchmark changes to the frame
-   (lobby / open plan / corridor views); when an estimate was wrong (the
+   (`python -m ok_doomer.client.bench`: fixed views; the golden frames
+   show nothing else changed); when an estimate was wrong (the
    shade-curve palette), say so and change course; when a fix breaks
    something (the door push made doors one-way), revert it and write down
    why.
@@ -1638,6 +1639,44 @@ Noted at the end of a session, to pick up next:
   view 1.3, wall texels, floors and ceilings, low blocks...): numpy's
   overhead per call and its temporary arrays, not one hot spot, and all
   of it on the CPU. Target: 60 fps on the laptop. In order:
+  0. **The benchmark and golden frames** [built, `claude/optimisation`,
+     5 Dec 2026]. `python -m ok_doomer.client.bench` renders twelve
+     fixed views (`bench.VIEWS`: the lobby, its stairs, looking up, in
+     a power cut, from the balcony; the open plan, crouched; the
+     corridor with two players, one armed; the executive suite; the
+     gents; two of the arena), as the game draws them, and prints ms a
+     frame (median, p90) and fps; `--stages` splits each by the
+     renderer's stages (with the profiler on: slower, in proportion).
+     Run it on the laptop too: the same views, so the numbers compare.
+     `tests/test_golden_frames.py` draws the same views and checks
+     every pixel against `tests/golden/frames.npz` (147 KB): a change
+     meant to be faster must change nothing. One that's meant to change
+     the picture fails it as well: look at the PNGs it saves in
+     `out/golden/` (expected, drawn, the differences in magenta), then
+     keep the new frames with `OK_DOOMER_UPDATE_GOLDEN=1 .venv/bin/pytest
+     tests/test_golden_frames.py`. The frames are the same run to run
+     and with the bake cache on or off. Two of the views the ad hoc
+     benchmarks used before were wrong: "lobby stairs" had its camera
+     inside the lift wall (a mostly black frame), "corridor" was the
+     secretary's office. Baseline, the cloud VM (ms a frame, median):
+
+     | View | ms | | View | ms |
+     |---|---|---|---|---|
+     | lobby | 15.7 | | open-plan | 9.7 |
+     | lobby-stairs | 18.2 | | open-plan-crouched | 14.2 |
+     | lobby-up | 17.9 | | corridor | 8.4 |
+     | lobby-power-cut | 15.9 | | executive | 8.5 |
+     | balcony | 13.6 | | gents | 10.3 |
+     | | | | arena | 14.6 |
+     | | | | arena-far | 9.9 |
+
+     The worst is the lobby from in front of reception, towards the
+     stairs (the broken view had hidden it).
+
+     The stages: box models are the office's biggest (5-8 ms; the
+     gents and crouched among desks the most), changes of space the
+     lobby's and the arena's (8-11 ms), light lookups 1-3 ms inside the
+     rest, ray casting 0.3 ms, sprites under 0.3 ms (two players).
   1. **Box models first** (measured, a lobby view: building the list of
      ~590 boxes 0.75 ms, under 4% of a 20 ms frame, so caching the ones
      that don't move would save ~0.5 ms at most: an early guess said
