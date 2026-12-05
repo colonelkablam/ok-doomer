@@ -1740,6 +1740,44 @@ Noted at the end of a session, to pick up next:
      unchanged, and flat, unlit and both match the commit before. The
      frame: 0.5-1 ms less in most views (the fastest of 200, alternated;
      the VM was busy, so a few tenths either way is noise).
+  1d. **Changes of space: measured, and a numpy fix tried and dropped**
+     (5 Dec 2026). With 1-1c done, changes of space (the lower and upper
+     passes) are the dearest stage, the arena's most of all. Timed part
+     by part, with pixels tested against pixels drawn (a probe in a
+     scratch copy; ms a frame, the arena):
+
+     | Part | ms | Tested per drawn |
+     |---|---|---|
+     | desk fronts (risers) | 1.35 | 4 |
+     | see-through desk backs | 0.95 | 25 |
+     | raised tops: seams, texels, light, dither | 1.48 | per pixel drawn |
+     | railings | 0.43 | 14 |
+     | contact shadows | 0.33 | 37 (over 10,000 in the lobby) |
+     | bulkheads (upper) | 0.65 | 45 |
+     | ceilings not at the default height (upper) | 1.96 | 3 |
+
+     The ceilings (3.4 ms looking up in the lobby, 22,000-40,000 pixels)
+     and the raised tops are work on pixels actually drawn, at about 30
+     ns a pixel each for texels and light, where the compiled default
+     floor and ceiling do a whole screen for about 20 ns a pixel all in:
+     the case for compiling them, or for the GPU. The parts testing far
+     more than they draw looked like a numpy fix: test each column's
+     strip of rows, not the band (candidates widened by a row each end,
+     then the part's own exact test, so the same pixels: 600 random
+     frames on every map, game and flat-unlit settings, all identical to
+     the commit before). **It didn't pay**: 0.2-0.5 ms less in the lobby
+     and balcony, 0.4 ms more in arena-far, nothing in the arena (the
+     fastest of 200 frames, alternated); strips only for the three
+     wasteful parts, ±0.1 ms and arena-far still 0.35 ms worse. Comparing
+     a band of booleans is cheap in numpy (microseconds for 50,000);
+     gathering candidates pixel by pixel isn't, so strips win only where
+     waste is extreme, and lose it back where desks are dense. The probe's
+     times per part included their drawing, read at first as mask
+     building: the estimate (1.5-2 ms) was wrong. Reverted; numpy has
+     little left to give here. What's left is per-pixel work (compiling,
+     or the GPU: a future version), weighed against the frame being
+     within budget already: the laptop's worst view 15.4 -> 12.0 ms over
+     1-1c.
   2. **Then the other hot stages with numba**, as the ray casting was
      (`client/fastcast.py`, now 0.25 ms): light lookups, what's in view,
      sprites, floors and ceilings, a stage at a time, the dearest first,
