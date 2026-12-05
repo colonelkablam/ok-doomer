@@ -1,4 +1,4 @@
-"""The weapons' models (client/boxes.py) and the weapon in your hands
+"""The weapons' models (client/boxes/pickups.py) and the weapon in your hands
 (client/viewmodel.py): baked from those models, drawn over the view."""
 
 import numpy as np

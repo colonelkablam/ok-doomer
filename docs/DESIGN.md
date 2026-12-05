@@ -801,7 +801,25 @@ dm_spawn      1.5   3.5   0
   (a model per animation pose) and irregular things; the players (a
   model per pose) use it. (The beige PC, `terminal`, did too, until the
   Mac and the boss's PC, box models, replaced it.)
-- **Box models** (`client/boxes.py`): small box-shaped things drawn as real
+- **Box models** (`client/boxes/`, a file per family: split from one
+  3,600-line `boxes.py` on 5 Dec 2026): `core.py` (Box, PlacedBox, the
+  texture registry, helpers the families share), then `computers` (Mac,
+  PC, phone), `posters`, `seating` (chair, sofas, coffee table, fern),
+  `pickups` (coffee, passes, weapons, SPINNING), `stairs`, `screens`,
+  `furniture` (filing cabinet, cooler, ficus, vending machine, bins),
+  `doors` (and lifts, card readers), `lobby` (reception desk, welcome
+  sign), `executive`, `signs` (exit signs), `plant_room` (breaker,
+  servers), `washrooms`. `__init__.py` gathers them into BOX_MODELS and
+  stacks the textures; what the rest of the game imports is its
+  `__all__`, so `from ok_doomer.client.boxes import ...` is as it was. A
+  new model: its boxes and textures in its family's file (or a new one),
+  a line in BOX_MODELS. Families import from core and only one way from
+  each other (the reception desk and welcome sign share their lettering,
+  so they're one family, the lobby). Moved statement by statement with
+  their comments, no line changed: the 70 models' 587 boxes identical
+  in geometry and every face's picture (only texture id numbers, the
+  order textures are painted in, differ), every golden frame unchanged.
+  They are small box-shaped things drawn as real
   geometry: a few axis-aligned boxes in the thing's frame, turned to its map
   angle, a 64x64 texture per face (with an opacity mask). Each box gets the
   screen columns its bounding circle can cover (`_in_view`; conservative,
@@ -825,7 +843,7 @@ dm_spawn      1.5   3.5   0
   thin boxes with see-through leaf textures, four upright at 45 degrees to
   each other and two flat, as games have long done for plants. Big
   furniture stays as map cells.
-- **Weapons** (`boxes.py`, "Weapons"): the staple gun (a red hand
+- **Weapons** (`boxes/pickups.py`, "Weapons"): the staple gun (a red hand
   tacker: a steel base track, a frame with the grip slot see-through in
   its side textures, the nose block, and the lever one straight bar of
   black ribbed rubber along the top, overhanging the back: box models
@@ -851,7 +869,7 @@ dm_spawn      1.5   3.5   0
   keeping the models too.
 - **Working on the held weapons**: `python -m ok_doomer.client.heldview
   [staple_gun|mop]` shows them as the game draws them, over the room
-  they're baked in, and bakes again whenever viewmodel.py or boxes.py is
+  they're baked in, and bakes again whenever viewmodel.py or a file of boxes/ is
   saved (in a fresh process, ~2 s); Space uses it, Tab the other one, Z
   zooms on it.
 - **The weapon in your hands** (`client/viewmodel.py`): a picture over the
@@ -1489,10 +1507,10 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 1b ✅ | Textured walls by wall type | Wall types visibly differ |
 | 2 ✅ | Billboard sprites, depth-clipped; office furniture, office textures, office map | A static thing renders correctly in front of and behind walls |
 | 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
-| 3b | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
+| 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
 | 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
-| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design") | Co-op floor with staplers, chairs and a photocopier |
+| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD. Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies) | Co-op floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
 | 2d ✅ | Lighting: baked light map from the ceiling panels (falloff, wall occlusion, ambient), applied to walls, floors, ceilings, boxes and sprites; dynamic lights later (see Rendering, "Lighting") | Pools of light under the panels, dark corners; no frame over budget |
@@ -1524,7 +1542,8 @@ How decisions get made here, so a new session carries on the same way:
    doorway, faced by how they open); config knobs for taste (lift,
    integer_scaling) rather than hard-coded choices.
 4. **Be honest about costs and mistakes.** Benchmark changes to the frame
-   (lobby / open plan / corridor views); when an estimate was wrong (the
+   (`python -m ok_doomer.client.bench`: fixed views; the golden frames
+   show nothing else changed); when an estimate was wrong (the
    shade-curve palette), say so and change course; when a fix breaks
    something (the door push made doors one-way), revert it and write down
    why.
@@ -1536,6 +1555,12 @@ How decisions get made here, so a new session carries on the same way:
 
 Rules that have come out of it (details in the sections above):
 
+- Gameplay speed before launch speed, always (the owner's rule, 5 Dec
+  2026): slow work goes up front, behind the loading screen, or into a
+  cache, never into play. A faster start is only worth having when it
+  costs nothing in play (keeping baked results), never by doing work at
+  first use mid-game: lazy box textures (~0.4 s off a start, a hitch the
+  first time a model is drawn) were weighed and dropped for that.
 - Textures: gentle variation sits mid-shade (10.0 +- 0.25, never 8.5 +- 0.5)
   or it blotches up close; avoid gradients and noise on things seen close
   (doors, surrounds); thin lines read best near the axes; small things are
@@ -1546,7 +1571,7 @@ Rules that have come out of it (details in the sections above):
   of a dozen boxes is cheap, dozens of repeated boxes aren't.
 - Which kind of model (decided 2 Dec 2026). Nothing in a map is drawn as
   voxels: voxels are a workshop for making sprites. Boxy, static, seen
-  close or walked round: a box model (`client/boxes.py`), right from every
+  close or walked round: a box model (`client/boxes/`), right from every
   angle. Organic, posed or animated (people, enemies that walk): a voxel
   model baked to 16-view sprites (`client/models.py`, `people.py`), a
   model per pose, cheap however many are on screen. A boxy enemy can be
@@ -1638,11 +1663,145 @@ Noted at the end of a session, to pick up next:
   view 1.3, wall texels, floors and ceilings, low blocks...): numpy's
   overhead per call and its temporary arrays, not one hot spot, and all
   of it on the CPU. Target: 60 fps on the laptop. In order:
+  0. **The benchmark and golden frames** [built, `claude/optimisation`,
+     5 Dec 2026]. `python -m ok_doomer.client.bench` renders twelve
+     fixed views (`bench.VIEWS`: the lobby, its stairs, looking up, in
+     a power cut, from the balcony; the open plan, crouched; the
+     corridor with two players, one armed; the executive suite; the
+     gents; two of the arena), as the game draws them, and prints ms a
+     frame (median, p90) and fps; `--stages` splits each by the
+     renderer's stages (with the profiler on: slower, in proportion).
+     Run it on the laptop too: the same views, so the numbers compare.
+     `tests/test_golden_frames.py` draws the same views and checks
+     every pixel against `tests/golden/frames.npz` (147 KB): a change
+     meant to be faster must change nothing. One that's meant to change
+     the picture fails it as well: look at the PNGs it saves in
+     `out/golden/` (expected, drawn, the differences in magenta), then
+     keep the new frames with `OK_DOOMER_UPDATE_GOLDEN=1 .venv/bin/pytest
+     tests/test_golden_frames.py`. The frames are the same run to run
+     and with the bake cache on or off. Two of the views the ad hoc
+     benchmarks used before were wrong: "lobby stairs" had its camera
+     inside the lift wall (a mostly black frame), "corridor" was the
+     secretary's office. Baseline, the cloud VM (ms a frame, median):
+
+     | View | ms | | View | ms |
+     |---|---|---|---|---|
+     | lobby | 15.7 | | open-plan | 9.7 |
+     | lobby-stairs | 18.2 | | open-plan-crouched | 14.2 |
+     | lobby-up | 17.9 | | corridor | 8.4 |
+     | lobby-power-cut | 15.9 | | executive | 8.5 |
+     | balcony | 13.6 | | gents | 10.3 |
+     | | | | arena | 14.6 |
+     | | | | arena-far | 9.9 |
+
+     The worst is the lobby from in front of reception, towards the
+     stairs (the broken view had hidden it).
+
+     The stages: box models are the office's biggest (5-8 ms; the
+     gents and crouched among desks the most), changes of space the
+     lobby's and the arena's (8-11 ms), light lookups 1-3 ms inside the
+     rest, ray casting 0.3 ms, sprites under 0.3 ms (two players).
   1. **Box models first** (measured, a lobby view: building the list of
      ~590 boxes 0.75 ms, under 4% of a 20 ms frame, so caching the ones
      that don't move would save ~0.5 ms at most: an early guess said
      more; drawing them 5.6 ms, 28%: the biggest stage). Compile
      `_draw_boxes` with numba; cache static placements along the way.
+     **Done instead without numba** (5 Dec 2026; numba waits on the GPU
+     question, Packaging): boxes as rows of arrays (`client/boxrows.py`).
+     Every frame had gathered ~1,200 boxes into a list (each thing's
+     model placed again), filtered them for power a box at a time, culled
+     them in a Python loop (`_in_view`) and read each one's fields back
+     out into arrays. Now each thing's boxes are made into rows the first
+     time it's seen and kept (a taken pickup isn't in the next frame's
+     sprites, so its rows go too; a spinning one's height and turn are
+     put right each frame by `_placed`'s own sums), the map's once a map,
+     the doors' each frame; then the distance cut, the power (lamps by
+     the clock, blank screens) and the culling are numpy over all rows at
+     once, in the order the list had (first drawn wins a tied pixel).
+     Every golden frame is unchanged; `tests/test_boxrows.py` holds the
+     rows to `_placed` and `_powered` (kept as the reference) at five
+     times, power on and off, and the culling to the old loop, column for
+     column, from 19 cameras. Saved, the old and new alternated three
+     times on the cloud VM: 0.7-3.1 ms a frame, mostly 1.5-2 (balcony
+     15.9 -> 13.0, open plan crouched 16.4 -> 13.3, the worst view, the
+     lobby towards the stairs, 19.2 -> 17.7). **Measuring, learnt here**:
+     the profiler (`bench --stages`) halves this stage, but it charges
+     every Python call it traces, so it overstates loops of Python calls
+     and understates numpy; the VM's speed also drifts by 10-20% over a
+     day. A change's gain is the old and new benchmarked side by side,
+     alternating; the stages only say where to look.
+  1b. **The upper pass, sparse** (5 Dec 2026). `_draw_upper` (bulkheads
+     where a ceiling steps down, ceilings not at the default height:
+     the atrium, soffits over doorways) worked out the texel, the light
+     and the dither for every pixel of its band, then kept the few that
+     passed; the lower pass already worked only on those (`np.nonzero`
+     of the masks). Now the upper does the same: masks by comparisons over
+     the band, the rest per pixel drawn (`_ceiling_light` takes pixels,
+     `_dithered` went: `_dithered_at` serves both passes). Every golden
+     frame unchanged, and the twelve views drawn flat-coloured, unlit and
+     both match the commit before too. **Measured** (the fastest of 200
+     frames, the old and new alternated: the median was too noisy on the
+     VM to see 2 ms; a view without the pass read 1.9 ms "slower"): the
+     pass itself, lobby 3.9 -> 2.3 ms, towards the stairs 4.2 -> 2.1,
+     looking up 6.4 -> 4.5; the open plan and corridor 0.3-0.6 ms less;
+     the arena 0.2 ms more (its two-storey ceiling fills much of the
+     band, so most pixels pass and gathering them costs a little more
+     than doing them all; not worth a second way for 0.2 ms). The worst
+     view's whole frame, 17.3 -> 14.8 ms.
+  1c. **Light lookups, fewer and cheaper** (5 Dec 2026). A frame asked
+     the light map 12-31 times (counted per view; ~2 ms in the lobby and
+     the arena). Each layer of changes of space worked out two light
+     levels for its faces up front, a riser's and a bulkhead's, and most
+     layers draw neither: now each is made the first time a pixel wants
+     it (`Renderer._face_level`), 2-7 fewer lookups a frame. And
+     `LightMap.at` reads its four samples from a copy of the map padded
+     by its last row and column and flattened, made once (a map's values
+     never change): flat indices, no clamping at the edges (the copies
+     are what clamping read). The same to the last bit as before, at
+     20,000 points and on and off the edges (tested against the old
+     lookup); 1.24-1.48x faster at the sizes the game asks for (115 to
+     18,376 points, timed alternately in one process). Every golden frame
+     unchanged, and flat, unlit and both match the commit before. The
+     frame: 0.5-1 ms less in most views (the fastest of 200, alternated;
+     the VM was busy, so a few tenths either way is noise).
+  1d. **Changes of space: measured, and a numpy fix tried and dropped**
+     (5 Dec 2026). With 1-1c done, changes of space (the lower and upper
+     passes) are the dearest stage, the arena's most of all. Timed part
+     by part, with pixels tested against pixels drawn (a probe in a
+     scratch copy; ms a frame, the arena):
+
+     | Part | ms | Tested per drawn |
+     |---|---|---|
+     | desk fronts (risers) | 1.35 | 4 |
+     | see-through desk backs | 0.95 | 25 |
+     | raised tops: seams, texels, light, dither | 1.48 | per pixel drawn |
+     | railings | 0.43 | 14 |
+     | contact shadows | 0.33 | 37 (over 10,000 in the lobby) |
+     | bulkheads (upper) | 0.65 | 45 |
+     | ceilings not at the default height (upper) | 1.96 | 3 |
+
+     The ceilings (3.4 ms looking up in the lobby, 22,000-40,000 pixels)
+     and the raised tops are work on pixels actually drawn, at about 30
+     ns a pixel each for texels and light, where the compiled default
+     floor and ceiling do a whole screen for about 20 ns a pixel all in:
+     the case for compiling them, or for the GPU. The parts testing far
+     more than they draw looked like a numpy fix: test each column's
+     strip of rows, not the band (candidates widened by a row each end,
+     then the part's own exact test, so the same pixels: 600 random
+     frames on every map, game and flat-unlit settings, all identical to
+     the commit before). **It didn't pay**: 0.2-0.5 ms less in the lobby
+     and balcony, 0.4 ms more in arena-far, nothing in the arena (the
+     fastest of 200 frames, alternated); strips only for the three
+     wasteful parts, ±0.1 ms and arena-far still 0.35 ms worse. Comparing
+     a band of booleans is cheap in numpy (microseconds for 50,000);
+     gathering candidates pixel by pixel isn't, so strips win only where
+     waste is extreme, and lose it back where desks are dense. The probe's
+     times per part included their drawing, read at first as mask
+     building: the estimate (1.5-2 ms) was wrong. Reverted; numpy has
+     little left to give here. What's left is per-pixel work (compiling,
+     or the GPU: a future version), weighed against the frame being
+     within budget already: the laptop's worst view 15.4 -> 12.0 ms over
+     1-1c.
   2. **Then the other hot stages with numba**, as the ray casting was
      (`client/fastcast.py`, now 0.25 ms): light lookups, what's in view,
      sprites, floors and ceilings, a stage at a time, the dearest first,
@@ -1939,6 +2098,21 @@ that takes and built the first pieces.
     `v0.1.1`; the 0.1.0 build then says "VERSION 0.1.1 IS OUT - SEE
     ABOUT". Only ordinary releases count (GitHub's "latest" skips
     drafts and pre-releases), and only installed builds ask.
+  - *Two routes, named, at the first release* (decided 4 Dec 2026):
+    **stable** is the released downloads, the players' route, and the
+    README leads with it; **latest** is the git route (`play.sh`,
+    `play.bat`: `main` on every launch, Python and git needed), for the
+    owner and testers, in a section lower down framed that way. Most
+    open-source games do the same: built downloads for players, the
+    source for those who want today's. Why name them: a git player runs
+    unreleased code under the last release's number (`main` says 0.1.0
+    until the next bump), so "same version" means something only for
+    downloads (the protocol version still refuses a mismatch cleanly),
+    and two routes drift apart unless each has its job (the `play.sh`
+    data-folder bug was that). Later, maybe: nightly builds (the
+    workflow builds `main` on each merge, a pre-release called
+    "nightly") so testers need no Python either; pre-releases don't set
+    off the update notice.
   - *Windows and Mac on a real screen.* Proven headless on their
     runners (`--check`); nobody has looked at them. Linux has been.
   - *Signing* (Windows, Mac): when there's income.

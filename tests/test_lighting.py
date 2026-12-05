@@ -1,6 +1,7 @@
 """The baked light map (ok_doomer/client/lighting.py)."""
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -307,3 +308,36 @@ def test_light_through_glass_doors_lights_floors_not_walls_or_ceilings() -> None
     assert float(light.wall_faces().at(*east)[0]) == pytest.approx(float(light.at(*east)[0]))
     # Without glass doors there's no need for a map of its own.
     assert bake_light_map(parse_map("[walls]\n###\n#.#\n###\n"), CONFIG).walls is None
+
+
+def _at_as_it_was(light: LightMap, x: Any, y: Any) -> Any:
+    """LightMap.at before the padded lookup (the reference): clamped indices."""
+    s = light.samples_per_cell
+    rows, cols = light.values.shape
+    fx = np.clip(np.asarray(x, dtype=np.float64) * s - 0.5, 0.0, cols - 1.0)
+    fy = np.clip(np.asarray(y, dtype=np.float64) * s - 0.5, 0.0, rows - 1.0)
+    c0, r0 = np.floor(fx).astype(np.intp), np.floor(fy).astype(np.intp)
+    c1, r1 = np.minimum(c0 + 1, cols - 1), np.minimum(r0 + 1, rows - 1)
+    tx, ty = fx - c0, fy - r0
+    v = light.values
+    top = v[r0, c0] * (1 - tx) + v[r0, c1] * tx
+    bottom = v[r1, c0] * (1 - tx) + v[r1, c1] * tx
+    return top * (1 - ty) + bottom * ty
+
+
+def test_the_padded_lookup_reads_exactly_what_clamping_read() -> None:
+    """Every point, inside, on the edges and off the map, the same to the
+    last bit: the frames drawn depend on it (tests/test_golden_frames.py)."""
+    from ok_doomer.shared.mapfile import load_map
+
+    office = load_map("maps/office.map")
+    baked = bake_light_map(office, LightingConfig())
+    rng = np.random.default_rng(7)
+    w, h = office.width, office.height
+    xs = np.concatenate([rng.uniform(-3, w + 3, 20000), [0.0, 0.125, w, w - 0.125, w + 9]])
+    ys = np.concatenate([rng.uniform(-3, h + 3, 20000), [0.0, h, h - 0.125, -9.0, 0.125]])
+    for light in (baked, baked.without_power(), baked.high(), baked.wall_faces()):
+        assert np.array_equal(light.at(xs, ys), _at_as_it_was(light, xs, ys))
+    assert float(baked.at(np.array(3.3), np.array(4.4))) == float(
+        _at_as_it_was(baked, np.array(3.3), np.array(4.4))
+    )  # a single point, as Renderer.light_at asks

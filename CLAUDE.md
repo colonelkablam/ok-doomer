@@ -11,13 +11,21 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/optimisation` (frame time and structure, from
-  the review of `main`; branch it from `main` if it isn't there yet).
-  Merged: milestone 3b (combat), and packaging (installable builds,
-  releases: DESIGN.md, Packaging; releasing is parked). Next milestones:
-  `claude/classes` (3c: character classes), then `claude/audio` (3d).
-  Work and push there, whatever branch name the session was started
-  with. Update this line when a new milestone branch starts.
+- Active branch: `claude/enemies` (milestone 4: enemies, on campaign
+  floors; branch it from `main` if it isn't there yet). Enemies come
+  before classes (decided 5 Dec 2026: the classes are a tank, a damage
+  dealer and a healer, made for co-op against enemies). Then
+  `claude/classes` (3c), `claude/audio` (3d). Merged: milestone 3b
+  (combat), packaging (installable builds, releases: DESIGN.md,
+  Packaging; releasing is parked) and optimisation (DESIGN.md,
+  "Rendering speed": the benchmark, golden frames, what was done and
+  what wasn't). Work and push there, whatever branch name the session
+  was started with. Update this line when a new milestone branch starts.
+- Frame time: `python -m ok_doomer.client.bench` before and after
+  anything that touches the renderer; `tests/test_golden_frames.py`
+  must pass unchanged unless the picture is meant to change (then look
+  at `out/golden/` and keep the new frames). Gameplay speed before
+  launch speed, always.
 
 ## Layout
 

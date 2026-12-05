@@ -143,7 +143,7 @@ FONT_3X5: dict[str, tuple[str, ...]] = {
 
 
 # A 5x7 font, capitals (as old terminals had), digits and the punctuation
-# the HUD's messages use. Started for the lobby's brass letters (boxes.py);
+# the HUD's messages use. Started for the lobby's brass letters (boxes/lobby.py);
 # those glyphs are unchanged. One column between letters when set.
 FONT_5X7: dict[str, tuple[str, ...]] = {
     "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),

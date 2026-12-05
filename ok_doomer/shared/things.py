@@ -67,7 +67,7 @@ for _name, _description, _blocking, _radius in (
     ("water_cooler", "Water cooler", True, 0.12),
     ("filing_cabinet", "Filing cabinet", True, 0.16),
     ("ficus", "Potted ficus", True, 0.16),
-    # Drawn as solid boxes (client/boxes.py), on a desk (a low block: it
+    # Drawn as solid boxes (client/boxes/), on a desk (a low block: it
     # needs no footprint of its own); faces its map angle.
     ("mac", "Apple Macintosh SE/30 with keyboard and mouse, for a desk", False, 0.0),
     # The same: a brown 1980s desk phone (boxes), facing whoever uses it.
@@ -84,7 +84,7 @@ for _name, _description, _blocking, _radius in (
     properties = {"circuit": ("main", "emergency")} if screen else {}
     register_thing_type(ThingType(_name, _description, _blocking, _radius, properties))
 
-# Lobby seating (drawn by ok_doomer/client/boxes.py, sizes matching): a modular
+# Lobby seating (drawn by ok_doomer/client/boxes/, sizes matching): a modular
 # sofa in runs of two or three seats and a corner unit (backs on two sides),
 # to make an L; angle = the way the sitters face, its back(s) behind them
 # (a corner's second back on its left as you sit: model -y). Each seat
@@ -114,7 +114,7 @@ COFFEE_TABLE = register_thing_type(
         footprints=(Footprint((-0.25, 0.25), (-0.15, 0.15), 0.15),),
     )
 )
-# A vending machine (drawn by ok_doomer/client/boxes.py, sizes matching): a
+# A vending machine (drawn by ok_doomer/client/boxes/, sizes matching): a
 # health dispenser (ok_doomer/shared/dispensers.py), a snack a use, on the main
 # circuit. Stand it at a solid wall's face, angle out of the wall. Blocks.
 VENDING_MACHINE = register_thing_type(
@@ -128,14 +128,14 @@ VENDING_MACHINE = register_thing_type(
 )
 # A coffee cup on a desk: a pickup (ok_doomer/shared/pickups.py), +5 coffee.
 COFFEE_CUP = register_thing_type(ThingType("coffee_cup", "A cup of coffee: +5 coffee"))
-# Weapons and ammo (GAME.md, Weapons; drawn by client/boxes.py): picked up
+# Weapons and ammo (GAME.md, Weapons; drawn by client/boxes/): picked up
 # by walking over them (from milestone 3b's step 4; until then, scenery).
 STAPLE_GUN = register_thing_type(ThingType("staple_gun", "Staple gun (a hand tacker)"))
 MOP = register_thing_type(ThingType("mop", "Caretaker's string mop"))
 STAPLES = register_thing_type(ThingType("staples", "Box of staples: staple gun ammo"))
 FERN = register_thing_type(ThingType("fern", "A small fern in a copper bowl"))
 
-# A poster or picture on a wall (drawn as a box by ok_doomer/client/boxes.py),
+# A poster or picture on a wall (drawn as a box by ok_doomer/client/boxes/),
 # `kind=` which; plan: the floor's fire plan, drawn from the map, a red dot
 # where it hangs. Put it at the wall's face, its angle out of the wall.
 POSTER_KINDS = (
@@ -157,7 +157,7 @@ POSTER = register_thing_type(
     ThingType("poster", "A poster or picture on a wall", properties={"kind": POSTER_KINDS})
 )
 
-# The reception desk (drawn by ok_doomer/client/boxes.py; its dimensions match):
+# The reception desk (drawn by ok_doomer/client/boxes/; its dimensions match):
 # angle = the way its front faces (the visitors' side). A transaction ledge
 # along the front, and the work surface behind it, at their own heights:
 # things placed on it (a computer, a pass) rest on whichever they're over.
@@ -204,7 +204,7 @@ CEILING_LIGHT = register_thing_type(
 # The plant room's breaker: use it to restore power (ok_doomer/shared/switches.py).
 # Stand it just in front of a wall's face, angle out of the wall.
 # Blocks like furniture: an isolator box on the wall, 0.16 deep (its lever
-# out to 0.24), 0.44 wide, up to 0.8 (drawn by ok_doomer/client/boxes.py, whose
+# out to 0.24), 0.44 wide, up to 0.8 (drawn by ok_doomer/client/boxes/, whose
 # sizes match). Put it on a solid wall, not a window.
 BREAKER = register_thing_type(
     ThingType(
@@ -216,7 +216,7 @@ BREAKER = register_thing_type(
     )
 )
 
-# A late-80s minicomputer cabinet (drawn by ok_doomer/client/boxes.py, sizes
+# A late-80s minicomputer cabinet (drawn by ok_doomer/client/boxes/, sizes
 # matching): kind=tape (reels behind glass) or disk (drive drawers); its
 # lamps blink while there's power. Stand it at a wall's face, angle out of
 # the wall; a row of them side by side 0.38 apart. Blocks.
@@ -231,7 +231,7 @@ SERVER = register_thing_type(
     )
 )
 
-# Signs: drawn by ok_doomer/client/boxes.py. Stand it at a wall's face (just in
+# Signs: drawn by ok_doomer/client/boxes/. Stand it at a wall's face (just in
 # front of it, in the room); angle = the way it faces, out of the wall.
 WELCOME_SIGN = register_thing_type(
     ThingType("welcome_sign", "Lit brass letters: Boomer Industries")
@@ -269,7 +269,7 @@ register_thing_type(
     )
 )
 
-# Washroom fittings (drawn by ok_doomer/client/boxes.py, sizes matching), each
+# Washroom fittings (drawn by ok_doomer/client/boxes/, sizes matching), each
 # against a wall (`at=`), +x out of it. A run of cubicles: laminate
 # partitions raised off the floor, a toilet and a door each (one open, one
 # ENGAGED), the doors opening on use (ok_doomer/shared/cubicles.py),
@@ -345,7 +345,7 @@ for _n, _word in ((2, "two"), (3, "three"), (4, "four")):
             footprints=(Footprint((0.0, BASIN_DEPTH), (-_half, _half), BASIN_TOP),),
         )
     )
-# An office bin (drawn by ok_doomer/client/boxes.py, sizes matching): a
+# An office bin (drawn by ok_doomer/client/boxes/, sizes matching): a
 # rectangular box, an open top, RUBBISH on its front and back. `kind=` its
 # style: steel (charcoal), wood (brown wood-effect), orange (plastic),
 # chrome (brushed steel, a swing flap on top: washrooms). Small, but you

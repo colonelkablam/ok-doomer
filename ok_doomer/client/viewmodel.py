@@ -1,7 +1,7 @@
 """The weapon in your hands: pictures over the bottom of the view, as Doom's.
 
 They aren't drawn by hand, or drawn in 3D each frame. They're the weapons'
-own box models (client/boxes.py, the pickups' models at their own size),
+own box models (client/boxes/pickups.py, the pickups' models at their own size),
 held in a pair of hands (boxes too), rendered once at start-up by the
 renderer from where your eye is, and cut out: rendered with and without
 them in an empty room, the pixels that differ are the weapon (as the

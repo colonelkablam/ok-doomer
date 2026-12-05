@@ -2,7 +2,7 @@
 random each time, turning slowly. The Mac SE/30, the boss's computer, a
 cup of coffee, the water cooler, a desk phone, the staple gun, the mop.
 
-They're box models (client/boxes.py), drawn by the renderer itself, so
+They're box models (client/boxes/), drawn by the renderer itself, so
 they're shown as they are in the game: rendered in an empty room from
 VIEWS points round them, the camera placed by the model's size to fill
 SIZE pixels. Each view is rendered twice, with the object and without,

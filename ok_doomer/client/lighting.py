@@ -28,7 +28,7 @@ tests. The renderer doesn't use it yet.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import numpy.typing as npt
@@ -83,6 +83,16 @@ class LightMap:
     # side (which it only grazes); else the exit sign over a glass door, the
     # only light in the dark, would light the far side's wall to the top.
     walls: "LightMap | None" = None
+    # `values` padded by a copy of its last column and last row, then
+    # flattened: the four samples round any point are at i, i + 1, i + w and
+    # i + w + 1 (w: a padded row), with no clamping of indices at the edges
+    # (the copies are what clamping would have read). Made once: a map's
+    # values never change after it's baked.
+    _flat: FloatArray = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        padded = np.pad(self.values, ((0, 1), (0, 1)), mode="edge")
+        object.__setattr__(self, "_flat", padded.ravel())
 
     def without_power(self) -> "LightMap":
         """This map as it is with the power off (itself, if it has no
@@ -110,12 +120,13 @@ class LightMap:
         rows, cols = self.values.shape
         fx = np.clip(np.asarray(x, dtype=np.float64) * s - 0.5, 0.0, cols - 1.0)
         fy = np.clip(np.asarray(y, dtype=np.float64) * s - 0.5, 0.0, rows - 1.0)
-        c0, r0 = np.floor(fx).astype(np.intp), np.floor(fy).astype(np.intp)
-        c1, r1 = np.minimum(c0 + 1, cols - 1), np.minimum(r0 + 1, rows - 1)
+        c0, r0 = fx.astype(np.intp), fy.astype(np.intp)  # the floor: never negative
         tx, ty = fx - c0, fy - r0
-        v = self.values
-        top = v[r0, c0] * (1 - tx) + v[r0, c1] * tx
-        bottom = v[r1, c0] * (1 - tx) + v[r1, c1] * tx
+        w = cols + 1  # a padded row (_flat)
+        i = r0 * w + c0
+        v, across = self._flat, 1 - tx
+        top = v[i] * across + v[i + 1] * tx
+        bottom = v[i + w] * across + v[i + w + 1] * tx
         result: FloatArray = top * (1 - ty) + bottom * ty
         return result
 

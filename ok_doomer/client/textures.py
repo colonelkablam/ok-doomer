@@ -738,7 +738,7 @@ register_wall_texture(14, office_wall_upper(), sides=(UPPER,))
 # Desks, per side (from the desk's own point of view; its front is where you
 # sit). Map characters: 'a' (10) office desk, 'b' (11) executive desk,
 # 'c' (12) 1980s steel desk, 'd' (13) two steel desks back to back, 'j' (19)
-# the same with cubicle screens on top (the screens are box models, boxes.py).
+# the same with cubicle screens on top (the screens are box models, boxes/screens.py).
 DESK_TEXTURES: dict[int, dict[int, Callable[[], tuple[U8Array, BoolArray]]]] = {
     10: {FRONT: office_desk, RIGHT: office_desk, BACK: office_desk, LEFT: office_desk},
     11: {
