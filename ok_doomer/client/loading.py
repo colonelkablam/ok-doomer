@@ -46,7 +46,7 @@ def _staff(config: ClientConfig) -> None:
 
 
 def _furniture(config: ClientConfig) -> None:
-    """The box models and their textures (boxes.py), painted on import."""
+    """The box models and their textures (boxes/), painted on import."""
     from ok_doomer.client.boxes import box_textures
 
     box_textures()

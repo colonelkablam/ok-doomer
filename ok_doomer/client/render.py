@@ -40,16 +40,16 @@ Everything per-pixel is whole-array numpy, which runs in C.
 """
 
 import dataclasses
-import functools
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 import pygame
 
+from ok_doomer.client import boxrows
 from ok_doomer.client import fastcast as fc
 from ok_doomer.client.areas import (
     AREA_FACES,
@@ -65,7 +65,6 @@ from ok_doomer.client.areas import (
     window_type,
 )
 from ok_doomer.client.boxes import (
-    BOX_MODELS,
     SPINNING,
     TOP,
     Box,
@@ -297,6 +296,8 @@ class Renderer:
         self._seam_map: GameMap | None = None
         self._seam_grid: IntArray = np.zeros((0, 0), dtype=np.intp)
         self._map_boxes: list[PlacedBox] = []
+        self._map_box_rows = boxrows.rows_of([])
+        self._things = boxrows.ThingBoxes()  # each thing's model, as rows (boxrows.py)
         self._map_arrays: fc.MapArrays | None = None
         self._cell_tops_map: GameMap | None = None
         self._door_cells_map: GameMap | None = None
@@ -478,49 +479,27 @@ class Renderer:
             self.surfaces.mips,
         )
 
-    def _dithered(
-        self,
-        colour: npt.NDArray[np.integer],
-        depth: FloatArray,
-        cols: IntArray,
-        r0: int,
-        r1: int,
-        light: FloatArray | float = 1.0,
-    ) -> U8Array:
-        """Distance-shaded, dithered palette indices for a horizontal surface:
-        `colour` per column, `depth` per pixel of the (cols, r0:r1) block. Same
-        ordered dithering as the background, so large floors and ceilings at
-        other heights don't show hard bands. `light`: per pixel, or 1."""
-        brightness = self._brightness(np.nan_to_num(depth, nan=np.inf, posinf=1e9)) * light
-        base = colour if colour.ndim == 2 else colour[:, None]  # per pixel, or per column
-        exact = ((base & 0x0F) + 1) * brightness - 1
-        shade = np.floor(exact + self._dither[cols, r0:r1]).clip(0, 15).astype(np.intp)
-        result: U8Array = ((base & 0xF0) | shade).astype(np.uint8)
-        return result
-
     def _ceiling_light(
         self, cols: IntArray, depth: FloatArray, height: FloatArray
     ) -> FloatArray | float:
-        """Light on a ceiling at per-pixel `depth` in columns `cols` (a block
-        of rows), each column's ceiling at `height`: the light map below it,
-        square-rooted (bounce light, as the background's ceiling), or 1
-        without lighting. A ceiling lower than a storey (the soffit of a
-        lintel over a door) sits in shadow: the plain light, a little less."""
+        """Light on ceiling pixels, each in screen column `cols`, at
+        perpendicular `depth`, its ceiling at `height` (all per pixel): the
+        light map below it, square-rooted (bounce light, as the background's
+        ceiling), or 1 without lighting. A ceiling lower than a storey (the
+        soffit of a lintel over a door) sits in shadow: the plain light, a
+        little less."""
         if self._light is None:
             return 1.0
-        along = np.minimum(
-            np.nan_to_num(depth, nan=64.0, posinf=64.0) / self._cos[cols][:, None], 64.0
-        )
+        along = np.minimum(np.nan_to_num(depth, nan=64.0, posinf=64.0) / self._cos[cols], 64.0)
         camera = self._frame_camera
-        x = camera.x + self._ray_dx[cols][:, None] * along
-        y = camera.y + self._ray_dy[cols][:, None] * along
+        x = camera.x + self._ray_dx[cols] * along
+        y = camera.y + self._ray_dy[cols] * along
         # Ceilings take the walls' light (no light through a door reaches
         # them); soffits, low over a doorway, the floor's.
-        low = (height < 1.0)[:, None]
-        soffit = low[:, 0]
+        low = height < 1.0
         light = np.empty(x.shape)
-        light[soffit] = self._light.at(x[soffit], y[soffit])
-        light[~soffit] = self._light.wall_faces().at(x[~soffit], y[~soffit])
+        light[low] = self._light.at(x[low], y[low])
+        light[~low] = self._light.wall_faces().at(x[~low], y[~low])
         light = np.minimum(light, 1.0)
         shade = self.lighting.soffit_shade if self.lighting else 1.0
         bounce = np.sqrt(light) if self._power else light  # (as the background's ceiling)
@@ -692,20 +671,8 @@ class Renderer:
 
         self._draw_ceiling_lights(frame, zbuffer, game_map, camera, horizon, eye)
         sprites = list(sprites)
-        moving = list(boxes)
-        boxes = (
-            moving
-            + self._map_boxes_for(game_map)
-            + [
-                _placed(s, box, now)
-                for s in sprites
-                for box in BOX_MODELS.get(s.name, ())
-                if (s.x - camera.x) ** 2 + (s.y - camera.y) ** 2 < MAX_BOX_DISTANCE**2
-            ]
-        )
-        # Lamps only while lit, screens blank on a dead circuit.
-        boxes = [q for p in boxes if (q := _powered(p, power, now)) is not None]
-        self._draw_boxes(frame, zbuffer, camera, boxes, horizon, eye)
+        rows = self._box_rows(game_map, camera, sprites, list(boxes), power, now)
+        self._draw_boxes(frame, zbuffer, camera, rows, horizon, eye)
         self._draw_sprites(frame, zbuffer, camera, sprites, horizon, eye)
         self.zbuffer = zbuffer
         return frame
@@ -929,16 +896,8 @@ class Renderer:
             slot=i[fc.SLOT].astype(np.intp),
             upper=i[fc.UPPER_SLOT].astype(np.intp),
             u=_texel_u(f[fc.U]),
-            level_near=light_level(
-                self._brightness(near)
-                * np.where(i[fc.Y_SIDE] != 0, Y_SIDE_SHADE, 1.0)
-                * self._ray_light(cols, distance)
-            ),
-            level_high=light_level(
-                self._brightness(near)
-                * np.where(i[fc.Y_SIDE] != 0, Y_SIDE_SHADE, 1.0)
-                * self._ray_light(cols, distance, high=True)
-            ),
+            distance=distance,
+            y_side=i[fc.Y_SIDE] != 0,
             wall_type=wall_type,
             exit_distance=f[fc.EXIT_DISTANCE],
             exit_u=f[fc.EXIT_U],
@@ -950,6 +909,21 @@ class Renderer:
             self._draw_lower(frame, zbuffer, span, horizon, eye)
         if (span.ceiling != 1.0).any() or (span.prev_ceiling > span.ceiling).any():
             self._draw_upper(frame, zbuffer, span, horizon, eye)
+
+    def _face_level(self, s: "_Span", high: bool) -> IntArray:
+        """The colormap level, per column, of the faces where a layer's space
+        begins: shaded by distance, north and south faces darker, and lit
+        from the light map just in front (`high`: the one for faces above
+        head height). Worked out the first time it's wanted, then kept."""
+        level = s.levels.get(high)
+        if level is None:
+            level = light_level(
+                self._brightness(s.near)
+                * np.where(s.y_side, Y_SIDE_SHADE, 1.0)
+                * self._ray_light(s.cols, s.distance, high=high)
+            )
+            s.levels[high] = level
+        return level
 
     def _crop(self, lows: list[FloatArray], highs: list[FloatArray]) -> tuple[int, int]:
         """The band of screen rows [r0, r1) that rows in `lows`..`highs` can reach.
@@ -1012,7 +986,7 @@ class Renderer:
             keep = self.opacity[which, uu, vi]
             ci, ri = ci[keep], ri[keep]
             texel = self.atlas[which[keep], uu[keep], vi[keep]]
-            sub_frame[ci, ri] = COLORMAP[s.level_near[ci], texel]
+            sub_frame[ci, ri] = COLORMAP[self._face_level(s, high=False)[ci], texel]
             sub_z[ci, ri] = near[ci]
 
         # Back face of see-through blocks (an open desk's back legs), from the
@@ -1282,13 +1256,18 @@ class Renderer:
         sub_z = zbuffer[cols, r0:r1]
         near, far = s.near, s.far
 
+        rows_y = self._pixel_y[r0:r1]
+        # As the lower pass: masks by cheap comparisons over the band, then
+        # textures, light and dithering only at the pixels that pass.
+
         # Bulkhead face: where the ceiling comes down, prev ceiling .. this ceiling.
         bulk = (py >= y_prev_ceiling[:, None]) & (py < y_ceiling[:, None]) & (near[:, None] < sub_z)
-        if bulk.any():
-            which, vi = self._face_texels(py, near, s.upper, s.upper, horizon, eye)
-            texel = self.atlas[which, s.u[:, None], vi]
-            sub_frame = np.where(bulk, COLORMAP[s.level_high[:, None], texel], sub_frame)
-            sub_z = np.where(bulk, near[:, None], sub_z)
+        ci, ri = np.nonzero(bulk)
+        if ci.size:
+            which, vi = self._texel_at(rows_y[ri], near[ci], s.upper[ci], s.upper[ci], horizon, eye)
+            texel = self.atlas[which, s.u[ci], vi]
+            sub_frame[ci, ri] = COLORMAP[self._face_level(s, high=True)[ci], texel]
+            sub_z[ci, ri] = near[ci]
 
         # Ceiling surface at this span's height, if it isn't the default.
         lifted = (s.ceiling != 1.0) & (s.ceiling > eye)
@@ -1302,28 +1281,28 @@ class Renderer:
                 & (row_depth <= far[:, None])
                 & (row_depth < sub_z)
             )
-            if on_ceiling.any():
-                colour: npt.NDArray[np.integer] = np.full(len(cols), self.ceiling_colour)
+            ci, ri = np.nonzero(on_ceiling)
+            if ci.size:
+                depth = row_depth[ci, ri]
+                c = cols[ci]  # each pixel's screen column
+                colour: npt.NDArray[np.integer] = np.full(ci.size, self.ceiling_colour)
                 if self.textured:
-                    seen = np.where(on_ceiling, row_depth, near[:, None])  # finite everywhere
-                    cos = self._cos[cols][:, None]
-                    along = np.minimum(seen / cos, 64.0)
+                    cos = self._cos[c]
+                    along = np.minimum(depth / cos, 64.0)
                     # Lower than a storey: a soffit (over a doorway), lined, not tiled.
-                    kind = np.where(s.ceiling < 1.0, SOFFIT, CEILING)[:, None]
+                    kind = np.where(s.ceiling < 1.0, SOFFIT, CEILING)[ci]
                     colour = self._surface_texels(
-                        self._frame_camera.x + self._ray_dx[cols][:, None] * along,
-                        self._frame_camera.y + self._ray_dy[cols][:, None] * along,
-                        seen,
-                        (s.ceiling - eye)[:, None],
+                        self._frame_camera.x + self._ray_dx[c] * along,
+                        self._frame_camera.y + self._ray_dy[c] * along,
+                        depth,
+                        (s.ceiling - eye)[ci],
                         cos,
                         kind,
-                        self._mip_dither[cols, r0:r1],
+                        self._mip_dither[c, r0 + ri],
                     )
-                lit = self._dithered(
-                    colour, row_depth, cols, r0, r1, self._ceiling_light(cols, row_depth, s.ceiling)
-                )
-                sub_frame = np.where(on_ceiling, lit, sub_frame)
-                sub_z = np.where(on_ceiling, row_depth, sub_z)
+                light = self._ceiling_light(c, depth, s.ceiling[ci])
+                sub_frame[ci, ri] = self._dithered_at(colour, depth, c, r0 + ri, light)
+                sub_z[ci, ri] = depth
 
         frame[cols, r0:r1] = sub_frame
         zbuffer[cols, r0:r1] = sub_z
@@ -1442,19 +1421,45 @@ class Renderer:
             self._map_boxes = (
                 stair_boxes(game_map) + desk_screens(game_map) + poster_plans(game_map)
             )
+            self._map_box_rows = boxrows.rows_of(self._map_boxes)
+            self._things.clear()  # another map's things
             self._map_boxes_map = game_map
         return self._map_boxes
+
+    def _box_rows(
+        self,
+        game_map: GameMap,
+        camera: Camera,
+        sprites: list[SpriteInstance],
+        moving: list[PlacedBox],
+        power: bool,
+        now: float,
+    ) -> boxrows.Rows:
+        """Every box this frame, as rows (boxrows.py), in drawing order:
+        the moving ones (doors), the map's (stairs, screens, plans), then
+        each thing's model, in sprite order, within MAX_BOX_DISTANCE of the
+        camera; lamps only while lit, screens blank on a dead circuit."""
+        self._map_boxes_for(game_map)
+        parts = [boxrows.rows_of(moving), self._map_box_rows]
+        things = self._things.gather(sprites, now)
+        if things is not None:
+            parts.append(things)
+        rows = boxrows.concat(parts)
+        near = ~rows.culled | (
+            (rows.x - camera.x) ** 2 + (rows.y - camera.y) ** 2 < MAX_BOX_DISTANCE**2
+        )
+        return boxrows.powered(rows.take(np.flatnonzero(near)), power, now)
 
     def _draw_boxes(
         self,
         frame: U8Array,
         zbuffer: FloatArray,
         camera: Camera,
-        boxes: list[PlacedBox],
+        placed: boxrows.Rows,
         horizon: float,
         eye: float,
     ) -> None:
-        """Box models (boxes.py), drawn as solid geometry. Each box is tested
+        """Box models (boxes/), drawn as solid geometry. Each box is tested
         against the rays of the columns it can cover, all at once (numpy, one
         row per box-column pair): the slab test, in each box's own frame.
         Where a ray enters a box by a side, that face is a vertical run of
@@ -1464,19 +1469,16 @@ class Renderer:
         are then z-tested together, nearest wins. Used for box-model things
         and for the steps of stairs."""
         box_tex, box_opaque = box_textures()
-        boxes, c0, c1 = self._in_view(boxes, camera)
-        if not boxes:
+        boxes, c0, c1 = self._in_view(placed, camera)
+        if not len(boxes):
             return
         h = self.config.height
         proj = self.projection
 
-        def per_box(values: list[float]) -> FloatArray:
-            return np.array(values)  # (B,)
-
-        turned_b = per_box([p.angle + p.box.turn for p in boxes])
+        turned_b = boxes.angle + boxes.turn  # (B,)
         ca, sa = np.cos(turned_b), np.sin(turned_b)
-        rel_x = per_box([camera.x - p.x for p in boxes])
-        rel_y = per_box([camera.y - p.y for p in boxes])
+        rel_x = camera.x - boxes.x
+        rel_y = camera.y - boxes.y
         # Camera into each box's frame (rotate by -angle).
         ox_b, oy_b = rel_x * ca + rel_y * sa, -rel_x * sa + rel_y * ca
 
@@ -1494,10 +1496,10 @@ class Renderer:
         dx = np.where(np.abs(dx) < 1e-12, 1e-12, dx)
         dy = np.where(np.abs(dy) < 1e-12, 1e-12, dy)
         ox, oy = ox_b[pair_box], oy_b[pair_box]
-        x0 = per_box([p.box.x[0] for p in boxes])[pair_box]
-        x1 = per_box([p.box.x[1] for p in boxes])[pair_box]
-        y0 = per_box([p.box.y[0] for p in boxes])[pair_box]
-        y1 = per_box([p.box.y[1] for p in boxes])[pair_box]
+        x0 = boxes.x0[pair_box]
+        x1 = boxes.x1[pair_box]
+        y0 = boxes.y0[pair_box]
+        y1 = boxes.y1[pair_box]
         tx0, tx1 = (x0 - ox) / dx, (x1 - ox) / dx
         ty0, ty1 = (y0 - oy) / dy, (y1 - oy) / dy
         in_x, in_y = np.minimum(tx0, tx1), np.minimum(ty0, ty1)
@@ -1511,14 +1513,14 @@ class Renderer:
         dx, dy, ox, oy = dx[hit], dy[hit], ox[hit], oy[hit]
         x0, x1, y0, y1 = x0[hit], x1[hit], y0[hit], y1[hit]
         in_x, in_y, t_in, t_out, near_t = in_x[hit], in_y[hit], t_in[hit], t_out[hit], near_t[hit]
-        faces = np.array([p.box.faces for p in boxes])  # (B, 5)
-        tiled = np.array([p.box.tiled_sides for p in boxes])
-        riser = np.array([p.box.riser for p in boxes])
+        faces = boxes.faces  # (B, 5)
+        tiled = boxes.tiled
+        riser = boxes.riser
         cos_c = self._cos[ci]
         d_near = near_t * cos_c  # perpendicular depths, as in the z-buffer
         d_far = t_out * cos_c
-        zt = per_box([p.z + p.box.z[1] for p in boxes])[bi]
-        zb = per_box([p.z + p.box.z[0] for p in boxes])[bi]
+        zt = (boxes.z + boxes.z1)[bi]
+        zb = (boxes.z + boxes.z0)[bi]
 
         # Which face the ray enters by, where along it (u), and its light.
         from_x = in_x > in_y
@@ -1544,8 +1546,8 @@ class Renderer:
         depths: list[FloatArray] = []
         texels: list[npt.NDArray[np.uint8]] = []
         solid: list[npt.NDArray[np.bool_]] = []  # False: see-through (leaves)
-        live = [self._power or p.emergency or not p.box.mains for p in boxes]
-        glow_b = np.array([p.box.glow and on for p, on in zip(boxes, live, strict=True)])
+        live = self._power | boxes.emergency | ~boxes.mains
+        glow_b = boxes.glow & live
         glows: list[npt.NDArray[np.bool_]] = []  # lit signs: full brightness
         lights: list[FloatArray] = []
 
@@ -1631,37 +1633,30 @@ class Renderer:
         zbuffer[col, row] = depth
 
     def _in_view(
-        self, boxes: list[PlacedBox], camera: Camera
-    ) -> tuple[list[PlacedBox], IntArray, IntArray]:
+        self, rows: boxrows.Rows, camera: Camera
+    ) -> tuple[boxrows.Rows, IntArray, IntArray]:
         """Boxes that may be on screen, and the screen columns [c0, c1) each
         can cover: from its bounding circle (round the placement, so turns
         don't matter), the angles it spans either side of its centre.
         Conservative, so nothing visible is dropped; most boxes are behind or
-        beside you, or far away and a few columns wide."""
+        beside you, or far away and a few columns wide. All rows at once."""
         w = self.config.width
         cos_a, sin_a = math.cos(camera.angle), math.sin(camera.angle)
         half_fov = math.atan((w / 2) / self.projection)
-        kept, c0s, c1s = [], [], []
-        for p in boxes:
-            reach = _box_reach(p.box)
-            dx, dy = p.x - camera.x, p.y - camera.y
-            depth = dx * cos_a + dy * sin_a
-            lateral = -dx * sin_a + dy * cos_a
-            dist = math.hypot(depth, lateral)
-            if dist <= reach + NEAR_PLANE:
-                lo, hi = -half_fov, half_fov  # around the camera: anywhere
-            else:
-                centre, spread = math.atan2(lateral, depth), math.asin(reach / dist)
-                lo, hi = max(centre - spread, -half_fov), min(centre + spread, half_fov)
-                if lo >= hi:
-                    continue  # outside the field of view (or behind)
-            c0 = max(0, math.floor(w / 2 + math.tan(lo) * self.projection - 1))
-            c1 = min(w, math.ceil(w / 2 + math.tan(hi) * self.projection + 1))
-            if c0 < c1:
-                kept.append(p)
-                c0s.append(c0)
-                c1s.append(c1)
-        return kept, np.array(c0s, dtype=np.intp), np.array(c1s, dtype=np.intp)
+        dx, dy = rows.x - camera.x, rows.y - camera.y
+        depth = dx * cos_a + dy * sin_a
+        lateral = -dx * sin_a + dy * cos_a
+        dist = np.hypot(depth, lateral)
+        around = dist <= rows.reach + NEAR_PLANE  # around the camera: anywhere
+        with np.errstate(divide="ignore", invalid="ignore"):
+            centre = np.arctan2(lateral, depth)
+            spread = np.arcsin(np.where(around, 0.0, rows.reach / dist))
+        lo = np.where(around, -half_fov, np.maximum(centre - spread, -half_fov))
+        hi = np.where(around, half_fov, np.minimum(centre + spread, half_fov))
+        c0 = np.maximum(0, np.floor(w / 2 + np.tan(lo) * self.projection - 1)).astype(np.intp)
+        c1 = np.minimum(w, np.ceil(w / 2 + np.tan(hi) * self.projection + 1)).astype(np.intp)
+        keep = np.flatnonzero((lo < hi) & (c0 < c1))  # in the field of view, and on screen
+        return rows.take(keep), c0[keep], c1[keep]
 
     def _runs(self, start: FloatArray, end: FloatArray) -> tuple[IntArray, IntArray]:
         """Screen rows covered from row `start` to `end` (pixel centres in
@@ -1747,20 +1742,18 @@ class _Span:
     slot: IntArray
     upper: IntArray
     u: IntArray
-    level_near: IntArray
-    level_high: IntArray  # for faces above head height (bulkheads): lintels stop light
+    distance: FloatArray  # along the ray, to where the space changes
+    y_side: npt.NDArray[np.bool_]  # entered by a north or south face
     wall_type: Int64Array
     exit_distance: FloatArray
     exit_u: FloatArray
     exit_y_side: npt.NDArray[np.bool_]
     exits_to_floor: npt.NDArray[np.bool_]
     back_slot: IntArray
-
-
-@functools.cache
-def _box_reach(box: Box) -> float:
-    """How far a box reaches from its model's origin, in any direction."""
-    return max(math.hypot(x, y) for x in box.x for y in box.y)
+    # Light levels of its faces at `near` (Renderer._face_level), each made
+    # the first time a pixel wants it: False, a riser's; True, a bulkhead's
+    # (above head height: lintels stop light). Most layers draw neither.
+    levels: dict[bool, IntArray] = field(default_factory=dict)
 
 
 def _texel_clamped(v: FloatArray) -> IntArray:

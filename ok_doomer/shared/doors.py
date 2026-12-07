@@ -44,7 +44,7 @@ Kinds:
   Automatic: they open while any player is near.
 
 State is here, in the simulation, so the server owns it and every client
-agrees; the client draws doors from it (ok_doomer/client/boxes.py). Collision:
+agrees; the client draws doors from it (ok_doomer/client/boxes/doors.py). Collision:
 each door presents thin walls (collision.ThinWall) for whatever of the
 doorway is still closed.
 """

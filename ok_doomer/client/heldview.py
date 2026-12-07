@@ -3,7 +3,7 @@
     python -m ok_doomer.client.heldview [staple_gun|mop]
 
 A window with the held weapon as the game draws it (client/viewmodel.py),
-over the plain room it's baked in. Save viewmodel.py or boxes.py (or
+over the plain room it's baked in. Save viewmodel.py or a file of boxes/ (or
 people.py, palette.py) and it bakes again, in a fresh process (so nothing
 stale is left from the last import; ~1-2 s), and shows the result; an
 error is printed and the last good frames stay up.
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-WATCHED = ("viewmodel.py", "boxes.py", "people.py", "palette.py")
+WATCHED = ("viewmodel.py", "boxes", "people.py", "palette.py")  # "boxes": its every file
 WEAPONS = ("staple_gun", "mop")
 HERE = Path(__file__).resolve().parent
 
@@ -41,7 +41,12 @@ def bake_to(path: Path) -> None:
 
 
 def _stamp() -> float:
-    return max((HERE / name).stat().st_mtime for name in WATCHED)
+    """When a watched file last changed (a folder: any of its files)."""
+    files = []
+    for name in WATCHED:
+        path = HERE / name
+        files += sorted(path.rglob("*.py")) if path.is_dir() else [path]
+    return max(f.stat().st_mtime for f in files)
 
 
 def main(argv: list[str] | None = None) -> None:
