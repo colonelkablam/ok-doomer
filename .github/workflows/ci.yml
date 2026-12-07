@@ -1,8 +1,15 @@
 name: CI
 
+# Every push to any branch. No pull_request trigger: a PR shows the push
+# run's result for its head commit, and PRs come from this repository's own
+# branches, so a second run would test the same code again.
 on:
   push:
-  pull_request:
+
+# A newer push to the same branch cancels the run still testing the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -19,6 +26,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
