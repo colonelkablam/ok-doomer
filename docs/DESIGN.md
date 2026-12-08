@@ -1654,6 +1654,21 @@ Noted at the end of a session, to pick up next:
     unit, period-right, as a thing that adds an emergency light patch),
     the flashing beacon over the door (Cosmetic), or a higher unpowered
     ambient (every power cut lighter, not just here).
+    Tried and rejected (8 Dec 2026): a prototype of the twin-spot unit,
+    the beacon and a faked red glow (see-through boxes against the wall
+    wearing a red copy of its texture, dithered at the edge). The glow
+    read as a stain on lit walls and as grit up close, and coloured only
+    the one wall. Parked: lighting gets its own branch
+    (`claude/lighting`) after the current milestones. Real coloured
+    light there is a nice-to-have, worth it only if it adds little to
+    the cost of lighting. The cheap way: shading is already one lookup,
+    `COLORMAP[level, texel]`. Tinted tables (one block of 32 levels per
+    tint, each colour mapped to the nearest palette colour that has the
+    tint) and a tint map baked beside the light map would make it
+    `COLORMAP[tint * 32 + level, texel]`: one more gather and an add
+    per shaded texel, the same size of table lookup. (The Build engine
+    did this, with a palette lookup per sector.) Measure it with the
+    benchmark before keeping it.
 - **Cosmetic to-dos**, smaller polish noted along the way:
   - The lift ride's lurch: the car doesn't move (each storey is its own
     map; the ride is the panel counting, then the next map), so sell it

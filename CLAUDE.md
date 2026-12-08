@@ -15,7 +15,9 @@ the [built]/[planned] markers in GAME.md).
   floors; branch it from `main` if it isn't there yet). Enemies come
   before classes (decided 5 Dec 2026: the classes are a tank, a damage
   dealer and a healer, made for co-op against enemies). Then
-  `claude/classes` (3c), `claude/audio` (3d). Merged: milestone 3b
+  `claude/classes` (3c), `claude/audio` (3d), then `claude/lighting` (parked
+  8 Dec 2026: plant-room darkness, emergency lights, maybe coloured light;
+  DESIGN.md, Visual fixes). Merged: milestone 3b
   (combat), packaging (installable builds, releases: DESIGN.md,
   Packaging; releasing is parked) and optimisation (DESIGN.md,
   "Rendering speed": the benchmark, golden frames, what was done and
