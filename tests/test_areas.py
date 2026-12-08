@@ -102,11 +102,11 @@ def test_through_glass_the_city_is_far_off_and_lights_itself() -> None:
 
     from ok_doomer.client.palette import OCHRE
     from ok_doomer.client.render import Camera
-    from ok_doomer.client.textures import GLASS, PANORAMA_ROWS, panorama
+    from ok_doomer.client.textures import GLASS, panorama
 
     pano = panorama()
     assert (pano[:, 0] == pano[0, 0]).all()  # the ground: flat, one colour
-    assert (pano == (OCHRE << 4) | 13).any() and (pano[:, PANORAMA_ROWS + 1] == pano[0, -1]).all()
+    assert (pano == (OCHRE << 4) | 13).any() and (pano[:, -1] == pano[0, -1]).all()
     # A long room, curtain wall (f) along its north side. Facing it, the same
     # way, from two points along the room: the view outside is the same (it
     # doesn't move as you walk), the mullions aren't. With the power off,
@@ -305,10 +305,27 @@ def test_a_doorways_side_walls_are_lined() -> None:
 
 def test_a_big_moon_hangs_low_in_the_west() -> None:
     from ok_doomer.client.palette import CREAM
-    from ok_doomer.client.textures import MOON_COLUMN, MOON_ROW, panorama
+    from ok_doomer.client.textures import (
+        MOON_COLUMN,
+        MOON_RADIUS,
+        MOON_ROW,
+        PANORAMA_FINE,
+        panorama,
+    )
 
     pano = panorama()
-    assert pano[MOON_COLUMN, MOON_ROW] >> 4 == CREAM  # its middle: clear of towers
+    f = PANORAMA_FINE
+    cu, cr, radius = MOON_COLUMN * f, MOON_ROW * f, MOON_RADIUS * f
+    assert pano[cu, cr] >> 4 == CREAM  # its middle: clear of towers
     moon = (pano >> 4) == CREAM
     cols = moon.any(axis=1).nonzero()[0]
-    assert 12 <= len(cols) <= 18  # big: ~15 texels (~10 degrees) across
+    assert 26 * f <= len(cols) <= 32 * f  # big: ~30 city texels (~20 degrees) across
+    # Round at the fine scale, not a staircase of city texels: across its
+    # upper half (clear of the towers), each row is as wide as a circle's.
+    for row in range(cr, round(cr + 0.85 * radius)):
+        width = moon[:, row].sum()
+        dy = row + 0.5 - cr
+        assert abs(width - 2 * (radius**2 - dy**2) ** 0.5) <= 2, row
+    # Its rim is anti-aliased: creams darker than its seas (12) round the edge.
+    shades = pano[moon] & 0x0F
+    assert ((shades >= 2) & (shades < 11)).sum() >= 20

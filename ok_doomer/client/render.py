@@ -90,7 +90,8 @@ from ok_doomer.client.palette import (
 from ok_doomer.client.sprites import SPRITES
 from ok_doomer.client.textures import (
     GLASS,
-    PANORAMA_ROWS,
+    PANORAMA_FINE,
+    PANORAMA_HEIGHT,
     PANORAMA_ROWS_PER_TAN,
     PANORAMA_WIDTH,
     TEX_MASK,
@@ -848,8 +849,9 @@ class Renderer:
         angle = self._frame_camera.angle + self._offsets_array
         col = (np.floor(angle * (PANORAMA_WIDTH / (2 * math.pi))).astype(np.intp)) % PANORAMA_WIDTH
         tan = (horizon - self._pixel_y) / self.projection
-        row = np.floor(tan * PANORAMA_ROWS_PER_TAN).astype(np.intp) + 1  # 0: the ground
-        row = np.clip(row, 0, PANORAMA_ROWS + 1)
+        # Fine rows: the horizon is where the ground's city row (0) ends.
+        row = np.floor(tan * PANORAMA_ROWS_PER_TAN).astype(np.intp) + PANORAMA_FINE
+        row = np.clip(row, 0, PANORAMA_HEIGHT - 1)
         view: U8Array = _PANORAMA[col[:, None], row[None, :]]
         return view
 

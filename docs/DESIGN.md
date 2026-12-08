@@ -1053,6 +1053,20 @@ dm_spawn      1.5   3.5   0
   you but never moves as you walk. Unshaded (the city lights itself). Only
   computed when glass is on screen: ~0.3 ms a frame. Ground floor for now;
   higher floors would lower the horizon line of the ground (more city).
+  **Two scales** (8 Dec 2026): the city is drawn in city texels (512
+  round, 2-3 screen pixels each, chunky like the walls), but a moon drawn
+  in them was a staircase. The table the renderer reads is 4x finer
+  (`PANORAMA_FINE`: 2048 x 168, under a screen pixel a texel): the city
+  scaled up exactly (every golden frame drew the same), the moon over it
+  at the fine scale, sampled 4 x 4 points a texel so its rim fades through
+  darker creams and its seas have soft, ragged shores (`MOON_SEAS`: soft
+  blobs placed after a photograph of a rising full moon, broken up by
+  noise; the highlands mottled a shade down). ~20 degrees across, its
+  middle ~8 degrees up: higher, the back of the lobby, under the gallery,
+  sees only its foot. The towers under it are cut down after the whole
+  city is drawn, so its size never changes the random numbers the rest of
+  the city takes (when it did, resizing the moon rebuilt the skyline).
+  The lookup costs the same (0.15 ms for a frame of it, timed).
 - **Light through doorways lights floors, not walls above**: the light map
   is a floor plan, and faces take their light from the floor just in front
   of them; so a pool of lobby light through the glass doors lit the face
@@ -1562,7 +1576,12 @@ Rules that have come out of it (details in the sections above):
   first use mid-game: lazy box textures (~0.4 s off a start, a hitch the
   first time a model is drawn) were weighed and dropped for that.
 - Textures: gentle variation sits mid-shade (10.0 +- 0.25, never 8.5 +- 0.5)
-  or it blotches up close; avoid gradients and noise on things seen close
+  or it blotches up close; lines that must read (joints, grout) a third
+  darker than what's round them, not a fifth, or the colormap rounds both
+  to one shade at some light levels and a wall goes flat at some
+  distances (the breeze blocks' joints were 9 against 11-12: flat at 7 of
+  the 32 levels, some half lit; at 7, only the darkest two:
+  `textures.BLOCK_JOINT`, 8 Dec 2026); avoid gradients and noise on things seen close
   (doors, surrounds); thin lines read best near the axes; small things are
   a few pixels, keep them rare and square-on; draw for the stretch of the
   face (box faces and screens stretch textures once).
@@ -1623,24 +1642,15 @@ Noted at the end of a session, to pick up next:
   on a stand, a coat stand, an ashtray bin, a flip chart, an overhead
   projector on a trolley, a fire extinguisher.
 - **Visual fixes** (seen in play):
-  - A rounder moon: it's a 15-texel disc on the 512-texel panorama
-    (`textures.panorama`, ~0.7 degrees a texel, 2-3 screen pixels each), so
-    its edge is a visible staircase. Draw it at a finer scale (its own
-    texture, several texels a panorama texel) or soften the edge with a
-    ring of in-between shades.
   - Darkness in the plant room: in emergency lighting it's nearly black,
-    and the breaker has to be found in it. Look at how dark the floor's
-    dark is (the ambient level, the exit signs' pools), banding between
-    the 32 light levels, and giving the way to the breaker some light of
-    its own (the beacon over the door, its lamps; see Cosmetic).
-  - Breeze block walls turn to a flat slab up close in the dark: half a
-    cell from the plant room's wall, in emergency lighting, it's one even
-    grey-brown, no joints; a cell further back in the same light the
-    blocks show, and lit it's fine close up. So it isn't the texture: its
-    shades seem to collapse onto one palette index at that light level up
-    close (the light map's value at the wall, the colormap's dark end, or
-    the dither). Reproduce: `render_frame` at (24.45, 16.0) facing west,
-    power off, against (25.2, 16.0).
+    and the breaker has to be found in it. Measured (8 Dec 2026): the
+    breaker's corner is at the unpowered ambient alone (0.1, lifted to
+    0.22); the room's two exit signs light their doorways (0.5-0.67) and
+    reach nowhere near it. Options: an emergency light of its own by the
+    breaker (plant rooms must have one: a wall-mounted twin-spot battery
+    unit, period-right, as a thing that adds an emergency light patch),
+    the flashing beacon over the door (Cosmetic), or a higher unpowered
+    ambient (every power cut lighter, not just here).
 - **Cosmetic to-dos**, smaller polish noted along the way:
   - The lift ride's lurch: the car doesn't move (each storey is its own
     map; the ride is the panel counting, then the next map), so sell it
