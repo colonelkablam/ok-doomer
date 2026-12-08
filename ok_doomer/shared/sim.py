@@ -84,18 +84,18 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
     if world.ride < 0.0 and power and positions and _ready_to_ride(world, positions):
         world.ride = 0.0
         world.events.append(LiftDeparting(world.tick))
+    # Doors open for (sliding) and don't shut on enemies either.
+    bodies = positions + [(e.x, e.y) for e in world.enemies if not e.dead]
     update_doors(
         world.doors,
-        positions,
+        bodies,
         world.config.movement.radius,
         world.config.dt,
         world.passes,
         power,
         departing=world.ride >= 0.0,
     )
-    update_cubicle_doors(
-        world.cubicle_doors, world.config.dt, positions, world.config.movement.radius
-    )
+    update_cubicle_doors(world.cubicle_doors, world.config.dt, bodies, world.config.movement.radius)
     if world.ride >= 0.0 and not world.complete:
         _ride(world, positions)
     world.tick += 1

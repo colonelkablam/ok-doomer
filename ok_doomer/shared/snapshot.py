@@ -79,6 +79,7 @@ WORLD_NOT_SENT = {
     "next_id": "the server's alone: it numbers what comes and goes",
     "returns": "the server's alone: when taken pickups come back",
     "minds": "the server's alone: what enemies know (what they do about it is sent)",
+    "routes": "the server's alone: where enemies' ways go (worked out from the map)",
 }
 
 

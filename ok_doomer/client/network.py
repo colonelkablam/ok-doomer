@@ -28,7 +28,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Stride, enemy_pose
+from ok_doomer.client.animation import Gait, Stride, enemy_pose
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
@@ -275,6 +275,7 @@ class NetworkSession:
     def _new_floor(self) -> None:
         self.history.clear()
         self._strides: dict[int, Stride] = {}  # other players' walks (client/animation.py)
+        self._gaits: dict[int, Gait] = {}  # enemies' steps, by id
         self.predictor.reset(None)  # from the new floor's first update
         self._static = static_sprites(self.mirror.world)
         self._eye = self.mirror.config.movement.eye_height
@@ -414,12 +415,13 @@ class NetworkSession:
         for gone in set(self._strides) - set(self.mirror.world.players):
             del self._strides[gone]
         world = self.mirror.world
-        enemies = [
-            SpriteInstance(
-                enemy_pose(e, world.tick, world.config.tick_rate), e.x, e.y, e.z, e.angle
-            )
-            for e in world.enemies
-        ]
+        enemies = []
+        for e in world.enemies:  # each in its pose (its steps by how far it's come)
+            gait = self._gaits.setdefault(e.id, Gait()).step(e.x, e.y)
+            name = enemy_pose(e, world.tick, world.config.tick_rate, gait)
+            enemies.append(SpriteInstance(name, e.x, e.y, e.z, e.angle))
+        for gone in set(self._gaits) - {e.id for e in world.enemies}:
+            del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
         return self._static + lying_pickups(world) + others + enemies + staples
 

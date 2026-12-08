@@ -15,8 +15,13 @@ that's in a straight line from where the bot is (so it cuts corners rather
 than zigzag from cell middle to cell middle), or the goal itself once
 that's in a straight line. Never past a doorway's middle, though: a door's
 opening is barely wider than you (0.6 for 0.5), so it's to the middle,
-then straight through along it. Milestone 4's enemies get flow fields; this is
-the same idea, small.
+then straight through along it.
+
+Enemies use it too (shared/steering.py), with their own `climb` (they
+don't jump: a step's all they manage). A goal's distances are a flow field
+from it, shared by everyone heading there; the last MAX_GOALS are kept
+(enemies chasing a player head for a new cell each time the player moves
+on).
 """
 
 import math
@@ -26,6 +31,7 @@ from ok_doomer.shared.mapfile import GameMap
 
 CLIMB = 0.3  # walls: a desk (0.25) can be jumped onto; a counter (0.375) can't
 STAIR_CLIMB = 0.51  # walls: a stair cell's rise (half a storey), and a bit
+MAX_GOALS = 256  # goals' distances kept (each a few KB)
 LOOK_AHEAD = 6  # cells along the route to try for a straight line
 SAMPLE = 0.2  # cells between the points tested along a straight line
 
@@ -36,8 +42,9 @@ _STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 class Routes:
     """Routes over one map (each goal's distances worked out once, kept)."""
 
-    def __init__(self, game_map: GameMap) -> None:
+    def __init__(self, game_map: GameMap, climb: float = CLIMB) -> None:
         self.map = game_map
+        self.climb = climb  # walls: the most it gets up between cells (not stairs)
         self._to: dict[Cell, dict[Cell, int]] = {}
 
     def joined(self, a: Cell, b: Cell) -> bool:
@@ -46,20 +53,21 @@ class Routes:
         ha, hb = m.floor_height(*a), m.floor_height(*b)
         if math.isinf(ha) or math.isinf(hb):
             return False
-        climb = STAIR_CLIMB if m.is_stairs(*a) or m.is_stairs(*b) else CLIMB
+        climb = STAIR_CLIMB if m.is_stairs(*a) or m.is_stairs(*b) else self.climb
         return abs(ha - hb) <= climb
 
     def distances(self, goal: Cell) -> dict[Cell, int]:
         """Every cell the goal can be reached from, and how many cells away."""
         known = self._to.get(goal)
         if known is not None:
+            self._to[goal] = self._to.pop(goal)  # the newest again
             return known
         out = {goal: 0}
         queue = deque([goal])
         top = self.map.floor_height(*goal)
         for cell in _around(goal):  # up on a counter, say: reached from beside it
             below = self.map.floor_height(*cell)
-            if cell not in out and not math.isinf(below) and below <= top + CLIMB:
+            if cell not in out and not math.isinf(below) and below <= top + self.climb:
                 out[cell] = 1
                 queue.append(cell)
         while queue:
@@ -70,6 +78,8 @@ class Routes:
                     out[nxt] = out[cell] + 1
                     queue.append(nxt)
         self._to[goal] = out
+        if len(self._to) > MAX_GOALS:
+            del self._to[next(iter(self._to))]  # the oldest
         return out
 
     def toward(self, x: float, y: float, gx: float, gy: float) -> tuple[float, float]:

@@ -26,6 +26,7 @@ from ok_doomer.client.sprites import (
 from ok_doomer.shared.enemies import Enemy
 
 ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
+SHUFFLE_CELLS = 0.5  # an enemy's gait cycle: short steps (a Drone's shuffle)
 STRIDE_CELLS = 1.0  # travel for one whole walk cycle (two steps)
 STILL_FRAMES = 4  # frames without moving before standing (one quiet frame isn't a stop)
 _MOVING = 1e-4  # cells in a frame: less is standing still
@@ -62,13 +63,36 @@ class Stride:
         return PLAYER_WALK[int(self.phase * len(PLAYER_WALK)) % len(PLAYER_WALK)]
 
 
-def enemy_pose(enemy: Enemy, tick: int, tick_rate: int) -> str:
+@dataclass(slots=True)
+class Gait:
+    """One enemy's steps, frame to frame: by the distance it's moved (as
+    `Stride`), each frame from where the client draws it."""
+
+    phase: float = 0.0
+    last: tuple[float, float] | None = None
+    still: int = STILL_FRAMES
+
+    def step(self, x: float, y: float) -> float | None:
+        """Through its cycle (0..1) now it's at (x, y); None standing still."""
+        moved = 0.0 if self.last is None else math.dist(self.last, (x, y))
+        self.last = (x, y)
+        if moved > _MOVING:
+            self.phase = (self.phase + moved / SHUFFLE_CELLS) % 1.0
+            self.still = 0
+        else:
+            self.still += 1
+        return None if self.still >= STILL_FRAMES else self.phase
+
+
+def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = None) -> str:
     """The sprite for an enemy at world tick `tick`: lying dead, in pain
-    just after a hit, or standing (they don't move yet: their gait's frames
-    are baked, for when they do)."""
+    just after a hit, a frame of its gait while it moves (`gait`: through
+    its cycle, from `Gait.step`), or standing."""
     art = ENEMY_ART[enemy.type]
     if enemy.dead:
         return art.dead
     if enemy.hurt_at >= 0 and tick - enemy.hurt_at < ENEMY_PAIN_SECONDS * tick_rate:
         return art.pain
+    if gait is not None:
+        return art.move[int(gait * len(art.move)) % len(art.move)]
     return art.stand

@@ -34,6 +34,7 @@ class EnemyType:
     height: float  # walls: as tall as it's drawn; shots and swings hit it below this
     speed: float  # cells a second, moving (its own gait: the Drone shuffles)
     sight: float  # cells it can see
+    dark_sight: float  # in the dark (the power off, away from an exit sign's glow)
     fov_degrees: float  # what it sees across, ahead
     reaction_seconds: float  # seen to acting on it
     memory_seconds: float  # unsensed this long, forgotten (shared/ai.py)
@@ -67,6 +68,7 @@ DRONE = register_enemy_type(
         height=0.64,  # the players' build, hunched
         speed=1.6,  # a shuffle: under half a player's walk (3.5)
         sight=12.0,
+        dark_sight=3.0,  # its eyes glow; they don't see much
         fov_degrees=110.0,
         reaction_seconds=0.6,
         memory_seconds=8.0,
@@ -124,6 +126,7 @@ class Sighting:
     sense: str  # how: "sight", "sound" or "pain"
     ready_at: int  # the tick it can act on it (seen: after its reaction)
     in_sight: bool = False  # seen at its last look
+    checked: bool = False  # it's been to (x, y) and they weren't there
 
 
 @dataclass(slots=True)
@@ -132,3 +135,27 @@ class Mind:
 
     knows: dict[int, Sighting] = field(default_factory=dict)  # by player id
     aware: bool = False  # acting on someone (EnemyAlerted when it starts)
+    # Its goals (shared/brains.py): where it started (it goes back there),
+    # since when it's had the goal it has (Enemy.goal), and the goals' own
+    # state: stunned by a hit until; searching round a point until, and
+    # the spot it's heading for.
+    home: tuple[float, float, float] = (0.0, 0.0, 0.0)  # x, y, angle
+    goal_since: int = 0
+    pain_until: int = -1
+    search_until: int = -1
+    search_at: tuple[float, float] = (0.0, 0.0)
+    search_spot: tuple[float, float] | None = None
+    # Its movement (shared/steering.py): ticks it's been getting nowhere,
+    # and a sidestep it's trying to get round something, until a tick.
+    stuck: int = 0
+    sidestep: float = 0.0  # radians
+    sidestep_until: int = -1
+
+    def target(self, now: int) -> tuple[int, Sighting] | None:
+        """Who it's after, and what it knows of them: one in sight first,
+        then the freshest; None if it knows of no one it can act on yet."""
+        ready = {pid: s for pid, s in self.knows.items() if s.ready_at <= now}
+        if not ready:
+            return None
+        pid = max(ready, key=lambda p: (ready[p].in_sight, ready[p].tick, -p))
+        return pid, ready[pid]

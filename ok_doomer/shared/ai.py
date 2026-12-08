@@ -8,8 +8,10 @@ server's alone (`World.minds`), and what it does about it shows in its
 **Senses.**
 - *Sight*: a living player within the type's `sight` (cells), inside its
   field of view (`fov_degrees`, ahead), with nothing in the way (a full
-  wall, a shut door: `line_of_sight`). Right beside it (FEEL) it notices
-  you whichever way it faces. Looked for on its think ticks only (every
+  wall, a shut door: `line_of_sight`). In the dark (the power off, and
+  you not in an exit sign's glow, EXIT_GLOW) only within its `dark_sight`.
+  Right beside it (FEEL) it notices you whichever way it faces, dark or
+  not. Looked for on its think ticks only (every
   THINK_TICKS, staggered by id: ~10 a second), as Doom's monsters did.
   Seen, it takes the type's `reaction_seconds` to act on it.
 - *Hearing*: a noise (a shot, a swing, a door: NOISES) carries so many
@@ -17,23 +19,24 @@ server's alone (`World.minds`), and what it does about it shows in its
   through doorways, never through walls; a shut door muffles it, costing
   MUFFLE cells more). One that reaches an enemy tells it someone's there,
   and roughly where: no reaction time (it turns to look).
-- *Pain*: a hit tells it who did it, and where they are, at once.
+- *Pain*: a hit tells it who did it, and where they are, at once (and
+  may stop it in its tracks a moment: shared/brains.py, `stun`).
 
 **Memory.** Per enemy, per player it knows of: where it last sensed them,
 when, how (`Sighting`); whether it saw them at its last look. What it
 knows fades: a sighting older than the type's `memory_seconds` is
 forgotten. Its target is the freshest it knows of (one in sight first).
 
-**For now** (build step 2), knowing of someone is all it does: it turns
-towards where it thinks they are (`goal` "alert"), at the type's turning
-speed, and back to "idle" once it's forgotten them. Goals and movement are
-step 3 (shared/brains.py, to come), which reads this memory.
+Then it decides what to do about it, and does it: shared/brains.py
+(goals), shared/steering.py (moving). The moment it first acts on someone:
+`EnemyAlerted` (for its bark, later).
 """
 
 import heapq
 import math
 from collections.abc import Iterable
 
+from ok_doomer.shared.brains import decide, stun
 from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.doors import DOUBLE, HINGED
 from ok_doomer.shared.enemies import Enemy, Mind, Sighting
@@ -41,10 +44,13 @@ from ok_doomer.shared.events import DoorToggled, EnemyAlerted, EnemyHurt, Event,
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.raycast import cast_ray
 from ok_doomer.shared.sim import door_panels
+from ok_doomer.shared.switches import POWER
+from ok_doomer.shared.things import EXIT_SIGN
 from ok_doomer.shared.world import World
 
 THINK_TICKS = 6  # an enemy looks round once in this many ticks (10 a second at 60)
 FEEL = 1.0  # cells: this near, it notices you behind it
+EXIT_GLOW = 2.5  # cells: an exit sign lights you this far, in the dark
 MUFFLE = 6  # cells: what going through a shut door adds to a noise's way
 # How far each noise carries (cells along the way): a weapon's use, by its
 # name; a door opening or shutting.
@@ -62,7 +68,9 @@ def think(world: World, events: Iterable[Event]) -> None:
         if enemy.dead:
             world.minds.pop(enemy.id, None)
             continue
-        mind = world.minds.setdefault(enemy.id, Mind())
+        mind = world.minds.get(enemy.id)
+        if mind is None:
+            mind = world.minds[enemy.id] = Mind(home=(enemy.x, enemy.y, enemy.angle))
         _feel_pain(world, enemy, mind, events)
         if (world.tick + enemy.id) % THINK_TICKS == 0:
             _look(world, enemy, mind)
@@ -71,20 +79,16 @@ def think(world: World, events: Iterable[Event]) -> None:
         _hear(world, *noise)
     for enemy in world.enemies:
         if not enemy.dead:
-            _attend(world, enemy, world.minds[enemy.id])
+            mind = world.minds[enemy.id]
+            _alert(world, enemy, mind)
+            decide(world, enemy, mind)
 
 
 def target(world: World, enemy: Enemy) -> tuple[int, Sighting] | None:
     """Who it's after, and what it knows of them: one in sight first, then
     the freshest; None if it knows of no one (or hasn't reacted yet)."""
     mind = world.minds.get(enemy.id)
-    if mind is None:
-        return None
-    ready = {pid: s for pid, s in mind.knows.items() if s.ready_at <= world.tick}
-    if not ready:
-        return None
-    pid = max(ready, key=lambda p: (ready[p].in_sight, ready[p].tick, -p))
-    return pid, ready[pid]
+    return None if mind is None else mind.target(world.tick)
 
 
 def line_of_sight(world: World, x: float, y: float, tx: float, ty: float) -> bool:
@@ -141,18 +145,22 @@ def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> N
             by = world.players.get(e.by)
             if by is not None and not by.dead:
                 _know(world, enemy, mind, e.by, by.x, by.y, "pain")
+            stun(world, enemy, mind)
 
 
 def _look(world: World, enemy: Enemy, mind: Mind) -> None:
     kind = enemy.kind
     half_fov = math.radians(kind.fov_degrees) / 2
+    dark = POWER not in world.flags
+    signs = [(t.x, t.y) for t in world.map.things_of_type(EXIT_SIGN.name)] if dark else []
     seen = []
     for p in sorted(world.players.values(), key=lambda p: p.id):
         if p.dead:
             continue
         dx, dy = p.x - enemy.x, p.y - enemy.y
         distance = math.hypot(dx, dy)
-        if distance > kind.sight:
+        lit = not dark or any(math.dist(sign, (p.x, p.y)) <= EXIT_GLOW for sign in signs)
+        if distance > (kind.sight if lit else max(kind.dark_sight, FEEL)):
             continue
         if distance > FEEL and _off(math.atan2(dy, dx), enemy.angle) > half_fov:
             continue
@@ -221,23 +229,13 @@ def _hear(world: World, pid: int, x: float, y: float, loudness: int) -> None:
             _know(world, enemy, world.minds[enemy.id], pid, x, y, "sound")
 
 
-def _attend(world: World, enemy: Enemy, mind: Mind) -> None:
-    """Turn towards whoever it's after; idle once it knows of no one. The
-    moment it first acts on someone: `EnemyAlerted` (for its bark, later)."""
-    after = target(world, enemy)
+def _alert(world: World, enemy: Enemy, mind: Mind) -> None:
+    """`EnemyAlerted` the moment it first acts on someone."""
+    after = mind.target(world.tick)
     if after is not None and not mind.aware:
         pid, s = after
         world.events.append(EnemyAlerted(world.tick, enemy.id, enemy.type, pid, s.sense))
     mind.aware = after is not None
-    if after is None:
-        enemy.goal = "idle"
-        return
-    enemy.goal = "alert"
-    _, s = after
-    want = math.atan2(s.y - enemy.y, s.x - enemy.x)
-    turn = math.radians(enemy.kind.turn_degrees) * world.config.dt
-    off = (want - enemy.angle + math.pi) % math.tau - math.pi
-    enemy.angle = (enemy.angle + max(-turn, min(turn, off))) % math.tau
 
 
 def _off(a: float, b: float) -> float:

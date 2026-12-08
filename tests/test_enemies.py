@@ -171,3 +171,19 @@ def test_a_single_player_co_op_game_draws_the_drones() -> None:
         session.update(1 / 60, PlayerInput())
     names = [s.name for s in session.sprites()]
     assert names.count(ENEMY_ART["drone"].stand) == len(session.mirror.world.enemies) >= 3
+
+
+def test_moving_it_steps_through_its_gait_and_stands_when_it_stops() -> None:
+    from ok_doomer.client.animation import SHUFFLE_CELLS, STILL_FRAMES, Gait, enemy_pose
+    from ok_doomer.client.sprites import ENEMY_ART
+
+    art, gait = ENEMY_ART["drone"], Gait()
+    drone = Enemy(1, "drone", 0.0, 0.0, 0.0, 30)
+    frames = []
+    for k in range(40):
+        drone.x = k * SHUFFLE_CELLS / 20  # two cycles
+        frames.append(enemy_pose(drone, 0, 60, gait.step(drone.x, drone.y)))
+    assert set(frames[1:]) == set(art.move)
+    for _ in range(STILL_FRAMES):
+        phase = gait.step(drone.x, drone.y)
+    assert enemy_pose(drone, 0, 60, phase) == art.stand

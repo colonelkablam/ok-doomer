@@ -15,6 +15,7 @@ from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.modes import GAME_MODES, missing_requirements
 from ok_doomer.shared.pickups import Pickup, pickups_from_map
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.routes import Routes
 from ok_doomer.shared.screens import Screen, desk_screens
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.switches import Switch, initial_flags, switches_from_map
@@ -62,6 +63,9 @@ class World:
     enemies: list[Enemy] = field(default_factory=list)
     # What each enemy knows (shared/ai.py), by enemy id: the server's alone.
     minds: dict[int, Mind] = field(default_factory=dict)
+    # The enemies' routes over this floor (shared/steering.py): built when
+    # first wanted, kept (each goal's flow field worked out once).
+    routes: Routes | None = None
     # Deathmatch: the round's won, and the next starts at this tick; -1 playing.
     over_until: int = -1
     # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.

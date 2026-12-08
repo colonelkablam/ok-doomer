@@ -1,6 +1,6 @@
 """What enemies notice and remember (shared/ai.py): sight ahead, past walls
 and shut doors not, after a reaction; hearing along the way a sound goes;
-pain at once; memory that fades; turning to face who it's after."""
+pain at once; memory that fades; darkness cuts sight."""
 
 import math
 
@@ -70,7 +70,7 @@ def test_a_player_ahead_is_acted_on_after_its_reaction() -> None:
     events = _run(world, REACTION)
     (pid, sighting) = target(world, _drone(world)) or (0, None)
     assert pid == 1 and sighting is not None and sighting.in_sight
-    assert _drone(world).goal == "alert"
+    assert _drone(world).goal == "chase"
     alerted = [e for e in events if isinstance(e, EnemyAlerted)]
     assert [(e.player_id, e.sense) for e in alerted] == [(1, "sight")]
     assert not [e for e in _run(world, 60) if isinstance(e, EnemyAlerted)]  # once
@@ -128,33 +128,45 @@ def test_a_shut_door_muffles_a_noise() -> None:
     assert noise_reach(world, 3.5, 3.5, loud)[(12, 3)] == 9
 
 
-def test_a_hit_from_behind_and_it_turns_to_face_you() -> None:
+def test_a_hit_from_behind_says_who_at_once() -> None:
     world = _world()
     _player(world, 7.5, 3.5)  # behind it, unseen
     _run(world, 60)
     assert target(world, _drone(world)) is None
     hurt_enemy(world, _drone(world), 5, by=1)
-    before = _drone(world).angle
     events = _run(world, 1)  # the tick's events include the hit
     (pid, felt) = target(world, _drone(world)) or (0, None)
     assert pid == 1 and felt is not None and felt.sense == "pain"
     assert any(isinstance(e, EnemyAlerted) and e.sense == "pain" for e in events)
-    turn = math.radians(DRONE.turn_degrees) / RATE  # a tick's turn, no more
-    assert math.isclose(abs((_drone(world).angle - before + math.pi) % math.tau - math.pi), turn)
-    _run(world, RATE)  # 240 degrees a second: round in under a second
-    assert abs((_drone(world).angle - math.pi + math.pi) % math.tau - math.pi) < 1e-6
 
 
-def test_it_forgets_who_it_lost_and_goes_back_to_idle() -> None:
+def test_in_the_dark_it_sees_only_close_unless_youre_by_an_exit_sign() -> None:
+    dark = ROOMS.replace("drone 9.5", "breaker 1.5 5.5 0\ndrone 9.5")
+    world = _world(dark)
+    assert "power" not in world.flags
+    p = _player(world, 9.5 + DRONE.dark_sight + 1.0, 3.5)  # ahead, beyond its dark sight
+    _run(world, 60)
+    assert target(world, _drone(world)) is None
+    p.x = 9.5 + DRONE.dark_sight - 0.5
+    _run(world, 60)
+    assert target(world, _drone(world)) is not None
+    lit = _world(dark.replace("drone 9.5", "exit_sign 12.5 3.5 0\ndrone 9.5"))
+    _player(lit, 12.5, 3.5)  # in the sign's glow: seen from across the room
+    _run(lit, 60)
+    assert target(lit, _drone(lit)) is not None
+
+
+def test_it_forgets_who_it_hasnt_sensed_in_a_while() -> None:
+    from ok_doomer.shared.ai import _forget
+
     world = _world()
-    p = _player(world, 12.5, 3.5)
+    _player(world, 12.5, 3.5)
     _run(world, THINK_TICKS + REACTION)
-    assert _drone(world).goal == "alert"
-    p.x, p.y = 3.5, 1.5  # gone, out of sight
-    _run(world, round(DRONE.memory_seconds * RATE) - THINK_TICKS)
-    assert _drone(world).goal == "alert"  # still looking where it last saw you
-    _run(world, 2 * THINK_TICKS)
-    assert _drone(world).goal == "idle" and target(world, _drone(world)) is None
+    mind = world.minds[_drone(world).id]
+    assert 1 in mind.knows
+    world.tick += round(DRONE.memory_seconds * RATE) + 1
+    _forget(world, _drone(world), mind)
+    assert mind.knows == {}
 
 
 def test_the_dead_think_nothing() -> None:
