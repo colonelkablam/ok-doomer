@@ -42,7 +42,8 @@ _EPS = 1e-9
 def routes(world: World) -> Routes:
     """The floor's routes for enemies (built when first wanted)."""
     if world.routes is None:
-        world.routes = Routes(world.map, climb=world.config.movement.step_height)
+        move = world.config.movement
+        world.routes = Routes(world.map, climb=move.step_height, radius=move.radius)
     return world.routes
 
 

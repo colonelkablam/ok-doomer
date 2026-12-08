@@ -536,7 +536,12 @@ Built to the code design rules in `DESIGN.md`.
   (decided 8 Dec 2026)]; 3 goals and movement [built: `shared/brains.py`
   (idle, return, recoil, chase, investigate, search), `shared/steering.py`
   (routes with a step's climb, turning, keeping apart, sidestepping when
-  stuck, opening unlocked doors); its shuffle drawn by distance moved];
+  stuck, opening unlocked doors); its shuffle drawn by distance moved;
+  through a doorway it lines up on the middle first, since the gap is
+  barely wider than it (aimed at a jamb it ground on it: crossing from
+  an angle took 6-9 s, now under 3)]; a staple gun and a box of staples
+  just inside the ground floor's doors, to try on them (for testing: the
+  floor starts unarmed in the long run);
   4 the melee attack; 5 the debug overlay, and tuning with
   several on the ground floor (and the benchmark).
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the

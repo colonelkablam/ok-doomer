@@ -5,6 +5,8 @@ they lost you, give up and go back; stop when hit; keep apart."""
 import math
 import random
 
+import pytest
+
 from ok_doomer.shared.ai import THINK_TICKS, think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.brains import BRAINS, GOALS, PAIN_SECONDS, SEARCH_SECONDS
@@ -144,6 +146,24 @@ def test_it_opens_a_door_on_the_way_and_a_locked_one_stops_it() -> None:
     _run(locked, 2, {1: PlayerInput(angle=math.pi / 2, fire=True)})
     _run(locked, 5 * RATE)
     assert locked.doors[0].open == 0.0 and _drone(locked).x > 6.0  # up against it
+
+
+@pytest.mark.parametrize("door", ["", "door_hinged 6.5 3.5 0\n"])
+@pytest.mark.parametrize("start_y", [3.5, 2.0])
+def test_it_comes_through_a_doorway_from_an_angle_without_sticking(
+    door: str, start_y: float
+) -> None:
+    # A doorway's gap is barely wider than a drone: aimed at its corner it
+    # would grind on the jamb. It lines up on the doorway's middle first.
+    world = _world(ROOMS.replace("drone 9.5 3.5 0", f"{door}drone 9.5 {start_y} 180"))
+    shooter = _player(world, 2.5, 3.5)
+    shooter.weapons, shooter.weapon, shooter.ammo = "staple_gun", "staple_gun", {"staples": 1}
+    _run(world, 2, {1: PlayerInput(angle=math.pi / 2, fire=True)})  # heard
+    for _ in range(4 * RATE):
+        _run(world, 1)
+        if _drone(world).x < 5.5:
+            break
+    assert _drone(world).x < 5.5  # through in under 4 s (about 2.5 s: no stops)
 
 
 class _Always(random.Random):

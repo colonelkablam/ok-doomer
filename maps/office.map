@@ -154,6 +154,10 @@ eeeeeeee................sssssss.
 # Entrance lobby: two storeys, glazed, entrance doors on the west, the
 # reception desk facing them, stairs up to a railed balcony along the north
 coop_start      1.5   3.5   0
+# A staple gun just inside the doors, and a box of staples, to try on the
+# Drones (for testing them: in the long run the floor starts unarmed)
+staple_gun      2.6   3.5   0
+staples         2.6   5.4   0
 # Glass doors from the lobby into the open plan (staff pass: blue, on the
 # reception counter): the way into the rest of the floor
 door_sliding    8.5   4.5   0     lock=blue

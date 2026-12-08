@@ -139,9 +139,10 @@ def test_a_sent_snapshot_still_plays_on_the_same() -> None:
 
 
 def test_an_update_is_small() -> None:
-    """The ground floor with 4 players, as sent each tick (~2.3 Mbit/s at
-    60 Hz to 4 clients at 1.2 KB): keep an eye on it."""
-    assert len(encode(Update(100, capture(_world())))) < 1500
+    """The ground floor in co-op with 4 players and its three Drones, as
+    sent each tick (~2.9 Mbit/s at 60 Hz to 4 clients at 1.5 KB): keep an
+    eye on it."""
+    assert len(encode(Update(100, capture(_world())))) < 1600
 
 
 GOOD_INPUT = {"type": "input", "seq": 1, "forward": 1.0, "angle": 0.5, "use": False}
