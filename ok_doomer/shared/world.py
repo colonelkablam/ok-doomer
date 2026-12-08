@@ -8,6 +8,7 @@ from ok_doomer.shared.config import SimConfig
 from ok_doomer.shared.cubicles import CubicleDoor, cubicle_doors_from_map
 from ok_doomer.shared.dispensers import Dispenser, dispensers_from_map
 from ok_doomer.shared.doors import Door, doors_from_map
+from ok_doomer.shared.enemies import Enemy, enemies_from_map
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.furniture import footprint_obstacles
 from ok_doomer.shared.mapfile import GameMap
@@ -30,8 +31,8 @@ class World:
     tick: int = 0
     # Events emitted since the last drain_events(). Consumers drain each frame/tick.
     events: list[Event] = field(default_factory=list)
-    # Footprints of blocking things placed in the map. Static for now; moving
-    # entities (enemies) will be collided with separately.
+    # Footprints of blocking things placed in the map (static; enemies are
+    # bodies of their own: sim.enemy_bodies).
     obstacles: tuple[Obstacle, ...] = ()
     # Cubicle screens on desk tops (static, part of the map).
     screens: tuple[Screen, ...] = ()
@@ -56,6 +57,9 @@ class World:
     # later, other things that come and go), never reused on a floor.
     projectiles: list[Projectile] = field(default_factory=list)
     next_id: int = 1
+    # Enemies (shared/enemies.py), alive and dead (the dead lie where they
+    # fell), in id order: co-op's, placed by the map.
+    enemies: list[Enemy] = field(default_factory=list)
     # Deathmatch: the round's won, and the next starts at this tick; -1 playing.
     over_until: int = -1
     # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.
@@ -82,6 +86,7 @@ def new_world(
             else [Obstacle.square(t.x, t.y, THING_TYPES[t.type].radius)]
         )
     )
+    enemies = enemies_from_map(game_map, first_id=1) if GAME_MODES[mode].enemies else []
     return World(
         game_map,
         mode,
@@ -96,6 +101,8 @@ def new_world(
         cubicle_doors=cubicle_doors_from_map(game_map),
         flags=initial_flags(game_map),
         passes=set(PASS_COLOURS) if GAME_MODES[mode].all_passes else set(),
+        enemies=enemies,
+        next_id=1 + len(enemies),
     )
 
 

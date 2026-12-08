@@ -1,5 +1,5 @@
 """Which pose to draw another player in: standing, a step of the walk,
-crouching, in the air.
+crouching, in the air. And an enemy (`enemy_pose`).
 
 The walk advances by distance, not time: STRIDE_CELLS travelled is one
 full cycle (WALK's poses in turn), so the feet keep pace with the ground
@@ -16,8 +16,16 @@ frame), so nothing new crosses the network.
 import math
 from dataclasses import dataclass
 
-from ok_doomer.client.sprites import PLAYER_CROUCH, PLAYER_JUMP, PLAYER_SPRITE, PLAYER_WALK
+from ok_doomer.client.sprites import (
+    ENEMY_ART,
+    PLAYER_CROUCH,
+    PLAYER_JUMP,
+    PLAYER_SPRITE,
+    PLAYER_WALK,
+)
+from ok_doomer.shared.enemies import Enemy
 
+ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
 STRIDE_CELLS = 1.0  # travel for one whole walk cycle (two steps)
 STILL_FRAMES = 4  # frames without moving before standing (one quiet frame isn't a stop)
 _MOVING = 1e-4  # cells in a frame: less is standing still
@@ -52,3 +60,15 @@ class Stride:
         if self.still >= STILL_FRAMES:
             return PLAYER_SPRITE
         return PLAYER_WALK[int(self.phase * len(PLAYER_WALK)) % len(PLAYER_WALK)]
+
+
+def enemy_pose(enemy: Enemy, tick: int, tick_rate: int) -> str:
+    """The sprite for an enemy at world tick `tick`: lying dead, in pain
+    just after a hit, or standing (they don't move yet: their gait's frames
+    are baked, for when they do)."""
+    art = ENEMY_ART[enemy.type]
+    if enemy.dead:
+        return art.dead
+    if enemy.hurt_at >= 0 and tick - enemy.hurt_at < ENEMY_PAIN_SECONDS * tick_rate:
+        return art.pain
+    return art.stand

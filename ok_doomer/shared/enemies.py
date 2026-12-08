@@ -1,0 +1,108 @@
+"""Enemies: the world's own things, moved by the server (GAME.md, Enemies
+and NPC design). Not bots: a deathmatch bot (ok_doomer/bot/) is a player,
+sending a person's inputs; an enemy is an entity the simulation moves with
+its own speed, poses and rules.
+
+An enemy type is data (`EnemyType`, registered in ENEMY_TYPES): its numbers,
+its attacks, the name of its brain and its personality weights. Registering
+one also registers the map thing that places it (same name), so a map puts
+an enemy down as it puts a desk. They come in co-op only (`GameMode.
+enemies`); other modes ignore their things.
+
+`Enemy` is what changes during play and goes to clients in snapshots, whole,
+as players and projectiles do (they come and go: ids say which is which).
+What only the server needs to think (memory, a path) will be kept apart
+from it, so the wire carries what's drawn and no more.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from ok_doomer.shared.things import ThingType, register_thing_type
+
+if TYPE_CHECKING:  # (mapfile imports things, which imports this)
+    from ok_doomer.shared.mapfile import GameMap
+
+
+@dataclass(frozen=True, slots=True)
+class EnemyType:
+    name: str  # also its map thing's type
+    description: str
+    health: int
+    radius: float  # cells: half the width of its body (as a player's)
+    height: float  # walls: as tall as it's drawn; shots and swings hit it below this
+    speed: float  # cells a second, moving (its own gait: the Drone shuffles)
+    sight: float  # cells it can see
+    fov_degrees: float  # what it sees across, ahead
+    reaction_seconds: float  # seen to acting on it
+    pain_chance: float  # a hit stops it in its tracks this often (0..1)
+    attacks: tuple[str, ...]  # what it can do to you, best first (shared/ai.py, later)
+    brain: str  # which goals it weighs (shared/ai.py, later)
+    # Personality, 0..1: how keen to close in, how wary when hurt, how
+    # drawn to a noise. The brain's goals read these when they score.
+    weights: Mapping[str, float] = field(default_factory=dict)
+
+
+ENEMY_TYPES: dict[str, EnemyType] = {}
+
+
+def register_enemy_type(enemy: EnemyType) -> EnemyType:
+    if enemy.name in ENEMY_TYPES:
+        raise ValueError(f"enemy type already registered: {enemy.name}")
+    ENEMY_TYPES[enemy.name] = enemy
+    register_thing_type(ThingType(enemy.name, f"Enemy (co-op): {enemy.description}"))
+    return enemy
+
+
+# The basic grunt, Doom's zombieman: a possessed pen-pusher. Melee for now.
+DRONE = register_enemy_type(
+    EnemyType(
+        "drone",
+        "the Office Drone, a possessed pen-pusher",
+        health=30,  # three staples, or a mop and a staple
+        radius=0.25,
+        height=0.64,  # the players' build, hunched
+        speed=1.6,  # a shuffle: under half a player's walk (3.5)
+        sight=12.0,
+        fov_degrees=110.0,
+        reaction_seconds=0.6,
+        pain_chance=0.5,
+        attacks=("swipe",),
+        brain="grunt",
+        weights={"aggression": 0.7, "caution": 0.2, "curiosity": 0.6},
+    )
+)
+
+
+@dataclass(slots=True)
+class Enemy:
+    id: int  # from World.next_id: never reused on a floor
+    type: str  # an ENEMY_TYPES name
+    x: float
+    y: float
+    angle: float  # radians, the way it faces
+    health: int
+    z: float = 0.0  # its feet (walls)
+    goal: str = "idle"  # what it's doing (its brain's current goal): the pose drawn
+    hurt_at: int = -1  # the world tick it was last hit (-1: never): the pain pose
+    dead_at: int = -1  # the world tick it died; -1 alive
+
+    @property
+    def dead(self) -> bool:
+        return self.dead_at >= 0
+
+    @property
+    def kind(self) -> EnemyType:
+        return ENEMY_TYPES[self.type]
+
+
+def enemies_from_map(game_map: "GameMap", first_id: int) -> list[Enemy]:
+    """An enemy for each enemy thing in the map, ids from `first_id` on."""
+    out: list[Enemy] = []
+    for t in game_map.things:
+        kind = ENEMY_TYPES.get(t.type)
+        if kind is None:
+            continue
+        out.append(Enemy(first_id + len(out), kind.name, t.x, t.y, t.angle, kind.health))
+    return out

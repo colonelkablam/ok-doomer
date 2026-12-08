@@ -21,7 +21,7 @@ from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.sprites import STAPLE_MIDDLE, staple_name
 from ok_doomer.shared.collision import crosses
-from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, launch, player_hit, solid
+from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, body_hit, launch, solid
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.sim import door_panels
 from ok_doomer.shared.world import World
@@ -103,7 +103,7 @@ class StandIns:
                 shot.z += shot.vz * real_dt / steps
                 s.flown += speed * real_dt / steps
                 stopped = (
-                    player_hit(world, shot) is not None
+                    body_hit(world, shot) is not None
                     or solid(world, shot)
                     or crosses(doors, x0, y0, shot.x, shot.y)
                 )

@@ -379,3 +379,7 @@ WET_FLOOR_SIGN = register_thing_type(
 # shares it. Drawn as a sprite on whatever it lies on.
 for _colour in PASS_COLOURS:
     register_thing_type(ThingType(f"pass_{_colour}", f"{_colour.capitalize()} ID pass"))
+
+# Enemies (ok_doomer/shared/enemies.py) register their own things, as they
+# register their types: imported here so any map that places one parses.
+import ok_doomer.shared.enemies  # noqa: E402, F401

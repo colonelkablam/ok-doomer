@@ -3,7 +3,7 @@
 Both come from the `Hurt` events the server sends everyone; nothing new on
 the wire.
 
-- **A hit marker**: your swing or staple hurt someone, so for HIT_SECONDS
+- **A hit marker**: your swing or staple hurt someone (or an enemy), so for HIT_SECONDS
   four short diagonal ticks show round the crosshair, an X, as shooters
   have long done.
 - **A flinch**: you were hurt. The view washes red (as Doom's did) and
@@ -20,7 +20,7 @@ import pygame
 
 from ok_doomer.client.hud import NAME_COLOUR
 from ok_doomer.client.palette import U8Array
-from ok_doomer.shared.events import Event, Hurt
+from ok_doomer.shared.events import EnemyHurt, Event, Hurt
 
 HIT_SECONDS = 0.2
 PAIN_SECONDS = 0.4
@@ -42,6 +42,8 @@ class Feedback:
 
     def handle(self, events: list[Event], me: int, now: float) -> None:
         for e in events:
+            if isinstance(e, EnemyHurt) and e.by == me:
+                self.hit_at = now
             if not isinstance(e, Hurt):
                 continue
             if e.by == me and e.player_id != me:

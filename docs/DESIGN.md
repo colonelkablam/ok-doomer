@@ -129,12 +129,15 @@ means adding a module and registering it, not editing a dozen files.
   field is listed, that every field play changes is sent (a run that uses
   every switch, dispenser and door, the lift arriving), and that a fresh
   world given a snapshot then plays on identically. Not sent: `rng` (the
-  server's alone), events (alongside, in the same message). Entities
-  that appear in play (enemies, drops) will need ids, as players do.
+  server's alone), events (alongside, in the same message). Projectiles
+  and enemies go whole too, with ids (from `World.next_id`, never reused
+  on a floor: enemies take the first, as the world's built).
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 6: 2 added join events,
+- **The protocol** (`shared/protocol.py`, version 11: 2 added join events,
   3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
-  hand, ready; fire and a weapon key); bumped whenever the
+  hand, ready; fire and a weapon key), 7 ammo and projectiles, 8 looks,
+  9 deathmatch rounds, 10 hit heights by pose, 11 enemies (in snapshots;
+  their hurts and deaths); bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
   join events, let newer clients in and they never heard who came and
@@ -815,7 +818,10 @@ dm_spawn      1.5   3.5   0
   (`sink` rows), and the sprite is z-tested from its nearest point (`reach`)
   so a desk top in front of its centre doesn't hide them. Meant for enemies
   (a model per animation pose) and irregular things; the players (a
-  model per pose) use it. (The beige PC, `terminal`, did too, until the
+  model per pose) and the Office Drone use it. A model's `glow` voxels
+  are baked unlit and kept as a per-pixel mask (`Sprite.glow`): the
+  renderer leaves those pixels unshaded, so a Drone's eyes show in the
+  dark (`fullbright` is the whole sprite: an exit sign). (The beige PC, `terminal`, did too, until the
   Mac and the boss's PC, box models, replaced it.)
 - **Box models** (`client/boxes/`, a file per family: split from one
   3,600-line `boxes.py` on 5 Dec 2026): `core.py` (Box, PlacedBox, the
@@ -1548,7 +1554,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
 | 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
-| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, on the ground floor after the power cut (GAME.md, NPC design) | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
+| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker) | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
 | 2d ✅ | Lighting: baked light map from the ceiling panels (falloff, wall occlusion, ambient), applied to walls, floors, ceilings, boxes and sprites; dynamic lights later (see Rendering, "Lighting") | Pools of light under the panels, dark corners; no frame over budget |

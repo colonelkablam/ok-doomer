@@ -352,7 +352,7 @@ def move_player(world: World, player: PlayerState, dx: float, dy: float) -> None
     )
     obstacles = [
         ob
-        for ob in all_obstacles(world)
+        for ob in [*all_obstacles(world), *enemy_bodies(world)]
         if abs(ob.x - x) <= ob.half_x + reach and abs(ob.y - y) <= ob.half_y + reach
     ]
     player.x, player.y = move_box(
@@ -506,6 +506,13 @@ def door_panels(world: World) -> list[ThinWall]:
     Full height (a door's lintel is over it)."""
     walls = [wall for door in world.doors for wall in door_walls(door)]
     return walls + cubicle_door_walls(world.cubicle_doors)
+
+
+def enemy_bodies(world: World) -> list[Obstacle]:
+    """The living enemies, as what stops a player walking into them: a
+    square of the body's radius, at any height (a player who jumped onto
+    one's head would fall into it: the simulation has no standing on them)."""
+    return [Obstacle.square(e.x, e.y, e.kind.radius) for e in world.enemies if not e.dead]
 
 
 def all_obstacles(world: World) -> list[Obstacle]:

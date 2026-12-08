@@ -28,7 +28,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Stride
+from ok_doomer.client.animation import Stride, enemy_pose
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
@@ -413,8 +413,15 @@ class NetworkSession:
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):
             del self._strides[gone]
+        world = self.mirror.world
+        enemies = [
+            SpriteInstance(
+                enemy_pose(e, world.tick, world.config.tick_rate), e.x, e.y, e.z, e.angle
+            )
+            for e in world.enemies
+        ]
         staples = self._staples() + self.standins.sprites()
-        return self._static + lying_pickups(self.mirror.world) + others + staples
+        return self._static + lying_pickups(world) + others + enemies + staples
 
     def _staples(self) -> list[SpriteInstance]:
         """Staples in flight, drawn where they are now, not where the last

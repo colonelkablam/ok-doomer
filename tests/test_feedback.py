@@ -51,3 +51,13 @@ def test_the_red_wash_fades() -> None:
         return int(view.get_at((5, 5)).r)
 
     assert red(0.0) > red(PAIN_SECONDS / 2) > red(PAIN_SECONDS * 1.01) == 0
+
+
+def test_a_marker_when_you_hurt_an_enemy() -> None:
+    from ok_doomer.shared.events import EnemyHurt
+
+    f = Feedback()
+    f.handle([EnemyHurt(5, 7, "drone", 10, 3, 20)], ME, now=1.0)
+    assert not _marked(f, 1.0)  # someone else's hit
+    f.handle([EnemyHurt(5, 7, "drone", 10, ME, 20)], ME, now=1.0)
+    assert _marked(f, 1.0)

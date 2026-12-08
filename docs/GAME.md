@@ -250,7 +250,7 @@ behaviours (see "NPC design" below).
 | **Feral Stapler** | Swarm | Hops in groups, fast, weak | Melee bite | Come in fives; the first thing you meet |
 | **Possessed Swivel Chair** | Charger | Lines up, then rolls at you fast | Ram (knockback) | Dodges badly; hits walls and spins |
 | **Haywire Photocopier** | Turret | Stationary, turns to face you | Wads of jammed paper (slow projectile) | Tanky; dies in a toner cloud that briefly blinds. Inert copiers are furniture, so you never quite trust one |
-| **Office Drone** | Grunt (Doom's zombieman) | Shambles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: a stereotype office worker (the players' build, grey suit, drained skin) with glowing red eyes |
+| **Office Drone** [built: standing and killable; it doesn't move or attack yet] | Grunt (Doom's zombieman) | Shuffles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: the stereotype 1980s pen-pusher (chosen 8 Dec 2026): bald, glasses, a short-sleeved cream shirt, a thin dark tie, a pocket protector with pens, grey trousers; sickly green skin; glowing red eyes behind the glasses (2 x 2 voxels each, lit in the dark). The players' build, hunched; its own poses: a shuffle, not the players' stride |
 | **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | A tougher grunt, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
@@ -482,14 +482,57 @@ Built to the code design rules in `DESIGN.md`.
   photocopier) could instead be box models (`client/boxes/`) [planned].
 - **The first enemy, and what comes with it** (decided 8 Dec 2026): the
   Office Drone, melee only, built as the template every later enemy
-  follows: an `EnemyType` registry (stats, an attack, a behaviour's name),
-  the shared state machine (`IDLE`, `ALERT`, `CHASE`, `ATTACK`, `PAIN`,
-  `SEARCH`, `DEAD`) with a hook per role, perception (sight as above,
-  hearing shots and swings, being hurt), memory (where it last saw you:
-  it searches there, then gives up) and the flow-field pathing, opening
-  doors on the way. Ranged attacks (the cups, memos) come later as
-  another attack kind, reusing projectiles. The first Drones go on the
-  ground floor, after the power cut; floor 1, once it's built, keeps the
-  ground floor as the calm tutorial.
+  follows. A few `drone` spawn points on the ground floor for testing
+  (co-op only), there from the start; enemies proper start on floor 1
+  once it's built, the ground floor kept as the calm tutorial.
+- **Enemies are not bots.** Deathmatch bots (`ok_doomer/bot/`) are
+  players: they join as clients, send the inputs a person does and play
+  a character, so they can do only what a human could. Enemies are the
+  world's own things, moved by the server with their own speeds, poses
+  and rules. They share only the low-level tools in `shared/` (sight
+  lines, pathfinding); their decisions are kept apart, so tuning one
+  never changes the other.
+- **The AI, in layers** (approved 8 Dec 2026), each replaceable on its
+  own:
+  1. *Types are data*: `EnemyType` (health, speed, size, sight range and
+     field of view, reaction, pain chance, attacks, a brain's name,
+     personality weights: aggression, caution, curiosity). A new enemy
+     is one entry and its art, unless it needs a new kind of goal.
+  2. *Senses*: sight as above; hearing (shots, swings, doors make noise
+     that travels by path distance: round through doorways, not through
+     walls); pain (being hurt says by whom).
+  3. *Memory*, per enemy: who it knows of, where and when last seen, how
+     sure, fading. It searches where it lost you, then gives up. Later
+     shared, so one shout alerts a room.
+  4. *Decisions: scored goals.* A brain lists goals (idle, wander,
+     investigate, chase, attack, recoil, search, return); each tick
+     each scores itself from memory and the type's weights, and the best
+     runs, the one running getting a bonus so it doesn't dither. A goal
+     is a tiny state machine of its own (an attack: wind-up, strike,
+     recovery, so it can be read and dodged). New behaviour is a goal
+     and its score; adapting is scores reading health, distance, allies
+     and your weapon (a hurt drone backs off, a pack grows bolder). Goal
+     scoring after F.E.A.R. and Halo; Doom's were plain state machines.
+  5. *Movement*: flow fields from each player (one search, shared by
+     every enemy chasing them), A* for one-off places (a noise), steering
+     (follow the path, cut corners where clear, keep apart, open doors;
+     locked ones stop them). Thinking at ~10 Hz, staggered; moving at
+     60 Hz.
+  6. *Later, slots kept*: attack slots round a target (only so many
+     swing at once: they surround you rather than queue), a director
+     pacing spawns by how the players are doing (Left 4 Dead's), squads.
+  Events (alerted, attacked, hurt, died) drive sounds and barks; the AI
+  never touches audio. A debug overlay on the automap (each enemy's
+  goal, path, sight cone) for tuning, and scripted tests (it chases you
+  through a door, loses you, searches, gives up).
+- **Poses per type**: each enemy type has its own (stand, a walk cycle,
+  attack, pain, dead) as data with the type. The Drone shuffles: short
+  dragging steps, little arm swing, hunched, a slow cycle.
+- **Build order**: 1 the Drone, standing and killable (map things, in
+  snapshots, its sprites with glowing eyes) [built: 30 health, three
+  staples or a mop and a staple; three on the ground floor's open-plan
+  office]; 2 senses and memory; 3 goals
+  and movement; 4 the melee attack; 5 the debug overlay, and tuning with
+  several on the ground floor (and the benchmark).
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the
   map, like other mode-specific things.

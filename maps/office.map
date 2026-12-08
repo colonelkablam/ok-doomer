@@ -482,3 +482,9 @@ filing_cabinet  27.32 22.5  0     at=s
 filing_cabinet  27.66 22.5  0     at=s
 ceiling_light   26.5  20.5  0
 dm_spawn        28.5  21.5  180
+# Enemies (co-op only), for testing them on this floor: in the long run
+# they start on floor 1 (GAME.md, Enemies). Office Drones in the open-plan
+# aisles, facing the way in.
+drone           14.5  2.5   180
+drone           20.5  4.5   180
+drone           13.8  7.3   160

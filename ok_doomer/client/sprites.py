@@ -54,6 +54,9 @@ class Sprite:
     depth: npt.NDArray[np.float32] | None = None
     hand: tuple[float, float, float] | None = None
     lowest: float = 0.0
+    # [frame][u][v]: lit by itself, never shaded (a Drone's eyes); None: no
+    # such pixel (`fullbright` is the whole sprite).
+    glow: BoolArray | None = None
 
     def frame(self, viewer_angle: float, facing: float) -> int:
         """The frame to show to a viewer in direction `viewer_angle` from the
@@ -120,9 +123,10 @@ def _baked(
     or with another (`depth`: a weapon; a `hand`: a body that holds one)."""
     baked = bake(model)
     keep = baked.depth if depth or hand is not None else None
+    glow = baked.glow if baked.glow.any() else None
     return Sprite(
         baked.index, baked.opaque, fullbright, sink=baked.sink, reach=baked.reach,
-        depth=keep, hand=hand, lowest=lowest,
+        depth=keep, hand=hand, lowest=lowest, glow=glow,
     )  # fmt: skip
 
 
@@ -203,6 +207,38 @@ def player_sprite_name(player_id: int) -> str:
     return PLAYER_SPRITE
 
 
+# Enemies (shared/enemies.py): a sprite per pose, named for the type. None
+# is named the type itself: that's the map thing's name, and a thing with a
+# sprite of its name is drawn where the map puts it (render.
+# sprites_from_things), standing still, alive or dead. The client draws
+# enemies from the world instead (client/animation.py picks the pose).
+@dataclass(frozen=True, slots=True)
+class EnemyArt:
+    stand: str
+    move: tuple[str, ...]  # its gait's frames, in order
+    pain: str  # just hit
+    dead: str  # lying where it fell
+
+    @classmethod
+    def named(cls, enemy: str, moves: int) -> "EnemyArt":
+        move = tuple(f"{enemy}_move_{i + 1}" for i in range(moves))
+        return cls(f"{enemy}_stand", move, f"{enemy}_pain", f"{enemy}_dead")
+
+
+ENEMY_ART = {"drone": EnemyArt.named("drone", len(people.SHUFFLE))}
+
+
+def enemy_sprites() -> dict[str, Sprite]:
+    """Every enemy's poses, baked."""
+    art = ENEMY_ART["drone"]
+    return {
+        art.stand: _baked(people.drone()),
+        **{n: _baked(people.drone(st)) for n, st in zip(art.move, people.SHUFFLE, strict=True)},
+        art.pain: _baked(people.drone(people.PAIN)),
+        art.dead: _baked(people.drone_lying()),
+    }
+
+
 # A staple in flight, drawn as pixel lines, not rendered: at its size (a
 # few texels) a rendered U comes out as blobs. For each of STAPLE_POSES
 # tumbling end over end (about the axis across its flight) and each view
@@ -262,6 +298,7 @@ def bake_sprites() -> dict[str, Sprite]:
         "exit": exit_sign(),
         **player_sprites(),
         **held_sprites(),
+        **enemy_sprites(),
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
     }
 
@@ -276,6 +313,8 @@ def _to_arrays(sprites: dict[str, Sprite]) -> Arrays:
         )
         if sp.depth is not None:
             out[f"{name}/depth"] = sp.depth.astype(np.float16)  # half the size; voxels apart
+        if sp.glow is not None:
+            out[f"{name}/glow"] = sp.glow
     return out
 
 
@@ -285,12 +324,13 @@ def _from_arrays(arrays: Arrays) -> dict[str, Sprite]:
     for name in names:
         fullbright, on_ceiling, sink, reach, hx, hy, hz, lowest = arrays[f"{name}/meta"].tolist()
         index, opaque = arrays[f"{name}/index"], arrays[f"{name}/opaque"]
-        depth = arrays.get(f"{name}/depth")
+        depth, glow = arrays.get(f"{name}/depth"), arrays.get(f"{name}/glow")
         out[name] = Sprite(
             index.astype(np.uint8), opaque.astype(np.bool_), bool(fullbright), bool(on_ceiling),
             int(sink), float(reach),
             None if depth is None else depth.astype(np.float32),
             None if math.isnan(hx) else (hx, hy, hz), float(lowest),
+            None if glow is None else glow.astype(np.bool_),
         )  # fmt: skip
     return out
 

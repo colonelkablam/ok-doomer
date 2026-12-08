@@ -24,6 +24,9 @@ class GameMode:
     all_passes: bool = False
     # Taken pickups come back after a while (deathmatch: ammo; GAME.md).
     pickups_return: bool = False
+    # The map's enemies come (shared/enemies.py): co-op's; deathmatch's
+    # floors are for players (and bots, who play as players).
+    enemies: bool = False
 
 
 GAME_MODES: dict[str, GameMode] = {}
@@ -60,7 +63,7 @@ def _dm_requirements(game_map: GameMap) -> list[str]:
     return [f"needs {short} more DM spawn{'s' if short > 1 else ''}"]
 
 
-COOP = register_game_mode(GameMode("coop", COOP_START.name, _coop_requirements))
+COOP = register_game_mode(GameMode("coop", COOP_START.name, _coop_requirements, enemies=True))
 DEATHMATCH = register_game_mode(
     GameMode("deathmatch", DM_SPAWN.name, _dm_requirements, all_passes=True, pickups_return=True)
 )

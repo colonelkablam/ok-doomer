@@ -121,19 +121,43 @@ JUMP = Stance(Leg(40, 70, out=14), Leg(15, 60, out=14), left_arm=30, right_arm=3
 PAIN = Stance(Leg(-8, 5), Leg(12, 25), left_arm=70, right_arm=55, lean=-18)
 
 
+@dataclass(frozen=True, slots=True)
+class Outfit:
+    """A figure's colours: a look's choices as colours (`outfit`), or an
+    enemy's own (the Drone's green skin is no player's)."""
+
+    skin: Colour
+    hair: Colour
+    top: Colour
+    legs: Colour
+
+
+def outfit(look: Look) -> Outfit:
+    return Outfit(
+        SKINS[look.skin], HAIR_COLOURS[look.hair_colour], TOPS[look.top], LEG_COLOURS[look.trousers]
+    )
+
+
 def office_worker(stance: Stance = STAND, look: Look = DEFAULT) -> VoxelModel:
     """An office worker as `look` has them (shared/looks.py: body type,
     hair, skin, top, trousers; brown shoes), in `stance`."""
+    colours = outfit(look)
+    return _figure(stance, _upper_body(look, colours), look.body, colours)
+
+
+def _figure(stance: Stance, upper: VoxelModel, body: str, colours: Outfit) -> VoxelModel:
+    """A figure in `stance`: its upper body (`_upper_body`, perhaps
+    changed), placed and leaned; legs and arms in its colours."""
     hip = stance.hip if stance.hip is not None else _hip_height(stance)
-    legs = LEG_COLOURS[look.trousers]
+    legs = colours.legs
     m = VoxelModel(smooth=2)  # leaned and swung parts are staircases
-    _place_upper_body(m, _upper_body(look), hip, stance.lean)
+    _place_upper_body(m, upper, hip, stance.lean)
     m.box((-2, 2), (-4, 4), (round(hip) - 4, round(hip)), *legs)  # the seat
     _leg(m, LEFT_Y, hip, stance.left, legs)
     _leg(m, RIGHT_Y, hip, stance.right, legs)
     shoulder = _rotated(SHOULDER, hip, stance.lean)
-    left_y, right_y = (LEFT_ARM_Y, RIGHT_ARM_Y) if look.body == "1" else ((-6, -4), (4, 6))
-    top, skin = TOPS[look.top], SKINS[look.skin]
+    left_y, right_y = (LEFT_ARM_Y, RIGHT_ARM_Y) if body == "1" else ((-6, -4), (4, 6))
+    top, skin = colours.top, colours.skin
     _arm(m, left_y, shoulder, stance.left_arm, top, skin, stance.arms_out)
     _arm(m, right_y, shoulder, stance.right_arm, top, skin, stance.arms_out)
     return m
@@ -142,7 +166,11 @@ def office_worker(stance: Stance = STAND, look: Look = DEFAULT) -> VoxelModel:
 def lying(look: Look = DEFAULT) -> VoxelModel:
     """Dead: on their back on the floor, head towards -x (as standing, turned
     a quarter about y: up becomes back, front becomes up)."""
-    standing = office_worker(STAND, look)
+    return _laid_down(office_worker(STAND, look))
+
+
+def _laid_down(standing: VoxelModel) -> VoxelModel:
+    """A standing figure on its back on the floor (see `lying`)."""
     m = VoxelModel(smooth=2)
     # Standing's (x, z) -> lying's (x, z) = (HEAD_BACK - z, x + _HALF): the
     # model's front (+x) now faces up.
@@ -153,11 +181,13 @@ def lying(look: Look = DEFAULT) -> VoxelModel:
             if 0 <= lx < GRID and 0 <= lz < GRID:
                 m.ramp[lx, :, lz] = standing.ramp[x, :, z]
                 m.shade[lx, :, lz] = standing.shade[x, :, z]
+                m.glow[lx, :, lz] = standing.glow[x, :, z]
     filled = np.nonzero((m.ramp >= 0).any(axis=(0, 1)))[0]
     if len(filled):  # down onto the floor
         drop = int(filled[0])
         m.ramp = np.roll(m.ramp, -drop, axis=2)
         m.shade = np.roll(m.shade, -drop, axis=2)
+        m.glow = np.roll(m.glow, -drop, axis=2)
     return m
 
 
@@ -171,12 +201,11 @@ def _leg_drop(leg: Leg) -> float:
     return (THIGH * math.cos(a) + SHIN * math.cos(b)) * math.cos(math.radians(leg.out))
 
 
-def _upper_body(look: Look = DEFAULT) -> VoxelModel:
-    """Belt up, upright, the hip at HIP_Z."""
+def _upper_body(look: Look, colours: Outfit) -> VoxelModel:
+    """Belt up, upright, the hip at HIP_Z: `look`'s build and hair style, in
+    `colours`."""
     m = VoxelModel()
-    hair = HAIR_COLOURS[look.hair_colour]
-    skin = SKINS[look.skin]
-    top = TOPS[look.top]
+    hair, skin, top = colours.hair, colours.skin, colours.top
     m.box((-2, 3), (-4, 4), (20, 21), GREY, 2.0)  # belt
     m.box((2, 3), (-1, 1), (20, 21), OCHRE, 10.0)  # buckle
     if look.body == "1":
@@ -268,6 +297,7 @@ def _place_upper_body(m: VoxelModel, upper: VoxelModel, hip: float, lean: float)
         take = ok & (ramp >= 0)
         m.ramp[:, y, :][take] = ramp[take]
         m.shade[:, y, :][take] = upper.shade[:, y, :][ix, iz][take]
+        m.glow[:, y, :][take] = upper.glow[:, y, :][ix, iz][take]
 
 
 def _segment(
@@ -349,6 +379,62 @@ def _arm(
 # out in front at the waist, the left reaching after it, whatever the legs
 # are doing. One armed body for every weapon; the weapon's drawn into its
 # views at the right hand.
+# -- the Office Drone (shared/enemies.py; GAME.md, Enemies) ---------------
+#
+# The office worker's figure as a 1980s pen-pusher gone wrong: bald, sickly
+# green, in glasses with red eyes glowing through them (glow voxels: drawn
+# unshaded, so they show in the dark), a short-sleeved cream shirt, a thin
+# dark tie, a pocket protector with pens, grey trousers.
+DRONE_OUTFIT = Outfit(skin=(MOSS, 10.0), hair=(GREY, 9.5), top=(CREAM, 13.0), legs=(GREY, 6.0))
+DRONE_LOOK = Look(body="1", hair="bald")  # its build and hair style (its colours: above)
+DRONE_EYE = (BRICK, 15.0)
+# Stood waiting, a little hunched, arms hanging.
+DRONE_STAND = Stance(left_arm=5, right_arm=5, lean=6)
+# Its gait: a shuffle, not a walk (it's slow: shared/enemies.py). Short
+# steps, the feet barely lifted, the arms hardly swinging, hunched over.
+SHUFFLE = (
+    Stance(Leg(10, 8), Leg(-8, 6), left_arm=2, right_arm=12, lean=10),
+    Stance(Leg(0, 4), Leg(4, 16), left_arm=6, right_arm=6, lean=10),
+    Stance(Leg(-8, 6), Leg(10, 8), left_arm=12, right_arm=2, lean=10),
+    Stance(Leg(4, 16), Leg(0, 4), left_arm=6, right_arm=6, lean=10),
+)
+
+
+def drone(stance: Stance = DRONE_STAND) -> VoxelModel:
+    """The Office Drone in `stance`."""
+    upper = _upper_body(DRONE_LOOK, DRONE_OUTFIT)
+    for y in ((-3, -1), (1, 3)):  # the eyes, 2 x 2, where a worker's dark ones are
+        upper.box((2, 3), y, (38, 40), *DRONE_EYE, glow=True)
+    for y in ((-4, 0), (0, 4)):  # glasses: steel frames, the lenses open
+        upper.box((3, 4), y, (38, 41), STEEL, 6.0)
+    for y0 in (-3, 1):
+        upper.ramp[_HALF + 3, _HALF + y0 : _HALF + y0 + 2, 38:40] = -1
+    upper.box((3, 4), (-4, -2), (26, 30), CREAM, 15.0)  # pocket protector
+    upper.box((3, 5), (-4, -3), (29, 32), BRICK, 9.0)  # pens: red, blue
+    upper.box((3, 5), (-3, -2), (29, 32), STEEL, 4.0)
+    upper.ramp[_HALF + 3, _HALF - 1 : _HALF + 1, 23:31] = -1  # the tie, thinner and dark
+    upper.box((3, 4), (0, 1), (23, 31), GREY, 2.0)
+    m = _figure(stance, upper, DRONE_LOOK.body, DRONE_OUTFIT)
+    _short_sleeves(m, stance)
+    return m
+
+
+def drone_lying() -> VoxelModel:
+    """The Drone dead on its back (its eyes still lit)."""
+    return _laid_down(drone())
+
+
+def _short_sleeves(m: VoxelModel, stance: Stance) -> None:
+    """Bare forearms: the arms' sleeve below the elbow, skin."""
+    hip = stance.hip if stance.hip is not None else _hip_height(stance)
+    elbow = int(_rotated(SHOULDER, hip, stance.lean)[1]) - 7
+    arms = np.zeros(m.ramp.shape, dtype=np.bool_)
+    for y0, y1 in (LEFT_ARM_Y, RIGHT_ARM_Y):
+        arms[:, _HALF + y0 : _HALF + y1, :elbow] = True
+    sleeve = arms & (m.ramp == DRONE_OUTFIT.top[0])
+    m.ramp[sleeve], m.shade[sleeve] = DRONE_OUTFIT.skin
+
+
 ARMED_ARMS = (40.0, 50.0)  # degrees forward: left, right
 
 

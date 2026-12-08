@@ -1717,7 +1717,10 @@ class Renderer:
             if not art.fullbright:
                 lit = self._light.at(np.array([s.x]), np.array([s.y])) if self._light else 1.0
                 level = light_level(self._brightness(np.array(depth)) * np.minimum(lit, 1.0))
-                index = COLORMAP[level, index]
+                shaded = COLORMAP[level, index]
+                if art.glow is not None:  # its own light (a Drone's eyes): as it is
+                    shaded = np.where(art.glow[frame_no][su[:, None], sv[None, :]], index, shaded)
+                index = shaded
             region = frame[c0:c1, r0:r1]
             region[draw] = index[draw]
             region_z[draw] = depth

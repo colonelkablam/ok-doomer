@@ -98,6 +98,9 @@ class Baked:
     # into another's views, each hiding the other where it's nearer
     # (client/holding.py: what players hold).
     depth: npt.NDArray[np.float32]
+    # [view][u][v]: drawn from a glow voxel (a Drone's eyes): the renderer
+    # leaves it unshaded, so it shows in the dark.
+    glow: BoolArray
 
 
 def bake(model: VoxelModel, views: int = VIEWS) -> Baked:
@@ -118,7 +121,8 @@ def bake(model: VoxelModel, views: int = VIEWS) -> Baked:
     normal = normals[surface]
     normal = normal / np.linalg.norm(normal, axis=1, keepdims=True)
     lit = np.clip(normal @ _LIGHT, 0.0, 1.0)
-    shade = model.shade[surface] + np.where(model.glow[surface], 0.0, (lit - 0.5) * _SHADE_RANGE)
+    glowing = model.glow[surface]
+    shade = model.shade[surface] + np.where(glowing, 0.0, (lit - 0.5) * _SHADE_RANGE)
     colour = indices(model.ramp[surface].astype(np.int64), np.clip(shade, 0, SHADES - 1))
     reach = float(np.hypot(np.abs(px) + 0.5, np.abs(py) + 0.5).max())
     sin_e, cos_e = math.sin(ELEVATION), math.cos(ELEVATION)
@@ -127,6 +131,7 @@ def bake(model: VoxelModel, views: int = VIEWS) -> Baked:
     index = np.zeros((views, ART_SIZE, ART_SIZE), dtype=np.uint8)
     opaque = np.zeros((views, ART_SIZE, ART_SIZE), dtype=np.bool_)
     depth = np.full((views, ART_SIZE, ART_SIZE), -np.inf, dtype=np.float32)
+    glow = np.zeros((views, ART_SIZE, ART_SIZE), dtype=np.bool_)
     for k in range(views):
         phi = k * math.tau / views
         # The viewer stands at direction phi from the thing, looking back at
@@ -144,8 +149,9 @@ def bake(model: VoxelModel, views: int = VIEWS) -> Baked:
         index[k, uu, vv] = cc
         opaque[k, uu, vv] = True
         depth[k, uu, vv] = nearness[keep][order]
+        glow[k, uu, vv] = glowing[keep][order]
         _fill_pinholes(index[k], opaque[k], depth[k])
-    return Baked(index, opaque, sink, reach / GRID, depth)
+    return Baked(index, opaque, sink, reach / GRID, depth, glow)
 
 
 def _normals(solid: BoolArray) -> npt.NDArray[np.float64]:
