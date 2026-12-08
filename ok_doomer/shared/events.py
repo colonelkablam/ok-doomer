@@ -155,6 +155,17 @@ class EnemyHurt(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class EnemyAlerted(Event):
+    """An enemy started acting on player `player_id`, sensed by `sense`
+    ("sight", "sound", "pain"): for its bark, later."""
+
+    enemy_id: int
+    enemy: str  # its type
+    player_id: int
+    sense: str
+
+
+@dataclass(frozen=True, slots=True)
 class EnemyDied(Event):
     """An enemy died, killed by player `by` (0: nobody)."""
 

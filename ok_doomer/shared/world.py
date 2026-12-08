@@ -8,7 +8,7 @@ from ok_doomer.shared.config import SimConfig
 from ok_doomer.shared.cubicles import CubicleDoor, cubicle_doors_from_map
 from ok_doomer.shared.dispensers import Dispenser, dispensers_from_map
 from ok_doomer.shared.doors import Door, doors_from_map
-from ok_doomer.shared.enemies import Enemy, enemies_from_map
+from ok_doomer.shared.enemies import Enemy, Mind, enemies_from_map
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.furniture import footprint_obstacles
 from ok_doomer.shared.mapfile import GameMap
@@ -60,6 +60,8 @@ class World:
     # Enemies (shared/enemies.py), alive and dead (the dead lie where they
     # fell), in id order: co-op's, placed by the map.
     enemies: list[Enemy] = field(default_factory=list)
+    # What each enemy knows (shared/ai.py), by enemy id: the server's alone.
+    minds: dict[int, Mind] = field(default_factory=dict)
     # Deathmatch: the round's won, and the next starts at this tick; -1 playing.
     over_until: int = -1
     # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.

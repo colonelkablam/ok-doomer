@@ -531,7 +531,8 @@ Built to the code design rules in `DESIGN.md`.
 - **Build order**: 1 the Drone, standing and killable (map things, in
   snapshots, its sprites with glowing eyes) [built: 30 health, three
   staples or a mop and a staple; three on the ground floor's open-plan
-  office]; 2 senses and memory; 3 goals
+  office]; 2 senses and memory [built: `shared/ai.py`; for now
+  an enemy that knows of you turns to face where it thinks you are]; 3 goals
   and movement; 4 the melee attack; 5 the debug overlay, and tuning with
   several on the ground floor (and the benchmark).
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the

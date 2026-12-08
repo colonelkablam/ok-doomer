@@ -36,6 +36,8 @@ class EnemyType:
     sight: float  # cells it can see
     fov_degrees: float  # what it sees across, ahead
     reaction_seconds: float  # seen to acting on it
+    memory_seconds: float  # unsensed this long, forgotten (shared/ai.py)
+    turn_degrees: float  # a second, turning to face
     pain_chance: float  # a hit stops it in its tracks this often (0..1)
     attacks: tuple[str, ...]  # what it can do to you, best first (shared/ai.py, later)
     brain: str  # which goals it weighs (shared/ai.py, later)
@@ -67,6 +69,8 @@ DRONE = register_enemy_type(
         sight=12.0,
         fov_degrees=110.0,
         reaction_seconds=0.6,
+        memory_seconds=8.0,
+        turn_degrees=240.0,  # slow to turn (a player turns as fast as the mouse)
         pain_chance=0.5,
         attacks=("swipe",),
         brain="grunt",
@@ -106,3 +110,25 @@ def enemies_from_map(game_map: "GameMap", first_id: int) -> list[Enemy]:
             continue
         out.append(Enemy(first_id + len(out), kind.name, t.x, t.y, t.angle, kind.health))
     return out
+
+
+# What an enemy knows (shared/ai.py fills it; the server's alone, never
+# sent): kept here, with the enemy, so the World can hold it.
+@dataclass(slots=True)
+class Sighting:
+    """What an enemy knows of one player."""
+
+    x: float  # where it last sensed them
+    y: float
+    tick: int  # when
+    sense: str  # how: "sight", "sound" or "pain"
+    ready_at: int  # the tick it can act on it (seen: after its reaction)
+    in_sight: bool = False  # seen at its last look
+
+
+@dataclass(slots=True)
+class Mind:
+    """One enemy's memory (World.minds, by enemy id)."""
+
+    knows: dict[int, Sighting] = field(default_factory=dict)  # by player id
+    aware: bool = False  # acting on someone (EnemyAlerted when it starts)
