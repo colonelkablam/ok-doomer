@@ -1064,11 +1064,15 @@ dm_spawn      1.5   3.5   0
   noise), and a surface of noise over it all (`MOON_MOTTLE`, `MOON_GRAIN`,
   `MOON_CRATERS`: soft mottling a few texels across, grain a texel at a
   time, under a screen pixel, so it reads as a photograph's grain, and
-  bright crater specks). ~20 degrees across, its
-  middle ~8 degrees up: higher, the back of the lobby, under the gallery,
-  sees only its foot. The towers under it are cut down after the whole
-  city is drawn, so its size never changes the random numbers the rest of
-  the city takes (when it did, resizing the moon rebuilt the skyline).
+  bright crater specks). ~16 degrees across (`MOON_RADIUS` 11.25 city
+  texels), its middle ~10 degrees up: higher, the back of the lobby, under
+  the gallery, sees only its foot. The towers in front of it are capped
+  just under its middle, each a few rows off the next so the line is
+  ragged, after the whole city is drawn, so its size never changes the
+  random numbers the rest of the city takes (when it did, resizing the
+  moon rebuilt the skyline); gaps between them get a low building, or the
+  moon's foot shows through as a bright pole. (Cutting them down flat to
+  a third of its height, as at first, lost the buildings in front of it.)
   The lookup costs the same (0.15 ms for a frame of it, timed).
 - **Light through doorways lights floors, not walls above**: the light map
   is a floor plan, and faces take their light from the floor just in front

@@ -213,12 +213,12 @@ PANORAMA_FINE = 4  # fine texels to a city texel, each way
 PANORAMA_WIDTH = CITY_WIDTH * PANORAMA_FINE  # fine texels round 360 degrees
 PANORAMA_HEIGHT = (PANORAMA_ROWS + 2) * PANORAMA_FINE  # the ground's, the towers', the sky's
 PANORAMA_ROWS_PER_TAN = PANORAMA_WIDTH / (2 * math.pi)  # square texels
-# In city texels: ~177 degrees round (west), its middle ~8 degrees up (row 0
-# is the ground), ~20 degrees across: rising, a third of it behind the
-# towers (kept low there). Any higher and the back of the lobby, under the
-# gallery, sees only its foot.
-MOON_COLUMN, MOON_ROW = 252, 12
-MOON_RADIUS = 15.0
+# In city texels: ~177 degrees round (west), its middle ~10 degrees up (row 0
+# is the ground), ~16 degrees across: rising, about half of it behind the
+# towers (capped at its middle, raggedly). Any higher and the back of the
+# lobby, under the gallery, sees only its foot.
+MOON_COLUMN, MOON_ROW = 252, 14
+MOON_RADIUS = 11.25
 # The moon's surface: soft mottling (shades, a few texels across), grain
 # (shades, each texel on its own) and small bright craters (a share of texels).
 MOON_MOTTLE, MOON_GRAIN, MOON_CRATERS = 2.2, 1.6, 0.03
@@ -253,17 +253,19 @@ def _city(rng: np.random.Generator) -> U8Array:
     lit, red = indices(OCHRE, 13.0), indices(BRICK, 13.0)
     pano = np.full((CITY_WIDTH, PANORAMA_ROWS + 2), sky, dtype=np.uint8)
     pano[:, 0] = ground
-    # The towers under the moon are kept low: cut down after they're all
-    # drawn, so every tower takes the same random numbers whatever the
+    # The towers in front of the moon are capped at its middle after they're
+    # all drawn, so every tower takes the same random numbers whatever the
     # moon's size, and changing the moon never rebuilds the rest of the city.
-    under_moon = []
+    # Each capped top is a few rows lower or higher than the next, and
+    # shorter towers keep their own heights: a ragged skyline across it.
+    in_front = []
     left = 0
     while left < CITY_WIDTH:
         width = int(rng.integers(5, 16))
         height = int(rng.integers(4, PANORAMA_ROWS - 6))
         cols = slice(left, min(left + width, CITY_WIDTH))
-        if abs(left + width / 2 - MOON_COLUMN) < MOON_RADIUS + width / 2 + 2:
-            under_moon.append(cols)
+        if abs(left + width / 2 - MOON_COLUMN) < MOON_RADIUS + width / 2:
+            in_front.append(cols)
         pano[cols, 1 : 1 + height] = tower
         for c in range(1, width - 1, 2):  # windows: every other texel, a third lit
             for r in range(2, height - 1, 2):
@@ -272,9 +274,13 @@ def _city(rng: np.random.Generator) -> U8Array:
         if rng.random() < 0.25 and left + width // 2 < CITY_WIDTH:
             pano[left + width // 2, 1 + height] = red  # an aircraft light on the roof
         left += width + int(rng.integers(0, 3))
-    low = MOON_ROW - int(MOON_RADIUS * 0.6)  # rows of tower left under the moon
-    for cols in under_moon:
-        pano[cols, 1 + low :] = sky
+    for i, cols in enumerate(in_front):  # tops under its middle, ragged
+        pano[cols, MOON_ROW - (0, 3, 1, 4, 2)[i % 5] :] = sky
+    # A gap between towers would show the moon's foot as a bright pole down
+    # to the ground: low buildings fill them.
+    span = slice(int(MOON_COLUMN - MOON_RADIUS), int(MOON_COLUMN + MOON_RADIUS) + 1)
+    gaps = np.all(pano[span, 1:3] == sky, axis=1)
+    pano[span, 1 : MOON_ROW - 5][gaps] = tower  # under the lowest capped top
     return pano
 
 

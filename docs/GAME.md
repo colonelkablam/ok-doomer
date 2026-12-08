@@ -312,9 +312,9 @@ high window of pale dimpled obscured glass in a white frame. Through the office
 and executive windows, the lobby's curtain wall and its entrance doors you
 see the city at night, from the ground floor: flat dark ground up to the
 horizon, black towers on it against a dark sky, small yellow lit windows,
-a red light on some roofs, and a big full moon low in the west (~20
-degrees across, a third of it still behind the low buildings over the
-entrance: rising), its seas laid out after a photograph of one, drawn
+a red light on some roofs, and a big full moon low in the west (~16
+degrees across, its lower half still behind a ragged line of buildings
+over the entrance: rising), its seas laid out after a photograph of one, drawn
 finer than the city so it's round. It's one panorama all round, like Doom's sky:
 it turns with you but doesn't move as you walk, so it reads as far off,
 and it lights itself (the city has power when the office hasn't). No

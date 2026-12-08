@@ -310,16 +310,23 @@ def test_a_big_moon_hangs_low_in_the_west() -> None:
         MOON_RADIUS,
         MOON_ROW,
         PANORAMA_FINE,
+        _city,
         panorama,
     )
 
     pano = panorama()
     f = PANORAMA_FINE
     cu, cr, radius = MOON_COLUMN * f, MOON_ROW * f, MOON_RADIUS * f
-    assert pano[cu, cr] >> 4 == CREAM  # its middle: clear of towers
+    assert pano[cu, cr] >> 4 == CREAM  # its middle: clear of towers (capped under it)
+    # Towers in front of its lower half, their tops ragged.
+    city = _city(np.random.default_rng(85))  # panorama()'s seed
+    sky = city[0, -1]
+    span = range(MOON_COLUMN - 8, MOON_COLUMN + 9)
+    tops = [int(np.nonzero(city[c] != sky)[0].max()) for c in span]
+    assert max(tops) < MOON_ROW and len(set(tops)) >= 3, tops
     moon = (pano >> 4) == CREAM
     cols = moon.any(axis=1).nonzero()[0]
-    assert 26 * f <= len(cols) <= 32 * f  # big: ~30 city texels (~20 degrees) across
+    assert 20 * f <= len(cols) <= 24 * f  # big: ~22 city texels (~16 degrees) across
     # Round at the fine scale, not a staircase of city texels: across its
     # upper half (clear of the towers), each row is as wide as a circle's.
     for row in range(cr, round(cr + 0.85 * radius)):
