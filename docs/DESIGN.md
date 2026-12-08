@@ -1061,7 +1061,10 @@ dm_spawn      1.5   3.5   0
   at the fine scale, sampled 4 x 4 points a texel so its rim fades through
   darker creams and its seas have soft, ragged shores (`MOON_SEAS`: soft
   blobs placed after a photograph of a rising full moon, broken up by
-  noise; the highlands mottled a shade down). ~20 degrees across, its
+  noise), and a surface of noise over it all (`MOON_MOTTLE`, `MOON_GRAIN`,
+  `MOON_CRATERS`: soft mottling a few texels across, grain a texel at a
+  time, under a screen pixel, so it reads as a photograph's grain, and
+  bright crater specks). ~20 degrees across, its
   middle ~8 degrees up: higher, the back of the lobby, under the gallery,
   sees only its foot. The towers under it are cut down after the whole
   city is drawn, so its size never changes the random numbers the rest of

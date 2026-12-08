@@ -219,6 +219,9 @@ PANORAMA_ROWS_PER_TAN = PANORAMA_WIDTH / (2 * math.pi)  # square texels
 # gallery, sees only its foot.
 MOON_COLUMN, MOON_ROW = 252, 12
 MOON_RADIUS = 15.0
+# The moon's surface: soft mottling (shades, a few texels across), grain
+# (shades, each texel on its own) and small bright craters (a share of texels).
+MOON_MOTTLE, MOON_GRAIN, MOON_CRATERS = 2.2, 1.6, 0.03
 # The moon's seas, after a photograph of one rising: circles (across, up,
 # radius) as fractions of its radius from its middle, and how dark (shades
 # under the highlands' 15). A band across the top, a small oval above it
@@ -320,9 +323,17 @@ def _moon_shades(seed: int = 41) -> tuple[tuple[int, int], npt.NDArray[np.float6
     ragged += 0.35 * (_value_noise(rng, points, 3.0 * k) - 0.5)
     sea = np.clip((ragged - 0.35) / 0.3, 0.0, 1.0)  # a shore, not a hard line
     # The highlands: soft patches a shade down (old craters, rays between).
-    mottle = 1.2 * np.clip(_value_noise(rng, points, 4.0 * k) - 0.45, 0.0, None)
+    mottle = MOON_MOTTLE * _value_noise(rng, points, 2.5 * k)
     bright = (16.0 - depth * sea - mottle) * disc  # a shade + 1: 16 full, 0 black
     texel = bright.reshape(size, k, size, k).mean(axis=(1, 3))
+    inside = texel.reshape(size, size) > 0
+    # Grain, a texel at a time (under a screen pixel: it reads as the
+    # photograph's grain, not as blotches), and the small craters: bright
+    # specks, in the seas mostly, where they show.
+    grain = MOON_GRAIN * (rng.random(texel.shape) - 0.5)
+    craters = (rng.random(texel.shape) < MOON_CRATERS) * 2.5
+    edge = disc.reshape(size, k, size, k).mean(axis=(1, 3))  # its rim stays soft
+    texel = np.where(inside, np.minimum(texel + (grain + craters) * edge, 16.0 * edge), 0.0)
     shade = np.round(texel) - 1
     # Under 2 it's no brighter than the sky round it (BLUE 1): leave the sky.
     return (c0, r0), np.where(shade >= 2, shade, -1.0)
