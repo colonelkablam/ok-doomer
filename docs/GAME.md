@@ -168,6 +168,19 @@ doors a line (a locked one in its pass's colour), lift cars amber. Only
 what you've seen: a room appears as you look into it. Zoom with the mouse
 wheel or `-` and `=`: the whole floor, the area round you, close up.
 
+## The status bar [built]
+
+Across the bottom of the screen, under the view, as in Doom: a warm-grey
+panel of recessed black windows, green digits, small cream labels. Left to
+right: your vitals (HEALTH, red when it's 25 or under; COFFEE; the
+SPECIAL, an empty greyed gauge until the classes give it something to
+charge), your own face in the middle, then what you carry (the ammo of
+the weapon in hand, "--" for the mop; the team's PASSES, three slots, each
+pass held shown as its own card). The face is drawn from the look you
+chose (see People); it greys when you die. Later it could react, as
+Doom's does: glance towards whoever hit you, wince, look worse as your
+health drops.
+
 ## Player characters
 
 Three classes, each loosely a D&D archetype: a damage dealer, a tank and a
@@ -220,6 +233,13 @@ glasses, moustache, brown suit); the founder (white hair round a bald
 crown, stern); a face per ID pass. New people: a new combination; new
 looks: a new entry in a part's table.
 
+The players' own faces (the status bar's) come from their look, the same
+choices and colours as their sprite (`look_parts`): its skin, hair (a
+quiff swept up to one side, short, long with a middle parting, a bob,
+bald) and hair colour, in shirt sleeves of the shirt's colour (no jacket),
+with a red tie for the first body or an open collar for the second.
+Straight-faced, no glasses.
+
 ## Enemies [planned]
 
 Each maps to a classic shooter role, so the AI needs only a handful of
@@ -230,7 +250,8 @@ behaviours (see "NPC design" below).
 | **Feral Stapler** | Swarm | Hops in groups, fast, weak | Melee bite | Come in fives; the first thing you meet |
 | **Possessed Swivel Chair** | Charger | Lines up, then rolls at you fast | Ram (knockback) | Dodges badly; hits walls and spins |
 | **Haywire Photocopier** | Turret | Stationary, turns to face you | Wads of jammed paper (slow projectile) | Tanky; dies in a toner cloud that briefly blinds. Inert copiers are furniture, so you never quite trust one |
-| **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | The basic grunt. Barks lines: "Synergy!", "Let's take this offline!" |
+| **Office Drone** | Grunt (Doom's zombieman) | Shambles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: a stereotype office worker (the players' build, grey suit, drained skin) with glowing red eyes |
+| **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | A tougher grunt, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
 | **HR Rep** | Support | Keeps away from you, buffs nearby enemies | "Performance Review": slows you | Priority target |
@@ -459,5 +480,16 @@ Built to the code design rules in `DESIGN.md`.
   baked from voxel models, `client/models.py`, as the players' are
   [built]; animation poses would be one model each). Boxy enemies (the
   photocopier) could instead be box models (`client/boxes/`) [planned].
+- **The first enemy, and what comes with it** (decided 8 Dec 2026): the
+  Office Drone, melee only, built as the template every later enemy
+  follows: an `EnemyType` registry (stats, an attack, a behaviour's name),
+  the shared state machine (`IDLE`, `ALERT`, `CHASE`, `ATTACK`, `PAIN`,
+  `SEARCH`, `DEAD`) with a hook per role, perception (sight as above,
+  hearing shots and swings, being hurt), memory (where it last saw you:
+  it searches there, then gives up) and the flow-field pathing, opening
+  doors on the way. Ranged attacks (the cups, memos) come later as
+  another attack kind, reusing projectiles. The first Drones go on the
+  ground floor, after the power cut; floor 1, once it's built, keeps the
+  ground floor as the calm tutorial.
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the
   map, like other mode-specific things.

@@ -292,6 +292,22 @@ means adding a module and registering it, not editing a dozen files.
   its line) are drawn by `hud.TextStack`, which shades the gaps between
   their panels too (as wide as both lines span), so a stack reads as one
   block with the spacing kept. The console's system font is 30 px.
+- **The status bar** (`client/statusbar.py`, 8 Dec 2026; GAME.md, The
+  status bar): Doom's layout, chosen over a bar laid over the full view
+  (the crosshair sat below the middle of what's seen, and the rows under
+  the bar were rendered for nothing) and corner panels. The frame stays
+  320 x 200; the 3D view is drawn in its top 168 rows
+  (`RenderConfig.status_bar`, 32; `RenderConfig.view()` is the config the
+  renderer, the held weapon and the benchmark use) and the bar in the 32
+  under it. The projection comes from the width (the field of view is
+  across), so the shorter view is the same picture with 16 rows less
+  above and below: every golden frame, re-stored at 168 rows, was
+  checked identical to the middle of the old one, pixel for pixel. The
+  saving, timed interleaved: 7-11 % a frame (not the 16 % of the rows:
+  the ray casting is per column). What's drawn over the view (messages,
+  crosshair, name tags, the automap, the held weapon) goes in its rows;
+  the pause menu and help over the whole frame. Passes held moved from
+  window-drawn cards to the bar, sampled from the card's own art.
 - **Whose news.** Every event goes to every client, but your HUD tells you
   only yours and the team's (`hud.news_for`): someone else at a locked
   door, the cooler or a lift button isn't news to you (a stuck bot
@@ -1147,8 +1163,9 @@ dm_spawn      1.5   3.5   0
   A locked door stays shut for a team without its pass (using it emits
   `DoorLocked`, which the HUD shows); a card reader on the wall either side
   shows the colour wanted and a lamp, red until the team holds that pass.
-  Deathmatch (`GameMode.all_passes`) starts with every pass. The HUD
-  (`client/hud.py`) shows passes held and messages from events.
+  Deathmatch (`GameMode.all_passes`) starts with every pass. The status
+  bar (`client/statusbar.py`) shows passes held; the HUD
+  (`client/hud.py`) messages from events.
 - **Cubicle screens** (`shared/screens.py`, drawn by `boxes.desk_screens`):
   on `j` desk pairs, thin world-aligned panels (5 cm thick, to ~1.25 m) down
   the middle of each pair and across every cell edge (a shared edge once).
@@ -1276,7 +1293,7 @@ Built in steps on `claude/combat`:
    `step`, brings back those whose `respawn_seconds` (3) are up
    (`respawn_due`): full health, no coffee, at the campaign's start, or
    in deathmatch the spawn farthest from the living (`place_player`).
-   The HUD: COFFEE and HEALTH bottom right; dead, "KILLED BY BOB" and
+   The HUD: COFFEE and HEALTH bottom right (now on the status bar); dead, "KILLED BY BOB" and
    "BACK IN 3"; deaths are news ("BOB KILLED ANN", "YOU KILLED ANN").
    Protocol 5 (`PlayerState` now in the fingerprint: snapshots carry
    its fields as rows). Frag limit: `CombatConfig.frag_limit` (10), used by
@@ -1398,7 +1415,7 @@ once: the mop first [built], then the staple gun.
    on the server's word: the server paces held fire from its first
    swing, a round trip after the click, and the guess never runs
    ahead of it). The HUD: the ammo of the weapon in hand over the
-   meters ("STAPLES 29"); a crosshair, four short green arms round a
+   meters ("STAPLES 29"; now on the status bar); a crosshair, four short green arms round a
    clear middle, while alive. A staple in flight: a small chrome U
    tumbling end over end as it flies (by the clock, cosmetic:
    `standin.staple_in_flight`), drawn as pixel lines, not rendered
@@ -1531,7 +1548,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
 | 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
-| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD. Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies) | Co-op floor with staplers, chairs and a photocopier |
+| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, on the ground floor after the power cut (GAME.md, NPC design) | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
 | 2d ✅ | Lighting: baked light map from the ceiling panels (falloff, wall occlusion, ambient), applied to walls, floors, ceilings, boxes and sprites; dynamic lights later (see Rendering, "Lighting") | Pools of light under the panels, dark corners; no frame over budget |

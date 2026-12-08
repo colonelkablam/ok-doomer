@@ -214,13 +214,20 @@ def test_a_pass_is_a_card_that_turns_and_bobs_by_the_clock() -> None:
     assert _placed(desk, BOX_MODELS["mac"][0], 9.0).angle == 1.0  # others stay put
 
 
-def test_the_hud_shows_passes_held_as_the_same_cards() -> None:
-    import pygame
+def test_the_status_bar_shows_passes_held_as_the_same_cards() -> None:
+    import numpy as np
 
-    from ok_doomer.client.hud import CARD_SIZE, Hud
+    from ok_doomer.client.statusbar import CARD, PASS_ORDER, StatusBar, card, card_left
+    from ok_doomer.shared.player import PlayerState
 
-    pygame.font.init()
-    window = pygame.Surface((320, 200))
-    Hud().draw(window, {"red"})
-    corner = pygame.surfarray.array3d(window)[:60, 200 - CARD_SIZE[1] - 12 :]
-    assert (corner[..., 0] > 150).sum() > 200  # mostly red, like the card itself
+    you = PlayerState(1, "ann", 2.5, 2.5, 0.0)
+    none, red = np.zeros((320, 32), np.uint8), np.zeros((320, 32), np.uint8)
+    StatusBar().draw(none, you, set())
+    StatusBar().draw(red, you, {"red"})
+    for i, colour in enumerate(PASS_ORDER):
+        slot = (slice(card_left(i), card_left(i) + CARD[0]), slice(5, 5 + CARD[1]))
+        if colour == "red":  # the card's own art, in its slot
+            art, opaque = card("red")
+            assert (red[slot][opaque] == art[opaque]).all()
+        else:  # the others: empty slots, as with no passes
+            assert (red[slot] == none[slot]).all()

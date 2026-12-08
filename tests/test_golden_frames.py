@@ -46,7 +46,7 @@ def kept() -> dict[str, U8Array]:
 
 
 def _png(frame: U8Array, path: Path) -> None:
-    surface = make_frame_surface(RenderConfig())
+    surface = make_frame_surface(RenderConfig().view())
     pygame.surfarray.blit_array(surface, frame)
     save_png(surface, path, scale=3)
 
@@ -101,7 +101,7 @@ def test_the_views_are_named_once_and_not_blank(drawn: dict[str, U8Array]) -> No
     names = [v.name for v in VIEWS]
     assert len(set(names)) == len(names)
     for name, frame in drawn.items():
-        assert frame.shape == (RenderConfig().width, RenderConfig().height)
+        assert frame.shape == (RenderConfig().width, RenderConfig().view().height)
         assert len(np.unique(frame)) > 40, f"{name} looks blank"  # a real scene, many colours
 
 

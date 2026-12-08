@@ -141,7 +141,7 @@ class Scene:
 
 def renderer() -> Renderer:
     """The game's renderer, as the game makes it (lit, textured)."""
-    return Renderer(RenderConfig(), LightingConfig())
+    return Renderer(RenderConfig().view(), LightingConfig())  # as the game draws it
 
 
 def frames() -> dict[str, U8Array]:

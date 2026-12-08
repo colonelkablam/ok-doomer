@@ -64,14 +64,14 @@ def _renderer(config: ClientConfig) -> None:
     game_map = parse_map(floor_map_text("G"))
     start = game_map.things_of_type("coop_start")[0]
     camera = Camera(start.x, start.y, start.angle, z=0.6)
-    Renderer(config.render).render_indices(game_map, camera, sprites_from_things(game_map))
+    Renderer(config.render.view()).render_indices(game_map, camera, sprites_from_things(game_map))
 
 
 def _weapons(config: ClientConfig) -> None:
     """The weapons as you hold them (viewmodel.py), every frame of each."""
     from ok_doomer.client.viewmodel import HeldWeapon
 
-    HeldWeapon(config.render)
+    HeldWeapon(config.render.view())
 
 
 STEPS: tuple[Step, ...] = (

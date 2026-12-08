@@ -60,7 +60,6 @@ from ok_doomer.client.boxes.pickups import (
     STAPLE_GUN_PRESSED,
     WEAPON_MODELS,
     _coffee_cup,
-    pass_card_rgba,
 )
 from ok_doomer.client.boxes.plant_room import SERVER_MODELS, switch_boxes
 from ok_doomer.client.boxes.posters import _POSTER_KINDS, _poster, plan_texture, poster_plans
@@ -101,7 +100,6 @@ __all__ = [
     "desk_screens",
     "door_boxes",
     "lit_now",
-    "pass_card_rgba",
     "plan_texture",
     "poster_plans",
     "quarter_turned",
