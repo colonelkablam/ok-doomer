@@ -139,10 +139,19 @@ def test_a_sent_snapshot_still_plays_on_the_same() -> None:
 
 
 def test_an_update_is_small() -> None:
-    """The ground floor in co-op with 4 players and its three Drones, as
-    sent each tick (~2.9 Mbit/s at 60 Hz to 4 clients at 1.5 KB): keep an
-    eye on it."""
-    assert len(encode(Update(100, capture(_world())))) < 1600
+    """The ground floor in co-op with 4 players and its dozen Drones, as
+    sent each tick (~4 Mbit/s at 60 Hz to 4 clients at 2.1 KB; fine on a
+    LAN): keep an eye on it."""
+    assert len(encode(Update(100, capture(_world())))) < 2300
+
+
+def test_enemies_are_sent_rounded_to_a_millimetre_or_so() -> None:
+    world = _world()
+    drone = world.enemies[0]
+    drone.x, drone.angle = 14.123456789, 1.23456789
+    row = capture(world).enemies[0]
+    assert 14.123 in row and 1.235 in row  # (the server's own stay exact)
+    assert drone.x == 14.123456789
 
 
 GOOD_INPUT = {"type": "input", "seq": 1, "forward": 1.0, "angle": 0.5, "use": False}

@@ -162,27 +162,54 @@ def high_voltage_sign() -> int:
 
 
 def washroom_plate(ladies: bool) -> int:
-    """A door plate in the 1980s style: a bold white pictogram filling a
-    coloured enamel plate (blue for the gents, red for the ladies) in an
-    aluminium edge. No words: at this resolution they'd be a smudge, and the
-    figure and the colour say it."""
+    """A door plate: the standard pictogram, black on a white plate in an
+    aluminium edge (drawn after the user's reference sign, 10 Dec 2026).
+    The figures are laid out in the reference's own pixels (a figure ~785
+    tall: the head a circle, square shoulders; the woman's dress flaring to
+    an A, her arms angled out from it, the man's arms straight down beside
+    his body, thin white gaps between), each texel's middle mapped back into
+    them. No words: the figure says it."""
     c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), BRICK if ladies else BLUE, 4.0 if ladies else 4.5)
-    c.paint(~c.rect(3, 61, 3, 61), STEEL, 12.0)
-    c.paint(c.rect(3, 4, 3, 61) | c.rect(3, 61, 3, 4), STEEL, 8.0)  # the edge's inner shadow
-    figure = (CREAM, 15.0)
-    c.paint(c.ellipse(13, 32, 7, 7), *figure)  # the head
-    across = np.abs(c.u + 0.5 - 32)
+    c.paint(c.rect(0, 64, 0, 64), GREY, 15.0)  # white
+    c.paint(~c.rect(2, 62, 2, 62), STEEL, 11.0)
+    c.paint(c.rect(2, 3, 2, 62) | c.rect(2, 62, 2, 3), STEEL, 7.0)  # the edge's inner shadow
+    k = 52 / 785  # texels a reference pixel: the figure from v = 7 to 59
+    mid = 215.0 if ladies else 740.0  # the figure's middle, in the reference
+    x = mid + (c.u + 0.5 - 32) / k
+    y = 90 + (c.v + 0.5 - 7) / k
+
+    def rounded(x0: float, x1: float, y0: float, y1: float, r: float) -> BoolArray:
+        """A rectangle, its top corners rounded (radius r)."""
+        box = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        corner = (y < y0 + r) & ((x < x0 + r) | (x > x1 - r))
+        cx = np.where(x < (x0 + x1) / 2, x0 + r, x1 - r)
+        return box & (~corner | ((x - cx) ** 2 + (y - y0 - r) ** 2 <= r * r))
+
+    def capsule(x0: float, x1: float, y0: float, y1: float) -> BoolArray:
+        """An upright bar with a rounded bottom (a limb)."""
+        r = (x1 - x0) / 2
+        bar = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1 - r)
+        return bar | ((x - (x0 + x1) / 2) ** 2 + (y - (y1 - r)) ** 2 <= r * r)
+
+    figure = (x - mid) ** 2 + (y - 152) ** 2 <= 64**2  # the head
     if ladies:
-        # A dress flaring from narrow shoulders, arms held out from it, legs.
-        c.paint((c.v >= 22) & (c.v < 47) & (across < 6 + (c.v - 22) * 0.4), *figure)
-        c.paint((c.v >= 23) & (c.v < 38) & (across >= 13) & (across < 17), *figure)
-        c.paint((c.v >= 47) & (c.v < 59) & (across >= 2) & (across < 6), *figure)
+        figure |= rounded(92, 338, 237, 330, 55)  # shoulders
+        t = (y - 327) / (622 - 327)  # down the dress
+        left, right = 150 - 82 * t, 280 + 85 * t
+        figure |= (y >= 327) & (y <= 622) & (x >= left) & (x <= right)  # the dress
+        for side in (-1, 1):  # arms: bands along the dress's edges, a gap between
+            edge = left if side < 0 else right
+            near, far = edge + side * 18, edge + side * 70
+            lo, hi = np.minimum(near, far), np.maximum(near, far)
+            figure |= (y >= 300) & (y <= 505) & (x >= lo) & (x <= hi)
+        figure |= capsule(148, 207, 600, 875) | capsule(225, 285, 600, 875)  # legs
     else:
-        # Square shoulders, the body, arms apart from it, legs with a gap.
-        c.paint((c.v >= 22) & (c.v < 44) & (across < 10), *figure)
-        c.paint((c.v >= 23) & (c.v < 42) & (across >= 12) & (across < 16), *figure)
-        c.paint((c.v >= 44) & (c.v < 59) & (across >= 2) & (across < 9), *figure)
+        figure |= rounded(592, 888, 237, 345, 60)  # shoulders
+        # (Gaps a little wider than the reference's: under a texel, they'd close.)
+        figure |= (x >= 668) & (x <= 812) & (y >= 330) & (y <= 560)  # the body
+        figure |= capsule(592, 644, 330, 545) | capsule(836, 888, 330, 545)  # arms
+        figure |= capsule(668, 728, 540, 875) | capsule(752, 812, 540, 875)  # legs
+    c.paint(figure & c.rect(3, 61, 3, 61), GREY, 0.0)  # black
     return _texture(c)
 
 
@@ -212,13 +239,19 @@ _POSTER_KINDS: dict[str, tuple[int, float, tuple[float, float]]] = {
     "employee_apr": (employee_of_the_month("APR 1987"), 0.12, (0.4, 0.72)),
     "employee_may": (employee_of_the_month("MAY 1987"), 0.12, (0.4, 0.72)),
     "founder": (founder_portrait(), 0.25, (0.38, 1.0)),
-    "accident": (accident_board(), 0.18, (0.45, 0.75)),
+    "accident": (accident_board(), 0.15, (0.45, 0.75)),
     "high_voltage": (high_voltage_sign(), 0.1, (0.45, 0.73)),
     "gents": (washroom_plate(ladies=False), 0.1, (0.46, 0.68)),
     "ladies": (washroom_plate(ladies=True), 0.1, (0.46, 0.68)),
     "wash_hands": (wash_hands_notice(), 0.15, (0.4, 0.7)),
 }
 assert set(_POSTER_KINDS) | {"plan"} == set(POSTER_KINDS), "posters: shared/things.py"
+
+
+def poster_half(kind: str) -> float:
+    """Half a poster's width (cells): within its slot (POSTER_SLOT_WIDTH),
+    or its wall cell for a wide one."""
+    return _PLAN_HALF if kind == "plan" else _POSTER_KINDS[kind][1]
 
 
 def _poster(texture: int, half: float, z: tuple[float, float]) -> tuple[Box, ...]:
@@ -233,7 +266,7 @@ def _poster_edge() -> int:
 
 
 _POSTER_EDGE = _poster_edge()
-_PLAN_HALF, _PLAN_Z = 0.2, (0.42, 0.72)
+_PLAN_HALF, _PLAN_Z = 0.15, (0.42, 0.72)  # a slot wide (shared/things.py, POSTER_SLOTS)
 _PLANS: dict[tuple[str, float, float], int] = {}
 
 

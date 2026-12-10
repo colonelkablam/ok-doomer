@@ -127,7 +127,7 @@ def capture(world: World) -> Snapshot:
             for s in sorted(world.projectiles, key=lambda s: s.id)
         ),
         over_until=world.over_until,
-        enemies=tuple(tuple(_out(getattr(e, f)) for f in ENEMY_FIELDS) for e in world.enemies),
+        enemies=tuple(tuple(_drawn(getattr(e, f)) for f in ENEMY_FIELDS) for e in world.enemies),
     )
 
 
@@ -214,6 +214,17 @@ def _out(value: Any) -> Value:
         return tuple(sorted(value.items()))
     out: Value = value
     return out
+
+
+DRAWN_DIGITS = 3  # an enemy's floats, as sent: to 0.001 (cells: ~3 mm; radians: 0.06 deg)
+
+
+def _drawn(value: Any) -> Value:
+    """An enemy's field as sent: floats rounded (clients only draw enemies,
+    never simulate them; a moving one's 17-digit position and angle were
+    ~40% of its row: the ground floor's dozen Drones, moving, ~2.3 KB an
+    update before, ~2.1 after)."""
+    return round(value, DRAWN_DIGITS) if isinstance(value, float) else _out(value)
 
 
 def _in(current: Any, value: Value) -> Any:

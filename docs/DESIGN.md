@@ -116,7 +116,10 @@ means adding a module and registering it, not editing a dozen files.
 - **Snapshots, measured**: the whole changing state of `office.map` with 4
   players is ~1.2 KB of JSON (12 doors, 10 cubicle doors, 12 pickups); at
   60 Hz to 4 clients ~2.3 Mbit/s, fine on a LAN. (Co-op, with three Drones
-  at ~70 bytes each and 14 pickups: ~1.5 KB, ~2.9 Mbit/s; 8 Dec 2026.) So full snapshots first,
+  at ~70 bytes each and 14 pickups: ~1.5 KB, ~2.9 Mbit/s; 8 Dec 2026.
+  With a dozen Drones, 10 Dec 2026: ~2.1 KB, ~4 Mbit/s, their floats sent
+  to 0.001 (`snapshot.DRAWN_DIGITS`: clients only draw enemies; full
+  digits were ~2.3 KB moving). Deltas still not needed on a LAN.) So full snapshots first,
   deltas only if a measurement says so. A tick with 4 players took 0.58 ms
   on the cloud VM (budget 16.7 ms); a Pi 5 is perhaps 2-3x slower.
 - **Snapshots** (`shared/snapshot.py`): only what changes in play. The
@@ -163,8 +166,8 @@ means adding a module and registering it, not editing a dozen files.
   untrusted): malformed is a `ProtocolError`, never a crash; numbers in
   inputs must be finite (NaN, `Infinity` and `1e999` refused: a NaN angle
   would spread through the world); lines over 1 MB are refused. An
-  `Update` of the ground floor with 4 players, moving, is ~1.2 KB (~1.5 KB
-  in co-op, with its Drones).
+  `Update` of the ground floor with 4 players, moving, is ~1.2 KB (~2.1 KB
+  in co-op, with its dozen Drones).
 - **The server core** (`server/game.py`, `GameServer`): no sockets, no
   clock. The transport calls `join(hello)` (a `Welcome`, or a `Reject`:
   wrong version, full), `receive(player_id, message)` and `leave`, and
@@ -623,8 +626,9 @@ dm_spawn      1.5   3.5   0
   things like posters have none), turned to face out of it; its position
   along the wall stays as written, so a row of servers or posters shares a
   wall. `at=nw|ne|sw|se`: into that corner, angle kept, plants (ficus,
-  fern) turned up to 25 degrees by a random number seeded by their cell.
-  No full wall there, or too big for the cell, is a load error. The parser
+  fern) turned up to 25 degrees by a random number seeded by their cell;
+  anything else facing into either wall is a load error (a cooler in a
+  corner turned to the wall was easy to write and looked wrong). No full wall there, or too big for the cell, is a load error. The parser
   resolves it (the sim and renderer see the final x, y, angle); the
   `Thing` keeps what was written (`written`) so `format_map` writes the
   `at=` line back. Why the thing places itself rather than the generator
@@ -1063,7 +1067,12 @@ dm_spawn      1.5   3.5   0
   on every map in `maps/`; the level generator will run it on what it
   makes. ~1 s for the office.
 - **Posters** (`poster` things, `kind=`): one thin box each against a
-  wall, drawn as `type:kind` from BOX_MODELS. The fire plan (`kind=plan`)
+  wall, drawn as `type:kind` from BOX_MODELS. Hung at slots (10 Dec 2026):
+  three to a wall cell's face (`things.POSTER_SLOTS`, a third of a cell
+  each), checked as a map loads (`mapfile._check_posters`: on a wall by
+  `at=`, at a slot, one to a slot, the founder's portrait (`WIDE_POSTERS`)
+  alone in its cell's middle); each kind at most a slot wide
+  (`boxes.posters.poster_half`, tested). The fire plan (`kind=plan`)
   is drawn from the map with a dot where it hangs, so its texture is made
   when a map's boxes are (`Renderer._map_boxes_for`, `boxes.poster_plans`):
   box textures can grow after import (`boxes.box_textures()` restacks them

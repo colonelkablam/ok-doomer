@@ -40,8 +40,8 @@ def test_a_turned_footprint_still_fits_against_each_wall(at: str) -> None:
 
 
 def test_flat_things_go_flat_on_the_wall() -> None:
-    t = _thing("poster 2.4 1.5 0 kind=plan at=n")
-    assert t.x == 2.4 and t.y == pytest.approx(1.01)
+    t = _thing("poster 2.5 1.5 0 kind=plan at=n")
+    assert t.x == 2.5 and t.y == pytest.approx(1.01)
     assert t.angle == pytest.approx(math.pi / 2)
 
 
@@ -69,3 +69,36 @@ def test_the_file_keeps_what_was_written() -> None:
     assert "filing_cabinet 1.5 1.5 0 at=nw" in format_map(m)
     office = load_map("maps/office.map")
     assert parse_map(format_map(office)) == office
+
+
+def test_posters_hang_at_a_wall_cells_three_slots() -> None:
+    for x in (2.17, 2.5, 2.83):
+        assert _thing(f"poster {x} 1.5 0 kind=synergy at=n").x == x
+    with pytest.raises(MapError, match=r"hang it at 2\.17, 2\.50 or 2\.83"):
+        _thing("poster 2.4 1.5 0 kind=synergy at=n")
+    with pytest.raises(MapError, match=r"hang it at 2\.50$"):  # the founder: the whole cell
+        _thing("poster 2.17 1.5 0 kind=founder at=n")
+    with pytest.raises(MapError, match="hang it on a wall"):
+        _thing("poster 2.5 1.5 0 kind=synergy")
+
+
+def test_one_poster_to_a_slot_and_a_wide_one_alone() -> None:
+    def hang(*lines: str) -> None:
+        parse_map(ROOM + "\n".join(lines) + "\n")
+
+    hang("poster 2.17 1.5 0 kind=synergy at=n", "poster 2.5 1.5 0 kind=plan at=n")
+    hang("poster 2.5 1.5 0 kind=founder at=n", "poster 2.5 3.5 0 kind=plan at=s")  # (across)
+    with pytest.raises(MapError, match="already hung there"):
+        hang("poster 2.5 1.5 0 kind=synergy at=n", "poster 2.5 1.5 0 kind=plan at=n")
+    with pytest.raises(MapError, match="already hung there"):
+        hang("poster 2.83 1.5 0 kind=synergy at=n", "poster 2.5 1.5 0 kind=founder at=n")
+
+
+def test_a_thing_in_a_corner_mustnt_face_into_its_walls() -> None:
+    assert _thing("bin 3.5 1.5 180 kind=orange at=ne").angle == pytest.approx(math.pi)
+    assert _thing("bin 3.5 1.5 90 kind=orange at=ne").angle == pytest.approx(math.pi / 2)
+    with pytest.raises(MapError, match="faces into the east wall"):
+        _thing("bin 3.5 1.5 0 kind=orange at=ne")
+    with pytest.raises(MapError, match="faces into the north wall"):
+        _thing("water_cooler 1.5 1.5 270 at=nw")
+    _thing("ficus 3.5 1.5 0 at=ne")  # (a plant's round: any way)

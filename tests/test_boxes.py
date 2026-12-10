@@ -205,6 +205,15 @@ def test_glowing_boxes_ignore_lighting_and_others_dont() -> None:
     assert (drawn & ~same).sum() > 20  # (a near-black panel: few shades to lose)
 
 
+def test_every_poster_fits_its_slot() -> None:
+    from ok_doomer.client.boxes.posters import poster_half
+    from ok_doomer.shared.things import POSTER_KINDS, POSTER_SLOT_WIDTH, WIDE_POSTERS
+
+    for kind in POSTER_KINDS:
+        room = 1.0 if kind in WIDE_POSTERS else POSTER_SLOT_WIDTH
+        assert 2 * poster_half(kind) <= room - 0.02, kind  # (a gap between neighbours)
+
+
 def test_posters_hang_on_wall_faces_and_the_fire_plan_marks_where_it_hangs() -> None:
     from ok_doomer.client.boxes import BOX_TEXTURES, box_textures, plan_texture
     from ok_doomer.client.palette import BRICK

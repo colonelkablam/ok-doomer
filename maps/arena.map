@@ -206,6 +206,6 @@ cubicles_five   27.5  13.5  0     kind=gents at=s
 urinals_two     26.5  11.5  0     at=w
 basins_three    30.5  11.5  0     at=e
 hand_dryer      29.5  10.5  0     at=n
-bin             30.5  13.5  0     kind=chrome at=se
+bin             30.5  13.5  180   kind=chrome at=se
 wet_floor_sign  28.6  11.4  20
 ceiling_light   28.5  11.5  0

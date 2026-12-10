@@ -102,7 +102,8 @@ def test_the_views_are_named_once_and_not_blank(drawn: dict[str, U8Array]) -> No
     assert len(set(names)) == len(names)
     for name, frame in drawn.items():
         assert frame.shape == (RenderConfig().width, RenderConfig().view().height)
-        assert len(np.unique(frame)) > 40, f"{name} looks blank"  # a real scene, many colours
+        # a real scene has many colours; floor and ceiling alone, a handful (a dark lobby: 40)
+        assert len(np.unique(frame)) > 30, f"{name} looks blank"
 
 
 def test_the_people_are_in_the_corridor_view() -> None:

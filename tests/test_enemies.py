@@ -2,6 +2,7 @@
 staples and the mop as players are; dead at no health, lying where they
 fell; in the way while alive; sent to clients whole in snapshots."""
 
+import dataclasses
 import math
 
 from ok_doomer.shared.attacks import resolve_attacks
@@ -10,7 +11,7 @@ from ok_doomer.shared.events import EnemyDied, EnemyHurt
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.snapshot import ENEMY_FIELDS, apply, capture
+from ok_doomer.shared.snapshot import DRAWN_DIGITS, ENEMY_FIELDS, apply, capture
 from ok_doomer.shared.things import THING_TYPES
 from ok_doomer.shared.world import World, drain_events, new_world
 
@@ -121,7 +122,10 @@ def test_snapshots_carry_enemies_whole() -> None:
     client = _world()
     client.enemies = []
     apply(client, capture(server))
-    assert client.enemies == server.enemies
+    # Every field, the floats to DRAWN_DIGITS (clients only draw enemies).
+    assert client.enemies == [
+        dataclasses.replace(e, angle=round(e.angle, DRAWN_DIGITS)) for e in server.enemies
+    ]
     assert client.enemies[0] is not server.enemies[0]
     assert ENEMY_FIELDS[:2] == ("id", "type")
     assert isinstance(client.enemies[0], Enemy)

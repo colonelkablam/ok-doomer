@@ -10,6 +10,7 @@ from ok_doomer.client.boxes import BOX_MODELS, Box, cubicle_door_boxes
 from ok_doomer.client.hud import message_for
 from ok_doomer.shared.cubicles import DOOR_SECONDS, CubicleDoor, cubicle_doors_from_map
 from ok_doomer.shared.events import CubicleDoorUsed, Event
+from ok_doomer.shared.furniture import placed_footprints
 from ok_doomer.shared.mapfile import WASHROOM, format_map, load_map, parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.sim import step
@@ -228,7 +229,14 @@ def test_the_ground_floor_has_gents_and_ladies_off_the_corridor() -> None:
     sizes = {"two": 2, "three": 3, "four": 4, "five": 5}
     assert count("cubicles_", "gents", sizes) == 5
     assert count("cubicles_", "ladies", sizes) == 5
-    assert count("urinals_", "gents", sizes) == 6
+    assert count("urinals_", "gents", sizes) == 5
+    # A cell clear between the cubicles and the urinals (a narrower gap
+    # wedged players between a screen and a cubicle).
+    gx0, gx1 = rooms["gents"]
+    gents = [t for t in office.things if gx0 <= t.x < gx1 + 1]
+    fronts = [f.y1 for t in gents if t.type.startswith("cubicles_") for f in placed_footprints(t)]
+    tops = [f.y0 for t in gents if t.type.startswith("urinals_") for f in placed_footprints(t)]
+    assert min(tops) - max(fronts) >= 0.9
     assert count("basins_", "gents", sizes) == count("basins_", "ladies", sizes) == 4
     dryers = office.things_of_type("hand_dryer")
     for kind in ("gents", "ladies"):

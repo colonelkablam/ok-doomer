@@ -153,6 +153,15 @@ POSTER_KINDS = (
     "ladies",
     "wash_hands",  # NOW WASH YOUR HANDS
 )
+# Hung at slots (decided 10 Dec 2026, so a generator dresses a wall by
+# picking a wall cell and a slot): three along each wall cell's face, a
+# third of a cell each, their middles at POSTER_SLOTS of the way along.
+# A poster is at most a slot wide; a WIDE one (the founder's portrait)
+# takes the whole cell, in its middle, and nothing else hangs beside it.
+# The map parser holds every poster to this (shared/mapfile.py).
+POSTER_SLOTS = (1 / 6, 1 / 2, 5 / 6)
+POSTER_SLOT_WIDTH = 1 / 3
+WIDE_POSTERS = frozenset({"founder"})
 POSTER = register_thing_type(
     ThingType("poster", "A poster or picture on a wall", properties={"kind": POSTER_KINDS})
 )
