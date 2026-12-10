@@ -534,7 +534,10 @@ Built to the code design rules in `DESIGN.md`.
   office, then twelve over the whole floor for playtesting (10 Dec 2026:
   none in the lobby, so the start is safe; the rest in the open plan, the
   east office, the gents, the corridor and each room off it, two at the
-  meeting; nine more boxes of staples about)]; 2 senses and memory [built: `shared/ai.py`; in the dark
+  meeting; nine more boxes of staples about; then five water coolers, not
+  three (125 health a player before the power's on, the only healing until
+  health pickups are built), and sofas in the lobby, the open plan's east
+  side, the meeting room)]; 2 senses and memory [built: `shared/ai.py`; in the dark
   (the power off, away from an exit sign's glow) a Drone sees only 3 cells
   (decided 8 Dec 2026)]; 3 goals and movement [built: `shared/brains.py`
   (idle, return, recoil, chase, investigate, search), `shared/steering.py`

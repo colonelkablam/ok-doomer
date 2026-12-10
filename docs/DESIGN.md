@@ -1130,7 +1130,10 @@ dm_spawn      1.5   3.5   0
   thing's angle (snapped to quarter turns), they are its collision
   (`collision.Obstacle` is a rectangle) and the surfaces other things rest
   on: a thing inside another's footprint stands on its top
-  (`resting_height`, used for sprites, box models and pickups). The
+  (`resting_height`, used for sprites, box models and pickups), unless
+  it's placed `at=` a wall: then it's on the floor (or hangs on the wall),
+  since a sofa backed onto the same wall reaches the same line and lifted
+  the picture over it by its height (10 Dec 2026). The
   reception desk is the first: a ledge at the front (~1.15 m), a work
   surface behind it (~0.73 m).
 - **Lifts** (`door_lift`, `shared/doors.py`): brushed steel doors parting
