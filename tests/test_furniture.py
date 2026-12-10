@@ -204,7 +204,7 @@ def test_the_nooks_ferns_stand_on_their_coffee_tables() -> None:
 
     office = load_map("maps/office.map")
     ferns = office.things_of_type("fern")
-    assert len(ferns) == len(office.things_of_type("coffee_table")) >= 2  # lobby, lounge, boss, east office
+    assert len(ferns) == len(office.things_of_type("coffee_table")) >= 2  # a fern on each
     for fern in ferns:
         assert resting_height(office, fern) == pytest.approx(0.15)  # the table's top
 
