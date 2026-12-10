@@ -1,5 +1,5 @@
 """Which pose to draw another player in: standing, a step of the walk,
-crouching, in the air. And an enemy (`enemy_pose`).
+crouching, in the air. And an enemy (`enemy_pose`): its gait, its swing.
 
 The walk advances by distance, not time: STRIDE_CELLS travelled is one
 full cycle (WALK's poses in turn), so the feet keep pace with the ground
@@ -23,9 +23,10 @@ from ok_doomer.client.sprites import (
     PLAYER_SPRITE,
     PLAYER_WALK,
 )
-from ok_doomer.shared.enemies import Enemy
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy
 
 ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
+STRIKE_SECONDS = 0.25  # its swing's strike pose shows this long, then it stands
 SHUFFLE_CELLS = 0.5  # an enemy's gait cycle: short steps (a Drone's shuffle)
 STRIDE_CELLS = 1.0  # travel for one whole walk cycle (two steps)
 STILL_FRAMES = 4  # frames without moving before standing (one quiet frame isn't a stop)
@@ -85,12 +86,23 @@ class Gait:
 
 
 def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = None) -> str:
-    """The sprite for an enemy at world tick `tick`: lying dead, in pain
-    just after a hit, a frame of its gait while it moves (`gait`: through
-    its cycle, from `Gait.step`), or standing."""
+    """The sprite for an enemy at world tick `tick`: lying dead, swinging
+    (its wind-up, then the strike a moment: `Enemy.swing_at` and its
+    attack's timings; in its recovery it stands), in pain just after a
+    hit, a frame of its gait while it moves (`gait`: through its cycle,
+    from `Gait.step`), or standing. The swing before pain: a hit that
+    doesn't stun it doesn't stop it, and the warning mustn't hide."""
     art = ENEMY_ART[enemy.type]
     if enemy.dead:
         return art.dead
+    if enemy.swing_at >= 0 and enemy.kind.attacks:
+        attack = ENEMY_ATTACKS[enemy.kind.attacks[0]]
+        t = tick - enemy.swing_at
+        strike = round(attack.wind_up * tick_rate)
+        if 0 <= t < strike:
+            return art.wind_up
+        if strike <= t < strike + round(STRIKE_SECONDS * tick_rate):
+            return art.strike
     if enemy.hurt_at >= 0 and tick - enemy.hurt_at < ENEMY_PAIN_SECONDS * tick_rate:
         return art.pain
     if gait is not None:

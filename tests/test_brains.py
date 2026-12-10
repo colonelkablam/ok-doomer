@@ -11,8 +11,8 @@ from ok_doomer.shared.ai import THINK_TICKS, think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.brains import BRAINS, GOALS, PAIN_SECONDS, SEARCH_SECONDS
 from ok_doomer.shared.combat import hurt_enemy
-from ok_doomer.shared.enemies import DRONE, ENEMY_TYPES, Enemy
-from ok_doomer.shared.events import Event
+from ok_doomer.shared.enemies import DRONE, ENEMY_ATTACKS, ENEMY_TYPES, SWIPE, Enemy, Sighting
+from ok_doomer.shared.events import Died, EnemyAttacked, Event, Hurt
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.sim import step
@@ -77,8 +77,8 @@ def test_it_chases_someone_it_sees_and_stops_close_facing_them() -> None:
     p = _player(world, 12.5, 2.5)
     _run(world, 3 * RATE)
     d = _drone(world)
-    assert d.goal == "chase"
-    assert math.isclose(_gap(world, p), CLOSE, abs_tol=0.05)
+    assert d.goal == "attack"  # there: swinging at them (it stops when one starts)
+    assert CLOSE - 0.05 < _gap(world, p) <= SWIPE.start_within + 0.25
     facing = math.atan2(p.y - d.y, p.x - d.x)
     assert abs((d.angle - facing + math.pi) % math.tau - math.pi) < 0.05
 
@@ -102,8 +102,8 @@ def test_it_follows_you_through_the_doorway() -> None:
     _run(world, 8 * RATE)
     # It went to where it last saw you, through the doorway, and saw you
     # from there.
-    assert _drone(world).goal == "chase"
-    assert _drone(world).x < 6.0 and _gap(world, p) < CLOSE + 0.05
+    assert _drone(world).goal in ("chase", "attack")
+    assert _drone(world).x < 6.0 and _gap(world, p) <= SWIPE.start_within + 0.25
 
 
 def test_lost_round_a_corner_it_searches_then_gives_up_and_goes_home() -> None:
@@ -195,3 +195,83 @@ def test_drones_keep_apart_and_dont_walk_through_you() -> None:
     assert math.hypot(a.x - b.x, a.y - b.y) >= 2 * DRONE.radius - 1e-6
     for e in world.enemies:
         assert math.hypot(e.x - p.x, e.y - p.y) >= DRONE.radius + 0.25 - 1e-6
+
+
+# -- the swipe ------------------------------------------------------------------
+
+WIND_UP = round(SWIPE.wind_up * RATE)
+CYCLE = WIND_UP + round(SWIPE.recovery * RATE) + 1  # a swing, and the tick to start the next
+
+
+def _in_its_face(world: World) -> PlayerState:
+    """A player just in front of the drone (it faces west, at them)."""
+    _drone(world).angle = math.pi
+    return _player(world, 8.7, 3.5)
+
+
+def test_every_enemy_attack_is_registered() -> None:
+    for kind in ENEMY_TYPES.values():
+        assert all(a in ENEMY_ATTACKS for a in kind.attacks)
+
+
+def test_stood_in_front_of_it_you_get_hit_after_its_wind_up() -> None:
+    world = _world()
+    p = _in_its_face(world)
+    events = _run(world, 3 * RATE)
+    starts = [e for e in events if isinstance(e, EnemyAttacked)]
+    hits = [e for e in events if isinstance(e, Hurt)]
+    assert starts and starts[0].player_id == p.id and starts[0].attack == "swipe"
+    assert hits[0].tick == starts[0].tick + WIND_UP  # the warning, then the hit
+    assert hits[0].amount == SWIPE.damage and hits[0].by == 0  # (no player did it)
+    assert [h.tick - hits[0].tick for h in hits] == [k * CYCLE for k in range(len(hits))]
+    assert p.health == 100 - SWIPE.damage * len(hits)
+
+
+def test_back_off_in_its_wind_up_and_it_misses() -> None:
+    world = _world()
+    p = _in_its_face(world)
+    for _ in range(3 * RATE):
+        if any(isinstance(e, EnemyAttacked) for e in _run(world, 1)):
+            break
+    back = PlayerInput(forward=-1.0, angle=0.0)  # facing it, east: backing away west
+    events = _run(world, WIND_UP + 1, {p.id: back})
+    assert not any(isinstance(e, Hurt) for e in events) and p.health == 100
+
+
+@pytest.mark.parametrize("door", [False, True])
+def test_a_shut_door_stops_its_swing(door: bool) -> None:
+    # Either side of where a door's shut (its panel's at x = 6.05), in reach.
+    text = ROOMS.replace("drone 9.5 3.5 0", "drone 6.35 3.5 180")
+    if door:
+        text = text.replace("drone 6.35", "door_hinged 6.5 3.5 0\ndrone 6.35")
+    world = _world(text)
+    p = _player(world, 5.75, 3.5)
+    _run(world, 1)
+    d = _drone(world)
+    world.minds[d.id].knows[p.id] = Sighting(p.x, p.y, world.tick, "sight", 0, in_sight=True)
+    d.swing_at = world.tick  # mid-swing
+    events = _run(world, WIND_UP + 2)
+    assert any(isinstance(e, Hurt) for e in events) is not door
+
+
+def test_a_stunning_hit_cancels_its_swing() -> None:
+    world = _world()
+    world.rng = _Always()  # every hit stuns it
+    p = _in_its_face(world)
+    for _ in range(3 * RATE):
+        if any(isinstance(e, EnemyAttacked) for e in _run(world, 1)):
+            break
+    hurt_enemy(world, _drone(world), 5, by=p.id)
+    _run(world, 1)
+    assert _drone(world).goal == "recoil" and _drone(world).swing_at == -1
+    events = _run(world, WIND_UP)  # (the recoil's shorter: it may start another)
+    assert not any(isinstance(e, Hurt) for e in events) and p.health == 100
+
+
+def test_killed_by_one_says_so() -> None:
+    world = _world()
+    p = _in_its_face(world)
+    p.health = SWIPE.damage
+    events = _run(world, 3 * RATE)
+    (died,) = [e for e in events if isinstance(e, Died)]
+    assert died.by == 0 and died.by_name == "an Office Drone" and p.frags == 0

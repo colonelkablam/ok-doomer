@@ -23,8 +23,10 @@ from ok_doomer.shared.world import World
 NOBODY = 0  # `by` for harm that's nobody's doing (no player has id 0)
 
 
-def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY) -> None:
-    """`victim` takes a hit of `amount` from player `by`."""
+def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY, what: str = "") -> None:
+    """`victim` takes a hit of `amount` from player `by`, or from `what`
+    when it's no player's doing (an enemy: "an Office Drone"; `by` stays
+    NOBODY, as enemies' ids aren't players')."""
     if victim.dead or amount <= 0:
         return
     soaked = min(victim.coffee, round(amount * world.config.combat.coffee_soaks))
@@ -32,7 +34,7 @@ def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY) -> No
     victim.health = max(0, victim.health - (amount - soaked))
     world.events.append(Hurt(world.tick, victim.id, amount, soaked, by, victim.health))
     if victim.health == 0:
-        _die(world, victim, by)
+        _die(world, victim, by, what)
 
 
 def hurt_enemy(world: World, victim: Enemy, amount: int, by: int = NOBODY) -> None:
@@ -55,7 +57,7 @@ def strike(world: World, victim: PlayerState | Enemy, amount: int, by: int = NOB
         hurt(world, victim, amount, by)
 
 
-def _die(world: World, victim: PlayerState, by: int) -> None:
+def _die(world: World, victim: PlayerState, by: int, what: str = "") -> None:
     killer = world.players.get(by)
     if killer is victim:
         victim.frags -= 1  # a suicide
@@ -64,7 +66,7 @@ def _die(world: World, victim: PlayerState, by: int) -> None:
     delay = round(world.config.combat.respawn_seconds * world.config.tick_rate)
     victim.respawn_at = world.tick + max(1, delay)
     victim.z_velocity, victim.crouching, victim.use_held = 0.0, False, False
-    by_name = killer.name if killer is not None else ""
+    by_name = killer.name if killer is not None else what
     world.events.append(Died(world.tick, victim.id, victim.name, by, by_name))
 
 

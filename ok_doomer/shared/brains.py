@@ -1,7 +1,8 @@
 """What enemies decide to do (GAME.md, NPC design: layer 4): scored goals.
 
 A brain is a list of goal names (BRAINS, by `EnemyType.brain`); a goal
-(GOALS, registered) is a score and an act. Each tick every goal in an
+(GOALS, registered) is a score and an act, and what to undo when another
+goal takes over (`leave`: a swing cancelled). Each tick every goal in an
 enemy's brain scores itself from what it knows (its `Mind`, shared/ai.py)
 and its type's personality (`EnemyType.weights`); the best wins, the one it
 has getting STICK more so it doesn't dither between two close ones. Its
@@ -16,7 +17,11 @@ The grunt's goals:
   it stands a moment (PAIN_SECONDS).
 - **chase**: someone it saw or that hit it: after them, to where they
   are while it can see them, to where it last saw them when it can't.
-  Close enough to swing at (its attack is step 4) it stops and faces them.
+  Close enough to swing at, it stops and faces them.
+- **attack**: someone it can see in front of it, within its attack's
+  `start_within`: a swing (`EnemyAttack`: wind-up, strike, recovery),
+  seen through unless a hit stuns it (recoil beats it: the swing's
+  cancelled). Then, if they're still there, another.
 - **investigate**: a noise it heard: go and see.
 - **search**: it's been to where they were and they've gone: it wanders
   round there (SEARCH_RADIUS) for SEARCH_SECONDS, then gives up on them
@@ -30,7 +35,11 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ok_doomer.shared.enemies import Enemy, Mind, Sighting
+from ok_doomer.shared.attacks import in_reach
+from ok_doomer.shared.combat import hurt
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, EnemyAttack, Mind, Sighting
+from ok_doomer.shared.events import EnemyAttacked
+from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.steering import ARRIVE, face, routes, walk_to
 from ok_doomer.shared.world import World
 
@@ -38,7 +47,9 @@ STICK = 0.1  # the goal it has scores this much more
 PAIN_SECONDS = 0.3  # stopped by a hit (when its pain chance comes up)
 SEARCH_SECONDS = 5.0
 SEARCH_RADIUS = 2.5  # cells round where it lost them
-CLOSE = 0.15  # cells between bodies: near enough to swing (step 4)
+CLOSE = 0.15  # cells between bodies: chasing, it stops this near (in reach of a swing)
+ATTACK = 1.2  # an attack's score: over any chase (1.1 at most, stuck to), under recoil
+RECOIL = 2.0  # a stun's: over everything, a swing too (+ STICK), so it's cancelled
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,11 +57,12 @@ class Goal:
     name: str
     score: Callable[[World, Enemy, Mind], float]  # 0: not now
     act: Callable[[World, Enemy, Mind], None]
+    leave: Callable[[World, Enemy, Mind], None] | None = None  # another goal takes over
 
 
 GOALS: dict[str, Goal] = {}
 BRAINS: dict[str, tuple[str, ...]] = {
-    "grunt": ("idle", "return", "recoil", "chase", "investigate", "search"),
+    "grunt": ("idle", "return", "recoil", "chase", "attack", "investigate", "search"),
 }
 
 
@@ -76,6 +88,9 @@ def decide(world: World, enemy: Enemy, mind: Mind) -> None:
         if score > best_score:
             best, best_score = name, score
     if best != enemy.goal:
+        leave = GOALS[enemy.goal].leave
+        if leave is not None:
+            leave(world, enemy, mind)
         enemy.goal, mind.goal_since = best, world.tick
     GOALS[enemy.goal].act(world, enemy, mind)
 
@@ -126,7 +141,7 @@ def _return(world: World, enemy: Enemy, mind: Mind) -> None:
 
 
 def _recoil_score(world: World, enemy: Enemy, mind: Mind) -> float:
-    return 1.0 if world.tick < mind.pain_until else 0.0
+    return RECOIL if world.tick < mind.pain_until else 0.0
 
 
 def _recoil(world: World, enemy: Enemy, mind: Mind) -> None:
@@ -156,6 +171,75 @@ def _chase(world: World, enemy: Enemy, mind: Mind) -> None:
         return
     if walk_to(world, enemy, mind, s.x, s.y):  # where it last saw them
         _search_from(world, mind, s)
+
+
+# -- attack -------------------------------------------------------------------
+
+
+def _attack_of(enemy: Enemy) -> EnemyAttack | None:
+    """Its attack (the first it has: one each, so far)."""
+    return ENEMY_ATTACKS[enemy.kind.attacks[0]] if enemy.kind.attacks else None
+
+
+def _in_front(world: World, enemy: Enemy, mind: Mind, attack: EnemyAttack) -> PlayerState | None:
+    """Who it's after, if it can see them, near enough to start a swing,
+    and in front of it (inside the attack's arc)."""
+    after = _target(world, mind)
+    if after is None or not after[1].in_sight:
+        return None
+    player = world.players.get(after[0])
+    if player is None or player.dead:
+        return None
+    dx, dy = player.x - enemy.x, player.y - enemy.y
+    if math.hypot(dx, dy) - world.config.movement.radius > attack.start_within:
+        return None
+    off = abs((math.atan2(dy, dx) - enemy.angle + math.pi) % math.tau - math.pi)
+    return player if off <= math.radians(attack.arc) else None
+
+
+def _attack_score(world: World, enemy: Enemy, mind: Mind) -> float:
+    if enemy.swing_at >= 0:  # mid-swing: it sees it through
+        return ATTACK
+    attack = _attack_of(enemy)
+    if attack is None or _in_front(world, enemy, mind, attack) is None:
+        return 0.0
+    return ATTACK
+
+
+def _attack(world: World, enemy: Enemy, mind: Mind) -> None:
+    attack = _attack_of(enemy)
+    if attack is None:
+        return
+    rate = world.config.tick_rate
+    after = _target(world, mind)
+    player = world.players.get(after[0]) if after is not None else None
+    if enemy.swing_at < 0:  # a swing starts: the wind-up
+        if player is None:
+            return
+        enemy.swing_at = world.tick
+        world.events.append(EnemyAttacked(world.tick, enemy.id, enemy.type, attack.name, player.id))
+    t = world.tick - enemy.swing_at
+    strike = round(attack.wind_up * rate)
+    if t < strike:  # winding up: turning after them, slowly
+        if player is not None and not player.dead:
+            angle = math.atan2(player.y - enemy.y, player.x - enemy.x)
+            face(world, enemy, angle, attack.track)
+    elif t == strike:
+        _strike(world, enemy, attack)
+    elif t >= strike + max(1, round(attack.recovery * rate)):
+        enemy.swing_at = -1  # recovered: another, if they're still there
+
+
+def _strike(world: World, enemy: Enemy, attack: EnemyAttack) -> None:
+    """The swing lands: on every player then in its reach and arc."""
+    heights = (enemy.z + attack.sweep[0], enemy.z + attack.sweep[1])
+    for victim in in_reach(world, enemy, attack.reach, attack.arc, heights, enemies=False):
+        if isinstance(victim, PlayerState):
+            hurt(world, victim, attack.damage, what=enemy.kind.title)
+
+
+def _stop_swinging(world: World, enemy: Enemy, mind: Mind) -> None:
+    enemy.swing_at = -1
 
 
 def _investigate_score(world: World, enemy: Enemy, mind: Mind) -> float:
@@ -203,6 +287,7 @@ for _goal in (
     Goal("return", _return_score, _return),
     Goal("recoil", _recoil_score, _recoil),
     Goal("chase", _chase_score, _chase),
+    Goal("attack", _attack_score, _attack, _stop_swinging),
     Goal("investigate", _investigate_score, _investigate),
     Goal("search", _search_score, _search),
 ):

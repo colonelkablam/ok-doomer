@@ -250,7 +250,7 @@ behaviours (see "NPC design" below).
 | **Feral Stapler** | Swarm | Hops in groups, fast, weak | Melee bite | Come in fives; the first thing you meet |
 | **Possessed Swivel Chair** | Charger | Lines up, then rolls at you fast | Ram (knockback) | Dodges badly; hits walls and spins |
 | **Haywire Photocopier** | Turret | Stationary, turns to face you | Wads of jammed paper (slow projectile) | Tanky; dies in a toner cloud that briefly blinds. Inert copiers are furniture, so you never quite trust one |
-| **Office Drone** [built: standing and killable; it doesn't move or attack yet] | Grunt (Doom's zombieman) | Shuffles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: the stereotype 1980s pen-pusher (chosen 8 Dec 2026): bald, glasses, a short-sleeved cream shirt, a thin dark tie, a pocket protector with pens, grey trousers; sickly green skin; glowing red eyes behind the glasses (2 x 2 voxels each, lit in the dark). The players' build, hunched; its own poses: a shuffle, not the players' stride |
+| **Office Drone** [built: shuffles after you, swipes when close] | Grunt (Doom's zombieman) | Shuffles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: the stereotype 1980s pen-pusher (chosen 8 Dec 2026): bald, glasses, a short-sleeved cream shirt, a thin dark tie, a pocket protector with pens, grey trousers; sickly green skin; glowing red eyes behind the glasses (2 x 2 voxels each, lit in the dark). The players' build, hunched; its own poses: a shuffle, not the players' stride |
 | **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | A tougher grunt, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
@@ -542,7 +542,19 @@ Built to the code design rules in `DESIGN.md`.
   an angle took 6-9 s, now under 3)]; a staple gun and a box of staples
   just inside the ground floor's doors, to try on them (for testing: the
   floor starts unarmed in the long run);
-  4 the melee attack; 5 the debug overlay, and tuning with
-  several on the ground floor (and the benchmark).
+  4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
+  (registered, by name, as types are); the attack goal starts one at
+  someone it can see in front of it within 0.5 cells (centre to your
+  body's edge): a 0.45 s wind-up, both arms raised over its head (it
+  stops, turning after you at half its rate), the strike (10 damage, on
+  everyone then within 0.6 and 40 degrees either side, the mop's rules:
+  walls and shut doors stop it; players only), a 0.7 s recovery; one
+  standing still takes ~8.5 health a second. Back off in the wind-up
+  and it misses (you're twice its speed). A hit that stuns it (its pain
+  chance) cancels the swing: recoil outscores everything. Your death
+  says "An Office Drone killed you"; no frag to anyone. Drones in a
+  doorway: left as they are until the swipe's been played (a shove
+  later, if they still get in the way)]; 5 the debug overlay, and
+  tuning with several on the ground floor (and the benchmark).
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the
   map, like other mode-specific things.

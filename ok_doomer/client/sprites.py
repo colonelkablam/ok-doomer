@@ -218,11 +218,20 @@ class EnemyArt:
     move: tuple[str, ...]  # its gait's frames, in order
     pain: str  # just hit
     dead: str  # lying where it fell
+    wind_up: str  # its swing (EnemyAttack), the warning
+    strike: str  # its swing landing
 
     @classmethod
     def named(cls, enemy: str, moves: int) -> "EnemyArt":
         move = tuple(f"{enemy}_move_{i + 1}" for i in range(moves))
-        return cls(f"{enemy}_stand", move, f"{enemy}_pain", f"{enemy}_dead")
+        return cls(
+            f"{enemy}_stand",
+            move,
+            f"{enemy}_pain",
+            f"{enemy}_dead",
+            f"{enemy}_wind_up",
+            f"{enemy}_strike",
+        )
 
 
 ENEMY_ART = {"drone": EnemyArt.named("drone", len(people.SHUFFLE))}
@@ -236,6 +245,8 @@ def enemy_sprites() -> dict[str, Sprite]:
         **{n: _baked(people.drone(st)) for n, st in zip(art.move, people.SHUFFLE, strict=True)},
         art.pain: _baked(people.drone(people.PAIN)),
         art.dead: _baked(people.drone_lying()),
+        art.wind_up: _baked(people.drone(people.DRONE_WIND_UP)),
+        art.strike: _baked(people.drone(people.DRONE_STRIKE)),
     }
 
 

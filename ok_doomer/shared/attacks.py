@@ -15,7 +15,8 @@ how wide they look from where you are, so someone right in front of you is
 hit even a little off centre), whose body the swing's heights overlap, and
 not behind a wall (the DDA, as the renderer sees walls) or a block taller
 than the swing, or a shut door. A wide arc hits everyone in it. Living
-enemies are hit alike, by their type's radius and height.
+enemies are hit alike, by their type's radius and height. An enemy's swing
+(shared/brains.py) is worked out the same way, and hits players only.
 """
 
 import math
@@ -75,17 +76,19 @@ def melee(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
 
 def in_reach(
     world: World,
-    attacker: PlayerState,
+    attacker: PlayerState | Enemy,
     reach: float,
     arc_degrees: float,
     heights: tuple[float, float],
+    enemies: bool = True,
 ) -> list[PlayerState | Enemy]:
     """The living players a swing from `attacker` reaches (see the module
-    docstring), by id, then the living enemies it reaches."""
+    docstring), by id, then (`enemies`) the living enemies it reaches."""
     doors = door_panels(world)
     out: list[PlayerState | Enemy] = []
     targets: list[PlayerState | Enemy] = sorted(world.players.values(), key=lambda p: p.id)
-    targets += world.enemies
+    if enemies:
+        targets += world.enemies
     for target in targets:
         if target is attacker or target.dead:
             continue

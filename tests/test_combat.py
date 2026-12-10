@@ -150,6 +150,9 @@ def test_deaths_are_news_from_where_you_stand() -> None:
     assert news_for(bob_kills_ann, 2, names) == "You killed ann"
     assert news_for(bob_kills_ann, 3, names) == "bob killed ann"
     assert news_for(Died(5, 1, "ann", 1, "ann"), 1, names) == "You killed yourself"
+    by_a_drone = Died(5, 1, "ann", 0, "an Office Drone")  # (no player: by 0)
+    assert news_for(by_a_drone, 1, names) == "An Office Drone killed you"
+    assert news_for(by_a_drone, 2, names) == "An Office Drone killed ann"
     assert news_for(Died(5, 1, "ann", 1, "ann"), 3, names) == "ann killed themselves"
     assert news_for(Died(5, 1, "ann", NOBODY, ""), 1, names) == "You died"
     assert news_for(Died(5, 1, "ann", NOBODY, ""), 3, names) == "ann died"

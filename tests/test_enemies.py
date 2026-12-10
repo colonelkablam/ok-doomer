@@ -150,6 +150,22 @@ def test_the_client_draws_each_enemy_in_its_pose() -> None:
     assert enemy_pose(drone, 101, 60) == art.dead
 
 
+def test_the_client_draws_its_swing_wind_up_then_strike_then_stands() -> None:
+    from ok_doomer.client.animation import STRIKE_SECONDS, enemy_pose
+    from ok_doomer.client.sprites import ENEMY_ART, SPRITES
+    from ok_doomer.shared.enemies import SWIPE
+
+    art = ENEMY_ART["drone"]
+    assert art.wind_up in SPRITES and art.strike in SPRITES
+    drone = Enemy(1, "drone", 0.0, 0.0, 0.0, 30, swing_at=200)
+    strike = 200 + round(SWIPE.wind_up * 60)
+    assert enemy_pose(drone, 200, 60) == enemy_pose(drone, strike - 1, 60) == art.wind_up
+    drone.hurt_at = 210  # hit, not stunned: the warning still shows
+    assert enemy_pose(drone, 215, 60) == art.wind_up
+    assert enemy_pose(drone, strike, 60) == art.strike
+    assert enemy_pose(drone, strike + round(STRIKE_SECONDS * 60), 60) == art.stand
+
+
 def test_a_drones_eyes_glow_seen_from_the_front_not_the_back() -> None:
     from ok_doomer.client.models import VIEWS
     from ok_doomer.client.sprites import ENEMY_ART, SPRITES

@@ -47,9 +47,10 @@ def routes(world: World) -> Routes:
     return world.routes
 
 
-def face(world: World, enemy: Enemy, angle: float) -> float:
-    """Turn towards `angle` a tick's worth; how far off it still is (radians)."""
-    turn = math.radians(enemy.kind.turn_degrees) * world.config.dt
+def face(world: World, enemy: Enemy, angle: float, share: float = 1.0) -> float:
+    """Turn towards `angle` a tick's worth (at `share` of its turn rate);
+    how far off it still is (radians)."""
+    turn = math.radians(enemy.kind.turn_degrees) * share * world.config.dt
     off = (angle - enemy.angle + math.pi) % math.tau - math.pi
     enemy.angle = (enemy.angle + max(-turn, min(turn, off))) % math.tau
     return abs((angle - enemy.angle + math.pi) % math.tau - math.pi)

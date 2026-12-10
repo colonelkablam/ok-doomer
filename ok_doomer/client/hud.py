@@ -84,12 +84,20 @@ def death_news(event: Died, me: int) -> str:
     if event.player_id == me:
         if event.by == me:
             return "You killed yourself"
-        return f"{event.by_name} killed you" if event.by_name else "You died"
+        return f"{_killer(event)} killed you" if event.by_name else "You died"
     if event.by == me:
         return f"You killed {event.name}"
     if event.by == event.player_id:
         return f"{event.name} killed themselves"
-    return f"{event.by_name} killed {event.name}" if event.by_name else f"{event.name} died"
+    return f"{_killer(event)} killed {event.name}" if event.by_name else f"{event.name} died"
+
+
+def _killer(event: Died) -> str:
+    """Who did it, starting a sentence: a player's name as they typed it;
+    no player's (`by` 0: an enemy, "an Office Drone") capitalised."""
+    if event.by:
+        return event.by_name
+    return event.by_name[:1].upper() + event.by_name[1:]
 
 
 def console_line(event: Event, names: Mapping[int, str]) -> str:

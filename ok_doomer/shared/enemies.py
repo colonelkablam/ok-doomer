@@ -4,7 +4,8 @@ sending a person's inputs; an enemy is an entity the simulation moves with
 its own speed, poses and rules.
 
 An enemy type is data (`EnemyType`, registered in ENEMY_TYPES): its numbers,
-its attacks, the name of its brain and its personality weights. Registering
+its attacks (by name: `EnemyAttack`, ENEMY_ATTACKS), the name of its brain
+and its personality weights. Registering
 one also registers the map thing that places it (same name), so a map puts
 an enemy down as it puts a desk. They come in co-op only (`GameMode.
 enemies`); other modes ignore their things.
@@ -26,9 +27,61 @@ if TYPE_CHECKING:  # (mapfile imports things, which imports this)
 
 
 @dataclass(frozen=True, slots=True)
+class EnemyAttack:
+    """What an enemy can do to you (shared/brains.py, the attack goal).
+    Melee: a swing in three parts, each so long: the wind-up (it stops
+    and raises its arms, still turning to you, slower: the warning you
+    can see, and the time to get out of reach), the strike (the hit, at
+    the wind-up's end, on everyone then within `reach` and the `arc`,
+    by the mop's rules: shared/attacks.py, `in_reach`), and the recovery
+    (it stands, open). A hit that stuns it (its pain chance) cancels it."""
+
+    name: str
+    kind: str  # "melee" (later "throw": a projectile)
+    damage: int
+    reach: float  # cells: from its centre to the edge of your body
+    arc: float  # degrees either side of the way it faces
+    sweep: tuple[float, float]  # walls above its feet: the swing's low and high
+    start_within: float  # cells (as `reach`): starts a swing at you this near
+    wind_up: float  # seconds
+    recovery: float  # seconds, after the strike
+    track: float  # winding up, it turns this share of its type's turn rate
+
+
+ENEMY_ATTACKS: dict[str, EnemyAttack] = {}
+
+
+def register_enemy_attack(attack: EnemyAttack) -> EnemyAttack:
+    if attack.name in ENEMY_ATTACKS:
+        raise ValueError(f"enemy attack already registered: {attack.name}")
+    ENEMY_ATTACKS[attack.name] = attack
+    return attack
+
+
+# The Drone's: both arms up and down on you (decided 10 Dec 2026). Short of
+# the mop's reach (0.85); you walk at twice its speed, so backing off in
+# the wind-up makes it miss. ~8 health a second from one standing still.
+SWIPE = register_enemy_attack(
+    EnemyAttack(
+        "swipe",
+        "melee",
+        damage=10,
+        reach=0.6,
+        arc=40.0,
+        sweep=(0.15, 0.6),
+        start_within=0.5,
+        wind_up=0.45,
+        recovery=0.7,
+        track=0.5,
+    )
+)
+
+
+@dataclass(frozen=True, slots=True)
 class EnemyType:
     name: str  # also its map thing's type
     description: str
+    title: str  # who killed you, in messages ("an Office Drone")
     health: int
     radius: float  # cells: half the width of its body (as a player's)
     height: float  # walls: as tall as it's drawn; shots and swings hit it below this
@@ -40,8 +93,8 @@ class EnemyType:
     memory_seconds: float  # unsensed this long, forgotten (shared/ai.py)
     turn_degrees: float  # a second, turning to face
     pain_chance: float  # a hit stops it in its tracks this often (0..1)
-    attacks: tuple[str, ...]  # what it can do to you, best first (shared/ai.py, later)
-    brain: str  # which goals it weighs (shared/ai.py, later)
+    attacks: tuple[str, ...]  # ENEMY_ATTACKS names: what it can do to you, best first
+    brain: str  # which goals it weighs (shared/brains.py, BRAINS)
     # Personality, 0..1: how keen to close in, how wary when hurt, how
     # drawn to a noise. The brain's goals read these when they score.
     weights: Mapping[str, float] = field(default_factory=dict)
@@ -53,6 +106,9 @@ ENEMY_TYPES: dict[str, EnemyType] = {}
 def register_enemy_type(enemy: EnemyType) -> EnemyType:
     if enemy.name in ENEMY_TYPES:
         raise ValueError(f"enemy type already registered: {enemy.name}")
+    for attack in enemy.attacks:
+        if attack not in ENEMY_ATTACKS:
+            raise ValueError(f"{enemy.name}: no enemy attack {attack!r}")
     ENEMY_TYPES[enemy.name] = enemy
     register_thing_type(ThingType(enemy.name, f"Enemy (co-op): {enemy.description}"))
     return enemy
@@ -63,6 +119,7 @@ DRONE = register_enemy_type(
     EnemyType(
         "drone",
         "the Office Drone, a possessed pen-pusher",
+        title="an Office Drone",
         health=30,  # three staples, or a mop and a staple
         radius=0.25,
         height=0.64,  # the players' build, hunched
@@ -92,6 +149,7 @@ class Enemy:
     z: float = 0.0  # its feet (walls)
     goal: str = "idle"  # what it's doing (its brain's current goal): the pose drawn
     hurt_at: int = -1  # the world tick it was last hit (-1: never): the pain pose
+    swing_at: int = -1  # the world tick its swing's wind-up began (-1: none): its poses
     dead_at: int = -1  # the world tick it died; -1 alive
 
     @property

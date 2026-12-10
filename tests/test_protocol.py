@@ -228,6 +228,7 @@ SCHEMAS = {
     10: "4550b23bbfb49b60",  # hit heights by pose (crouched, in the air)
     11: "d9c16c83343c34cb",  # enemies in snapshots; their hurts and deaths
     12: "76e4bb20c1e77d74",  # an enemy alerted
+    13: "90b7ec9f5d44137b",  # an enemy's swing: its wind-up tick, the attack event
 }
 
 

@@ -166,6 +166,18 @@ class EnemyAlerted(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class EnemyAttacked(Event):
+    """An enemy started an attack (`attack`, an ENEMY_ATTACKS name) on
+    player `player_id`: its wind-up began (for its sound, later; the pose
+    is drawn from `Enemy.swing_at`)."""
+
+    enemy_id: int
+    enemy: str  # its type
+    attack: str
+    player_id: int
+
+
+@dataclass(frozen=True, slots=True)
 class EnemyDied(Event):
     """An enemy died, killed by player `by` (0: nobody)."""
 

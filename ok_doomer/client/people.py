@@ -399,6 +399,13 @@ SHUFFLE = (
     Stance(Leg(4, 16), Leg(0, 4), left_arm=6, right_arm=6, lean=10),
 )
 
+# Its swipe (shared/enemies.py, SWIPE): the wind-up, both arms raised over
+# its head, rearing back on its heels (the warning: it shows from every
+# side); the strike, both brought down in front, leaning into it, a foot
+# forward.
+DRONE_WIND_UP = Stance(Leg(8, 6), Leg(-10, 8), left_arm=165, right_arm=155, lean=-12)
+DRONE_STRIKE = Stance(Leg(22, 14), Leg(-16, 6), left_arm=60, right_arm=70, lean=28)
+
 
 def drone(stance: Stance = DRONE_STAND) -> VoxelModel:
     """The Office Drone in `stance`."""
