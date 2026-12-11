@@ -144,7 +144,7 @@ class StatusBar:
         if weapon is not None and weapon.ammo:
             ammo = you.ammo.get(weapon.ammo, 0)
             _number(px, AMMO, f"{ammo}", weapon.ammo.upper(), DIGITS)
-        else:  # nothing in hand, or it takes none (the mop)
+        else:  # nothing in hand, or it takes none (the mop, fists)
             _number(px, AMMO, "--", "AMMO", GREYED)
         _well(px, *PASSES)
         for i, colour in enumerate(PASS_ORDER):

@@ -15,7 +15,7 @@ from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import Input
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.weapons import MOP, SWITCH_SECONDS, holding, in_slot
+from ok_doomer.shared.weapons import FISTS, MOP, SWITCH_SECONDS, holding, in_slot
 from ok_doomer.shared.world import World, drain_events, new_world
 
 # A room with a pillar (cell 5, 3) in it; a mop on the floor.
@@ -68,7 +68,7 @@ def test_walking_over_the_mop_picks_it_up_into_your_hand_and_it_stays() -> None:
     for _ in range(21):
         events += _tick(world, {1: PlayerInput(angle=-math.pi / 2, forward=1.0)})
     ann = world.players[1]
-    assert ann.weapons == "mop" and ann.weapon == "mop"
+    assert ann.weapons == "mop,fists" and ann.weapon == "mop"  # the mop first: key 1's better
     assert [e for e in events if isinstance(e, WeaponPickedUp)] == [
         WeaponPickedUp(ann.ready_at - round(SWITCH_SECONDS * TICKS), 1, "mop")
     ]
@@ -77,14 +77,58 @@ def test_walking_over_the_mop_picks_it_up_into_your_hand_and_it_stays() -> None:
     events = []
     for _ in range(20):
         events += _tick(world, {2: PlayerInput(angle=math.pi / 2, forward=1.0)})
-    assert world.players[2].weapons == "mop"
+    assert world.players[2].weapons == "mop,fists"
     assert sum(isinstance(e, WeaponPickedUp) for e in events) == 1  # ann didn't take it twice
 
 
-def test_you_spawn_with_nothing_and_fire_does_nothing() -> None:
+def test_you_spawn_with_your_fists_in_hand_and_punch() -> None:
     world = _world((1, 2.0, 1.5, 0.0), (2, 2.6, 1.5, 0.0))
+    world.pickups.clear()
+    assert (world.players[1].weapons, world.players[1].weapon) == ("fists", "fists")
     events = _tick(world, {1: _fire()})
-    assert not any(isinstance(e, Fired | Hurt) for e in events)
+    assert [e for e in events if isinstance(e, Fired)] == [Fired(0, 1, "fists")]
+    assert [(e.player_id, e.amount) for e in events if isinstance(e, Hurt)] == [(2, FISTS.damage)]
+
+
+def test_fists_are_short_and_narrow() -> None:
+    world = _world((1, 2.0, 1.5, 0.0), (2, 2.95, 1.5, 0.0), (3, 2.2, 2.1, 0.0))
+    world.pickups.clear()
+    events = _tick(world, {1: _fire()})  # 2 out of reach (the mop's), 3 off to the side
+    assert any(isinstance(e, Fired) for e in events)
+    assert not any(isinstance(e, Hurt) for e in events)
+    _armed(world, 1)  # the mop reaches both
+    for _ in range(TICKS):
+        events = _tick(world, {1: _fire()})
+        if any(isinstance(e, Hurt) for e in events):
+            break
+    assert sorted(e.player_id for e in events if isinstance(e, Hurt)) == [2, 3]
+
+
+def test_key_1_takes_the_mop_then_your_fists_and_back() -> None:
+    assert holding("fists", "mop") == "mop,fists" == holding("mop", "fists")
+    assert in_slot("mop,fists", 1) == "mop"  # the better first
+    assert in_slot("mop,fists", 1, "staple_gun") == "mop"
+    assert in_slot("mop,fists", 1, "mop") == "fists"  # pressed again: the other
+    assert in_slot("mop,fists", 1, "fists") == "mop"
+    assert in_slot("fists", 1, "fists") == "fists"
+    assert in_slot("fists", 2) is None
+
+
+def test_out_of_staples_you_fall_back_to_the_mop_else_your_fists() -> None:
+    world = _world((1, 2.0, 1.5, 0.0))
+    world.pickups.clear()
+    p = world.players[1]
+    for weapons, expected in (("staple_gun,fists", "fists"), ("mop,staple_gun,fists", "mop")):
+        p.weapons, p.weapon, p.ammo, p.ready_at = weapons, "staple_gun", {"staples": 0}, 0
+        _tick(world, {1: _fire()})
+        assert p.weapon == expected
+
+
+def test_two_weapons_of_one_rank_can_t_share_a_key() -> None:
+    from ok_doomer.shared.weapons import WeaponType, register_weapon
+
+    with pytest.raises(ValueError, match="rank"):
+        register_weapon(WeaponType("knuckles", "melee", slot=1, damage=1, cooldown=1.0))
 
 
 def test_a_new_weapon_takes_a_moment_to_be_ready() -> None:
@@ -172,14 +216,14 @@ def test_the_dead_are_not_hit_and_do_not_swing() -> None:
     assert not any(isinstance(e, Hurt) for e in events)
 
 
-def test_respawning_you_have_nothing() -> None:
+def test_respawning_you_have_only_your_fists() -> None:
     world = _world((1, 2.0, 1.5, 0.0))
     world.pickups.clear()
     p = _armed(world, 1)
     world.dispensers = []
     p.respawn_at = world.tick
     _tick(world, {})
-    assert (p.weapons, p.weapon, p.dead) == ("", "", False)
+    assert (p.weapons, p.weapon, p.dead) == ("fists", "fists", False)
 
 
 def test_deathmatch_respawn_refills_the_dispensers_for_you() -> None:

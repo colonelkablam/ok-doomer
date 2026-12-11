@@ -5,7 +5,10 @@ A player holds weapons (`PlayerState.weapons`, picked up by walking over
 them: shared/sim.py), has one in hand (`weapon`), and fires it while the
 fire button's held, once each cooldown (`ready_at`, a world tick).
 Switching (a number key) costs SWITCH_SECONDS before it fires. You spawn
-with nothing; dying, you lose what you held.
+with your fists (BARE_HANDS), in hand; dying, you lose what you held but
+them (11 Dec 2026: "a default punch"). Two weapons can share a number key,
+as Doom's fist and chainsaw do: the key takes the better (`rank`), pressed
+again the other.
 
 Weapon pickups stay where they are (anyone who hasn't got one takes it, as
 in Doom's deathmatch 2.0): nobody can be kept unarmed by someone camping
@@ -41,6 +44,9 @@ class WeaponType:
     given: int = 0
     # Projectile: its speed (cells or walls a second: the same length).
     speed: float = 0.0
+    # Before others in its slot (its number key) when it's pressed, and when
+    # falling back for want of ammo: higher first (the mop before fists).
+    rank: int = 0
 
 
 WEAPONS: dict[str, WeaponType] = {}
@@ -49,11 +55,31 @@ WEAPONS: dict[str, WeaponType] = {}
 def register_weapon(weapon: WeaponType) -> WeaponType:
     if weapon.name in WEAPONS:
         raise ValueError(f"weapon already registered: {weapon.name}")
-    if any(w.slot == weapon.slot for w in WEAPONS.values()):
-        raise ValueError(f"slot {weapon.slot} is taken")
+    if any(w.slot == weapon.slot and w.rank == weapon.rank for w in WEAPONS.values()):
+        raise ValueError(f"slot {weapon.slot} has a weapon of rank {weapon.rank}")
     WEAPONS[weapon.name] = weapon
     return weapon
 
+
+# Fists: everyone's, always (BARE_HANDS). Jabs, left and right in turn
+# (the client's picture: the server doesn't care which), short and
+# narrow, at chest height; weak: 20 a second to the mop's 42, four to put
+# down a Drone (30 health), twelve and a half a full health bar. Key 1,
+# under the mop. No pickup (no map places one).
+FISTS = register_weapon(
+    WeaponType(
+        "fists",
+        "melee",
+        slot=1,
+        damage=8,
+        cooldown=0.4,
+        reach=0.6,
+        arc=30.0,
+        sweep=(0.25, 0.62),
+        title="fists",
+    )
+)
+BARE_HANDS = FISTS.name
 
 # The Caretaker's mop (GAME.md): swung in a wide arc in front of you, at
 # body height; four hits take a full health bar (less with coffee).
@@ -68,6 +94,7 @@ MOP = register_weapon(
         arc=50.0,
         sweep=(0.05, 0.6),
         title="the mop",
+        rank=1,  # key 1 takes it before your fists
     )
 )
 
@@ -100,12 +127,21 @@ def held(weapons: str) -> list[str]:
     return [w for w in weapons.split(",") if w]
 
 
+def _order(name: str) -> tuple[int, int]:
+    return WEAPONS[name].slot, -WEAPONS[name].rank
+
+
 def holding(weapons: str, name: str) -> str:
-    """`weapons` with `name` added (in slot order)."""
+    """`weapons` with `name` added (in slot order, the better first in a slot)."""
     names = set(held(weapons)) | {name}
-    return ",".join(sorted(names, key=lambda n: WEAPONS[n].slot))
+    return ",".join(sorted(names, key=_order))
 
 
-def in_slot(weapons: str, slot: int) -> str | None:
-    """The weapon held in number key `slot`, if any."""
-    return next((n for n in held(weapons) if WEAPONS[n].slot == slot), None)
+def in_slot(weapons: str, slot: int, current: str = "") -> str | None:
+    """The weapon number key `slot` takes you to, if you hold one there: the
+    better (`rank`), or, with one of that slot's in hand already, the next
+    (pressing 1 again goes from the mop to your fists and back)."""
+    names = sorted((n for n in held(weapons) if WEAPONS[n].slot == slot), key=_order)
+    if current in names:
+        return names[(names.index(current) + 1) % len(names)]
+    return names[0] if names else None

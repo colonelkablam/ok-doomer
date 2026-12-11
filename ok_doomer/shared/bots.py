@@ -220,9 +220,9 @@ def _off(have: float, want: float) -> float:
 
 
 def _best_weapon(me: PlayerState) -> str | None:
-    """The staple gun while it has staples, else the mop, else nothing."""
+    """The staple gun while it has staples, else the mop, else fists."""
     names = held(me.weapons)
-    for name in sorted(names, key=lambda n: -WEAPONS[n].slot):
+    for name in sorted(names, key=lambda n: (-WEAPONS[n].slot, -WEAPONS[n].rank)):
         w = WEAPONS[name]
         if not w.ammo or me.ammo.get(w.ammo, 0) >= w.per_use:
             return name

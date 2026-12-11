@@ -18,6 +18,7 @@ from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.pickups import METER_MAX
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.spawn import place_player
+from ok_doomer.shared.weapons import BARE_HANDS
 from ok_doomer.shared.world import World
 
 NOBODY = 0  # `by` for harm that's nobody's doing (no player has id 0)
@@ -98,20 +99,22 @@ def check_match(world: World) -> None:
     for player in sorted(world.players.values(), key=lambda p: p.id):
         player.frags, player.respawn_at = 0, -1
         player.health, player.coffee = METER_MAX["health"], 0
-        player.weapons, player.weapon, player.ready_at, player.ammo = "", "", 0, {}
+        player.weapons = player.weapon = BARE_HANDS
+        player.ready_at, player.ammo = 0, {}
         place_player(world, player)
     world.events.append(MatchStarted(world.tick))
 
 
 def respawn_due(world: World) -> None:
     """Bring back the dead whose time's up (the server, each tick): full
-    health, no coffee, empty-handed (what they held is lost); in deathmatch
+    health, no coffee, their fists (what else they held is lost); in deathmatch
     the dispensers' allowance for them starts again (GAME.md, Pickups)."""
     for player in sorted(world.players.values(), key=lambda p: p.id):
         if player.dead and world.tick >= player.respawn_at:
             player.respawn_at = -1
             player.health, player.coffee = METER_MAX["health"], 0
-            player.weapons, player.weapon, player.ready_at = "", "", 0
+            player.weapons = player.weapon = BARE_HANDS
+            player.ready_at = 0
             player.ammo = {}
             if world.mode == DEATHMATCH.name:
                 for dispenser in world.dispensers:

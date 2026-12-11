@@ -90,7 +90,7 @@ def test_the_frag_limit_ends_the_round_then_a_fresh_one_starts() -> None:
     assert world.over_until == -1
     assert any(isinstance(e, MatchStarted) for e in world.events)
     assert all(p.frags == 0 and p.health == 100 for p in world.players.values())
-    assert me.weapons == "" and me.ammo == {} and not world.pickups[0].taken
+    assert me.weapons == "fists" and me.ammo == {} and not world.pickups[0].taken
 
 
 def test_between_rounds_nobody_moves_or_fires() -> None:

@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 WATCHED = ("viewmodel.py", "boxes", "people.py", "palette.py")  # "boxes": its every file
-WEAPONS = ("staple_gun", "mop")
+WEAPONS = ("staple_gun", "mop", "fists")
 HERE = Path(__file__).resolve().parent
 
 
