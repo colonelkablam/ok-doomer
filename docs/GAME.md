@@ -286,7 +286,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Desk phone (box model, `phone`): brown 1980s plastic: on the left a raised cradle with the handset lying front to back (one solid box, its cups and narrower grip painted on: shaded beside the grip from above, a dark shadow under it from the side), on a low cradle, on the right a keypad and a column of amber line buttons; three boxes; on the boss's desk and reception's | no | [built] |
 | Late-80s business PC (box model, `pc`): pearly off-white, generic (no badge): a wide system unit lying flat (two 5.25" drives, lamps), a big CRT standing on it (deep bezel, the tube's housing behind), a green-phosphor spreadsheet screen that glows while there's power, a long heavy keyboard in front; five boxes, ~1.9x scale; on the boss's desk, turned a little towards the chair | no | [built] |
 | Water cooler (box model: cream cabinet, hot and cold taps, an upturned 19-litre bottle nearly as wide as the cabinet, ~1.45 m to its top; faces its map angle). A health dispenser: use it (E) for 5 health, 25 a player (see Pickups) | yes | [built] |
-| Filing cabinet (box model: five steel drawers with pulls and label cards; faces its map angle) | yes | [built] |
+| Filing cabinet (box model: five steel drawers with pulls and label cards, ~1.5 m; faces its map angle). Things rest on its top: the odd mug left there, in reach from the floor; from a sofa you can jump onto one | yes | [built] |
 | Potted ficus (box model: octagonal terracotta pot, a single trunk, a crown of crossed see-through leaf cards drawn as individual drooping leaves in a ragged outline) | yes | [built] |
 | Fluorescent ceiling light (a panel set into the ceiling) | no | [built] |
 | Exit sign (marks the exit) | no | [built] |
@@ -545,9 +545,10 @@ Built to the code design rules in `DESIGN.md`.
   stuck, opening unlocked doors); its shuffle drawn by distance moved;
   through a doorway it lines up on the middle first, since the gap is
   barely wider than it (aimed at a jamb it ground on it: crossing from
-  an angle took 6-9 s, now under 3)]; a staple gun and a box of staples
-  just inside the ground floor's doors, to try on them (for testing: the
-  floor starts unarmed in the long run);
+  an angle took 6-9 s, now under 3)]; a staple gun (on the reception desk,
+  by the blue pass) and a box of staples just inside the ground floor's
+  doors, to try on them (for testing: the floor starts unarmed in the long
+  run);
   4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
   (registered, by name, as types are); the attack goal starts one at
   someone it can see in front of it within 0.5 cells (centre to your

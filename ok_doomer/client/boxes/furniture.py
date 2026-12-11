@@ -25,13 +25,13 @@ from ok_doomer.client.palette import (
     WOOD,
 )
 from ok_doomer.client.pixelart import Canvas, noise
-from ok_doomer.shared.things import BIN_SIZES
+from ok_doomer.shared.things import BIN_SIZES, CABINET_TOP
 
 # --- Five-drawer steel filing cabinet --------------------------------------------
 # ~1.5 m tall; footprint 0.32 x 0.3 cells to match its collision square
 # (ok_doomer/shared/things.py, half-width 0.16). Front = its map angle.
 
-_CAB_H = 0.55  # walls
+_CAB_H = CABINET_TOP  # walls: things rest on it (shared/things.py)
 _CAB_DRAWERS = 5
 
 

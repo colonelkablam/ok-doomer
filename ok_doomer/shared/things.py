@@ -65,7 +65,6 @@ for _name, _description, _blocking, _radius in (
     # Radii match the sprite widths in ok_doomer/client/sprites.py (64 px = 1 cell).
     ("desk", "Desk with a beige PC and CRT", True, 0.32),
     ("water_cooler", "Water cooler", True, 0.12),
-    ("filing_cabinet", "Filing cabinet", True, 0.16),
     ("ficus", "Potted ficus", True, 0.16),
     # Drawn as solid boxes (client/boxes/), on a desk (a low block: it
     # needs no footprint of its own); faces its map angle.
@@ -83,6 +82,20 @@ for _name, _description, _blocking, _radius in (
     screen = _name in ("mac", "pc")
     properties = {"circuit": ("main", "emergency")} if screen else {}
     register_thing_type(ThingType(_name, _description, _blocking, _radius, properties))
+
+# A five-drawer steel filing cabinet (~1.5 m): things rest on its top (a mug
+# you can still reach from the floor: shared/pickups.py, HEIGHT_REACH), and
+# from a sofa's seat you can jump onto it, as onto the vending machine.
+CABINET_TOP = 0.55  # walls
+FILING_CABINET = register_thing_type(
+    ThingType(
+        "filing_cabinet",
+        "Filing cabinet",
+        blocking=True,
+        radius=0.16,
+        footprints=(Footprint((-0.16, 0.16), (-0.16, 0.16), CABINET_TOP),),
+    )
+)
 
 # Lobby seating (drawn by ok_doomer/client/boxes/, sizes matching): a modular
 # sofa in runs of two or three seats and a corner unit (backs on two sides),

@@ -154,20 +154,22 @@ eeeeeeee................sssssss.
 # Entrance lobby: two storeys, glazed, entrance doors on the west, the
 # reception desk facing them, stairs up to a railed balcony along the north
 coop_start      1.5   3.5   0
-# A staple gun just inside the doors, and a box of staples, to try on the
-# Drones (for testing them: in the long run the floor starts unarmed)
-staple_gun      2.6   3.5   0
+# A staple gun on the reception desk (with the blue pass), and a box of
+# staples by the doors, to try on the Drones (for testing them: in the long
+# run the floor starts unarmed)
 staples         2.6   5.4   0
 # Glass doors from the lobby into the open plan (staff pass: blue, on the
-# reception counter): the way into the rest of the floor
+# reception desk, in reach over the counter): the way into the rest of the floor
 door_sliding    8.5   4.5   0     lock=blue
-pass_blue       4.37  4.4   0
+pass_blue       4.58  4.02  0
+staple_gun      4.64  4.25  200
 reception_desk  4.6   4.0   180
 phone           4.68  4.47  6
-# Two receptionists: a second chair behind the desk, and their coffee
+# Two receptionists: a second chair behind the desk, their coffee (one
+# cup each: the other's by the Mac), a bin between their chairs
 chair           5.21  4.46  176
-coffee_cup      4.8   4.12  120
 coffee_cup      4.77  4.76  300
+bin             4.98  4.05  0     kind=steel
 # On the wall behind reception, above the glass doors (the wall's face is x = 8)
 welcome_sign    7.99  4.5   180
 # The lifts, in the lobby's south wall: each one cell (the car), its doors on
@@ -189,6 +191,10 @@ coffee_cup      10.88 2.12  30
 coffee_cup      12.18 2.9   200
 coffee_cup      16.92 6.1   75
 coffee_cup      18.17 6.9   250
+# And a few left on top of filing cabinets (~1.5 m: in reach from the floor)
+coffee_cup      10.5  9.86  70
+coffee_cup      26.32 4.86  250
+coffee_cup      2.7   10.14 110
 # A seating nook in the lobby's north-west corner: an L of sofas (a
 # three-seater backing onto the balcony's front, a corner unit, a two-seater
 # along the west wall, clear of the entrance), a coffee table, a fern on it.
@@ -269,6 +275,10 @@ filing_cabinet  22.5  2.67  0     at=e
 filing_cabinet  22.5  3.43  0     at=e
 filing_cabinet  22.5  3.77  0     at=e
 water_cooler    14.5  9.5   0     at=s
+# Files by the west end of the south wall, clear of the double doors
+filing_cabinet  10.16 9.5   0     at=s
+filing_cabinet  10.5  9.5   0     at=s
+filing_cabinet  10.84 9.5   0     at=s
 ficus           9.5   1.5   0     at=nw
 ficus           22.5  9.5   0     at=se
 ficus           14.5  1.5   0     at=n
@@ -277,6 +287,7 @@ dm_spawn        21.5  6.5   180
 sofa_three      22.5  7.5   0     at=e
 coffee_table    22.32 7.5   90
 fern            22.32 7.62  0
+bin             22.5  6.86  0     kind=orange at=e
 # Ceiling lights (lobby): panels set into the ceiling
 ceiling_light   2.5   3.5   0
 ceiling_light   5.5   3.5   0
@@ -324,6 +335,8 @@ coffee_table    29.5  4.08  0
 fern            29.5  4.08  0
 filing_cabinet  25.32 4.5   0     at=s
 filing_cabinet  25.66 4.5   0     at=s
+filing_cabinet  26.0  4.5   0     at=s
+filing_cabinet  26.34 4.5   0     at=s
 ficus           24.5  1.5   0     at=nw
 ficus           30.5  1.5   0     at=ne
 poster          24.5  2.5   0     kind=excellence at=w
@@ -442,6 +455,8 @@ fern            7.17  19.5  0
 sofa_three      7.5   19.5  0     at=e
 filing_cabinet  1.28  15.5  0     at=n
 filing_cabinet  1.62  15.5  0     at=n
+filing_cabinet  2.38  15.5  0     at=n
+filing_cabinet  2.72  15.5  0     at=n
 ficus           7.5   15.5  0     at=ne
 ficus           7.5   22.5  0     at=se
 ficus           1.5   22.5  0     at=sw
@@ -521,6 +536,8 @@ breaker         24.5  20.6  0     at=w
 poster          24.5  19.5  0     kind=high_voltage at=w
 filing_cabinet  27.32 22.5  0     at=s
 filing_cabinet  27.66 22.5  0     at=s
+filing_cabinet  28.0  22.5  0     at=s
+filing_cabinet  28.34 22.5  0     at=s
 ceiling_light   26.5  20.5  0
 dm_spawn        28.5  21.5  180
 # More boxes of staples round the floor, for fighting the Drones (20 a box):
