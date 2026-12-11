@@ -224,7 +224,7 @@ means adding a module and registering it, not editing a dozen files.
   (byte-identical to `encode`). Not done: rounding floats (would make the
   client's world differ from the server's by rounding, so prediction would
   correct every update) or deltas (planned since: "Sending less").
-- **Sending less** [planned; decided 11 Dec 2026, the user: "I am all for
+- **Sending less** [planned, `claude/netcode`, next after enemies; decided 11 Dec 2026, the user: "I am all for
   cheaper/efficient data use wherever possible"]. Bytes on the wire are
   worth cutting even where a LAN doesn't need it: the same game should
   play over the internet and on poor Wi-Fi. What prompted it: every
