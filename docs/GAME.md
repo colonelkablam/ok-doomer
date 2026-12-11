@@ -451,9 +451,10 @@ of the floor, round buttons under it, the top one lit as it rides up.
   they read across a room. In deathmatch they stay (anyone without one
   can take it); ammo is taken, and comes back.
 - **Fists** [built 11 Dec 2026, the user: "a default punch fist"]:
-  everyone's, from the start and after dying, never dropped. Jabs, a
-  right then a left (two fists low at the bottom of the view, one
-  punching out and up into the middle), 8 a hit, every 0.4 s, short
+  everyone's, from the start and after dying, never dropped. Jabs: one
+  fist, your right, low and right of the middle, punching out and up
+  into the middle (two taking turns looked busy: the user, "just one
+  fist ... looks simpler"), 8 a hit, every 0.4 s, short
   (0.6) and narrow (30 degrees either side), at chest height: 20 a
   second to the mop's 42, four to put down a Drone. On key 1 with the
   mop (Doom's fist and chainsaw): 1 takes the mop if you have it, again

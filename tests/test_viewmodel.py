@@ -152,36 +152,33 @@ def test_the_held_view_tool_bakes_every_weapons_frames(tmp_path: object) -> None
     assert "staple_gun/1/index" in data and "mop/0/opaque" in data
 
 
-def test_fists_jab_in_turn_towards_the_middle(held: dict[str, tuple[HeldFrame, ...]]) -> None:
+def test_your_fist_jabs_up_and_in_towards_the_middle(
+    held: dict[str, tuple[HeldFrame, ...]],
+) -> None:
     from ok_doomer.client.viewmodel import JAB
 
     fists = held["fists"]
-    assert len(fists) == 1 + 2 * len(JAB)  # at rest, a right jab, a left
+    assert len(fists) == 1 + len(JAB)  # at rest, then the jab
 
     def middle(f: HeldFrame) -> float:
-        """Across, the middle of its top (out, the jabbing fist's the highest)."""
+        """Across, the middle of its top."""
         cols = np.nonzero(f.opaque[:, :4].any(axis=1))[0]
         return f.left + float(cols.mean())
 
-    out_r, out_l = fists[1 + JAB.index(1.0)], fists[1 + len(JAB) + JAB.index(1.0)]
-    # Out, each fist is near the middle, and higher up than at rest.
-    assert abs(middle(out_r) - CFG.width / 2) < CFG.width * 0.25
-    assert out_r.top < fists[0].top and out_l.top < fists[0].top
-    assert middle(out_r) > CFG.width / 2 > middle(out_l)  # the right's right, the left's left
-    assert abs((middle(out_r) - CFG.width / 2) + (middle(out_l) - CFG.width / 2)) < 4  # mirrored
+    rest, out = fists[0], fists[1 + JAB.index(1.0)]
+    assert middle(rest) > CFG.width / 2  # one fist, your right
+    assert out.top < rest.top  # out, it's higher up
+    assert abs(middle(out) - CFG.width / 2) < abs(middle(rest) - CFG.width / 2)  # and nearer
 
 
-def test_each_use_of_your_fists_is_the_other_hand() -> None:
-    from ok_doomer.client.viewmodel import JAB, USE_FRAME_SECONDS, HeldWeapon
+def test_each_use_of_your_fist_plays_the_same_jab() -> None:
+    from ok_doomer.client.viewmodel import USE_FRAME_SECONDS, HeldWeapon
 
     hands = HeldWeapon(CFG)
     fists = hands.frames["fists"]
-    mid = USE_FRAME_SECONDS["fists"] * 1.5  # into a jab's second frame
+    mid = USE_FRAME_SECONDS["fists"] * 1.5  # into the jab's second frame
     assert hands.frame("fists", 0.0) is fists[0]  # at rest
-    hands.fired(1.0)
-    assert hands.frame("fists", 1.0 + mid) is fists[2]  # the right
-    assert hands.frame("fists", 1.5) is fists[0]  # done
-    hands.fired(2.0)
-    assert hands.frame("fists", 2.0 + mid) is fists[2 + len(JAB)]  # then the left
-    hands.fired(3.0)
-    assert hands.frame("fists", 3.0 + mid) is fists[2]  # the right again
+    for now in (1.0, 2.0):
+        hands.fired(now)
+        assert hands.frame("fists", now + mid) is fists[2]
+        assert hands.frame("fists", now + 0.5) is fists[0]  # done

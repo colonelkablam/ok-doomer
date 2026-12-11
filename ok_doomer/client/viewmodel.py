@@ -193,16 +193,15 @@ def _fingers() -> int:
 _FINGERS = _fingers()
 
 
-def _fist(thumb_right: bool) -> tuple[Box, ...]:
-    """A fist, its thumb on the inside (the left fist's on its right)."""
+def _fist() -> tuple[Box, ...]:
+    """Your right fist, its thumb on the inside (its left)."""
     hx, hy, h = FIST
     hand = (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND)  # front, right, back, left, top
     fist = Box((-hx, hx), (-hy, hy), (0.0, h), hand)
     ridge = Box(
         (hx * 0.2, hx), (-hy, hy), (h, h + KNUCKLES), (_SKIN, _SKIN, _FINGERS, _SKIN, _FINGERS)
     )
-    side = (hy, hy + 0.007) if thumb_right else (-hy - 0.007, -hy)
-    thumb = Box((-hx * 0.4, hx), side, (h * 0.15, h * 0.6), (_SKIN,) * 5)
+    thumb = Box((-hx * 0.4, hx), (-hy - 0.007, -hy), (h * 0.15, h * 0.6), (_SKIN,) * 5)
     # Under the back of the hand, so the hand shows above it.
     cuff = _arm((-hx - FIST_CUFF, -hx * 0.5), (-hy * 0.85, hy * 0.85), (-h * 0.6, h * 0.35))
     return (fist, ridge, thumb, cuff)
@@ -221,40 +220,28 @@ def _moved(boxes: tuple[Box, ...], dx: float, dy: float, dz: float) -> tuple[Box
 
 
 FistAt = tuple[float, float, float]  # forward, right (cells), below the eye (walls)
-# At rest: both fists low, either side, up from the bottom of the view.
-FIST_REST: FistAt = (0.16, 0.085, 0.085)
-# A jab (the right's; the left's mirrors it): out, up and in towards the
-# middle, then back. Its frames: how far along, rest (0) to out (1).
-FIST_OUT: FistAt = (0.27, 0.03, 0.065)
+# One fist, your right (simpler than two taking turns: 11 Dec 2026). At
+# rest: low, right of the middle, up from the bottom of the view.
+FIST_REST: FistAt = (0.16, 0.06, 0.072)
+# A jab: out, up and in towards the middle, then back. Its frames: how far
+# along, rest (0) to out (1).
+FIST_OUT: FistAt = (0.27, 0.015, 0.06)
 JAB = (0.55, 1.0, 0.7, 0.3)
-FIST_DROP = 0.012  # walls: the other fist dips a little as one jabs
 
 
 def _toward(a: FistAt, b: FistAt, t: float) -> FistAt:
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
 
 
-def fists_at(right: FistAt, left: FistAt) -> tuple[Box, ...]:
-    """Both fists, each where it's put (the left's `right` is to the left:
-    negative), as one model placed at the eye."""
-    out: list[Box] = []
-    for (forward, side, below), thumb_right in ((right, False), (left, True)):
-        out += _moved(_fist(thumb_right), forward, side, -below)
-    return tuple(out)
+def fist_at(at: FistAt) -> tuple[Box, ...]:
+    """The fist where it's put, as a model placed at the eye."""
+    forward, side, below = at
+    return _moved(_fist(), forward, side, -below)
 
 
-def fist_poses() -> list[tuple[FistAt, FistAt]]:
-    """(right fist, left fist): at rest, then a right jab's frames, then a
-    left's (they take turns: HeldWeapon)."""
-    rest_r = FIST_REST
-    rest_l = (FIST_REST[0], -FIST_REST[1], FIST_REST[2])
-    out_l = (FIST_OUT[0], -FIST_OUT[1], FIST_OUT[2])
-    poses = [(rest_r, rest_l)]
-    dropped_l = (rest_l[0], rest_l[1], rest_l[2] + FIST_DROP)
-    dropped_r = (rest_r[0], rest_r[1], rest_r[2] + FIST_DROP)
-    poses += [(_toward(rest_r, FIST_OUT, t), dropped_l) for t in JAB]
-    poses += [(dropped_r, _toward(rest_l, out_l, t)) for t in JAB]
-    return poses
+def fist_poses() -> list[FistAt]:
+    """At rest, then a jab's frames."""
+    return [FIST_REST] + [_toward(FIST_REST, FIST_OUT, t) for t in JAB]
 
 
 # --- baking ---------------------------------------------------------------------------
@@ -398,8 +385,7 @@ def mop_poses() -> list[Pose]:
 def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, ...]]:
     """Every weapon's frames: name -> (at rest, then the frames of using
     it). The staple gun: at rest, firing (the lever down, kicked up a
-    little). The mop: at rest, then the swing. Fists: at rest, then a right
-    jab, then a left (USES: one or the other each time)."""
+    little). The mop: at rest, then the swing. Fists: at rest, then a jab."""
     config = config or RenderConfig()
     baker = _Baker(config)
     forward, right, below, turn = GUN_AT
@@ -425,10 +411,7 @@ def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, 
         return _cropped(turned, shown)
 
     mop = tuple(mop_pose(*pose) for pose in mop_poses())
-    fists = tuple(
-        _cropped(*baker.shot(fists_at(right, left), 0.0, 0.0, 0.0, 0.0))
-        for right, left in fist_poses()
-    )
+    fists = tuple(_cropped(*baker.shot(fist_at(at), 0.0, 0.0, 0.0, 0.0)) for at in fist_poses())
     return {"staple_gun": (rest, fired), "mop": mop, "fists": fists}
 
 
@@ -455,9 +438,6 @@ def draw_held(
 
 # How long each frame of using a weapon shows (seconds), after its rest frame.
 USE_FRAME_SECONDS = {"mop": 0.035, "staple_gun": 0.1, "fists": 0.05}
-# A weapon whose frames of use are several turns, taken in turn: fists
-# (a right jab, then a left).
-USES = {"fists": 2}
 
 
 def frames_to_arrays(held: dict[str, tuple[HeldFrame, ...]]) -> Arrays:
@@ -498,24 +478,20 @@ class HeldWeapon:
     def __init__(self, config: RenderConfig) -> None:
         self.frames = _baked(config)
         self.used_at = -math.inf
-        self.used = 0  # uses so far: which turn (a fist) this one is
 
     def fired(self, now: float) -> None:
         self.used_at = now
-        self.used += 1
 
     def frame(self, weapon: str, now: float) -> HeldFrame | None:
         frames = self.frames.get(weapon)
         if not frames:
             return None
         elapsed = now - self.used_at  # infinite before the first use
-        turns = USES.get(weapon, 1)
-        uses = (len(frames) - 1) // turns  # frames in one use
-        first = 1 + uses * ((self.used - 1) % turns)
+        uses = len(frames) - 1  # frames of using it
         seconds = USE_FRAME_SECONDS.get(weapon, 0.1)
         if not 0.0 <= elapsed < uses * seconds:
             return frames[0]
-        return frames[first + min(uses - 1, int(elapsed / seconds))]
+        return frames[1 + min(uses - 1, int(elapsed / seconds))]
 
     def draw(
         self,
