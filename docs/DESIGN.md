@@ -2218,6 +2218,36 @@ that takes and built the first pieces.
 - **Size, looked at again**: stripping LLVM's library saves 19 of its 179 MB
   (10%), and stripping bundled libraries is a known way to break them:
   not done.
+- **Versions** (decided 11 Dec 2026, with the user: "we need to bump the
+  v as we add"). `0.MINOR.PATCH` until 1.0, in `ok_doomer/version.py`
+  (`VERSION`) and `pyproject.toml`:
+  - **A milestone merged into `main` bumps MINOR** (0.1.0 -> 0.2.0).
+    While its branch is in work it says the next number with `.dev0`
+    (`0.2.0.dev0`, PEP 440's form, which pyproject.toml accepts): set by
+    the branch's first commit, dropped by its pull request's last. A
+    checkout of the branch says it's unfinished (the start screen shows
+    V0.2.0.DEV0: the menus' font is capitals), and `main` only ever holds
+    plain numbers.
+  - **Anything merged between milestones bumps PATCH** (0.2.0 -> 0.2.1):
+    a fix, tuning (the Drones' numbers after play), a level tweak, in its
+    own small pull request with the bump in it.
+  - **0.1.0** is everything up to and including milestone 4 (enemies): it
+    was never released, and isn't renumbered. Netcode, the first under
+    this rule, is 0.2.0.
+  - **1.0.0: the full game loop** (the user, 11 Dec 2026: "procedural
+    levels leading to boss fight", with the network improvements, the
+    AI's development, classes and gameplay tweaks on the way there).
+    What exactly counts is decided nearer the time.
+  - **Releasing is separate**: a release tags whatever `main` says (below),
+    and most versions are never released (releases are parked). A version
+    in work is never released: `packaging/check_version.py` refuses one.
+  - **The protocol version** (`shared/protocol.py`) stays its own
+    integer, bumped whenever the wire format changes, whatever the game's
+    version: it decides who can play with whom, the game's version says
+    what's in it. Tying them would lock players apart over a fix that
+    sends nothing different.
+  - In code: `client/updates.py` reads `0.2.0.dev0` as older than the
+    0.2.0 release; the bake cache keys on the whole string.
 - **Releasing** (the steps; the first hasn't been done: Parked, below).
   The version is in two places, `ok_doomer/version.py` (`VERSION`) and
   `pyproject.toml`, and a test fails if they differ. For a release:

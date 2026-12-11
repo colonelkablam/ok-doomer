@@ -110,7 +110,7 @@ def test_the_pause_menu_says_which_game_and_whose() -> None:
     from ok_doomer.client.pixelart import FONT_5X7
     from ok_doomer.version import VERSION
 
-    assert VERSION in credit() and not set(credit().upper()) - set(FONT_5X7)
+    assert VERSION.upper() in credit() and not set(credit().upper()) - set(FONT_5X7)
     with_it = np.full((320, 200), 40, dtype=np.uint8)
     PauseMenu(solo=True).draw(with_it)
     assert len(np.unique(with_it[:, 189:196])) > 1  # the line, along the bottom

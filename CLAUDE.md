@@ -11,20 +11,31 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/enemies` (milestone 4: enemies, on campaign
-  floors; branch it from `main` if it isn't there yet). Enemies come
-  before classes (decided 5 Dec 2026: the classes are a tank, a damage
-  dealer and a healer, made for co-op against enemies). Then
-  `claude/netcode` (decided 11 Dec 2026: delta snapshots and sending
-  less, DESIGN.md Networking, "Sending less"; before classes, as it
-  changes the protocol), `claude/classes` (3c), `claude/audio` (3d), then `claude/lighting` (parked
-  8 Dec 2026: plant-room darkness, emergency lights, maybe coloured light;
-  DESIGN.md, Visual fixes). Merged: milestone 3b
-  (combat), packaging (installable builds, releases: DESIGN.md,
-  Packaging; releasing is parked) and optimisation (DESIGN.md,
+- Active branch: `claude/feel` (11 Dec 2026, between milestones, so its
+  pull request makes 0.1.1: a view bob, the mop carried low with a flat
+  swab, fists always held). Then `claude/netcode` (decided 11 Dec 2026:
+  delta snapshots and sending less, DESIGN.md Networking, "Sending less";
+  before classes, as it changes the protocol; started, at 0.2.0.dev0:
+  merge `main` into it first). Then `claude/classes` (3c: a tank, a damage dealer and a healer,
+  made for co-op against enemies), `claude/audio` (3d), then
+  `claude/lighting` (parked 8 Dec 2026: plant-room darkness, emergency
+  lights, maybe coloured light; DESIGN.md, Visual fixes). Merged:
+  milestone 3b (combat), packaging (installable builds, releases:
+  DESIGN.md, Packaging; releasing is parked), optimisation (DESIGN.md,
   "Rendering speed": the benchmark, golden frames, what was done and
-  what wasn't). Work and push there, whatever branch name the session
-  was started with. Update this line when a new milestone branch starts.
+  what wasn't) and milestone 4 (enemies, 11 Dec 2026: the Office Drone;
+  tuning it by play is still open, GAME.md NPC design). Work and push
+  there, whatever branch name the session was started with. Update this
+  line when a new milestone branch starts.
+- Versions (decided 11 Dec 2026; DESIGN.md, Packaging, "Versions"):
+  `0.MINOR.PATCH` until 1.0, in `ok_doomer/version.py` and
+  `pyproject.toml` (a test keeps them equal). A milestone branch's first
+  commit sets the next minor with `.dev0` (`0.3.0.dev0`); its pull
+  request's last commit drops the `.dev0`. A fix or tweak merged between
+  milestones bumps the patch (`0.2.1`) in its own pull request. So every
+  version on `main` is a plain number. Releasing (tagging) is separate,
+  and parked. The protocol version is its own integer, bumped only when
+  the wire format changes. 1.0.0: the full game loop.
 - Frame time: `python -m ok_doomer.client.bench` before and after
   anything that touches the renderer; `tests/test_golden_frames.py`
   must pass unchanged unless the picture is meant to change (then look

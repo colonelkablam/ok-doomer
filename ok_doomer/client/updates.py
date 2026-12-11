@@ -36,22 +36,32 @@ LATEST_RELEASE = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 DOWNLOAD_PAGE = f"https://github.com/{REPOSITORY}/releases/latest"  # for people
 TIMEOUT_SECONDS = 3.0
 MAX_ANSWER = 256 * 1024  # bytes of GitHub's answer read, at most
-_TAG = re.compile(r"v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})")
+_TAG = re.compile(r"v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})(\.dev\d{1,4})?")
 
 Numbers = tuple[int, int, int]
 
 
 def parse_version(text: str) -> Numbers | None:
-    """ "v0.2.0" or "0.2.0" as (0, 2, 0); anything else: None."""
+    """ "v0.2.0" or "0.2.0" as (0, 2, 0), and a version in work too
+    ("0.2.0.dev0", from a milestone's branch: version.py); anything else:
+    None."""
     match = _TAG.fullmatch(text.strip())
     return (int(match[1]), int(match[2]), int(match[3])) if match else None
 
 
+def in_work(text: str) -> bool:
+    """A version still being made ("0.2.0.dev0"): older than 0.2.0 itself."""
+    return ".dev" in text
+
+
 def newer(latest: str | None, current: str = VERSION) -> str | None:
     """The latest release's version ("0.2.0"), if it's newer than this
-    game's; else None (older, the same, or not a version at all)."""
+    game's; else None (older, the same, or not a version at all). A
+    version in work is older than the release of its number."""
     theirs, ours = parse_version(latest or ""), parse_version(current)
-    if theirs is None or ours is None or theirs <= ours:
+    if theirs is None or ours is None or theirs < ours:
+        return None
+    if theirs == ours and not (in_work(current) and not in_work(latest or "")):
         return None
     return ".".join(str(n) for n in theirs)
 

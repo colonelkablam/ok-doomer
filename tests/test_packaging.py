@@ -91,7 +91,6 @@ def _project(root: Path, code: str, listed: str) -> Path:
 
 def test_a_release_tag_must_be_the_code_s_version(tmp_path: Path) -> None:
     check = _check_version()
-    assert check.problems(f"v{VERSION}") == []  # this repository, as it is
     root = _project(tmp_path, "0.2.0", "0.2.0")
     assert check.problems("v0.2.0", root) == []
     [wrong] = check.problems("v0.3.0", root)  # tagged without bumping
@@ -100,15 +99,24 @@ def test_a_release_tag_must_be_the_code_s_version(tmp_path: Path) -> None:
     assert "isn't a version" in check.problems("v0.2", root)[0]
 
 
+def test_a_version_in_work_is_never_released(tmp_path: Path) -> None:
+    check = _check_version()
+    root = _project(tmp_path, "0.2.0.dev0", "0.2.0.dev0")
+    [wrong] = check.problems("v0.2.0", root)
+    assert "version in work" in wrong and ".dev0" in wrong
+    assert "isn't a version" in check.problems("v0.2.0.dev0", root)[0]
+
+
 def test_pyproject_and_the_code_must_agree_for_a_release(tmp_path: Path) -> None:
     check = _check_version()
     root = _project(tmp_path, "0.2.0", "0.1.0")  # bumped in one place only
     assert any("pyproject.toml says 0.1.0" in p for p in check.problems("v0.2.0", root))
 
 
-def test_the_check_fails_the_build_with_a_message(capsys) -> None:  # type: ignore[no-untyped-def]
+def test_the_check_fails_the_build_with_a_message(capsys, monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     check = _check_version()
-    assert check.main([f"v{VERSION}"]) == 0
+    monkeypatch.setattr(check, "ROOT", _project(tmp_path, "0.2.0", "0.2.0"))
+    assert check.main(["v0.2.0"]) == 0
     assert check.main(["v999.0.0"]) == 1
     assert "error: tag v999.0.0" in capsys.readouterr().err
     assert check.main([]) == 2
