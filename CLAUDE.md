@@ -11,20 +11,20 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/enemies` (milestone 4: enemies, on campaign
-  floors; branch it from `main` if it isn't there yet). Enemies come
-  before classes (decided 5 Dec 2026: the classes are a tank, a damage
-  dealer and a healer, made for co-op against enemies). Then
-  `claude/netcode` (decided 11 Dec 2026: delta snapshots and sending
-  less, DESIGN.md Networking, "Sending less"; before classes, as it
-  changes the protocol), `claude/classes` (3c), `claude/audio` (3d), then `claude/lighting` (parked
-  8 Dec 2026: plant-room darkness, emergency lights, maybe coloured light;
-  DESIGN.md, Visual fixes). Merged: milestone 3b
-  (combat), packaging (installable builds, releases: DESIGN.md,
-  Packaging; releasing is parked) and optimisation (DESIGN.md,
+- Active branch: `claude/netcode` (decided 11 Dec 2026: delta snapshots
+  and sending less, DESIGN.md Networking, "Sending less"; before classes,
+  as it changes the protocol; branch it from `main` if it isn't there
+  yet). Then `claude/classes` (3c: a tank, a damage dealer and a healer,
+  made for co-op against enemies), `claude/audio` (3d), then
+  `claude/lighting` (parked 8 Dec 2026: plant-room darkness, emergency
+  lights, maybe coloured light; DESIGN.md, Visual fixes). Merged:
+  milestone 3b (combat), packaging (installable builds, releases:
+  DESIGN.md, Packaging; releasing is parked), optimisation (DESIGN.md,
   "Rendering speed": the benchmark, golden frames, what was done and
-  what wasn't). Work and push there, whatever branch name the session
-  was started with. Update this line when a new milestone branch starts.
+  what wasn't) and milestone 4 (enemies, 11 Dec 2026: the Office Drone;
+  tuning it by play is still open, GAME.md NPC design). Work and push
+  there, whatever branch name the session was started with. Update this
+  line when a new milestone branch starts.
 - Frame time: `python -m ok_doomer.client.bench` before and after
   anything that touches the renderer; `tests/test_golden_frames.py`
   must pass unchanged unless the picture is meant to change (then look
