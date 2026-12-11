@@ -23,6 +23,10 @@ class RenderConfig:
     ceiling_colour: Colour | None = None
     floor_colour: Colour | None = None
     show_fps: bool = False  # always (the stats toggle shows it too)
+    # The view bobbing as you walk and dipping as you land, and the held
+    # weapon's sway (client/bob.py): 1 as made, 0 none (bobs make some
+    # people queasy), anything between.
+    bob: float = 1.0
     # Other players' names over their heads: the terminals' green pixel font,
     # `name_scale` frame pixels a font pixel (1: 3x5 letters), on a black
     # panel (False: a black outline round the letters).

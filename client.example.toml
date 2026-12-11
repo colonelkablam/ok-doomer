@@ -10,6 +10,7 @@ fov_degrees = 75.0
 max_fps = 144           # 0 = uncapped
 vsync = true
 show_fps = false        # always show fps (the stats toggle, F3, shows it too)
+bob = 1.0               # the view bobbing as you walk: 0 = none, 1 = as made
 name_scale = 1          # names over heads: 1 = 3x5 pixel letters, 2 = twice that
 name_panel = true       # on a black panel (false: a black outline)
 message_scale = 1       # HUD messages, in 5x7 pixel letters: 2 = twice that

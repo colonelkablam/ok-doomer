@@ -355,8 +355,6 @@ def draw_held(
 
 # How long each frame of using a weapon shows (seconds), after its rest frame.
 USE_FRAME_SECONDS = {"mop": 0.035, "staple_gun": 0.1}
-BOB = (4.0, 3.0)  # pixels: the held weapon's sway across and dip, walking
-BOB_STRIDE = 2.2  # radians of sway per cell walked
 
 
 def frames_to_arrays(held: dict[str, tuple[HeldFrame, ...]]) -> Arrays:
@@ -389,15 +387,14 @@ def _baked(config: RenderConfig) -> dict[str, tuple[HeldFrame, ...]]:
 
 
 class HeldWeapon:
-    """The weapon in your hands, frame by frame: at rest, swaying as you
-    walk; when the server says you've used it (your `Fired`), its frames of
-    use in turn, then at rest again. Baked once (cached for later games)."""
+    """The weapon in your hands, frame by frame: at rest (swaying as you
+    walk: client/bob.py); when the server says you've used it (your
+    `Fired`), its frames of use in turn, then at rest again. Baked once
+    (cached for later games)."""
 
     def __init__(self, config: RenderConfig) -> None:
         self.frames = _baked(config)
         self.used_at = -math.inf
-        self.phase = 0.0
-        self._last: tuple[float, float] | None = None
 
     def fired(self, now: float) -> None:
         self.used_at = now
@@ -413,19 +410,16 @@ class HeldWeapon:
             return frames[0]
         return frames[1 + min(uses - 1, int(elapsed / seconds))]
 
-    def walked(self, x: float, y: float) -> None:
-        """Where you are now: the sway follows the distance walked."""
-        if self._last is not None:
-            step = math.hypot(x - self._last[0], y - self._last[1])
-            self.phase += min(step, 0.5) * BOB_STRIDE  # a jump (respawn) isn't a stride
-        self._last = (x, y)
-
-    def bob(self) -> tuple[int, int]:
-        return round(BOB[0] * math.sin(self.phase)), round(BOB[1] * abs(math.cos(self.phase)))
-
-    def draw(self, pixels: U8Array, weapon: str, now: float, light: float) -> None:
+    def draw(
+        self,
+        pixels: U8Array,
+        weapon: str,
+        now: float,
+        light: float,
+        sway: tuple[int, int] = (0, 0),
+    ) -> None:
+        """Draw it, moved by `sway` (Bob.sway) at rest: swinging, it doesn't
+        sway (the swing's own motion is enough)."""
         frame = self.frame(weapon, now)
         if frame is not None:
-            # Swinging, it doesn't sway (the swing's own motion is enough).
-            bob = self.bob() if frame is self.frames[weapon][0] else (0, 0)
-            draw_held(pixels, frame, light, bob)
+            draw_held(pixels, frame, light, sway if frame is self.frames[weapon][0] else (0, 0))

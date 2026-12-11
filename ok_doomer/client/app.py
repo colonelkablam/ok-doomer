@@ -7,10 +7,12 @@ screen. `view_rect` decides where it goes.
 """
 
 import logging
+from dataclasses import replace
 
 import pygame
 
 from ok_doomer.client.automap import AI_SIZE, RAY_STRIDE, SIZE, Automap
+from ok_doomer.client.bob import Bob
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, ControlsConfig
 from ok_doomer.client.console import Console
@@ -85,6 +87,7 @@ def play(
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
     chat = ChatLine()  # T: type to everyone
     held = HeldWeapon(rc.view())  # the weapon in your hands
+    bob = Bob(rc.bob)  # the view's bob as you walk, and the weapon's sway
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
     feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
@@ -183,6 +186,17 @@ def play(
 
         turn, lift = feedback.jolt(now)  # a flinch: the view only, not your aim
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
+        you = session.you()
+        alive = you is not None and not you.dead
+        bob.update(
+            camera.x,
+            camera.y,
+            you.on_ground if alive and you is not None else True,
+            you.z_velocity if alive and you is not None else 0.0,
+            real_dt,
+        )
+        if alive:  # the eye bobs and dips (the picture only: aim and shots use `camera`'s)
+            camera = replace(camera, z=camera.z + bob.offset())
         pixels = pygame.surfarray.pixels2d(frame)
         scene = pixels[:, :view_rows]  # the 3D view: what's drawn over it goes here
         scene[:] = renderer.render_indices(
@@ -197,7 +211,6 @@ def play(
         automap.observe(camera.x, camera.y, *renderer.eye_level_rays(RAY_STRIDE))
         tags = name_tags(renderer, session.people())
         draw_name_tags(scene, tags, rc.name_scale, rc.name_panel)
-        you = session.you()
         cooldown = 0.0  # 0: nothing to fire (no weapon, dead, out of ammo)
         if you is not None and not you.dead and you.weapon in WEAPONS:
             weapon = WEAPONS[you.weapon]
@@ -208,8 +221,7 @@ def play(
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
         if you is not None and not you.dead and you.weapon:
-            held.walked(you.x, you.y)
-            held.draw(scene, you.weapon, now, renderer.light_at(you.x, you.y))
+            held.draw(scene, you.weapon, now, renderer.light_at(you.x, you.y), bob.sway())
         if show_map or show_ai:
             automap.draw(
                 scene, camera.x, camera.y, camera.angle, show_ai, AI_SIZE if show_ai else SIZE
