@@ -80,6 +80,7 @@ WORLD_NOT_SENT = {
     "returns": "the server's alone: when taken pickups come back",
     "minds": "the server's alone: what enemies know (what they do about it is sent)",
     "routes": "the server's alone: where enemies' ways go (worked out from the map)",
+    "obstacle_cells": "a lookup made from the map's furniture (by each end itself)",
 }
 
 

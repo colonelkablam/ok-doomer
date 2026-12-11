@@ -15,6 +15,7 @@ from ok_doomer.client.network import NetworkSession
 from ok_doomer.client.settings import load_look
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
+from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.config import SimConfig
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.protocol import PROTOCOL_VERSION, Bye, Hello, Input, Message, Reject, Say
@@ -80,6 +81,10 @@ class LocalSession(NetworkSession):
     def world(self) -> World:
         """The server's world: the real one (the drawn copy is the mirror's)."""
         return self.server.world
+
+    def enemy_views(self) -> list[EnemyView]:
+        """From the server's world: their routes and memories too."""
+        return enemy_views(self.server.world)
 
     @property
     def player(self) -> PlayerState:

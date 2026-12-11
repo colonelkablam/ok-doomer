@@ -19,6 +19,7 @@ from ok_doomer.client.automap import (
 )
 from ok_doomer.client.palette import BRICK
 from ok_doomer.shared.mapfile import parse_map
+from ok_doomer.shared.world import World
 
 # Two rooms joined by a red-locked doorway at (3, 2); a desk in the north room.
 ROOMS = parse_map(
@@ -95,3 +96,97 @@ def test_wall_faces_join_round_corners_without_a_gap() -> None:
         edge[[0, -1], :] = True
         edge[:, [0, -1]] = True
         assert (ring[edge] == WALL).all(), z  # its whole outline, corners included
+
+
+# -- the AI debug overlay (F4) ----------------------------------------------------
+
+ROOMS_WITH_A_DRONE = (
+    "[walls]\n##############\n#.....#......#\n#.....#......#\n#............#\n"
+    "#.....#......#\n#.....#......#\n##############\n\n"
+    "[things]\ncoop_start 1.5 1.5 0\nexit 12.5 5.5 0\ndrone 9.5 3.5 180\n"
+)
+
+
+def _chased(seconds: float, power: bool = True) -> World:
+    """A Drone that's seen you in the west room and set off after you."""
+    from ok_doomer.shared.ai import think
+    from ok_doomer.shared.attacks import resolve_attacks
+    from ok_doomer.shared.player import PlayerState
+    from ok_doomer.shared.sim import step
+    from ok_doomer.shared.switches import POWER
+    from ok_doomer.shared.world import drain_events, new_world
+
+    world = new_world(parse_map(ROOMS_WITH_A_DRONE), "coop")
+    if power:
+        world.flags.add(POWER)
+    else:
+        world.flags.discard(POWER)
+    world.players[1] = PlayerState(1, "p", 4.5, 3.5, 0.0)
+    for _ in range(round(seconds * 60)):
+        step(world, {})
+        resolve_attacks(world)
+        think(world, world.events)
+        drain_events(world)
+    return world
+
+
+def test_the_overlay_shows_where_a_drone_is_going_and_what_it_knows() -> None:
+    from ok_doomer.shared.ai import enemy_views
+    from ok_doomer.shared.enemies import DRONE
+
+    world = _chased(1.5)
+    (view,) = enemy_views(world)
+    assert view.goal == "chase"
+    assert view.route[0] == (world.enemies[0].x, world.enemies[0].y)
+    assert view.route[-1] == (4.5, 3.5)  # to you: it can see you
+    assert view.knows == ((4.5, 3.5, True),)
+    assert view.sight == DRONE.sight and math.isclose(view.fov, math.radians(DRONE.fov_degrees))
+
+
+def test_its_route_goes_round_the_wall_through_the_doorway() -> None:
+    from ok_doomer.shared.ai import enemy_views
+
+    world = _chased(1.5)
+    world.players[1].x, world.players[1].y = 3.0, 1.5  # gone round the corner, still seen
+    world.minds[world.enemies[0].id].knows[1].x = 3.0
+    world.minds[world.enemies[0].id].knows[1].y = 1.5
+    (view,) = enemy_views(world)
+    assert len(view.route) > 2  # not straight through the wall
+    assert any(math.floor(x) == 6 and math.floor(y) == 3 for x, y in view.route)  # the doorway
+
+
+def test_a_clients_copy_has_no_minds_so_no_routes() -> None:
+    from ok_doomer.shared.ai import enemy_views
+
+    world = _chased(1.5)
+    world.minds.clear()  # as a client's copy of the world: snapshots carry no minds
+    (view,) = enemy_views(world)
+    assert view.goal == "chase" and view.route == () and view.knows == ()
+
+
+def test_in_a_power_cut_its_cone_is_its_dark_sight() -> None:
+    from ok_doomer.shared.ai import enemy_views
+    from ok_doomer.shared.enemies import DRONE
+
+    (view,) = enemy_views(_chased(0.1, power=False))
+    assert view.sight == DRONE.dark_sight
+
+
+def test_the_overlay_draws_each_drone_in_its_goals_colour_with_a_key() -> None:
+    from ok_doomer.client.automap import AI_SIZE, GOAL_COLOURS
+    from ok_doomer.shared.ai import EnemyView
+
+    m = Automap(parse_map(ROOMS_WITH_A_DRONE))
+    frame = np.zeros((320, 200), dtype=np.uint8)
+    m.draw(frame, 6.5, 3.5, 0.0, reveal=True, size=AI_SIZE)
+    assert (frame == WALL).any()  # all of it, seen or not
+    views = [EnemyView(9.5, 3.5, math.pi, "chase", 12.0, 2.0, ((9.5, 3.5), (4.5, 3.5)))]
+    m.draw_enemies(frame, 6.5, 3.5, views)
+    x0 = 320 - AI_SIZE - MARGIN
+    z, mid = m.zoom, AI_SIZE // 2
+    at = (x0 + mid + round((9.5 - 6.5) * z), MARGIN + mid + round((3.5 - 3.5) * z))
+    assert frame[at] == GOAL_COLOURS["chase"]  # the Drone
+    route = frame[x0 + mid - 2 * z : x0 + mid + 2 * z, MARGIN + mid]
+    assert (route == GOAL_COLOURS["chase"]).any()  # its way to you, dashed
+    key = frame[: x0 - 2, MARGIN : MARGIN + 7 * len(GOAL_COLOURS)]
+    assert all((key == colour).any() for colour in GOAL_COLOURS.values())  # the key

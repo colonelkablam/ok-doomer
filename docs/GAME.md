@@ -576,6 +576,17 @@ Built to the code design rules in `DESIGN.md`.
   a slide over a fraction of a second that walls stop, not walking while
   it slides; and it flashes red for 0.1 s, on every hit, stunned or not.
   5 the debug overlay, and tuning with several on the ground floor (and
-  the benchmark).
+  the benchmark) [built 11 Dec 2026, tuning waits on playing it]: F4
+  (`ai` in the keys) shows the automap larger (128 pixels), the whole
+  floor revealed, and each enemy on it: a dot and a line the way it
+  faces, coloured by its goal (idle grey, return steel, investigate teal,
+  search purple, chase orange, attack red, recoil pink, keyed at the
+  map's side), its sight cone (dashed; 3 cells in the dark), the route
+  it's taking (dashed, in its goal's colour: the next 40 steps of
+  `Routes.toward`) and where it thinks each player is (a cross). Routes
+  and memories are the server's alone: single-player draws them, a
+  client joined over the network draws dots, facings and cones only.
+  The benchmark: `python -m ok_doomer.server.bench` (DESIGN.md,
+  "Enemies: what they cost").
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the
   map, like other mode-specific things.

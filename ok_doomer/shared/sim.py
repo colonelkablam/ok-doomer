@@ -11,7 +11,7 @@ and bump your head on ceilings.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from ok_doomer.shared.building import next_floor
 from ok_doomer.shared.collision import (
@@ -350,9 +350,9 @@ def move_player(world: World, player: PlayerState, dx: float, dy: float) -> None
     walls += cubicle_door_walls(
         [d for d in world.cubicle_doors if _near(d.centre(), x, y, CUBICLE_WIDTH + reach)]
     )
-    obstacles = [
+    obstacles = obstacles_near(world, x, y, reach) + [
         ob
-        for ob in [*all_obstacles(world), *enemy_bodies(world)]
+        for ob in enemy_bodies(world)
         if abs(ob.x - x) <= ob.half_x + reach and abs(ob.y - y) <= ob.half_y + reach
     ]
     player.x, player.y = move_box(
@@ -518,6 +518,35 @@ def enemy_bodies(world: World) -> list[Obstacle]:
 def all_obstacles(world: World) -> list[Obstacle]:
     """The furniture, and the leaves of open cubicle doors."""
     return [*world.obstacles, *cubicle_door_leaves(world.cubicle_doors)]
+
+
+def obstacles_near(world: World, x: float, y: float, reach: float) -> list[Obstacle]:
+    """all_obstacles' within `reach` of (x, y) on each axis (box to point), in
+    the same order. The furniture's looked up by cell, not checked one by one:
+    with a few dozen Drones moving, checking every desk for each was most of
+    their thinking."""
+    cells = world.obstacle_cells
+    if cells is None:
+        cells = world.obstacle_cells = {}
+        for i, ob in enumerate(world.obstacles):
+            for cx in range(math.floor(ob.x - ob.half_x), math.floor(ob.x + ob.half_x) + 1):
+                for cy in range(math.floor(ob.y - ob.half_y), math.floor(ob.y + ob.half_y) + 1):
+                    cells.setdefault((cx, cy), []).append(i)
+    x0, x1 = math.floor(x - reach), math.floor(x + reach)
+    y0, y1 = math.floor(y - reach), math.floor(y + reach)
+    if (x1 - x0 + 1) * (y1 - y0 + 1) > len(world.obstacles):  # a wide reach: all of them
+        nearby: Iterable[Obstacle] = world.obstacles
+    else:
+        found: set[int] = set()
+        for cx in range(x0, x1 + 1):
+            for cy in range(y0, y1 + 1):
+                found.update(cells.get((cx, cy), ()))
+        nearby = (world.obstacles[i] for i in sorted(found))
+    return [
+        ob
+        for ob in [*nearby, *cubicle_door_leaves(world.cubicle_doors)]
+        if abs(ob.x - x) <= ob.half_x + reach and abs(ob.y - y) <= ob.half_y + reach
+    ]
 
 
 def standing_height(

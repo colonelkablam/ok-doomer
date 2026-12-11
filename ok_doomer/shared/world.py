@@ -66,6 +66,9 @@ class World:
     # The enemies' routes over this floor (shared/steering.py): built when
     # first wanted, kept (each goal's flow field worked out once).
     routes: Routes | None = None
+    # `obstacles` by the map cells each covers (indices into it), for
+    # finding those near a point: built when first wanted (sim.obstacles_near).
+    obstacle_cells: dict[tuple[int, int], list[int]] | None = None
     # Deathmatch: the round's won, and the next starts at this tick; -1 playing.
     over_until: int = -1
     # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.

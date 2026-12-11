@@ -100,6 +100,7 @@ class ControlsConfig:
     stats: tuple[str, ...] = ("f3",)  # fps and the connection's stats, top left
     automap: tuple[str, ...] = ("tab",)
     console: tuple[str, ...] = ("`",)  # every event, everyone's
+    ai: tuple[str, ...] = ("f4",)  # the enemies' debug overlay, on the map
 
 
 @dataclass(frozen=True, slots=True)

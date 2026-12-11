@@ -10,7 +10,7 @@ import logging
 
 import pygame
 
-from ok_doomer.client.automap import RAY_STRIDE, Automap
+from ok_doomer.client.automap import AI_SIZE, RAY_STRIDE, SIZE, Automap
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, ControlsConfig
 from ok_doomer.client.console import Console
@@ -79,6 +79,7 @@ def play(
     show_scores = False  # F2: the scoreboard, top right (you can play with it up)
     show_net = False  # F3: fps and the connection's stats
     show_help = False  # F1: the controls
+    show_ai = False  # F4: the enemies' debug overlay, on the whole map
     console = Console()  # backquote: every event, everyone's
     console_font = pygame.font.Font(None, 30)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
@@ -147,6 +148,8 @@ def play(
                     show_help = not show_help
                 elif which == "console":
                     console.visible = not console.visible
+                elif which == "ai":
+                    show_ai = not show_ai
             elif event.type == pygame.KEYDOWN and event.key in _ZOOM_KEYS:
                 automap.change_zoom(_ZOOM_KEYS[event.key])
 
@@ -207,8 +210,12 @@ def play(
         if you is not None and not you.dead and you.weapon:
             held.walked(you.x, you.y)
             held.draw(scene, you.weapon, now, renderer.light_at(you.x, you.y))
-        if show_map:
-            automap.draw(scene, camera.x, camera.y, camera.angle)
+        if show_map or show_ai:
+            automap.draw(
+                scene, camera.x, camera.y, camera.angle, show_ai, AI_SIZE if show_ai else SIZE
+            )
+        if show_ai:
+            automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
@@ -239,7 +246,7 @@ def play(
         pygame.display.flip()
 
 
-TOGGLES = ("help", "scoreboard", "stats", "automap", "console")
+TOGGLES = ("help", "scoreboard", "stats", "automap", "console", "ai")
 
 
 def toggle_keys(controls: ControlsConfig) -> dict[int, str]:

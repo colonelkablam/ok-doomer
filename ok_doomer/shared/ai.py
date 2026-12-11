@@ -35,8 +35,9 @@ Then it decides what to do about it, and does it: shared/brains.py
 import heapq
 import math
 from collections.abc import Iterable
+from dataclasses import dataclass
 
-from ok_doomer.shared.brains import decide, stun
+from ok_doomer.shared.brains import GOALS, decide, stun
 from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.doors import DOUBLE, HINGED
 from ok_doomer.shared.enemies import Enemy, Mind, Sighting
@@ -44,7 +45,7 @@ from ok_doomer.shared.events import DoorToggled, EnemyAlerted, EnemyHurt, Event,
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.raycast import cast_ray
 from ok_doomer.shared.sim import door_panels
-from ok_doomer.shared.steering import shove, slide
+from ok_doomer.shared.steering import routes, shove, slide
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.things import EXIT_SIGN
 from ok_doomer.shared.world import World
@@ -243,3 +244,69 @@ def _alert(world: World, enemy: Enemy, mind: Mind) -> None:
 
 def _off(a: float, b: float) -> float:
     return abs((a - b + math.pi) % math.tau - math.pi)
+
+
+# -- what the debug overlay draws (client/automap.py) ---------------------------
+
+ROUTE_STEPS = 40  # the most points of a route drawn
+
+
+@dataclass(frozen=True, slots=True)
+class EnemyView:
+    """One enemy as the debug overlay draws it: what it's doing and, where
+    the world has its mind (the server's own, as single-player's is: a
+    client's copy has none), where it's going and what it remembers."""
+
+    x: float
+    y: float
+    angle: float
+    goal: str
+    sight: float  # cells it sees: its dark sight with the power off (you in no exit sign's glow)
+    fov: float  # radians, across
+    route: tuple[tuple[float, float], ...] = ()  # from it to where it's heading
+    knows: tuple[tuple[float, float, bool], ...] = ()  # each player where it thinks; in sight
+
+
+def enemy_views(world: World) -> list[EnemyView]:
+    """The living enemies, for the debug overlay."""
+    dark = POWER not in world.flags
+    out = []
+    for e in world.enemies:
+        if e.dead:
+            continue
+        kind, mind = e.kind, world.minds.get(e.id)
+        route: tuple[tuple[float, float], ...] = ()
+        knows: tuple[tuple[float, float, bool], ...] = ()
+        if mind is not None:
+            knows = tuple((s.x, s.y, s.in_sight) for s in mind.knows.values())
+            goal = GOALS.get(e.goal)
+            where = goal.where(world, e, mind) if goal is not None and goal.where else None
+            if where is not None:
+                route = _route(world, e.x, e.y, *where)
+        sight = kind.dark_sight if dark else kind.sight
+        out.append(
+            EnemyView(
+                e.x, e.y, e.angle, e.goal, sight, math.radians(kind.fov_degrees), route, knows
+            )
+        )
+    return out
+
+
+def _route(
+    world: World, x: float, y: float, gx: float, gy: float
+) -> tuple[tuple[float, float], ...]:
+    """The way from (x, y) to (gx, gy), as enemies go it (steering.walk_to's
+    points, one after another): where it's at, each turn, where it's going."""
+    ways = routes(world)
+    points = [(x, y)]
+    for _ in range(ROUTE_STEPS):
+        nx, ny = ways.toward(x, y, gx, gy)
+        if math.hypot(nx - x, ny - y) < 1e-6 or (nx, ny) in points:
+            break
+        points.append((nx, ny))
+        if (nx, ny) == (gx, gy):
+            break
+        x, y = nx, ny
+    if points[-1] != (gx, gy):
+        points.append((gx, gy))
+    return tuple(points)

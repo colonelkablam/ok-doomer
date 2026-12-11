@@ -13,6 +13,13 @@ of rays, out to what the renderer hit, are marked seen.
 Three zooms (pixels a cell); a zoom's image of the whole floor is drawn once,
 and each frame a square is cut out of it round you, so drawing costs little.
 Client-side only: what you've seen is yours, not the server's.
+
+The AI debug overlay (F4: `draw_enemies`), for tuning enemies: the whole
+floor shown, and on it each enemy as a dot in its goal's colour (a key
+under the map), a line the way it faces, its sight cone, and, in single-
+player (where the client has the server's world: shared/ai.py,
+`enemy_views`), the route it's taking and a cross where it thinks each
+player is (bright: in sight; dim: remembered).
 """
 
 import math
@@ -20,12 +27,29 @@ import math
 import numpy as np
 import numpy.typing as npt
 
-from ok_doomer.client.palette import BLUE, BRICK, CREAM, GREEN, OCHRE, ORANGE, U8Array
+from ok_doomer.client.palette import (
+    BLUE,
+    BRICK,
+    CREAM,
+    GREEN,
+    GREY,
+    OCHRE,
+    ORANGE,
+    PINK,
+    PURPLE,
+    STEEL,
+    TEAL,
+    U8Array,
+)
+from ok_doomer.client.pixelart import FONT_3X5
+from ok_doomer.client.text import draw_bare, text_width
+from ok_doomer.shared.ai import EnemyView
 from ok_doomer.shared.doors import LIFT, doors_from_map
 from ok_doomer.shared.mapfile import GameMap
 
 ZOOMS = (2, 4, 8)  # pixels a cell
 SIZE = 88  # pixels across the display (of the 320 x 200 frame)
+AI_SIZE = 128  # with the debug overlay: nearly the whole floor at 4 pixels a cell
 MARGIN = 4  # from the frame's top and right edges
 SEE_STEP = 0.33  # cells between the points sampled along each ray
 SEE_FAR = 24.0  # cells: the furthest a glance reveals
@@ -41,6 +65,21 @@ FACING = (CREAM << 4) | 12
 BORDER = (GREEN << 4) | 5
 SHADOW = 0  # black
 PASS_RAMPS = {"blue": BLUE, "red": BRICK, "gold": OCHRE}
+# The debug overlay: each goal's colour (shared/brains.py), in the key's order.
+GOAL_COLOURS = {
+    "idle": (GREY << 4) | 9,
+    "return": (STEEL << 4) | 12,
+    "investigate": (TEAL << 4) | 13,
+    "search": (PURPLE << 4) | 14,
+    "chase": (ORANGE << 4) | 14,
+    "attack": (BRICK << 4) | 15,
+    "recoil": (PINK << 4) | 15,
+}
+OTHER_GOAL = (CREAM << 4) | 15
+CONE = (CREAM << 4) | 11
+CONE_STEPS = 9  # points along its far edge
+SEES = (BRICK << 4) | 15  # where it sees a player
+REMEMBERS = (BRICK << 4) | 8  # where it last sensed one
 
 BoolArray = npt.NDArray[np.bool_]
 
@@ -144,19 +183,29 @@ class Automap:
             self._images[zoom] = floor_image(self.map, zoom)
         return self._images[zoom]
 
-    def draw(self, frame: U8Array, x: float, y: float, angle: float) -> None:
+    def draw(
+        self,
+        frame: U8Array,
+        x: float,
+        y: float,
+        angle: float,
+        reveal: bool = False,
+        size: int = SIZE,
+    ) -> None:
         """Draw the corner map into `frame` ([x][y] palette indices), you at
-        (x, y) facing `angle`, in its middle."""
+        (x, y) facing `angle`, in its middle, `size` pixels across;
+        `reveal`: all of it, seen or not (the debug overlay)."""
         z = self.zoom
         image = self.image(z)
         rows, cols = image.shape
         # The display's pixels, and the floor image's pixels under them.
-        j, i = np.mgrid[0:SIZE, 0:SIZE]
-        r = math.floor(y * z) + j - SIZE // 2
-        c = math.floor(x * z) + i - SIZE // 2
+        j, i = np.mgrid[0:size, 0:size]
+        r = math.floor(y * z) + j - size // 2
+        c = math.floor(x * z) + i - size // 2
         inside = (r >= 0) & (c >= 0) & (r < rows) & (c < cols)
         rc, cc = np.clip(r, 0, rows - 1), np.clip(c, 0, cols - 1)
-        drawn = image[rc, cc] * (inside & self.seen[rc // z, cc // z])  # [j][i]
+        known = True if reveal else self.seen[rc // z, cc // z]
+        drawn = image[rc, cc] * (inside & known)  # [j][i]
         lit = drawn != 0
         shadow = np.zeros_like(lit)
         shadow[1:, 1:] = lit[:-1, :-1]
@@ -165,14 +214,14 @@ class Automap:
         border[[0, -1], :] = True
         border[:, [0, -1]] = True
         width = frame.shape[0]
-        x0, y0 = width - SIZE - MARGIN, MARGIN
-        view = frame[x0 : x0 + SIZE, y0 : y0 + SIZE]  # [i][j]
+        x0, y0 = width - size - MARGIN, MARGIN
+        view = frame[x0 : x0 + size, y0 : y0 + size]  # [i][j]
         view[shadow.T] = SHADOW
         view[lit.T] = drawn.T[lit.T]
         view[border.T & ~lit.T] = BORDER
         # You: a dot in the middle, a line the way you face; shadowed too.
-        mid = SIZE // 2
-        you = np.zeros((SIZE, SIZE), dtype=np.bool_)  # [i][j], as `view`
+        mid = size // 2
+        you = np.zeros((size, size), dtype=np.bool_)  # [i][j], as `view`
         facing = np.zeros_like(you)
         you[mid - 1 : mid + 2, mid - 1 : mid + 2] = True
         for k in range(2, 9):
@@ -184,3 +233,70 @@ class Automap:
         view[under & ~you & ~facing] = SHADOW
         view[facing] = FACING
         view[you] = YOU
+
+    def draw_enemies(
+        self, frame: U8Array, x: float, y: float, views: list[EnemyView], size: int = AI_SIZE
+    ) -> None:
+        """The debug overlay over the map just drawn (you at (x, y), `size`
+        pixels across): see the module's docstring. Then the goals' key,
+        down its left."""
+        z = self.zoom
+        width = frame.shape[0]
+        x0, y0 = width - size - MARGIN, MARGIN
+        view = frame[x0 : x0 + size, y0 : y0 + size]  # [i][j]
+        left, top = math.floor(x * z) - size // 2, math.floor(y * z) - size // 2
+
+        def at(wx: float, wy: float) -> tuple[float, float]:
+            return wx * z - left, wy * z - top
+
+        def line(a: tuple[float, float], b: tuple[float, float], colour: int, gap: int = 0) -> None:
+            (ax, ay), (bx, by) = at(*a), at(*b)
+            n = max(1, math.ceil(max(abs(bx - ax), abs(by - ay))))
+            for k in range(n + 1):
+                if gap and (k // gap) % 2:
+                    continue  # dashed
+                i, j = round(ax + (bx - ax) * k / n), round(ay + (by - ay) * k / n)
+                if 0 <= i < size and 0 <= j < size:
+                    view[i, j] = colour
+
+        def dot(wx: float, wy: float, colour: int, r: int = 1) -> None:
+            ci, cj = (round(v) for v in at(wx, wy))
+            view[max(0, ci - r) : max(0, ci + r + 1), max(0, cj - r) : max(0, cj + r + 1)] = colour
+
+        for e in views:  # cones under everything
+            half = e.fov / 2
+            edge = [
+                (e.x + math.cos(a) * e.sight, e.y + math.sin(a) * e.sight)
+                for a in np.linspace(e.angle - half, e.angle + half, CONE_STEPS)
+            ]
+            line((e.x, e.y), edge[0], CONE, gap=2)
+            line((e.x, e.y), edge[-1], CONE, gap=2)
+            for a, b in zip(edge, edge[1:], strict=False):
+                line(a, b, CONE, gap=2)
+        for e in views:
+            colour = GOAL_COLOURS.get(e.goal, OTHER_GOAL)
+            for a, b in zip(e.route, e.route[1:], strict=False):
+                line(a, b, colour, gap=1)
+            for kx, ky, seen in e.knows:
+                shade = SEES if seen else REMEMBERS
+                ci, cj = (round(v) for v in at(kx, ky))
+                for d in (-1, 0, 1):
+                    for i, j in ((ci + d, cj + d), (ci + d, cj - d)):
+                        if 0 <= i < size and 0 <= j < size:
+                            view[i, j] = shade
+        for e in views:
+            colour = GOAL_COLOURS.get(e.goal, OTHER_GOAL)
+            line(
+                (e.x, e.y),
+                (e.x + math.cos(e.angle) * 4 / z, e.y + math.sin(e.angle) * 4 / z),
+                colour,
+            )
+            ci, cj = (round(v) for v in at(e.x, e.y))
+            if -1 <= ci <= size and -1 <= cj <= size:
+                dot(e.x, e.y, colour)
+        # The key: each goal in its colour, down the map's left, shadowed.
+        for n, (goal, colour) in enumerate(GOAL_COLOURS.items()):
+            right, bottom = x0 - 3, y0 + 5 + 7 * n
+            left_px = right - text_width(goal.upper(), FONT_3X5)
+            draw_bare(frame, goal, FONT_3X5, left_px + 1, bottom + 1, SHADOW, centre=False)
+            draw_bare(frame, goal, FONT_3X5, left_px, bottom, colour, centre=False)

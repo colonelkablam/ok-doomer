@@ -14,7 +14,8 @@ nothing (docs/DESIGN.md, "Rendering speed").
 
 The views cover what costs: the two-storey lobby with its stairs, balcony
 and sign; desk pods and their screens; the washrooms' box models; the
-arena; looking up, crouched, from the balcony, and in a power cut.
+arena; looking up, crouched, from the balcony, and in a power cut; a crowd
+of Drones down the corridor, two flushed from a hit.
 """
 
 import argparse
@@ -46,7 +47,12 @@ from ok_doomer.client.render import (  # noqa: E402
     sprites_from_things,
 )
 from ok_doomer.client.session import world_boxes  # noqa: E402
-from ok_doomer.client.sprites import PLAYER_SPRITE, PLAYER_WALK, armed_name  # noqa: E402
+from ok_doomer.client.sprites import (  # noqa: E402
+    ENEMY_ART,
+    PLAYER_SPRITE,
+    PLAYER_WALK,
+    armed_name,
+)
 from ok_doomer.shared.building import MAPS_DIR  # noqa: E402
 from ok_doomer.shared.mapfile import GameMap, parse_map  # noqa: E402
 from ok_doomer.shared.switches import POWER  # noqa: E402
@@ -56,6 +62,9 @@ EYE = 0.6  # standing eye height above the floor (shared/sim.py's default)
 CROUCHED_EYE = 0.35
 
 Person = tuple[str, float, float, float]  # sprite name, x, y, angle (degrees)
+# A Drone: its pose (a key of EnemyArt: "stand", "move0".., "wind_up",
+# "strike"), x, y, angle (degrees), and whether it's just been hit (flushed).
+Drone = tuple[str, float, float, float, bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +78,7 @@ class View:
     pitch: float = 0.0  # radians, up positive
     power: bool = True
     people: tuple[Person, ...] = ()
+    drones: tuple[Drone, ...] = ()
 
 
 def _armed_with_gun() -> str:
@@ -91,6 +101,25 @@ VIEWS: tuple[View, ...] = (
         0,
         people=((PLAYER_WALK[0], 14.5, 11.4, 180), ("armed-gun", 17.0, 12.2, 200)),
     ),
+    View(  # a crowd coming down the corridor (enemies' sprites: milestone 4)
+        "corridor-drones",
+        "office.map",
+        10.5,
+        11.8,
+        0,
+        drones=(
+            ("wind_up", 12.2, 11.6, 180, False),
+            ("strike", 12.6, 12.4, 200, True),
+            ("move0", 13.6, 11.3, 170, False),
+            ("move1", 14.4, 12.2, 190, True),
+            ("move2", 15.5, 11.7, 180, False),
+            ("stand", 16.8, 12.5, 160, False),
+            ("move3", 18.0, 11.4, 200, False),
+            ("move1", 19.5, 12.1, 180, False),
+            ("stand", 21.5, 11.6, 180, False),
+            ("move2", 24.0, 12.3, 170, False),
+        ),
+    ),
     View("executive", "office.map", 1.8, 11.5, 0),
     View("gents", "office.map", 25.5, 8.5, 270),
     View("arena", "arena.map", 2.5, 4.5, 0),
@@ -108,6 +137,10 @@ def _people(view: View) -> list[SpriteInstance]:
     for name, x, y, angle in view.people:
         sprite = _armed_with_gun() if name == "armed-gun" else name
         out.append(SpriteInstance(sprite, x, y, 0.0, math.radians(angle)))
+    art = ENEMY_ART["drone"]
+    for pose, x, y, angle, flash in view.drones:
+        name = art.move[int(pose[4:])] if pose.startswith("move") else getattr(art, pose)
+        out.append(SpriteInstance(name, x, y, 0.0, math.radians(angle), flash=flash))
     return out
 
 

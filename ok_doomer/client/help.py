@@ -52,6 +52,7 @@ def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
         ("SCOREBOARD", _keys(c.scoreboard) or "-"),
         ("STATS", _keys(c.stats) or "-"),
         ("CONSOLE", _keys(c.console) or "-"),
+        ("ENEMY AI", _keys(c.ai) or "-"),
         ("THIS HELP", _keys(c.help) or "-"),
     ]
 

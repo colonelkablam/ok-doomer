@@ -67,6 +67,8 @@ class Goal:
     score: Callable[[World, Enemy, Mind], float]  # 0: not now
     act: Callable[[World, Enemy, Mind], None]
     leave: Callable[[World, Enemy, Mind], None] | None = None  # another goal takes over
+    # Where it's heading, if anywhere (the debug overlay draws its route there).
+    where: Callable[[World, Enemy, Mind], tuple[float, float] | None] | None = None
 
 
 GOALS: dict[str, Goal] = {}
@@ -146,6 +148,10 @@ def _return(world: World, enemy: Enemy, mind: Mind) -> None:
     walk_to(world, enemy, mind, mind.home[0], mind.home[1])
 
 
+def _home(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
+    return mind.home[0], mind.home[1]
+
+
 # -- recoil -------------------------------------------------------------------
 
 
@@ -182,6 +188,16 @@ def _chase(world: World, enemy: Enemy, mind: Mind) -> None:
         return
     if walk_to(world, enemy, mind, s.x, s.y):  # where it last saw them
         _search_from(world, mind, s)
+
+
+def _chasing(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
+    """Where the chase heads: them, in sight; where it last saw them, not."""
+    after = _target(world, mind)
+    if after is None:
+        return None
+    pid, s = after
+    player = world.players.get(pid)
+    return (player.x, player.y) if s.in_sight and player is not None else (s.x, s.y)
 
 
 # -- attack -------------------------------------------------------------------
@@ -266,6 +282,11 @@ def _investigate(world: World, enemy: Enemy, mind: Mind) -> None:
         _search_from(world, mind, after[1])
 
 
+def _noise(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
+    after = _target(world, mind)
+    return None if after is None else (after[1].x, after[1].y)
+
+
 # -- search -------------------------------------------------------------------
 
 
@@ -278,6 +299,10 @@ def _search(world: World, enemy: Enemy, mind: Mind) -> None:
         mind.search_spot = _spot_near(world, *mind.search_at)
     if walk_to(world, enemy, mind, *mind.search_spot):
         mind.search_spot = None  # another, next tick
+
+
+def _searching(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
+    return mind.search_spot or mind.search_at
 
 
 def _spot_near(world: World, x: float, y: float) -> tuple[float, float]:
@@ -295,11 +320,11 @@ def _spot_near(world: World, x: float, y: float) -> tuple[float, float]:
 
 for _goal in (
     Goal("idle", _idle_score, _idle),
-    Goal("return", _return_score, _return),
+    Goal("return", _return_score, _return, where=_home),
     Goal("recoil", _recoil_score, _recoil),
-    Goal("chase", _chase_score, _chase),
+    Goal("chase", _chase_score, _chase, where=_chasing),
     Goal("attack", _attack_score, _attack, _stop_swinging),
-    Goal("investigate", _investigate_score, _investigate),
-    Goal("search", _search_score, _search),
+    Goal("investigate", _investigate_score, _investigate, where=_noise),
+    Goal("search", _search_score, _search, where=_searching),
 ):
     register_goal(_goal)

@@ -1568,7 +1568,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
 | 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
-| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13) | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
+| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13); step 5, the debug overlay (F4: `automap.draw_enemies`, from `ai.enemy_views`, the session's `enemy_views()`; routes and memories only where the server's world is to hand, single-player) and the server benchmark (Open work, "Enemies: what they cost") | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
 | 2d ✅ | Lighting: baked light map from the ceiling panels (falloff, wall occlusion, ambient), applied to walls, floors, ceilings, boxes and sprites; dynamic lights later (see Rendering, "Lighting") | Pools of light under the panels, dark corners; no frame over budget |
@@ -1744,6 +1744,45 @@ Noted at the end of a session, to pick up next:
   with a perm, a tie with a collar already holds, variety across a row);
   the cast (`CAST`) stays hand-picked. Until then the templates are the
   bank: every new template multiplies the faces possible.
+- **Enemies: what they cost** (milestone 4, step 5, 11 Dec 2026).
+  `python -m ok_doomer.server.bench` runs the server's tick on the ground
+  floor in co-op with the power on, more and more Drones (the map's 12,
+  then 24, 48, 96, the extra in open cells chosen with a fixed seed), and
+  a worst case: two players running the corridor firing staples
+  nonstop, nobody dying, so every Drone in earshot comes and swings.
+  It prints ms a tick (median, p90, worst), split into the simulation,
+  the enemies thinking and the snapshot (captured and encoded), and the
+  snapshot's size; `--profile N` says where N Drones' time goes. On the
+  cloud VM, after the two fixes below (before them in brackets):
+
+  | Drones | tick ms | p90 | think | snapshot |
+  |---|---|---|---|---|
+  | 12 | 1.5 (1.7) | 2.2 | 0.9 (1.1) | 1.9 KB |
+  | 24 | 2.2 (2.9) | 3.1 | 1.6 (2.1) | 2.5 KB |
+  | 48 | 3.6 (5.1) | 5.0 | 2.9 (4.2) | 3.9 KB |
+  | 96 | 9.6 (10.4) | 11.5 | 8.3 (9.5) | 6.6 KB |
+
+  Thinking is ~0.06 ms a Drone up to 48, then the parts that look at
+  every other Drone (keeping apart, bodies in the way) start to show.
+  The server is meant for a Raspberry Pi, where CPython runs several
+  times slower than here (not measured: an estimate): the ground
+  floor's 12 have room, 48 at once in this worst case would not. The
+  fixes: furniture looked up by cell (`sim.obstacles_near`, a grid
+  built once a floor, `World.obstacle_cells`), not every desk checked
+  for each body's move (players and shots use it too); `Routes`
+  keeps its answers on which cells join and which are doorways (the
+  map doesn't change), asked over and over by the straight-line checks;
+  and a quick distance test before the exact one against other Drones.
+  What's left is mostly `Routes.toward`'s straight-line checks, every
+  Drone every tick. **Next lever, if a floor needs more**: re-plan less
+  often (the waypoint kept for a few ticks, staggered by id: GAME.md
+  plans thinking at ~10 Hz), then other Drones bucketed by cell. The
+  snapshot grows ~56 bytes a Drone, sent 60 times a second to each
+  client: 114 KB/s with 12, 400 KB/s with 96: nothing on a LAN, worth
+  sending only what changed before playing over the internet. Frame
+  time: the client benchmark's `corridor-drones` view, ten Drones down
+  the corridor, two flushed from a hit: ~1.2 ms more than the corridor
+  without them.
 - **Rendering speed** (a laptop ran 45 fps where the desktop ran 90;
   networking costs the client ~0.1 ms a frame, measured: it's the
   renderer). A lobby frame on the cloud VM: 17 ms, spread over a dozen
@@ -1756,7 +1795,8 @@ Noted at the end of a session, to pick up next:
      fixed views (`bench.VIEWS`: the lobby, its stairs, looking up, in
      a power cut, from the balcony; the open plan, crouched; the
      corridor with two players, one armed; the executive suite; the
-     gents; two of the arena), as the game draws them, and prints ms a
+     gents; two of the arena; since 11 Dec 2026 a thirteenth, the
+     corridor with ten Drones), as the game draws them, and prints ms a
      frame (median, p90) and fps; `--stages` splits each by the
      renderer's stages (with the profiler on: slower, in proportion).
      Run it on the laptop too: the same views, so the numbers compare.

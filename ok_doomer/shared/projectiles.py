@@ -32,7 +32,7 @@ from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
-from ok_doomer.shared.sim import all_obstacles, door_panels, eye_height, hit_span
+from ok_doomer.shared.sim import door_panels, eye_height, hit_span, obstacles_near
 from ok_doomer.shared.world import World
 
 SUBSTEP = 0.1  # cells (or walls) at most between collision tests
@@ -113,7 +113,7 @@ def solid(world: World, shot: Projectile) -> bool:
         return True  # a wall (its floor's infinite), a block, the floor; the ceiling
     return any(
         abs(shot.x - ob.x) <= ob.half_x and abs(shot.y - ob.y) <= ob.half_y and shot.z < ob.top
-        for ob in all_obstacles(world)
+        for ob in obstacles_near(world, shot.x, shot.y, 0.0)
     )
 
 

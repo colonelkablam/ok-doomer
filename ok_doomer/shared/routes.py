@@ -57,9 +57,19 @@ class Routes:
         self.climb = climb  # walls: the most it gets up between cells (not stairs)
         self.radius = radius  # cells: a straight line is clear this far either side
         self._to: dict[Cell, dict[Cell, int]] = {}
+        # Answers kept (the map doesn't change): asked again and again by the
+        # straight-line checks, each Drone each tick.
+        self._joined: dict[tuple[Cell, Cell], bool] = {}
+        self._doorway: dict[Cell, bool] = {}
 
     def joined(self, a: Cell, b: Cell) -> bool:
         """Can you get between neighbouring cells a and b (either way)?"""
+        known = self._joined.get((a, b))
+        if known is None:
+            known = self._joined[a, b] = self._joins(a, b)
+        return known
+
+    def _joins(self, a: Cell, b: Cell) -> bool:
         m = self.map
         ha, hb = m.floor_height(*a), m.floor_height(*b)
         if math.isinf(ha) or math.isinf(hb):
@@ -137,6 +147,12 @@ class Routes:
     def doorway(self, cell: Cell) -> bool:
         """A one-cell gap in a wall line (where doors go): full walls either
         side, across it."""
+        known = self._doorway.get(cell)
+        if known is None:
+            known = self._doorway[cell] = self._is_doorway(cell)
+        return known
+
+    def _is_doorway(self, cell: Cell) -> bool:
         m, (x, y) = self.map, cell
         if math.isinf(m.floor_height(x, y)):
             return False

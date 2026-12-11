@@ -42,6 +42,7 @@ from ok_doomer.client.session import (
 from ok_doomer.client.settings import load_look
 from ok_doomer.client.sprites import HELD_SPRITES, PLAYER_DEAD, PLAYER_PAIN, armed_name
 from ok_doomer.client.standin import StandIns, staple_in_flight
+from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
@@ -523,6 +524,10 @@ class NetworkSession:
 
     def power(self) -> bool:
         return POWER in self.mirror.world.flags
+
+    def enemy_views(self) -> list[EnemyView]:
+        """What snapshots carry: where each is, its facing, its goal."""
+        return enemy_views(self.mirror.world)
 
     def spawn_angle(self) -> float:
         me = self.mirror.player

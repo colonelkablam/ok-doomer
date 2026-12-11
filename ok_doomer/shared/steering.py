@@ -32,9 +32,9 @@ import math
 from ok_doomer.shared.collision import Obstacle, ThinWall, move_box, obstacles_in_the_way
 from ok_doomer.shared.cubicles import cubicle_door_walls
 from ok_doomer.shared.doors import DOUBLE, HINGED, USE_REACH, door_walls
-from ok_doomer.shared.enemies import Enemy, Mind
+from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy, Mind
 from ok_doomer.shared.routes import Routes
-from ok_doomer.shared.sim import all_obstacles, cell_blocks, support_height
+from ok_doomer.shared.sim import cell_blocks, obstacles_near, support_height
 from ok_doomer.shared.world import World
 
 ARRIVE = 0.2  # cells: this near where it's going, it's there
@@ -166,13 +166,19 @@ def _by_a_doorway(ways: Routes, enemy: Enemy) -> bool:
     return any(ways.doorway((cx + i, cy + j)) for i in (-1, 0, 1) for j in (-1, 0, 1))
 
 
+def _widest() -> float:
+    """The widest enemy's radius."""
+    return max(kind.radius for kind in ENEMY_TYPES.values())
+
+
 def _apart(world: World, enemy: Enemy) -> tuple[float, float]:
     """A nudge away from others of its kind too close (weaker further off)."""
     px = py = 0.0
+    far = enemy.kind.radius + _widest() + KEEP_APART  # (most are: a quick test first)
     for other in world.enemies:
-        if other is enemy or other.dead:
-            continue
         dx, dy = enemy.x - other.x, enemy.y - other.y
+        if abs(dx) >= far or abs(dy) >= far or other is enemy or other.dead:
+            continue
         d = math.hypot(dx, dy)
         room = enemy.kind.radius + other.kind.radius + KEEP_APART
         if d >= room:
@@ -208,11 +214,15 @@ def _move(world: World, enemy: Enemy, dx: float, dy: float) -> None:
     def near(ox: float, oy: float, half: float) -> bool:
         return abs(ox - x) <= half + reach and abs(oy - y) <= half + reach
 
-    obstacles = [ob for ob in all_obstacles(world) if near(ob.x, ob.y, max(ob.half_x, ob.half_y))]
+    widest = _widest()
+    obstacles = obstacles_near(world, x, y, reach)
     obstacles += [
         Obstacle.square(o.x, o.y, o.kind.radius)
         for o in world.enemies
-        if o is not enemy and not o.dead and near(o.x, o.y, o.kind.radius)
+        if near(o.x, o.y, widest)
+        and o is not enemy
+        and not o.dead
+        and near(o.x, o.y, o.kind.radius)
     ]
     obstacles += [
         Obstacle.square(p.x, p.y, move.radius)
