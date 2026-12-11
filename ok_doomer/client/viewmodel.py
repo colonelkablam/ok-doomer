@@ -171,40 +171,37 @@ def mop_in_hands() -> tuple[Box, ...]:
     return (*MOP, lower, upper)
 
 
-# Fists (11 Dec 2026): a fist from behind, the back of the hand towards you
-# with the knuckles raised along its front top, your shirt cuff under it
-# (the forearm, going down out of the view). Model units (cells, walls):
-# x forward, y right, z up from its base.
+# Fists (11 Dec 2026): kept simple (the user: "skin colour cube with shirt
+# colour sleeve"). From your eye: a skin cube, its top lit, its sides in
+# shade; your sleeve running back from it towards you, a little lower, so
+# its top widens down to the bottom of the view (the forearm). Model units
+# (cells, walls): x forward, y right, z up from its base.
 FIST = (0.022, 0.021, 0.04)  # half its depth, half its width; its height
-FIST_CUFF = 0.05  # cells: the cuff, back towards you from the fist
-KNUCKLES = 0.006  # walls: the ridge they make, up from the back of the hand
+FOREARM = 0.13  # cells: the sleeve, back towards you from the fist
 
 
-def _fingers() -> int:
-    """The knuckles from behind: four fingers, grooves between them."""
-    ramp, shade = SKIN
+def _plain(ramp: int, shade: float) -> int:
     c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), ramp, shade + 0.5)
-    for u in (15, 31, 47):
-        c.paint(c.rect(0, 64, u, u + 3), ramp, shade - 3.0)
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
     return _texture(c)
 
 
-_FINGERS = _fingers()
+_FIST_SIDE, _FIST_TOP = _skin(SKIN[1] - 2.0), _skin(SKIN[1] + 1.0)
+_SHIRT, _SHIRT_SIDE, _SHIRT_TOP = (_plain(CREAM, v) for v in (11.0, 9.5, 12.5))
 
 
 def _fist() -> tuple[Box, ...]:
-    """Your right fist, its thumb on the inside (its left)."""
+    """Your right fist: a skin cube, and the sleeve behind it."""
     hx, hy, h = FIST
-    hand = (_SKIN, _SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND)  # front, right, back, left, top
-    fist = Box((-hx, hx), (-hy, hy), (0.0, h), hand)
-    ridge = Box(
-        (hx * 0.2, hx), (-hy, hy), (h, h + KNUCKLES), (_SKIN, _SKIN, _FINGERS, _SKIN, _FINGERS)
+    # Faces: front, right, back, left, top.
+    fist = Box((-hx, hx), (-hy, hy), (0.0, h), (_SKIN, _FIST_SIDE, _SKIN, _FIST_SIDE, _FIST_TOP))
+    sleeve = Box(
+        (-hx - FOREARM, -hx),
+        (-hy * 0.75, hy * 0.75),
+        (-h * 0.7, h * 0.4),
+        (_SHIRT, _SHIRT_SIDE, _SHIRT, _SHIRT_SIDE, _SHIRT_TOP),
     )
-    thumb = Box((-hx * 0.4, hx), (-hy - 0.007, -hy), (h * 0.15, h * 0.6), (_SKIN,) * 5)
-    # Under the back of the hand, so the hand shows above it.
-    cuff = _arm((-hx - FIST_CUFF, -hx * 0.5), (-hy * 0.85, hy * 0.85), (-h * 0.6, h * 0.35))
-    return (fist, ridge, thumb, cuff)
+    return (fist, sleeve)
 
 
 def _moved(boxes: tuple[Box, ...], dx: float, dy: float, dz: float) -> tuple[Box, ...]:
@@ -222,7 +219,7 @@ def _moved(boxes: tuple[Box, ...], dx: float, dy: float, dz: float) -> tuple[Box
 FistAt = tuple[float, float, float]  # forward, right (cells), below the eye (walls)
 # One fist, your right (simpler than two taking turns: 11 Dec 2026). At
 # rest: low, right of the middle, up from the bottom of the view.
-FIST_REST: FistAt = (0.16, 0.06, 0.072)
+FIST_REST: FistAt = (0.17, 0.06, 0.062)
 # A jab: out, up and in towards the middle, then back. Its frames: how far
 # along, rest (0) to out (1).
 FIST_OUT: FistAt = (0.27, 0.015, 0.06)
