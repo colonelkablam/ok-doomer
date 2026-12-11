@@ -137,11 +137,13 @@ means adding a module and registering it, not editing a dozen files.
   and enemies go whole too, with ids (from `World.next_id`, never reused
   on a floor: enemies take the first, as the world's built).
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 11: 2 added join events,
+- **The protocol** (`shared/protocol.py`, version 14: 2 added join events,
   3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
   hand, ready; fire and a weapon key), 7 ammo and projectiles, 8 looks,
   9 deathmatch rounds, 10 hit heights by pose, 11 enemies (in snapshots;
-  their hurts and deaths), 12 an enemy alerted; bumped whenever the
+  their hurts and deaths), 12 an enemy alerted, 13 an enemy's swing,
+  14 fists (no new fields: a weapon an older client wouldn't know);
+  bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
   join events, let newer clients in and they never heard who came and
@@ -1385,15 +1387,18 @@ them (registry, pickup, held view, use, hit), so each can be played at
 once: the mop first [built], then the staple gun.
 
 3. **Weapons and inventory** [built, mop slice]: a registry
-   (`shared/weapons.py`: kind, number key, damage, cooldown; melee
+   (`shared/weapons.py`: kind, number key (two can share one, ordered by
+   `rank`: key 1 takes the mop, pressed again your fists, as Doom's fist
+   and chainsaw; `in_slot`), damage, cooldown; melee
    reach, arc, the heights it sweeps). `PlayerState.weapons` (names,
    comma-separated: snapshots carry plain values), `weapon` (in hand),
    `ready_at` (the tick it can next be used); `PlayerInput.fire` (held)
    and `weapon` (a number key's slot); protocol 6. The server merges a
    fire or weapon tap as it does use and jump. Hold fire and it repeats
    each cooldown; a switch (or a weapon just picked up) takes 0.3 s to be
-   ready. You spawn with nothing (fire does nothing); dying, you lose
-   what you held, and in deathmatch the dispensers' allowance for you
+   ready. You spawn with your fists (since 11 Dec 2026: before, with
+   nothing, fire doing nothing); dying, you lose what you held but
+   them, and in deathmatch the dispensers' allowance for you
    starts again. Ammo: `PlayerState.ammo` by type ({"staples": 30};
    a snapshot sends a dict as (key, number) pairs); a weapon's
    `ammo`, `per_use`, `given` (with it when picked up); `AMMO_MAX`.
@@ -1460,7 +1465,8 @@ once: the mop first [built], then the staple gun.
    click that captures the mouse doesn't fire), number keys switch
    (`ControlsConfig.weapons`). The weapon in hand is drawn
    (`viewmodel.HeldWeapon`), shaded by the light where you stand
-   (`Renderer.light_at`), swaying as you walk. **Weapon prediction**
+   (`Renderer.light_at`), swaying as you walk (`client/bob.py`, in step
+   with the view's bob: below). **Weapon prediction**
    (`client/firing.py`), as Quake III and Half-Life did: your own
    swing plays on the click, not a round trip later; what it hit is
    never predicted (damage, deaths, frags: the server's alone), and
@@ -1492,7 +1498,7 @@ once: the mop first [built], then the staple gun.
 8. **Bots that fight** [built] (`shared/bots.py`): run by the server as
    players with no connection (`GameServer.bots`; `ServerConfig.bots`,
    `--bots`), deathmatch only; each tick a `Fighter` brain reads the world
-   and gives the input a player would. Empty-handed it goes for a weapon
+   and gives the input a player would. With only its fists it goes for a weapon
    (or staples, running low; under 6 with a box within 8 cells it breaks
    off a fight to fetch it, rather than shoot itself dry); armed, it turns on the nearest player in
    sight (the DDA, full walls), closes in (the mop's reach; with the
@@ -1526,6 +1532,17 @@ once: the mop first [built], then the staple gun.
    (30 damage: full): the view washes red (as Doom's did) and fades over
    0.4 s, and the camera jerks up and aside and settles over 0.2 s. The
    jolt moves only the view, never your aim or what's sent.
+   **The view's bob** (`client/bob.py`, 11 Dec 2026, the user: "it looks
+   too smooth"): the eye dips once a cell walked (3.5 a second at full
+   speed), 0.02 walls (~5 cm) at most, its size following your speed
+   (smoothed over 0.12 s: half crouch-walking, none in the air); landing,
+   it dips by how fast you came down (0.012 walls a wall a second, at
+   most 0.05) and comes back in ~0.3 s. The held weapon sways in step,
+   lowest at either side. Like the jolt, the picture only: shots and aim
+   use the steady eye, nothing is sent. Up and down only (a raycaster
+   can't roll the view). `[render] bob` scales it, 0 for none (bobs make
+   some people queasy). Measured: no cost (the renderer draws from any
+   eye height every frame anyway: stairs, crouching).
 9. **Player looks** [built]
    (`shared/looks.py`): body type (1: broader shoulders and a tie; 2:
    narrower, an open collar), hair (quiff, short, long, bob, bald) and
@@ -1573,7 +1590,7 @@ once: the mop first [built], then the staple gun.
    shows "ANN WINS" (or "YOU WIN") and "NEXT ROUND IN 5" across the
    middle with the scoreboard. At `over_until` a fresh round
    (`MatchStarted`): frags to nothing, everyone placed again at full
-   health, empty-handed, every pickup and dispenser back, nothing in
+   health, only their fists, every pickup and dispenser back, nothing in
    flight. The winner is drawn from the frags (most, the first in on a
    tie, as the server picks), so someone joining mid-intermission sees
    it too. `over_until` rides in snapshots (protocol 9).
@@ -2232,8 +2249,9 @@ that takes and built the first pieces.
     a fix, tuning (the Drones' numbers after play), a level tweak, in its
     own small pull request with the bump in it.
   - **0.1.0** is everything up to and including milestone 4 (enemies): it
-    was never released, and isn't renumbered. Netcode, the first under
-    this rule, is 0.2.0.
+    was never released, and isn't renumbered. The first under this rule:
+    `claude/feel` (between milestones: the view's bob, the mop held low,
+    fists), 0.1.1; then netcode, 0.2.0.
   - **1.0.0: the full game loop** (the user, 11 Dec 2026: "procedural
     levels leading to boss fight", with the network improvements, the
     AI's development, classes and gameplay tweaks on the way there).
