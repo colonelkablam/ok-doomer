@@ -119,8 +119,8 @@ means adding a module and registering it, not editing a dozen files.
   at ~70 bytes each and 14 pickups: ~1.5 KB, ~2.9 Mbit/s; 8 Dec 2026.
   With a dozen Drones, 10 Dec 2026: ~2.1 KB, ~4 Mbit/s, their floats sent
   to 0.001 (`snapshot.DRAWN_DIGITS`: clients only draw enemies; full
-  digits were ~2.3 KB moving). Deltas still not needed on a LAN.) So full snapshots first,
-  deltas only if a measurement says so. A tick with 4 players took 0.58 ms
+  digits were ~2.3 KB moving). Deltas still not needed on a LAN.) So full snapshots first;
+  since 11 Dec 2026, deltas are planned anyway (below, "Sending less"). A tick with 4 players took 0.58 ms
   on the cloud VM (budget 16.7 ms); a Pi 5 is perhaps 2-3x slower.
 - **Snapshots** (`shared/snapshot.py`): only what changes in play. The
   client builds its own `World` from the map the server sent, so a
@@ -223,7 +223,49 @@ means adding a module and registering it, not editing a dozen files.
   shared snapshot and events once and splices on each client's `ack`
   (byte-identical to `encode`). Not done: rounding floats (would make the
   client's world differ from the server's by rounding, so prediction would
-  correct every update) or deltas (not needed at these sizes).
+  correct every update) or deltas (planned since: "Sending less").
+- **Sending less** [planned; decided 11 Dec 2026, the user: "I am all for
+  cheaper/efficient data use wherever possible"]. Bytes on the wire are
+  worth cutting even where a LAN doesn't need it: the same game should
+  play over the internet and on poor Wi-Fi. What prompted it: every
+  snapshot carries every enemy, dead ones too, though a corpse never
+  changes (~56 bytes a Drone a tick, 60 times a second, to each client:
+  40 killed on a floor is ~130 KB/s per client of bodies lying still).
+  In order:
+  1. **Deltas: send what changed since the last tick.** The connection
+     is TCP: every message arrives, in order, so a client always holds
+     the snapshot of the tick before. A delta against it needs no acks
+     and no history of what each client has (Quake III over UDP kept
+     both, since its packets could be lost), and it's the same for every
+     client, so `protocol.Encoder` still encodes a tick once. A full
+     snapshot (a keyframe) only to a client that's just joined and after
+     `NewFloor`. Each section as rows: positional ones (doors, pickups,
+     switches, dispensers, cubicle doors) as the indices that changed
+     and their rows; ones by id (players, enemies, projectiles) as rows
+     changed or new, and the ids gone. A corpse, a shut door, a pickup
+     on the floor: nothing. The client (`WorldMirror`) keeps the last
+     whole snapshot, patches it with each delta and applies the result
+     as now, so `apply`, prediction and reconciling (which compare
+     against the latest snapshot's own player, changed or not) stay as
+     they are; lossless, so nothing drifts. Tests:
+     over a run that changes everything (the snapshot tests' run), a
+     keyframe then deltas leaves the client's world identical to full
+     snapshots every tick; a fresh client after a keyframe plays on
+     identically; a delta for an unchanged world is (near) empty.
+     Single player sends nothing (the in-memory link) and is unchanged.
+  2. **Measure**: the server benchmark's snapshot column (bytes a tick,
+     deltas), the bot load test's Mbit/s at 4, 8, 16. Expected: an idle
+     floor near nothing; most of a tick's bytes the moving players and
+     whatever enemies are moving.
+  3. **Then, by measurement**: a compressed stream per connection (zlib,
+     one `compressobj` kept for the connection, flushed each message:
+     JSON's repetition compresses well, and the dictionary carries over
+     from message to message, which compressing each alone loses); a
+     binary encoding behind `shared/protocol.py` if JSON's digits still
+     dominate. Not planned: a lower send rate (remote players are drawn
+     between snapshots 3 ticks behind; fewer snapshots means drawing
+     further behind, a gameplay cost) or rounding players' positions
+     (prediction would correct every update: above).
 - **The game client on a server** (`client/network.py`; `python -m
   ok_doomer.client --connect HOST:PORT --name NAME`): a `Connection` (a
   plain socket, `TCP_NODELAY`; a reader thread blocks on it and queues
@@ -1779,7 +1821,7 @@ Noted at the end of a session, to pick up next:
   plans thinking at ~10 Hz), then other Drones bucketed by cell. The
   snapshot grows ~56 bytes a Drone, sent 60 times a second to each
   client: 114 KB/s with 12, 400 KB/s with 96: nothing on a LAN, worth
-  sending only what changed before playing over the internet. Frame
+  sending only what changed (planned: Networking, "Sending less"). Frame
   time: the client benchmark's `corridor-drones` view, ten Drones down
   the corridor, two flushed from a hit: ~1.2 ms more than the corridor
   without them.
