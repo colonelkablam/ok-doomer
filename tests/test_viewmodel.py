@@ -77,8 +77,8 @@ def test_the_mop_sweeps_right_to_left_smoothly_and_comes_back() -> None:
 
     poses = mop_poses()
     sweep = poses[MOP_WIND_FRAMES : MOP_WIND_FRAMES + MOP_SWING_FRAMES + 1]
-    hands = [x for _, (x, _) in sweep]
-    heads = [head for head, _ in sweep]
+    hands = [x for _, (x, _), _ in sweep]
+    heads = [head for head, _, _ in sweep]
     assert hands == sorted(hands, reverse=True)  # the hands go right to left
     assert heads == sorted(heads)  # the head turns through
     steps = [b - a for a, b in zip(heads, heads[1:], strict=False)]

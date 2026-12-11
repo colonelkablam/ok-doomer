@@ -258,24 +258,32 @@ def muzzle(weapon: str, pitch: float) -> tuple[float, float, float] | None:
 # The mop: rendered side on, then turned and enlarged on screen. Its pose
 # at rest and the swing's frames, right to left: (the way its head points
 # from the lower hand, degrees anticlockwise from the right of the screen;
-# where that hand is, as fractions of the frame's width and height).
+# where that hand is, as fractions of the frame's width and height; its
+# length, as a fraction of MOP_SCALE: shorter pointing away from you).
 MOP_SCALE = 2.04  # its picture enlarged this much
-MOP_REST = (150.0, (0.78, 0.9))  # low on the right, the head out to the left
-# The swing's key poses: wound up (head up and right), across the middle,
-# followed through (head out low on the left). Tweened (eased) into
-# MOP_SWING_FRAMES, after MOP_WIND_FRAMES from rest to wound up; then
-# MOP_BACK_FRAMES back to rest.
-MOP_WOUND = (75.0, (0.86, 0.9))
-MOP_ACROSS = (125.0, (0.58, 0.9))
-MOP_THROUGH = (178.0, (0.26, 0.94))
-MOP_WIND_FRAMES, MOP_SWING_FRAMES, MOP_BACK_FRAMES = 2, 8, 3
-Pose = tuple[float, tuple[float, float]]
+# At rest: carried low (11 Dec 2026: "too high in view"), the hand off the
+# bottom right, the head in the lower left, under the horizon.
+MOP_REST = (160.0, (0.86, 1.04), 1.0)
+# The swing (the same day, "a different swipe"): a flat swab across at body
+# height, as the hit is (a 50 degree arc, feet to chest). Pulled back low to
+# the right (the head out past the right edge), across the middle pointing
+# away from you (shortened: the head about the horizon), followed through
+# out low on the left. Tweened (eased) into MOP_SWING_FRAMES, after
+# MOP_WIND_FRAMES from rest to pulled back; then MOP_BACK_FRAMES back to rest.
+# Angles past 360 go on round: from rest the head drops under the view
+# (270) to be pulled back, rather than swinging up over it.
+MOP_WOUND = (380.0, (0.7, 1.02), 0.75)
+MOP_ACROSS = (450.0, (0.55, 1.06), 0.6)
+MOP_THROUGH = (525.0, (0.18, 1.02), 1.0)
+MOP_WIND_FRAMES, MOP_SWING_FRAMES, MOP_BACK_FRAMES = 1, 8, 3
+Pose = tuple[float, tuple[float, float], float]
 
 
 def _between(a: Pose, b: Pose, t: float) -> Pose:
     return (
         a[0] + (b[0] - a[0]) * t,
         (a[1][0] + (b[1][0] - a[1][0]) * t, a[1][1] + (b[1][1] - a[1][1]) * t),
+        a[2] + (b[2] - a[2]) * t,
     )
 
 
@@ -293,8 +301,9 @@ def mop_poses() -> list[Pose]:
         t = _eased(i / MOP_SWING_FRAMES) * 2  # through ACROSS halfway
         a, b = (MOP_WOUND, MOP_ACROSS) if t <= 1 else (MOP_ACROSS, MOP_THROUGH)
         poses.append(_between(a, b, t if t <= 1 else t - 1))
+    rest_again = (MOP_REST[0] + 360.0, MOP_REST[1], MOP_REST[2])  # round, not back
     poses += [
-        _between(MOP_THROUGH, MOP_REST, (i + 1) / (MOP_BACK_FRAMES + 1))
+        _between(MOP_THROUGH, rest_again, (i + 1) / (MOP_BACK_FRAMES + 1))
         for i in range(MOP_BACK_FRAMES)
     ]
     return poses
@@ -321,10 +330,10 @@ def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, 
     hand = (lowest - highest) * lower_hand / MOP_TOP  # the lower hand, up from the ends
     pivot = (w / 2, lowest - hand)
 
-    def mop_pose(head: float, to: tuple[float, float]) -> HeldFrame:
+    def mop_pose(head: float, to: tuple[float, float], length: float) -> HeldFrame:
         # Side on, the head points straight down the screen (270 degrees).
         turned, shown = _turned(
-            index, where, head - 270.0, pivot, (to[0] * w, to[1] * h), MOP_SCALE
+            index, where, head - 270.0, pivot, (to[0] * w, to[1] * h), MOP_SCALE * length
         )
         return _cropped(turned, shown)
 
