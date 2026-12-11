@@ -25,6 +25,15 @@ the [built]/[planned] markers in GAME.md).
   tuning it by play is still open, GAME.md NPC design). Work and push
   there, whatever branch name the session was started with. Update this
   line when a new milestone branch starts.
+- Versions (decided 11 Dec 2026; DESIGN.md, Packaging, "Versions"):
+  `0.MINOR.PATCH` until 1.0, in `ok_doomer/version.py` and
+  `pyproject.toml` (a test keeps them equal). A milestone branch's first
+  commit sets the next minor with `.dev0` (`0.3.0.dev0`); its pull
+  request's last commit drops the `.dev0`. A fix or tweak merged between
+  milestones bumps the patch (`0.2.1`) in its own pull request. So every
+  version on `main` is a plain number. Releasing (tagging) is separate,
+  and parked. The protocol version is its own integer, bumped only when
+  the wire format changes. 1.0.0: the full game loop.
 - Frame time: `python -m ok_doomer.client.bench` before and after
   anything that touches the renderer; `tests/test_golden_frames.py`
   must pass unchanged unless the picture is meant to change (then look
