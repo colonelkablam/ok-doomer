@@ -173,8 +173,9 @@ def mop_in_hands() -> tuple[Box, ...]:
 
 # Fists (11 Dec 2026): kept simple (the user: "skin colour cube with shirt
 # colour sleeve"). From your eye: a skin cube, its top lit, its sides in
-# shade; your sleeve running back from it towards you, a little lower, so
-# its top widens down to the bottom of the view (the forearm). Model units
+# shade; your sleeve running back from it towards you, nearly as wide and
+# a little lower, so its top widens down to the bottom of the view (the
+# forearm). The first of three tries, the user's pick. Model units
 # (cells, walls): x forward, y right, z up from its base.
 FIST = (0.022, 0.021, 0.04)  # half its depth, half its width; its height
 FOREARM = 0.13  # cells: the sleeve, back towards you from the fist
@@ -197,8 +198,8 @@ def _fist() -> tuple[Box, ...]:
     fist = Box((-hx, hx), (-hy, hy), (0.0, h), (_SKIN, _FIST_SIDE, _SKIN, _FIST_SIDE, _FIST_TOP))
     sleeve = Box(
         (-hx - FOREARM, -hx),
-        (-hy * 0.75, hy * 0.75),
-        (-h * 0.7, h * 0.4),
+        (-hy * 0.9, hy * 0.9),
+        (-h * 0.5, h * 0.6),
         (_SHIRT, _SHIRT_SIDE, _SHIRT, _SHIRT_SIDE, _SHIRT_TOP),
     )
     return (fist, sleeve)
@@ -219,7 +220,7 @@ def _moved(boxes: tuple[Box, ...], dx: float, dy: float, dz: float) -> tuple[Box
 FistAt = tuple[float, float, float]  # forward, right (cells), below the eye (walls)
 # One fist, your right (simpler than two taking turns: 11 Dec 2026). At
 # rest: low, right of the middle, up from the bottom of the view.
-FIST_REST: FistAt = (0.17, 0.06, 0.062)
+FIST_REST: FistAt = (0.16, 0.06, 0.072)
 # A jab: out, up and in towards the middle, then back. Its frames: how far
 # along, rest (0) to out (1).
 FIST_OUT: FistAt = (0.27, 0.015, 0.06)
