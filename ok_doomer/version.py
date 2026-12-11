@@ -11,4 +11,4 @@ While a milestone's branch is in work it says the next number with
 version main holds is a plain one and a checkout off main says it's
 unfinished. 1.0.0: the full game loop."""
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
