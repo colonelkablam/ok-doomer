@@ -5,15 +5,18 @@ import dataclasses
 import math
 import random
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
 from ok_doomer.shared.building import floor_map_path
 from ok_doomer.shared.doors import LIFT
+from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.mapfile import load_map, parse_map
 from ok_doomer.shared.player import PlayerInput
 from ok_doomer.shared.sim import step
 from ok_doomer.shared.snapshot import (
+    DRAWN_DIGITS,
     FIXED,
     PLAYER_FIELDS,
     STATE,
@@ -156,7 +159,20 @@ def test_what_changes_in_play_is_what_is_sent(kind: type) -> None:
 
 
 def _state(world: World) -> dict[str, object]:
-    return {name: getattr(world, name) for name in WORLD_SENT}
+    """What a snapshot carries: everything sent, with the Drones as drawn
+    (their floats go rounded to DRAWN_DIGITS)."""
+    state: dict[str, object] = {name: getattr(world, name) for name in WORLD_SENT}
+    state["enemies"] = [_drawn_enemy(e) for e in world.enemies]
+    return state
+
+
+def _drawn_enemy(e: Enemy) -> Enemy:
+    rounded: dict[str, Any] = {
+        f.name: round(v, DRAWN_DIGITS)
+        for f in dataclasses.fields(e)
+        if isinstance(v := getattr(e, f.name), float)
+    }
+    return dataclasses.replace(e, **rounded)
 
 
 def test_a_snapshot_makes_a_fresh_world_the_same() -> None:

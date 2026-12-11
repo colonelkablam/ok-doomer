@@ -115,8 +115,12 @@ means adding a module and registering it, not editing a dozen files.
   may repeat their last input instead.
 - **Snapshots, measured**: the whole changing state of `office.map` with 4
   players is ~1.2 KB of JSON (12 doors, 10 cubicle doors, 12 pickups); at
-  60 Hz to 4 clients ~2.3 Mbit/s, fine on a LAN. So full snapshots first,
-  deltas only if a measurement says so. A tick with 4 players took 0.58 ms
+  60 Hz to 4 clients ~2.3 Mbit/s, fine on a LAN. (Co-op, with three Drones
+  at ~70 bytes each and 14 pickups: ~1.5 KB, ~2.9 Mbit/s; 8 Dec 2026.
+  With a dozen Drones, 10 Dec 2026: ~2.1 KB, ~4 Mbit/s, their floats sent
+  to 0.001 (`snapshot.DRAWN_DIGITS`: clients only draw enemies; full
+  digits were ~2.3 KB moving). Deltas still not needed on a LAN.) So full snapshots first;
+  since 11 Dec 2026, deltas are planned anyway (below, "Sending less"). A tick with 4 players took 0.58 ms
   on the cloud VM (budget 16.7 ms); a Pi 5 is perhaps 2-3x slower.
 - **Snapshots** (`shared/snapshot.py`): only what changes in play. The
   client builds its own `World` from the map the server sent, so a
@@ -129,12 +133,15 @@ means adding a module and registering it, not editing a dozen files.
   field is listed, that every field play changes is sent (a run that uses
   every switch, dispenser and door, the lift arriving), and that a fresh
   world given a snapshot then plays on identically. Not sent: `rng` (the
-  server's alone), events (alongside, in the same message). Entities
-  that appear in play (enemies, drops) will need ids, as players do.
+  server's alone), events (alongside, in the same message). Projectiles
+  and enemies go whole too, with ids (from `World.next_id`, never reused
+  on a floor: enemies take the first, as the world's built).
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 6: 2 added join events,
+- **The protocol** (`shared/protocol.py`, version 11: 2 added join events,
   3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
-  hand, ready; fire and a weapon key); bumped whenever the
+  hand, ready; fire and a weapon key), 7 ammo and projectiles, 8 looks,
+  9 deathmatch rounds, 10 hit heights by pose, 11 enemies (in snapshots;
+  their hurts and deaths), 12 an enemy alerted; bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
   join events, let newer clients in and they never heard who came and
@@ -159,7 +166,8 @@ means adding a module and registering it, not editing a dozen files.
   untrusted): malformed is a `ProtocolError`, never a crash; numbers in
   inputs must be finite (NaN, `Infinity` and `1e999` refused: a NaN angle
   would spread through the world); lines over 1 MB are refused. An
-  `Update` of the ground floor with 4 players, moving, is ~1.2 KB.
+  `Update` of the ground floor with 4 players, moving, is ~1.2 KB (~2.1 KB
+  in co-op, with its dozen Drones).
 - **The server core** (`server/game.py`, `GameServer`): no sockets, no
   clock. The transport calls `join(hello)` (a `Welcome`, or a `Reject`:
   wrong version, full), `receive(player_id, message)` and `leave`, and
@@ -215,7 +223,49 @@ means adding a module and registering it, not editing a dozen files.
   shared snapshot and events once and splices on each client's `ack`
   (byte-identical to `encode`). Not done: rounding floats (would make the
   client's world differ from the server's by rounding, so prediction would
-  correct every update) or deltas (not needed at these sizes).
+  correct every update) or deltas (planned since: "Sending less").
+- **Sending less** [planned, `claude/netcode`, next after enemies; decided 11 Dec 2026, the user: "I am all for
+  cheaper/efficient data use wherever possible"]. Bytes on the wire are
+  worth cutting even where a LAN doesn't need it: the same game should
+  play over the internet and on poor Wi-Fi. What prompted it: every
+  snapshot carries every enemy, dead ones too, though a corpse never
+  changes (~56 bytes a Drone a tick, 60 times a second, to each client:
+  40 killed on a floor is ~130 KB/s per client of bodies lying still).
+  In order:
+  1. **Deltas: send what changed since the last tick.** The connection
+     is TCP: every message arrives, in order, so a client always holds
+     the snapshot of the tick before. A delta against it needs no acks
+     and no history of what each client has (Quake III over UDP kept
+     both, since its packets could be lost), and it's the same for every
+     client, so `protocol.Encoder` still encodes a tick once. A full
+     snapshot (a keyframe) only to a client that's just joined and after
+     `NewFloor`. Each section as rows: positional ones (doors, pickups,
+     switches, dispensers, cubicle doors) as the indices that changed
+     and their rows; ones by id (players, enemies, projectiles) as rows
+     changed or new, and the ids gone. A corpse, a shut door, a pickup
+     on the floor: nothing. The client (`WorldMirror`) keeps the last
+     whole snapshot, patches it with each delta and applies the result
+     as now, so `apply`, prediction and reconciling (which compare
+     against the latest snapshot's own player, changed or not) stay as
+     they are; lossless, so nothing drifts. Tests:
+     over a run that changes everything (the snapshot tests' run), a
+     keyframe then deltas leaves the client's world identical to full
+     snapshots every tick; a fresh client after a keyframe plays on
+     identically; a delta for an unchanged world is (near) empty.
+     Single player sends nothing (the in-memory link) and is unchanged.
+  2. **Measure**: the server benchmark's snapshot column (bytes a tick,
+     deltas), the bot load test's Mbit/s at 4, 8, 16. Expected: an idle
+     floor near nothing; most of a tick's bytes the moving players and
+     whatever enemies are moving.
+  3. **Then, by measurement**: a compressed stream per connection (zlib,
+     one `compressobj` kept for the connection, flushed each message:
+     JSON's repetition compresses well, and the dictionary carries over
+     from message to message, which compressing each alone loses); a
+     binary encoding behind `shared/protocol.py` if JSON's digits still
+     dominate. Not planned: a lower send rate (remote players are drawn
+     between snapshots 3 ticks behind; fewer snapshots means drawing
+     further behind, a gameplay cost) or rounding players' positions
+     (prediction would correct every update: above).
 - **The game client on a server** (`client/network.py`; `python -m
   ok_doomer.client --connect HOST:PORT --name NAME`): a `Connection` (a
   plain socket, `TCP_NODELAY`; a reader thread blocks on it and queues
@@ -292,6 +342,22 @@ means adding a module and registering it, not editing a dozen files.
   its line) are drawn by `hud.TextStack`, which shades the gaps between
   their panels too (as wide as both lines span), so a stack reads as one
   block with the spacing kept. The console's system font is 30 px.
+- **The status bar** (`client/statusbar.py`, 8 Dec 2026; GAME.md, The
+  status bar): Doom's layout, chosen over a bar laid over the full view
+  (the crosshair sat below the middle of what's seen, and the rows under
+  the bar were rendered for nothing) and corner panels. The frame stays
+  320 x 200; the 3D view is drawn in its top 168 rows
+  (`RenderConfig.status_bar`, 32; `RenderConfig.view()` is the config the
+  renderer, the held weapon and the benchmark use) and the bar in the 32
+  under it. The projection comes from the width (the field of view is
+  across), so the shorter view is the same picture with 16 rows less
+  above and below: every golden frame, re-stored at 168 rows, was
+  checked identical to the middle of the old one, pixel for pixel. The
+  saving, timed interleaved: 7-11 % a frame (not the 16 % of the rows:
+  the ray casting is per column). What's drawn over the view (messages,
+  crosshair, name tags, the automap, the held weapon) goes in its rows;
+  the pause menu and help over the whole frame. Passes held moved from
+  window-drawn cards to the bar, sampled from the card's own art.
 - **Whose news.** Every event goes to every client, but your HUD tells you
   only yours and the team's (`hud.news_for`): someone else at a locked
   door, the cooler or a lift button isn't news to you (a stuck bot
@@ -602,8 +668,9 @@ dm_spawn      1.5   3.5   0
   things like posters have none), turned to face out of it; its position
   along the wall stays as written, so a row of servers or posters shares a
   wall. `at=nw|ne|sw|se`: into that corner, angle kept, plants (ficus,
-  fern) turned up to 25 degrees by a random number seeded by their cell.
-  No full wall there, or too big for the cell, is a load error. The parser
+  fern) turned up to 25 degrees by a random number seeded by their cell;
+  anything else facing into either wall is a load error (a cooler in a
+  corner turned to the wall was easy to write and looked wrong). No full wall there, or too big for the cell, is a load error. The parser
   resolves it (the sim and renderer see the final x, y, angle); the
   `Thing` keeps what was written (`written`) so `format_map` writes the
   `at=` line back. Why the thing places itself rather than the generator
@@ -799,7 +866,10 @@ dm_spawn      1.5   3.5   0
   (`sink` rows), and the sprite is z-tested from its nearest point (`reach`)
   so a desk top in front of its centre doesn't hide them. Meant for enemies
   (a model per animation pose) and irregular things; the players (a
-  model per pose) use it. (The beige PC, `terminal`, did too, until the
+  model per pose) and the Office Drone use it. A model's `glow` voxels
+  are baked unlit and kept as a per-pixel mask (`Sprite.glow`): the
+  renderer leaves those pixels unshaded, so a Drone's eyes show in the
+  dark (`fullbright` is the whole sprite: an exit sign). (The beige PC, `terminal`, did too, until the
   Mac and the boss's PC, box models, replaced it.)
 - **Box models** (`client/boxes/`, a file per family: split from one
   3,600-line `boxes.py` on 5 Dec 2026): `core.py` (Box, PlacedBox, the
@@ -1039,7 +1109,12 @@ dm_spawn      1.5   3.5   0
   on every map in `maps/`; the level generator will run it on what it
   makes. ~1 s for the office.
 - **Posters** (`poster` things, `kind=`): one thin box each against a
-  wall, drawn as `type:kind` from BOX_MODELS. The fire plan (`kind=plan`)
+  wall, drawn as `type:kind` from BOX_MODELS. Hung at slots (10 Dec 2026):
+  three to a wall cell's face (`things.POSTER_SLOTS`, a third of a cell
+  each), checked as a map loads (`mapfile._check_posters`: on a wall by
+  `at=`, at a slot, one to a slot, the founder's portrait (`WIDE_POSTERS`)
+  alone in its cell's middle); each kind at most a slot wide
+  (`boxes.posters.poster_half`, tested). The fire plan (`kind=plan`)
   is drawn from the map with a dot where it hangs, so its texture is made
   when a map's boxes are (`Renderer._map_boxes_for`, `boxes.poster_plans`):
   box textures can grow after import (`boxes.box_textures()` restacks them
@@ -1053,6 +1128,27 @@ dm_spawn      1.5   3.5   0
   you but never moves as you walk. Unshaded (the city lights itself). Only
   computed when glass is on screen: ~0.3 ms a frame. Ground floor for now;
   higher floors would lower the horizon line of the ground (more city).
+  **Two scales** (8 Dec 2026): the city is drawn in city texels (512
+  round, 2-3 screen pixels each, chunky like the walls), but a moon drawn
+  in them was a staircase. The table the renderer reads is 4x finer
+  (`PANORAMA_FINE`: 2048 x 168, under a screen pixel a texel): the city
+  scaled up exactly (every golden frame drew the same), the moon over it
+  at the fine scale, sampled 4 x 4 points a texel so its rim fades through
+  darker creams and its seas have soft, ragged shores (`MOON_SEAS`: soft
+  blobs placed after a photograph of a rising full moon, broken up by
+  noise), and a surface of noise over it all (`MOON_MOTTLE`, `MOON_GRAIN`,
+  `MOON_CRATERS`: soft mottling a few texels across, grain a texel at a
+  time, under a screen pixel, so it reads as a photograph's grain, and
+  bright crater specks). ~16 degrees across (`MOON_RADIUS` 11.25 city
+  texels), its middle ~10 degrees up: higher, the back of the lobby, under
+  the gallery, sees only its foot. The towers in front of it are capped
+  just under its middle, each a few rows off the next so the line is
+  ragged, after the whole city is drawn, so its size never changes the
+  random numbers the rest of the city takes (when it did, resizing the
+  moon rebuilt the skyline); gaps between them get a low building, or the
+  moon's foot shows through as a bright pole. (Cutting them down flat to
+  a third of its height, as at first, lost the buildings in front of it.)
+  The lookup costs the same (0.15 ms for a frame of it, timed).
 - **Light through doorways lights floors, not walls above**: the light map
   is a floor plan, and faces take their light from the floor just in front
   of them; so a pool of lobby light through the glass doors lit the face
@@ -1076,7 +1172,10 @@ dm_spawn      1.5   3.5   0
   thing's angle (snapped to quarter turns), they are its collision
   (`collision.Obstacle` is a rectangle) and the surfaces other things rest
   on: a thing inside another's footprint stands on its top
-  (`resting_height`, used for sprites, box models and pickups). The
+  (`resting_height`, used for sprites, box models and pickups), unless
+  it's placed `at=` a wall: then it's on the floor (or hangs on the wall),
+  since a sofa backed onto the same wall reaches the same line and lifted
+  the picture over it by its height (10 Dec 2026). The
   reception desk is the first: a ledge at the front (~1.15 m), a work
   surface behind it (~0.73 m).
 - **Lifts** (`door_lift`, `shared/doors.py`): brushed steel doors parting
@@ -1126,8 +1225,9 @@ dm_spawn      1.5   3.5   0
   A locked door stays shut for a team without its pass (using it emits
   `DoorLocked`, which the HUD shows); a card reader on the wall either side
   shows the colour wanted and a lamp, red until the team holds that pass.
-  Deathmatch (`GameMode.all_passes`) starts with every pass. The HUD
-  (`client/hud.py`) shows passes held and messages from events.
+  Deathmatch (`GameMode.all_passes`) starts with every pass. The status
+  bar (`client/statusbar.py`) shows passes held; the HUD
+  (`client/hud.py`) messages from events.
 - **Cubicle screens** (`shared/screens.py`, drawn by `boxes.desk_screens`):
   on `j` desk pairs, thin world-aligned panels (5 cm thick, to ~1.25 m) down
   the middle of each pair and across every cell edge (a shared edge once).
@@ -1255,7 +1355,7 @@ Built in steps on `claude/combat`:
    `step`, brings back those whose `respawn_seconds` (3) are up
    (`respawn_due`): full health, no coffee, at the campaign's start, or
    in deathmatch the spawn farthest from the living (`place_player`).
-   The HUD: COFFEE and HEALTH bottom right; dead, "KILLED BY BOB" and
+   The HUD: COFFEE and HEALTH bottom right (now on the status bar); dead, "KILLED BY BOB" and
    "BACK IN 3"; deaths are news ("BOB KILLED ANN", "YOU KILLED ANN").
    Protocol 5 (`PlayerState` now in the fingerprint: snapshots carry
    its fields as rows). Frag limit: `CombatConfig.frag_limit` (10), used by
@@ -1377,7 +1477,7 @@ once: the mop first [built], then the staple gun.
    on the server's word: the server paces held fire from its first
    swing, a round trip after the click, and the guess never runs
    ahead of it). The HUD: the ammo of the weapon in hand over the
-   meters ("STAPLES 29"); a crosshair, four short green arms round a
+   meters ("STAPLES 29"; now on the status bar); a crosshair, four short green arms round a
    clear middle, while alive. A staple in flight: a small chrome U
    tumbling end over end as it flies (by the clock, cosmetic:
    `standin.staple_in_flight`), drawn as pixel lines, not rendered
@@ -1510,7 +1610,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
 | 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
-| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD. Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies) | Co-op floor with staplers, chairs and a photocopier |
+| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13); step 5, the debug overlay (F4: `automap.draw_enemies`, from `ai.enemy_views`, the session's `enemy_views()`; routes and memories only where the server's world is to hand, single-player) and the server benchmark (Open work, "Enemies: what they cost") | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
 | 2d ✅ | Lighting: baked light map from the ceiling panels (falloff, wall occlusion, ambient), applied to walls, floors, ceilings, boxes and sprites; dynamic lights later (see Rendering, "Lighting") | Pools of light under the panels, dark corners; no frame over budget |
@@ -1562,7 +1662,12 @@ Rules that have come out of it (details in the sections above):
   first use mid-game: lazy box textures (~0.4 s off a start, a hitch the
   first time a model is drawn) were weighed and dropped for that.
 - Textures: gentle variation sits mid-shade (10.0 +- 0.25, never 8.5 +- 0.5)
-  or it blotches up close; avoid gradients and noise on things seen close
+  or it blotches up close; lines that must read (joints, grout) a third
+  darker than what's round them, not a fifth, or the colormap rounds both
+  to one shade at some light levels and a wall goes flat at some
+  distances (the breeze blocks' joints were 9 against 11-12: flat at 7 of
+  the 32 levels, some half lit; at 7, only the darkest two:
+  `textures.BLOCK_JOINT`, 8 Dec 2026); avoid gradients and noise on things seen close
   (doors, surrounds); thin lines read best near the axes; small things are
   a few pixels, keep them rare and square-on; draw for the stretch of the
   face (box faces and screens stretch textures once).
@@ -1622,6 +1727,31 @@ Noted at the end of a session, to pick up next:
   a photocopier, a fax
   on a stand, a coat stand, an ashtray bin, a flip chart, an overhead
   projector on a trolley, a fire extinguisher.
+- **Visual fixes** (seen in play):
+  - Darkness in the plant room: in emergency lighting it's nearly black,
+    and the breaker has to be found in it. Measured (8 Dec 2026): the
+    breaker's corner is at the unpowered ambient alone (0.1, lifted to
+    0.22); the room's two exit signs light their doorways (0.5-0.67) and
+    reach nowhere near it. Options: an emergency light of its own by the
+    breaker (plant rooms must have one: a wall-mounted twin-spot battery
+    unit, period-right, as a thing that adds an emergency light patch),
+    the flashing beacon over the door (Cosmetic), or a higher unpowered
+    ambient (every power cut lighter, not just here).
+    Tried and rejected (8 Dec 2026): a prototype of the twin-spot unit,
+    the beacon and a faked red glow (see-through boxes against the wall
+    wearing a red copy of its texture, dithered at the edge). The glow
+    read as a stain on lit walls and as grit up close, and coloured only
+    the one wall. Parked: lighting gets its own branch
+    (`claude/lighting`) after the current milestones. Real coloured
+    light there is a nice-to-have, worth it only if it adds little to
+    the cost of lighting. The cheap way: shading is already one lookup,
+    `COLORMAP[level, texel]`. Tinted tables (one block of 32 levels per
+    tint, each colour mapped to the nearest palette colour that has the
+    tint) and a tint map baked beside the light map would make it
+    `COLORMAP[tint * 32 + level, texel]`: one more gather and an add
+    per shaded texel, the same size of table lookup. (The Build engine
+    did this, with a palette lookup per sector.) Measure it with the
+    benchmark before keeping it.
 - **Cosmetic to-dos**, smaller polish noted along the way:
   - The lift ride's lurch: the car doesn't move (each storey is its own
     map; the ride is the panel counting, then the next map), so sell it
@@ -1656,6 +1786,45 @@ Noted at the end of a session, to pick up next:
   with a perm, a tie with a collar already holds, variety across a row);
   the cast (`CAST`) stays hand-picked. Until then the templates are the
   bank: every new template multiplies the faces possible.
+- **Enemies: what they cost** (milestone 4, step 5, 11 Dec 2026).
+  `python -m ok_doomer.server.bench` runs the server's tick on the ground
+  floor in co-op with the power on, more and more Drones (the map's 12,
+  then 24, 48, 96, the extra in open cells chosen with a fixed seed), and
+  a worst case: two players running the corridor firing staples
+  nonstop, nobody dying, so every Drone in earshot comes and swings.
+  It prints ms a tick (median, p90, worst), split into the simulation,
+  the enemies thinking and the snapshot (captured and encoded), and the
+  snapshot's size; `--profile N` says where N Drones' time goes. On the
+  cloud VM, after the two fixes below (before them in brackets):
+
+  | Drones | tick ms | p90 | think | snapshot |
+  |---|---|---|---|---|
+  | 12 | 1.5 (1.7) | 2.2 | 0.9 (1.1) | 1.9 KB |
+  | 24 | 2.2 (2.9) | 3.1 | 1.6 (2.1) | 2.5 KB |
+  | 48 | 3.6 (5.1) | 5.0 | 2.9 (4.2) | 3.9 KB |
+  | 96 | 9.6 (10.4) | 11.5 | 8.3 (9.5) | 6.6 KB |
+
+  Thinking is ~0.06 ms a Drone up to 48, then the parts that look at
+  every other Drone (keeping apart, bodies in the way) start to show.
+  The server is meant for a Raspberry Pi, where CPython runs several
+  times slower than here (not measured: an estimate): the ground
+  floor's 12 have room, 48 at once in this worst case would not. The
+  fixes: furniture looked up by cell (`sim.obstacles_near`, a grid
+  built once a floor, `World.obstacle_cells`), not every desk checked
+  for each body's move (players and shots use it too); `Routes`
+  keeps its answers on which cells join and which are doorways (the
+  map doesn't change), asked over and over by the straight-line checks;
+  and a quick distance test before the exact one against other Drones.
+  What's left is mostly `Routes.toward`'s straight-line checks, every
+  Drone every tick. **Next lever, if a floor needs more**: re-plan less
+  often (the waypoint kept for a few ticks, staggered by id: GAME.md
+  plans thinking at ~10 Hz), then other Drones bucketed by cell. The
+  snapshot grows ~56 bytes a Drone, sent 60 times a second to each
+  client: 114 KB/s with 12, 400 KB/s with 96: nothing on a LAN, worth
+  sending only what changed (planned: Networking, "Sending less"). Frame
+  time: the client benchmark's `corridor-drones` view, ten Drones down
+  the corridor, two flushed from a hit: ~1.2 ms more than the corridor
+  without them.
 - **Rendering speed** (a laptop ran 45 fps where the desktop ran 90;
   networking costs the client ~0.1 ms a frame, measured: it's the
   renderer). A lobby frame on the cloud VM: 17 ms, spread over a dozen
@@ -1668,7 +1837,8 @@ Noted at the end of a session, to pick up next:
      fixed views (`bench.VIEWS`: the lobby, its stairs, looking up, in
      a power cut, from the balcony; the open plan, crouched; the
      corridor with two players, one armed; the executive suite; the
-     gents; two of the arena), as the game draws them, and prints ms a
+     gents; two of the arena; since 11 Dec 2026 a thirteenth, the
+     corridor with ten Drones), as the game draws them, and prints ms a
      frame (median, p90) and fps; `--stages` splits each by the
      renderer's stages (with the profiler on: slower, in proportion).
      Run it on the laptop too: the same views, so the numbers compare.

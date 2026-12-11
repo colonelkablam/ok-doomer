@@ -7,13 +7,11 @@ without a display; Hud only keeps messages on screen for a while and draws.
 
 import dataclasses
 import math
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
-import pygame
 
-from ok_doomer.client.boxes import pass_card_rgba
 from ok_doomer.client.palette import COLORMAP, GREEN, GREY, LIGHT_LEVELS, U8Array, colour_index
 from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7
 from ok_doomer.client.render import Renderer
@@ -51,24 +49,6 @@ MESSAGE_SECONDS = 3.0
 CHAT_SECONDS = 8.0  # chat stays longer: it's read, not glanced at
 MAX_MESSAGES = 6  # shown at once, stacked (the default: RenderConfig.max_messages)
 TITLE_SECONDS = 3.0  # a floor's name, as you arrive on it
-PASS_COLOURS_RGB = {"blue": (90, 140, 240), "red": (230, 90, 70), "gold": (240, 210, 90)}
-
-
-_CARDS: dict[str, pygame.Surface] = {}
-CARD_SIZE = (30, 48)  # pixels: the card's proportions in the world (it's taller than wide)
-
-
-def _card_image(colour: str) -> pygame.Surface:
-    """A held pass: the same card as the one you picked up (boxes.pass_card_rgba)."""
-    if colour not in _CARDS:
-        rgba = pass_card_rgba(colour)
-        image = pygame.Surface((64, 64), pygame.SRCALPHA)
-        pygame.surfarray.pixels3d(image)[...] = rgba[..., :3]
-        pygame.surfarray.pixels_alpha(image)[...] = rgba[..., 3]
-        _CARDS[colour] = pygame.transform.scale(image, CARD_SIZE)
-    return _CARDS[colour]
-
-
 # What happens to you alone: your HUD tells you, nobody else's does (the
 # console tells everyone everything).
 PERSONAL = (
@@ -104,12 +84,20 @@ def death_news(event: Died, me: int) -> str:
     if event.player_id == me:
         if event.by == me:
             return "You killed yourself"
-        return f"{event.by_name} killed you" if event.by_name else "You died"
+        return f"{_killer(event)} killed you" if event.by_name else "You died"
     if event.by == me:
         return f"You killed {event.name}"
     if event.by == event.player_id:
         return f"{event.name} killed themselves"
-    return f"{event.by_name} killed {event.name}" if event.by_name else f"{event.name} died"
+    return f"{_killer(event)} killed {event.name}" if event.by_name else f"{event.name} died"
+
+
+def _killer(event: Died) -> str:
+    """Who did it, starting a sentence: a player's name as they typed it;
+    no player's (`by` 0: an enemy, "an Office Drone") capitalised."""
+    if event.by:
+        return event.by_name
+    return event.by_name[:1].upper() + event.by_name[1:]
 
 
 def console_line(event: Event, names: Mapping[int, str]) -> str:
@@ -437,35 +425,18 @@ class Hud:
         respawn_in: float | None,
         scale: int = 1,
     ) -> None:
-        """Your meters, bottom right (coffee over health, and over those the
-        ammo of the weapon in hand, if it takes any); alive, a crosshair;
-        dead, who killed you and the countdown to coming back, across the
-        middle."""
+        """Over the 3D view (`pixels`): alive, a crosshair; dead, who
+        killed you and the countdown to coming back, across the middle.
+        Your meters are on the status bar (client/statusbar.py)."""
         if you is None:
             return
         w, h = pixels.shape
         line = 7 * scale
-        meters = [f"HEALTH {you.health}", f"COFFEE {you.coffee}"]
-        ammo = WEAPONS[you.weapon].ammo if you.weapon in WEAPONS else ""
-        if ammo:
-            meters.append(f"{ammo.upper()} {you.ammo.get(ammo, 0)}")
         if respawn_in is None:
             draw_crosshair(pixels)
-        stack = TextStack(pixels)
-        for i, text in enumerate(meters):
-            width = text_width(text, FONT_5X7, scale)
-            stack.text(text, w - 4 - width, h - 4 - i * (line + 4), scale, centre=False)
         if respawn_in is not None:
             mid = h // 2
             title = f"KILLED BY {self.killed_by}" if self.killed_by else "YOU DIED"
             stack = TextStack(pixels)
             stack.text(title, w / 2, mid, 2 * scale)
             stack.text(f"BACK IN {max(1, math.ceil(respawn_in))}", w / 2, mid + line + 6, scale)
-
-    def draw(self, window: pygame.Surface, passes: Collection[str]) -> None:
-        """What goes on the window once it's scaled: the passes held, a card
-        in each colour, bottom left."""
-        height = window.get_height()
-        for i, colour in enumerate(c for c in PASS_COLOURS_RGB if c in passes):
-            card = _card_image(colour)
-            window.blit(card, (16 + i * (card.get_width() + 8), height - card.get_height() - 12))

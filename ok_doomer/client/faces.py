@@ -34,7 +34,11 @@ from ok_doomer.client.palette import (
     STEEL,
     WOOD,
 )
+from ok_doomer.client.people import HAIR_COLOURS as LOOK_HAIR_COLOURS
+from ok_doomer.client.people import SKINS as SKIN_COLOURS
+from ok_doomer.client.people import TOPS
 from ok_doomer.client.pixelart import Canvas
+from ok_doomer.shared.looks import Look
 
 GRID = 20  # pixels across a portrait
 
@@ -125,6 +129,26 @@ BODIES = {  # square on, mirrored about the middle (between columns 9 and 10)
         "LLBBBBDWWWWWWDBBBBSS",
         "LLBBBBDWWWWWWDBBBBSS",
     ),
+    # In shirt sleeves (the players: no jacket), the shirt's own tones: its
+    # collar points (W) round a tie, or open at the neck.
+    "shirt_tie": _below(
+        14,
+        ".....LBWCKKCWBS.....",
+        "...LBBBSWTTWSBBBS...",
+        "..LLBBBBBTTBBBBBSS..",
+        ".LLBBBBBBTTBBBBBBSS.",
+        "LLBBBBBBBTTBBBBBBBSS",
+        "LLBBBBBBBTTBBBBBBBSS",
+    ),
+    "shirt_open": _below(
+        14,
+        ".....LBWnnnnWBS.....",
+        "...LBBBSWnnWSBBBS...",
+        "..LLBBBBBSSBBBBBSS..",
+        ".LLBBBBBBBBBBBBBBSS.",
+        "LLBBBBBBBBBBBBBBBBSS",
+        "LLBBBBBBBBBBBBBBBBSS",
+    ),
 }
 # Hair: on top of the head, and behind it (filling out round the head;
 # longer styles further down). Symmetrical, only the shading lit from the
@@ -179,6 +203,29 @@ HAIR_TOPS = {
         "...LBBBBBBBBBBBBS...",
         "...BBBBBBBBBBBBBB...",
     ),
+    # The players' styles (shared/looks.py), as their sprites have them
+    # (client/people.py): a quiff swept up over the front, short all
+    # round, long with a middle parting down past the ears.
+    "quiff": _t(
+        "....LLLBBBBBB.......",
+        "...LLBBBBBBBBBS.....",
+        "....LBBBBBBBBBBS....",
+        "....LBBBBBBBBBBS....",
+        "....BB........BB....",
+        "....B..........B....",
+    ),
+    "short": _t(*_SHORT),
+    "long": _t(
+        "......BBBBBBBB......",
+        ".....LBBBBSBBBS.....",
+        "....LLBBBBSBBBSS....",
+        "....LBBBBBBBBBBS....",
+        "...LBB........BBS...",
+        "...LB..........BS...",
+        "...LB..........BS...",
+        "...LB..........BS...",
+        "...B............B...",
+    ),
     "bald": _below(
         3,
         "....B..........B....",
@@ -193,6 +240,9 @@ HAIR_BACKS = {
     "slicked": _BEHIND,
     "bob": _below(4, *(("..LLBBBBBBBBBBBBSS..",) * 9), "..LLBB........BBSS.."),
     "mullet": _t(*_BEHIND[:9], *(("....BBBBBBBBBBBB....",) * 6)),
+    "quiff": _BEHIND,
+    "short": _BEHIND,
+    "long": _below(1, *(("...LBBBBBBBBBBBBS...",) * 16)),  # onto the shoulders
 }
 BALD_SHINE = _below(2, "........LL..........")
 FACIAL_HAIR_TEMPLATES = {
@@ -290,12 +340,78 @@ CAST = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class Parts:
+    """A face's parts resolved to colours: what's drawn. A Face names stock
+    parts (`Face.parts`); a player's comes from their look (`look_parts`)."""
+
+    skin: Tones
+    hair_colour: Tones
+    hair: str
+    body: str  # a BODIES template
+    clothes: dict[str, Colour]  # the body template's letters
+    eyewear: str = "none"
+    facial_hair: str = "none"
+    mouth: str = "flat"
+    earrings: str = "none"
+
+
+def face_parts(face: Face) -> Parts:
+    skin, tie = SKINS[face.skin], TIES[face.tie]
+    clothes = {
+        **JACKETS[face.jacket].letters(),
+        "W": (CREAM, 14.0),
+        "G": (GREY, 11.0),
+        "C": (CREAM, 15.0),
+        "T": tie,
+        "K": (tie[0], tie[1] - 3.0),
+        "n": skin.shadow,
+    }
+    body = "open" if face.tie == "none" else "tie"
+    return Parts(
+        skin, HAIR_COLOURS[face.hair_colour], face.hair, body, clothes,
+        face.eyewear, face.facial_hair, face.mouth, face.earrings,
+    )  # fmt: skip
+
+
+def _tones(colour: Colour, light: float, shadow: float, deep: Colour) -> Tones:
+    """Tones round one (ramp, shade): `light` shades up, `shadow` down."""
+    ramp, shade = colour
+    return Tones((ramp, min(15.0, shade + light)), colour, (ramp, max(0.0, shade - shadow)), deep)
+
+
+def look_parts(look: Look) -> Parts:
+    """A player's face, from the same choices and colours as their sprite
+    (client/people.py): skin, hair and its colour, the shirt (in sleeves,
+    no jacket), and a tie with the first body or an open collar with the
+    second. Straight-faced, no glasses."""
+    ramp, shade = SKIN_COLOURS[look.skin]
+    deep = (BRICK, max(0.0, shade - 7.0)) if ramp == SAND else (ramp, max(0.0, shade - 5.0))
+    skin = _tones((ramp, shade), 1.5, 2.5, deep)
+    hair_colour = LOOK_HAIR_COLOURS[look.hair_colour]
+    hair = _tones(hair_colour, 2.5, 2.0, (hair_colour[0], max(0.0, hair_colour[1] - 3.5)))
+    top = TOPS[look.top]
+    shirt = _tones(top, 1.5, 2.0, (top[0], max(0.0, top[1] - 4.0)))
+    tie = TIES["red"]
+    clothes = {
+        **shirt.letters(),
+        "W": shirt.light,  # the collar
+        "C": shirt.light,
+        "T": tie,
+        "K": (tie[0], tie[1] - 3.0),
+        "n": skin.shadow,
+    }
+    body = "shirt_tie" if look.body == "1" else "shirt_open"
+    return Parts(skin, hair, look.hair, body, clothes)
+
+
 def draw_portrait(
-    c: Canvas, v0: int, u0: int, size: int, face: Face, background: Colour | None
+    c: Canvas, v0: int, u0: int, size: int, face: Face | Parts, background: Colour | None
 ) -> None:
     """Head and shoulders of `face` in the size x size box at (v0, u0) on
     `c`, on a flat `background` (None: leave what's there). Crisp when
     `size` is a multiple of GRID (each pixel a whole number of texels)."""
+    parts = face_parts(face) if isinstance(face, Face) else face
     k = size / GRID
     box = (c.v >= v0) & (c.v < v0 + size) & (c.u >= u0) & (c.u < u0 + size)
     row = np.clip(np.floor((c.v + 0.5 - v0) / k).astype(np.intp), 0, GRID - 1)
@@ -306,33 +422,23 @@ def draw_portrait(
         for letter, colour in colours.items():
             c.paint(box & (letters == letter), *colour)
 
-    skin, hair = SKINS[face.skin], HAIR_COLOURS[face.hair_colour]
-    tie = TIES[face.tie]
+    skin, hair = parts.skin, parts.hair_colour
     if background is not None:
         c.paint(box, *background)
-    if face.hair in HAIR_BACKS:
-        layer(HAIR_BACKS[face.hair], hair.letters())
-    body = {
-        **JACKETS[face.jacket].letters(),
-        "W": (CREAM, 14.0),
-        "G": (GREY, 11.0),
-        "C": (CREAM, 15.0),
-        "T": tie,
-        "K": (tie[0], tie[1] - 3.0),
-        "n": skin.shadow,
-    }
-    layer(BODIES["open" if face.tie == "none" else "tie"], body)
+    if parts.hair in HAIR_BACKS:
+        layer(HAIR_BACKS[parts.hair], hair.letters())
+    layer(BODIES[parts.body], parts.clothes)
     layer(HEAD, skin.letters())
     layer(FEATURES, {"W": hair.shadow, "E": (GREY, 0.0), "N": skin.light, "n": skin.shadow})
-    layer(MOUTHS[face.mouth], {"M": skin.deep})
-    if face.facial_hair in FACIAL_HAIR_TEMPLATES:
-        layer(FACIAL_HAIR_TEMPLATES[face.facial_hair], hair.letters())
-    layer(HAIR_TOPS[face.hair], hair.letters())
-    if face.hair == "bald":
+    layer(MOUTHS[parts.mouth], {"M": skin.deep})
+    if parts.facial_hair in FACIAL_HAIR_TEMPLATES:
+        layer(FACIAL_HAIR_TEMPLATES[parts.facial_hair], hair.letters())
+    layer(HAIR_TOPS[parts.hair], hair.letters())
+    if parts.hair == "bald":
         layer(BALD_SHINE, skin.letters())
-    if face.eyewear in EYEWEAR_TEMPLATES:
-        layer(EYEWEAR_TEMPLATES[face.eyewear], GLASSES_COLOURS)
-    if face.earrings in EARRING_TEMPLATES:
+    if parts.eyewear in EYEWEAR_TEMPLATES:
+        layer(EYEWEAR_TEMPLATES[parts.eyewear], GLASSES_COLOURS)
+    if parts.earrings in EARRING_TEMPLATES:
         layer(
-            EARRING_TEMPLATES[face.earrings], {"F": (OCHRE, 15.0)}
+            EARRING_TEMPLATES[parts.earrings], {"F": (OCHRE, 15.0)}
         )  # bright: they catch the light

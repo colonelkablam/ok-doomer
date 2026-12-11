@@ -143,6 +143,50 @@ class Died(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class EnemyHurt(Event):
+    """An enemy took a hit of `amount` from player `by`; `health` what's
+    left (0: it's dead, and an EnemyDied follows)."""
+
+    enemy_id: int
+    enemy: str  # its type
+    amount: int
+    by: int
+    health: int
+
+
+@dataclass(frozen=True, slots=True)
+class EnemyAlerted(Event):
+    """An enemy started acting on player `player_id`, sensed by `sense`
+    ("sight", "sound", "pain"): for its bark, later."""
+
+    enemy_id: int
+    enemy: str  # its type
+    player_id: int
+    sense: str
+
+
+@dataclass(frozen=True, slots=True)
+class EnemyAttacked(Event):
+    """An enemy started an attack (`attack`, an ENEMY_ATTACKS name) on
+    player `player_id`: its wind-up began (for its sound, later; the pose
+    is drawn from `Enemy.swing_at`)."""
+
+    enemy_id: int
+    enemy: str  # its type
+    attack: str
+    player_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class EnemyDied(Event):
+    """An enemy died, killed by player `by` (0: nobody)."""
+
+    enemy_id: int
+    enemy: str  # its type
+    by: int
+
+
+@dataclass(frozen=True, slots=True)
 class WeaponPickedUp(Event):
     """A player picked up a weapon they hadn't got (it stays for others)."""
 

@@ -82,6 +82,7 @@ from ok_doomer.client.palette import (
     COLORMAP,
     CREAM,
     GREY,
+    HIT_FLASH,
     PALETTE,
     U8Array,
     light_level,
@@ -90,7 +91,8 @@ from ok_doomer.client.palette import (
 from ok_doomer.client.sprites import SPRITES
 from ok_doomer.client.textures import (
     GLASS,
-    PANORAMA_ROWS,
+    PANORAMA_FINE,
+    PANORAMA_HEIGHT,
     PANORAMA_ROWS_PER_TAN,
     PANORAMA_WIDTH,
     TEX_MASK,
@@ -177,6 +179,7 @@ class SpriteInstance:
     z: float = 0.0  # height of its base (a desk top; for hanging things, ceiling - 1)
     angle: float = 0.0  # which way it faces (radians), for sprites with views
     emergency: bool = False  # on the emergency circuit (screens stay on in a power cut)
+    flash: bool = False  # just hit: drawn flushed red (HIT_FLASH), its eyes still glowing
 
 
 def sprites_from_things(game_map: GameMap) -> list[SpriteInstance]:
@@ -848,8 +851,9 @@ class Renderer:
         angle = self._frame_camera.angle + self._offsets_array
         col = (np.floor(angle * (PANORAMA_WIDTH / (2 * math.pi))).astype(np.intp)) % PANORAMA_WIDTH
         tan = (horizon - self._pixel_y) / self.projection
-        row = np.floor(tan * PANORAMA_ROWS_PER_TAN).astype(np.intp) + 1  # 0: the ground
-        row = np.clip(row, 0, PANORAMA_ROWS + 1)
+        # Fine rows: the horizon is where the ground's city row (0) ends.
+        row = np.floor(tan * PANORAMA_ROWS_PER_TAN).astype(np.intp) + PANORAMA_FINE
+        row = np.clip(row, 0, PANORAMA_HEIGHT - 1)
         view: U8Array = _PANORAMA[col[:, None], row[None, :]]
         return view
 
@@ -1715,7 +1719,12 @@ class Renderer:
             if not art.fullbright:
                 lit = self._light.at(np.array([s.x]), np.array([s.y])) if self._light else 1.0
                 level = light_level(self._brightness(np.array(depth)) * np.minimum(lit, 1.0))
-                index = COLORMAP[level, index]
+                shaded = COLORMAP[level, index]
+                if s.flash:
+                    shaded = HIT_FLASH[shaded]
+                if art.glow is not None:  # its own light (a Drone's eyes): as it is
+                    shaded = np.where(art.glow[frame_no][su[:, None], sv[None, :]], index, shaded)
+                index = shaded
             region = frame[c0:c1, r0:r1]
             region[draw] = index[draw]
             region_z[draw] = depth

@@ -190,22 +190,32 @@ def test_staples_and_ammo_cross_the_wire() -> None:
     assert back == update and PROTOCOL_VERSION >= 7
 
 
-def test_the_hud_shows_the_ammo_of_the_weapon_in_hand_and_a_crosshair() -> None:
+def test_the_status_bar_shows_the_ammo_of_the_weapon_in_hand() -> None:
+    import numpy as np
+
+    from ok_doomer.client.statusbar import AMMO, DIGITS, StatusBar
+
+    you = PlayerState(1, "ann", 2.5, 2.5, 0.0)
+    plain, gunned = np.zeros((320, 32), np.uint8), np.zeros((320, 32), np.uint8)
+    StatusBar().draw(plain, you, set())
+    you.weapon, you.ammo = "staple_gun", {"staples": 30}
+    StatusBar().draw(gunned, you, set())
+    window = slice(*AMMO)
+    assert not (plain[window] == DIGITS).any()  # nothing in hand: greyed
+    assert (gunned[window] == DIGITS).any()  # 30, STAPLES
+
+
+def test_the_crosshair_is_in_the_middle_of_the_view() -> None:
     import numpy as np
 
     from ok_doomer.client.hud import NAME_COLOUR, Hud
 
     you = PlayerState(1, "ann", 2.5, 2.5, 0.0)
-    plain, gunned = np.zeros((320, 200), np.uint8), np.zeros((320, 200), np.uint8)
-    Hud().draw_status(plain, you, None)
-    you.weapon, you.ammo = "staple_gun", {"staples": 30}
-    Hud().draw_status(gunned, you, None)
-    above = slice(150, 172)  # the row over the two meters
-    assert not (plain[200:, above] == NAME_COLOUR).any()
-    assert (gunned[200:, above] == NAME_COLOUR).any()  # STAPLES 30
-    tips = [(163, 100), (157, 100), (160, 103), (160, 97)]  # the arms' ends round (160, 100)
-    assert all(gunned[t] == NAME_COLOUR for t in tips) and gunned[160, 100] != NAME_COLOUR
-    dead = np.zeros((320, 200), np.uint8)
+    view = np.zeros((320, 168), np.uint8)  # the 3D view, over the status bar
+    Hud().draw_status(view, you, None)
+    tips = [(163, 84), (157, 84), (160, 87), (160, 81)]  # the arms' ends round (160, 84)
+    assert all(view[t] == NAME_COLOUR for t in tips) and view[160, 84] != NAME_COLOUR
+    dead = np.zeros((320, 168), np.uint8)
     Hud().draw_status(dead, you, 2.0)  # dead: KILLED BY across the middle, no cross
     assert not all(dead[t] == NAME_COLOUR for t in tips)
 
@@ -253,14 +263,14 @@ def test_in_deathmatch_coffee_comes_back_too() -> None:
 
 
 def test_what_can_be_hit_matches_the_pose_drawn() -> None:
-    from ok_doomer.shared.projectiles import player_hit
+    from ok_doomer.shared.projectiles import body_hit
     from ok_doomer.shared.shots import Projectile
 
     world = new_world(parse_map(ROOM), "deathmatch")
     bob = world.players[2] = PlayerState(2, "bob", 5.0, 1.5, 0.0)
 
     def hit_at(z: float) -> bool:
-        return player_hit(world, Projectile(1, "staple_gun", 1, 5.0, 1.5, z, 0, 0, 0, 0)) is bob
+        return body_hit(world, Projectile(1, "staple_gun", 1, 5.0, 1.5, z, 0, 0, 0, 0)) is bob
 
     assert hit_at(0.6) and not hit_at(0.7)  # standing: 0.67 tall
     bob.crouching = True

@@ -28,7 +28,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Stride
+from ok_doomer.client.animation import Gait, Stride, enemy_pose, flashing
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
@@ -42,6 +42,7 @@ from ok_doomer.client.session import (
 from ok_doomer.client.settings import load_look
 from ok_doomer.client.sprites import HELD_SPRITES, PLAYER_DEAD, PLAYER_PAIN, armed_name
 from ok_doomer.client.standin import StandIns, staple_in_flight
+from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
@@ -275,6 +276,7 @@ class NetworkSession:
     def _new_floor(self) -> None:
         self.history.clear()
         self._strides: dict[int, Stride] = {}  # other players' walks (client/animation.py)
+        self._gaits: dict[int, Gait] = {}  # enemies' steps, by id
         self.predictor.reset(None)  # from the new floor's first update
         self._static = static_sprites(self.mirror.world)
         self._eye = self.mirror.config.movement.eye_height
@@ -413,8 +415,17 @@ class NetworkSession:
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):
             del self._strides[gone]
+        world = self.mirror.world
+        enemies = []
+        for e in world.enemies:  # each in its pose (its steps by how far it's come)
+            gait = self._gaits.setdefault(e.id, Gait()).step(e.x, e.y)
+            name = enemy_pose(e, world.tick, world.config.tick_rate, gait)
+            flash = flashing(e, world.tick, world.config.tick_rate)
+            enemies.append(SpriteInstance(name, e.x, e.y, e.z, e.angle, flash=flash))
+        for gone in set(self._gaits) - {e.id for e in world.enemies}:
+            del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
-        return self._static + lying_pickups(self.mirror.world) + others + staples
+        return self._static + lying_pickups(world) + others + enemies + staples
 
     def _staples(self) -> list[SpriteInstance]:
         """Staples in flight, drawn where they are now, not where the last
@@ -513,6 +524,10 @@ class NetworkSession:
 
     def power(self) -> bool:
         return POWER in self.mirror.world.flags
+
+    def enemy_views(self) -> list[EnemyView]:
+        """What snapshots carry: where each is, its facing, its goal."""
+        return enemy_views(self.mirror.world)
 
     def spawn_angle(self) -> float:
         me = self.mirror.player

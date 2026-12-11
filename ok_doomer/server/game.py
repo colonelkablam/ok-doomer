@@ -21,6 +21,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from ok_doomer.server.config import ServerConfig
+from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.bots import Fighter, bot_names
 from ok_doomer.shared.building import arena_map_text, floor_map_text
@@ -298,6 +299,7 @@ class GameServer:
         resolve_attacks(self.world)  # what this tick's swings and shots hit
         check_match(self.world)  # deathmatch: won? the next round?
         respawn_due(self.world)  # the dead whose time's up: back in
+        think(self.world, self.world.events)  # enemies take in the tick (shared/ai.py)
         events = drain_events(self.world)
         arrived = next(
             (e.next_floor for e in events if isinstance(e, LevelComplete) and e.next_floor), None

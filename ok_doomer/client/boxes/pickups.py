@@ -9,11 +9,8 @@ import math
 from dataclasses import replace
 
 import numpy as np
-import numpy.typing as npt
 
 from ok_doomer.client.boxes.core import (
-    _OPAQUE,
-    _TEXTURES,
     Box,
     _centred,
     _octagon,
@@ -28,7 +25,6 @@ from ok_doomer.client.palette import (
     CREAM,
     GREY,
     OCHRE,
-    PALETTE,
     STEEL,
     WARM_GREY,
     WOOD,
@@ -423,13 +419,3 @@ WEAPON_MODELS: dict[str, tuple[Box, ...]] = {
 # In your hands (client/viewmodel.py): the staple gun firing, lever down.
 STAPLE_GUN_PRESSED = _staple_gun(pressed=True)
 SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop")})
-
-
-def pass_card_rgba(colour: str) -> npt.NDArray[np.uint8]:
-    """A pass's front as RGBA, (u, v, 4) (pygame's surfarray order), for the
-    HUD to show the passes held as the same cards; alpha 0 at its corners."""
-    front = PASS_MODELS[f"pass_{colour}"][0].faces[0]
-    rgba = np.zeros((64, 64, 4), dtype=np.uint8)
-    rgba[..., :3] = PALETTE[_TEXTURES[front]]
-    rgba[..., 3] = np.where(_OPAQUE[front], 255, 0)
-    return rgba

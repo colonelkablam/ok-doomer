@@ -150,6 +150,9 @@ def test_deaths_are_news_from_where_you_stand() -> None:
     assert news_for(bob_kills_ann, 2, names) == "You killed ann"
     assert news_for(bob_kills_ann, 3, names) == "bob killed ann"
     assert news_for(Died(5, 1, "ann", 1, "ann"), 1, names) == "You killed yourself"
+    by_a_drone = Died(5, 1, "ann", 0, "an Office Drone")  # (no player: by 0)
+    assert news_for(by_a_drone, 1, names) == "An Office Drone killed you"
+    assert news_for(by_a_drone, 2, names) == "An Office Drone killed ann"
     assert news_for(Died(5, 1, "ann", 1, "ann"), 3, names) == "ann killed themselves"
     assert news_for(Died(5, 1, "ann", NOBODY, ""), 1, names) == "You died"
     assert news_for(Died(5, 1, "ann", NOBODY, ""), 3, names) == "ann died"
@@ -157,7 +160,23 @@ def test_deaths_are_news_from_where_you_stand() -> None:
     assert console_line(bob_kills_ann, names) == "[5] bob killed ann"
 
 
-def test_the_meters_and_the_wait_to_come_back_are_drawn() -> None:
+def test_the_meters_are_on_the_status_bar_red_when_health_is_low() -> None:
+    import numpy as np
+
+    from ok_doomer.client.statusbar import COFFEE, DIGITS, HEALTH, LOW, StatusBar
+    from ok_doomer.shared.player import PlayerState
+
+    you = PlayerState(1, "ann", 2.5, 2.5, 0.0, health=80, coffee=15)
+    bar = np.zeros((320, 32), dtype=np.uint8)
+    StatusBar().draw(bar, you, set())
+    for window in (HEALTH, COFFEE):
+        assert (bar[slice(*window)] == DIGITS).any()
+    you.health = 20
+    StatusBar().draw(bar, you, set())
+    assert (bar[slice(*HEALTH)] == LOW).any() and not (bar[slice(*HEALTH)] == DIGITS).any()
+
+
+def test_the_wait_to_come_back_is_drawn() -> None:
     import numpy as np
 
     from ok_doomer.client.hud import NAME_COLOUR, Hud
@@ -165,14 +184,9 @@ def test_the_meters_and_the_wait_to_come_back_are_drawn() -> None:
 
     hud = Hud()
     you = PlayerState(1, "ann", 2.5, 2.5, 0.0, health=80, coffee=15)
-    pixels = np.zeros((320, 200), dtype=np.uint8)
-    hud.draw_status(pixels, you, None)
-    pixels[150:170, 90:110] = 0  # (the crosshair, in the middle)
-    lit = np.argwhere(pixels == NAME_COLOUR)
-    assert int(np.min(lit[:, 0])) > 200 and int(np.min(lit[:, 1])) > 170  # bottom right only
     hud.handle([Died(5, 1, "ann", 2, "bob")], 0.0, me=1, names={})
     assert hud.killed_by == "bob"
     you.respawn_at = 300
-    middle = np.zeros((320, 200), dtype=np.uint8)
+    middle = np.zeros((320, 168), dtype=np.uint8)
     hud.draw_status(middle, you, 2.4)
-    assert (middle[:, 80:120] == NAME_COLOUR).any()  # KILLED BY BOB, BACK IN 3
+    assert (middle[:, 64:104] == NAME_COLOUR).any()  # KILLED BY BOB, BACK IN 3

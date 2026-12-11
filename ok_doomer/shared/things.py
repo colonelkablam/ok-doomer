@@ -65,7 +65,6 @@ for _name, _description, _blocking, _radius in (
     # Radii match the sprite widths in ok_doomer/client/sprites.py (64 px = 1 cell).
     ("desk", "Desk with a beige PC and CRT", True, 0.32),
     ("water_cooler", "Water cooler", True, 0.12),
-    ("filing_cabinet", "Filing cabinet", True, 0.16),
     ("ficus", "Potted ficus", True, 0.16),
     # Drawn as solid boxes (client/boxes/), on a desk (a low block: it
     # needs no footprint of its own); faces its map angle.
@@ -83,6 +82,20 @@ for _name, _description, _blocking, _radius in (
     screen = _name in ("mac", "pc")
     properties = {"circuit": ("main", "emergency")} if screen else {}
     register_thing_type(ThingType(_name, _description, _blocking, _radius, properties))
+
+# A five-drawer steel filing cabinet (~1.5 m): things rest on its top (a mug
+# you can still reach from the floor: shared/pickups.py, HEIGHT_REACH), and
+# from a sofa's seat you can jump onto it, as onto the vending machine.
+CABINET_TOP = 0.55  # walls
+FILING_CABINET = register_thing_type(
+    ThingType(
+        "filing_cabinet",
+        "Filing cabinet",
+        blocking=True,
+        radius=0.16,
+        footprints=(Footprint((-0.16, 0.16), (-0.16, 0.16), CABINET_TOP),),
+    )
+)
 
 # Lobby seating (drawn by ok_doomer/client/boxes/, sizes matching): a modular
 # sofa in runs of two or three seats and a corner unit (backs on two sides),
@@ -153,6 +166,15 @@ POSTER_KINDS = (
     "ladies",
     "wash_hands",  # NOW WASH YOUR HANDS
 )
+# Hung at slots (decided 10 Dec 2026, so a generator dresses a wall by
+# picking a wall cell and a slot): three along each wall cell's face, a
+# third of a cell each, their middles at POSTER_SLOTS of the way along.
+# A poster is at most a slot wide; a WIDE one (the founder's portrait)
+# takes the whole cell, in its middle, and nothing else hangs beside it.
+# The map parser holds every poster to this (shared/mapfile.py).
+POSTER_SLOTS = (1 / 6, 1 / 2, 5 / 6)
+POSTER_SLOT_WIDTH = 1 / 3
+WIDE_POSTERS = frozenset({"founder"})
 POSTER = register_thing_type(
     ThingType("poster", "A poster or picture on a wall", properties={"kind": POSTER_KINDS})
 )
@@ -379,3 +401,7 @@ WET_FLOOR_SIGN = register_thing_type(
 # shares it. Drawn as a sprite on whatever it lies on.
 for _colour in PASS_COLOURS:
     register_thing_type(ThingType(f"pass_{_colour}", f"{_colour.capitalize()} ID pass"))
+
+# Enemies (ok_doomer/shared/enemies.py) register their own things, as they
+# register their types: imported here so any map that places one parses.
+import ok_doomer.shared.enemies  # noqa: E402, F401

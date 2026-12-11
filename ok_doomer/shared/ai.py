@@ -1,0 +1,312 @@
+"""What enemies notice and remember (GAME.md, NPC design: layers 2 and 3).
+
+The server runs `think` each tick, after the hits (as `respawn_due`), with
+the tick's events. Nothing here is sent: what an enemy knows is the
+server's alone (`World.minds`), and what it does about it shows in its
+`Enemy` fields (`goal`, `angle`), which are.
+
+**Senses.**
+- *Sight*: a living player within the type's `sight` (cells), inside its
+  field of view (`fov_degrees`, ahead), with nothing in the way (a full
+  wall, a shut door: `line_of_sight`). In the dark (the power off, and
+  you not in an exit sign's glow, EXIT_GLOW) only within its `dark_sight`.
+  Right beside it (FEEL) it notices you whichever way it faces, dark or
+  not. Looked for on its think ticks only (every
+  THINK_TICKS, staggered by id: ~10 a second), as Doom's monsters did.
+  Seen, it takes the type's `reaction_seconds` to act on it.
+- *Hearing*: a noise (a shot, a swing, a door: NOISES) carries so many
+  cells, measured along the way a sound goes (`noise_reach`: round
+  through doorways, never through walls; a shut door muffles it, costing
+  MUFFLE cells more). One that reaches an enemy tells it someone's there,
+  and roughly where: no reaction time (it turns to look).
+- *Pain*: a hit tells it who did it, and where they are, at once (and
+  may stop it in its tracks a moment: shared/brains.py, `stun`).
+
+**Memory.** Per enemy, per player it knows of: where it last sensed them,
+when, how (`Sighting`); whether it saw them at its last look. What it
+knows fades: a sighting older than the type's `memory_seconds` is
+forgotten. Its target is the freshest it knows of (one in sight first).
+
+Then it decides what to do about it, and does it: shared/brains.py
+(goals), shared/steering.py (moving). The moment it first acts on someone:
+`EnemyAlerted` (for its bark, later).
+"""
+
+import heapq
+import math
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from ok_doomer.shared.brains import GOALS, decide, stun
+from ok_doomer.shared.collision import crosses
+from ok_doomer.shared.doors import DOUBLE, HINGED
+from ok_doomer.shared.enemies import Enemy, Mind, Sighting
+from ok_doomer.shared.events import DoorToggled, EnemyAlerted, EnemyHurt, Event, Fired
+from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.raycast import cast_ray
+from ok_doomer.shared.sim import door_panels
+from ok_doomer.shared.steering import routes, shove, slide
+from ok_doomer.shared.switches import POWER
+from ok_doomer.shared.things import EXIT_SIGN
+from ok_doomer.shared.world import World
+
+THINK_TICKS = 6  # an enemy looks round once in this many ticks (10 a second at 60)
+FEEL = 1.0  # cells: this near, it notices you behind it
+EXIT_GLOW = 2.5  # cells: an exit sign lights you this far, in the dark
+MUFFLE = 6  # cells: what going through a shut door adds to a noise's way
+# How far each noise carries (cells along the way): a weapon's use, by its
+# name; a door opening or shutting.
+NOISES: dict[str, int] = {"staple_gun": 14, "mop": 6, "door": 8}
+
+
+def think(world: World, events: Iterable[Event]) -> None:
+    """The server, each tick, after the hits: every living enemy takes in
+    the tick's `events` (noises, hits), looks round on its think tick,
+    forgets what's too old, and turns towards whoever it's after."""
+    if not world.enemies:
+        return
+    events = list(events)
+    for enemy in world.enemies:
+        if enemy.dead:
+            world.minds.pop(enemy.id, None)
+            continue
+        mind = world.minds.get(enemy.id)
+        if mind is None:
+            mind = world.minds[enemy.id] = Mind(home=(enemy.x, enemy.y, enemy.angle))
+        _feel_pain(world, enemy, mind, events)
+        slide(world, enemy, mind)
+        if (world.tick + enemy.id) % THINK_TICKS == 0:
+            _look(world, enemy, mind)
+            _forget(world, enemy, mind)
+    for noise in _noises(world, events):
+        _hear(world, *noise)
+    for enemy in world.enemies:
+        if not enemy.dead:
+            mind = world.minds[enemy.id]
+            _alert(world, enemy, mind)
+            decide(world, enemy, mind)
+
+
+def target(world: World, enemy: Enemy) -> tuple[int, Sighting] | None:
+    """Who it's after, and what it knows of them: one in sight first, then
+    the freshest; None if it knows of no one (or hasn't reacted yet)."""
+    mind = world.minds.get(enemy.id)
+    return None if mind is None else mind.target(world.tick)
+
+
+def line_of_sight(world: World, x: float, y: float, tx: float, ty: float) -> bool:
+    """Nothing between (x, y) and (tx, ty) to see past: no full wall (as the
+    renderer sees walls), no shut door. Low blocks and furniture don't
+    hide anyone (they're below the eye)."""
+    distance = math.hypot(tx - x, ty - y)
+    if distance < 1e-9:
+        return True
+    if (world.doors or world.cubicle_doors) and crosses(door_panels(world), x, y, tx, ty):
+        return False
+    for hit in cast_ray(world.map, x, y, math.atan2(ty - y, tx - x), max_distance=distance):
+        if hit.distance >= distance:
+            break
+        if hit.full:
+            return False
+    return True
+
+
+def noise_reach(world: World, x: float, y: float, loudness: int) -> dict[tuple[int, int], int]:
+    """The cells a noise at (x, y) carries to, and how far along the way it
+    went (cells; a shut door's cell costs MUFFLE more), up to `loudness`."""
+    game_map = world.map
+    shut = {
+        (math.floor(d.x), math.floor(d.y)) for d in world.doors if d.open < 1.0 and not d.opening
+    }
+    start = (math.floor(x), math.floor(y))
+    if not _open(game_map, *start):
+        return {}
+    out = {start: 0}
+    queue = [(0, start)]
+    while queue:
+        cost, cell = heapq.heappop(queue)
+        if cost > out.get(cell, math.inf):
+            continue
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nxt = (cell[0] + dx, cell[1] + dy)
+            if not _open(game_map, *nxt):
+                continue
+            step = cost + 1 + (MUFFLE if nxt in shut else 0)
+            if step <= loudness and step < out.get(nxt, math.inf):
+                out[nxt] = step
+                heapq.heappush(queue, (step, nxt))
+    return out
+
+
+def _open(game_map: GameMap, cx: int, cy: int) -> bool:
+    return game_map.in_bounds(cx, cy) and not game_map.is_full_wall(cx, cy)
+
+
+def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> None:
+    for e in events:
+        if isinstance(e, EnemyHurt) and e.enemy_id == enemy.id:
+            by = world.players.get(e.by)
+            if by is not None and not by.dead:
+                _know(world, enemy, mind, e.by, by.x, by.y, "pain")
+                shove(world, enemy, mind, by.x, by.y, e.amount)
+            stun(world, enemy, mind)
+
+
+def _look(world: World, enemy: Enemy, mind: Mind) -> None:
+    kind = enemy.kind
+    half_fov = math.radians(kind.fov_degrees) / 2
+    dark = POWER not in world.flags
+    signs = [(t.x, t.y) for t in world.map.things_of_type(EXIT_SIGN.name)] if dark else []
+    seen = []
+    for p in sorted(world.players.values(), key=lambda p: p.id):
+        if p.dead:
+            continue
+        dx, dy = p.x - enemy.x, p.y - enemy.y
+        distance = math.hypot(dx, dy)
+        lit = not dark or any(math.dist(sign, (p.x, p.y)) <= EXIT_GLOW for sign in signs)
+        if distance > (kind.sight if lit else max(kind.dark_sight, FEEL)):
+            continue
+        if distance > FEEL and _off(math.atan2(dy, dx), enemy.angle) > half_fov:
+            continue
+        if not line_of_sight(world, enemy.x, enemy.y, p.x, p.y):
+            continue
+        seen.append(p)
+    for pid, s in mind.knows.items():
+        s.in_sight = s.in_sight and any(p.id == pid for p in seen)
+    for p in seen:
+        _know(world, enemy, mind, p.id, p.x, p.y, "sight")
+
+
+def _know(world: World, enemy: Enemy, mind: Mind, pid: int, x: float, y: float, sense: str) -> None:
+    """It senses player `pid` at (x, y). Seen, it acts on it after its
+    reaction; heard or hurt, at once. One it already knew of (and could act
+    on) it goes on acting on. Heard while in sight: nothing new."""
+    old = mind.knows.get(pid)
+    if sense == "sound" and old is not None and old.in_sight:
+        return
+    reaction = round(enemy.kind.reaction_seconds * world.config.tick_rate)
+    ready = world.tick + (reaction if sense == "sight" else 0)
+    if old is not None:
+        ready = min(ready, old.ready_at)
+    in_sight = sense == "sight" or (old is not None and old.in_sight)
+    mind.knows[pid] = Sighting(x, y, world.tick, sense, ready, in_sight)
+
+
+def _forget(world: World, enemy: Enemy, mind: Mind) -> None:
+    """Drop what's older than its memory, and players gone or dead."""
+    memory = round(enemy.kind.memory_seconds * world.config.tick_rate)
+    for pid in [
+        pid
+        for pid, s in mind.knows.items()
+        if world.tick - s.tick > memory or pid not in world.players or world.players[pid].dead
+    ]:
+        del mind.knows[pid]
+
+
+def _noises(world: World, events: list[Event]) -> list[tuple[int, float, float, int]]:
+    """The tick's noises: (who made it, x, y, how far it carries)."""
+    out = []
+    for e in events:
+        if isinstance(e, Fired) and e.weapon in NOISES:
+            p = world.players.get(e.player_id)
+            if p is not None:
+                out.append((p.id, p.x, p.y, NOISES[e.weapon]))
+        elif isinstance(e, DoorToggled):
+            p = world.players.get(e.player_id)
+            door = next((d for d in world.doors if d.id == e.door_id), None)
+            if p is not None and door is not None and door.kind in (HINGED, DOUBLE):
+                out.append((p.id, door.x, door.y, NOISES["door"]))
+    return out
+
+
+def _hear(world: World, pid: int, x: float, y: float, loudness: int) -> None:
+    listeners = [
+        e
+        for e in world.enemies
+        if not e.dead and math.hypot(e.x - x, e.y - y) <= loudness  # can't be nearer by the way
+    ]
+    if not listeners:
+        return
+    reach = noise_reach(world, x, y, loudness)
+    for enemy in listeners:
+        if (math.floor(enemy.x), math.floor(enemy.y)) in reach:
+            _know(world, enemy, world.minds[enemy.id], pid, x, y, "sound")
+
+
+def _alert(world: World, enemy: Enemy, mind: Mind) -> None:
+    """`EnemyAlerted` the moment it first acts on someone."""
+    after = mind.target(world.tick)
+    if after is not None and not mind.aware:
+        pid, s = after
+        world.events.append(EnemyAlerted(world.tick, enemy.id, enemy.type, pid, s.sense))
+    mind.aware = after is not None
+
+
+def _off(a: float, b: float) -> float:
+    return abs((a - b + math.pi) % math.tau - math.pi)
+
+
+# -- what the debug overlay draws (client/automap.py) ---------------------------
+
+ROUTE_STEPS = 40  # the most points of a route drawn
+
+
+@dataclass(frozen=True, slots=True)
+class EnemyView:
+    """One enemy as the debug overlay draws it: what it's doing and, where
+    the world has its mind (the server's own, as single-player's is: a
+    client's copy has none), where it's going and what it remembers."""
+
+    x: float
+    y: float
+    angle: float
+    goal: str
+    sight: float  # cells it sees: its dark sight with the power off (you in no exit sign's glow)
+    fov: float  # radians, across
+    route: tuple[tuple[float, float], ...] = ()  # from it to where it's heading
+    knows: tuple[tuple[float, float, bool], ...] = ()  # each player where it thinks; in sight
+
+
+def enemy_views(world: World) -> list[EnemyView]:
+    """The living enemies, for the debug overlay."""
+    dark = POWER not in world.flags
+    out = []
+    for e in world.enemies:
+        if e.dead:
+            continue
+        kind, mind = e.kind, world.minds.get(e.id)
+        route: tuple[tuple[float, float], ...] = ()
+        knows: tuple[tuple[float, float, bool], ...] = ()
+        if mind is not None:
+            knows = tuple((s.x, s.y, s.in_sight) for s in mind.knows.values())
+            goal = GOALS.get(e.goal)
+            where = goal.where(world, e, mind) if goal is not None and goal.where else None
+            if where is not None:
+                route = _route(world, e.x, e.y, *where)
+        sight = kind.dark_sight if dark else kind.sight
+        out.append(
+            EnemyView(
+                e.x, e.y, e.angle, e.goal, sight, math.radians(kind.fov_degrees), route, knows
+            )
+        )
+    return out
+
+
+def _route(
+    world: World, x: float, y: float, gx: float, gy: float
+) -> tuple[tuple[float, float], ...]:
+    """The way from (x, y) to (gx, gy), as enemies go it (steering.walk_to's
+    points, one after another): where it's at, each turn, where it's going."""
+    ways = routes(world)
+    points = [(x, y)]
+    for _ in range(ROUTE_STEPS):
+        nx, ny = ways.toward(x, y, gx, gy)
+        if math.hypot(nx - x, ny - y) < 1e-6 or (nx, ny) in points:
+            break
+        points.append((nx, ny))
+        if (nx, ny) == (gx, gy):
+            break
+        x, y = nx, ny
+    if points[-1] != (gx, gy):
+        points.append((gx, gy))
+    return tuple(points)

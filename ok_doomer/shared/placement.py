@@ -5,7 +5,8 @@ moved along the wall's normal until its footprint is just off the wall's
 face, and turned to face out of it (a cooler facing the wall is never right).
 Its position along the wall stays as written, so several posters can share a
 wall. `at=nw`, `ne`, `sw` or `se` puts it in that corner of its cell, against
-both walls; its angle stays as written, and a plant is also turned a little
+both walls; its angle stays as written (facing into either wall is an
+error: a bin's front, a cooler's taps), and a plant is also turned a little
 (seeded by its cell, so a map always looks the same).
 
 The map gives the cell (the written x, y) and the wall; the thing's own size
@@ -77,7 +78,12 @@ def place(
             raise PlacementError(f"at={at}: no wall to the {_NAMES[side]} of cell ({cx}, {cy})")
     if at in WALLS:
         angle = WALLS[at][2]
-    elif type_name in JITTER:
+    elif type_name not in JITTER:  # a corner, as written: not facing into either wall
+        for side in sides:
+            dx, dy, _ = WALLS[side]
+            if math.cos(angle) * dx + math.sin(angle) * dy > 0.01:
+                raise PlacementError(f"at={at}: it faces into the {_NAMES[side]} wall")
+    else:
         spread = JITTER[type_name]
         angle += random.Random(f"{type_name}:{cx}:{cy}").uniform(-spread, spread)
     x0, x1, y0, y1 = extents(type_name, angle)

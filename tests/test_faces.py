@@ -20,6 +20,7 @@ from ok_doomer.client.faces import (
 )
 from ok_doomer.client.palette import BLUE
 from ok_doomer.client.pixelart import Canvas
+from ok_doomer.shared.looks import Look
 
 
 def _portrait(face: Face, size: int = 60) -> np.ndarray:
@@ -118,6 +119,8 @@ def test_hair_is_symmetrical_without_gaps() -> None:
     from ok_doomer.client.faces import HAIR_BACKS, HAIR_TOPS, PARTING_GAP
 
     for name, template in [*HAIR_TOPS.items(), *HAIR_BACKS.items()]:
+        if name == "quiff" and template is HAIR_TOPS["quiff"]:
+            continue  # swept up to one side: test_a_quiff_is_swept_up_to_the_left
         for r, row in enumerate(template):
             shape = "".join("." if ch == "." else "x" for ch in row)
             if name == "side_part" and r == PARTING_GAP[0]:  # the parting's one break
@@ -126,6 +129,14 @@ def test_hair_is_symmetrical_without_gaps() -> None:
     for row in HAIR_TOPS["mullet"][:4]:  # the crown: solid, no holes
         hair = row.strip(".")
         assert "." not in hair, row
+
+
+def test_a_quiff_is_swept_up_to_the_left() -> None:
+    from ok_doomer.client.faces import HAIR_TOPS
+
+    top = HAIR_TOPS["quiff"][0]
+    cols = [col for col, ch in enumerate(top) if ch != "."]
+    assert sum(cols) / len(cols) < 9.5 and min(cols) < 6  # off centre, out past the head
 
 
 def test_a_side_parting_has_a_dark_parting_left_of_centre() -> None:
@@ -155,3 +166,21 @@ def test_earrings_hang_just_under_the_ears() -> None:
     ]
     assert rings == [(lowest + 1, 4), (lowest + 1, 15)]
     assert CAST["pass_blue"].earrings == "gold"
+
+
+def test_every_look_choice_but_trousers_shows_in_a_players_portrait() -> None:
+    """The HUD's face is your own: each choice of your look (shared/looks.py)
+    changes it, bar the trousers (head and shoulders only)."""
+    from ok_doomer.client.faces import look_parts
+    from ok_doomer.shared.looks import DEFAULT, OPTIONS
+
+    def picture(look: Look) -> np.ndarray:
+        c = Canvas()
+        draw_portrait(c, 0, 0, 20, look_parts(look), (BLUE, 8.0))
+        return c.index.copy()
+
+    base = picture(DEFAULT)
+    for name, choices in OPTIONS.items():
+        for choice in choices[1:]:
+            other = picture(dataclasses.replace(DEFAULT, **{name: choice}))
+            assert (other != base).any() == (name != "trousers"), (name, choice)

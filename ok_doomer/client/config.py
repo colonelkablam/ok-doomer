@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 Colour = tuple[int, ...]
 
@@ -32,6 +32,17 @@ class RenderConfig:
     # font, green on black, this many frame pixels a font pixel.
     message_scale: int = 1
     max_messages: int = 6  # stacked at once; each shows for 3 s
+    # The status bar (client/statusbar.py): this many rows across the bottom
+    # of the frame, the 3D view in the rows above (Doom's layout: the
+    # crosshair stays in the middle of what you see, and fewer rows to
+    # render). 0: no bar, the view fills the frame.
+    status_bar: int = 32
+
+    def view(self) -> "RenderConfig":
+        """The 3D view's config: the frame less the status bar. The view's
+        scale comes from its width (fov_degrees is across), so a shorter
+        view shows the same picture with less above and below."""
+        return replace(self, height=self.height - self.status_bar, status_bar=0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +100,7 @@ class ControlsConfig:
     stats: tuple[str, ...] = ("f3",)  # fps and the connection's stats, top left
     automap: tuple[str, ...] = ("tab",)
     console: tuple[str, ...] = ("`",)  # every event, everyone's
+    ai: tuple[str, ...] = ("f4",)  # the enemies' debug overlay, on the map
 
 
 @dataclass(frozen=True, slots=True)

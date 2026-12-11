@@ -200,47 +200,168 @@ GLASS = (MAGENTA << 4) | 7
 # floor: the ground outside is flat and dark up to the horizon; above it
 # black towers against a dark sky, small yellow lit windows, a red light on
 # some roofs. Drawn at full brightness: the city has power.
-PANORAMA_WIDTH = 512  # texels round 360 degrees
-PANORAMA_ROWS = 40  # texels above the horizon with towers in them (then sky)
+#
+# Two scales. The city is drawn in city texels, 512 round (~0.7 degrees,
+# 2-3 screen pixels each: chunky, as the walls' texels are). The moon is
+# drawn finer, PANORAMA_FINE texels to a city texel (under a screen pixel
+# each), or its edge is a staircase of city texels. The panorama the
+# renderer reads is at the fine scale: the city scaled up exactly (each city
+# texel a block of fine ones, so it draws as it did), the moon over it.
+CITY_WIDTH = 512  # city texels round 360 degrees
+PANORAMA_ROWS = 40  # city texels above the horizon with towers in them (then sky)
+PANORAMA_FINE = 4  # fine texels to a city texel, each way
+PANORAMA_WIDTH = CITY_WIDTH * PANORAMA_FINE  # fine texels round 360 degrees
+PANORAMA_HEIGHT = (PANORAMA_ROWS + 2) * PANORAMA_FINE  # the ground's, the towers', the sky's
 PANORAMA_ROWS_PER_TAN = PANORAMA_WIDTH / (2 * math.pi)  # square texels
-MOON_COLUMN, MOON_ROW = 252, 15  # texels: ~177 degrees round (west), ~9 degrees up
-MOON_RADIUS = 7.5
+# In city texels: ~177 degrees round (west), its middle ~10 degrees up (row 0
+# is the ground), ~16 degrees across: rising, about half of it behind the
+# towers (capped at its middle, raggedly). Any higher and the back of the
+# lobby, under the gallery, sees only its foot.
+MOON_COLUMN, MOON_ROW = 252, 14
+MOON_RADIUS = 11.25
+# The moon's surface: soft mottling (shades, a few texels across), grain
+# (shades, each texel on its own) and small bright craters (a share of texels).
+MOON_MOTTLE, MOON_GRAIN, MOON_CRATERS = 2.2, 1.6, 0.03
+# The moon's seas, after a photograph of one rising: circles (across, up,
+# radius) as fractions of its radius from its middle, and how dark (shades
+# under the highlands' 15). A band across the top, a small oval above it
+# (Crisium), the broad dark of the Ocean of Storms down the left, a streak
+# down the middle; the lower right bright, rayed highland.
+MOON_SEAS = (
+    (0.22, 0.80, 0.10, 6.0),  # the oval at the top
+    (-0.30, 0.48, 0.17, 6.0),  # the band across the top
+    (-0.05, 0.52, 0.17, 6.0),
+    (0.20, 0.50, 0.15, 6.0),
+    (0.45, 0.58, 0.13, 5.2),
+    (0.38, 0.30, 0.09, 5.2),
+    (-0.70, 0.05, 0.20, 6.0),  # down the left
+    (-0.68, -0.25, 0.20, 6.8),
+    (-0.55, -0.45, 0.18, 7.0),
+    (-0.30, 0.15, 0.13, 5.2),  # the streak down the middle
+    (-0.28, -0.08, 0.12, 5.2),
+    (-0.45, -0.30, 0.12, 6.8),  # the dark lower left
+    (-0.25, -0.42, 0.20, 7.0),
+    (0.00, -0.45, 0.16, 6.8),
+)
 
 
-def panorama(seed: int = 85) -> U8Array:
-    """(PANORAMA_WIDTH, PANORAMA_ROWS + 2): [column][row], row 0 the ground
-    (below the horizon), 1.. upwards from the horizon, the last the sky above."""
-    rng = np.random.default_rng(seed)
+def _city(rng: np.random.Generator) -> U8Array:
+    """(CITY_WIDTH, PANORAMA_ROWS + 2) in city texels: [column][row], row 0
+    the ground (below the horizon), 1.. upwards from the horizon, the last
+    the sky above."""
     sky, ground, tower = indices(BLUE, 1.0), indices(GREY, 0.0), indices(GREY, 1.0)
     lit, red = indices(OCHRE, 13.0), indices(BRICK, 13.0)
-    pano = np.full((PANORAMA_WIDTH, PANORAMA_ROWS + 2), sky, dtype=np.uint8)
+    pano = np.full((CITY_WIDTH, PANORAMA_ROWS + 2), sky, dtype=np.uint8)
     pano[:, 0] = ground
-    # A big full moon in the west, low, in the lobby's curtain wall (from
-    # most of the lobby; higher, it'd be above the glass). Drawn first, so
-    # the towers under it (kept low there) stand in front of its foot.
-    # Pale, a few darker seas on it.
-    cu, cr, radius = MOON_COLUMN, MOON_ROW, MOON_RADIUS
-    us, rs = np.mgrid[0:PANORAMA_WIDTH, 0 : PANORAMA_ROWS + 2]
-    disc = (us + 0.5 - cu) ** 2 + (rs + 0.5 - cr) ** 2 <= radius**2
-    pano[disc] = indices(CREAM, 15.0)
-    for du, dr, r in ((-3, 2, 2.6), (2, -2, 2.0), (3, 3, 1.6)):
-        sea = (us + 0.5 - cu - du) ** 2 + (rs + 0.5 - cr - dr) ** 2 <= r**2
-        pano[disc & sea] = indices(CREAM, 12.0)
+    # The towers in front of the moon are capped at its middle after they're
+    # all drawn, so every tower takes the same random numbers whatever the
+    # moon's size, and changing the moon never rebuilds the rest of the city.
+    # Each capped top is a few rows lower or higher than the next, and
+    # shorter towers keep their own heights: a ragged skyline across it.
+    in_front = []
     left = 0
-    while left < PANORAMA_WIDTH:
+    while left < CITY_WIDTH:
         width = int(rng.integers(5, 16))
         height = int(rng.integers(4, PANORAMA_ROWS - 6))
-        if abs(left + width / 2 - MOON_COLUMN) < MOON_RADIUS + width / 2 + 2:
-            height = min(height, MOON_ROW - int(MOON_RADIUS) + 2)  # under the moon: low
-        cols = slice(left, min(left + width, PANORAMA_WIDTH))
+        cols = slice(left, min(left + width, CITY_WIDTH))
+        if abs(left + width / 2 - MOON_COLUMN) < MOON_RADIUS + width / 2:
+            in_front.append(cols)
         pano[cols, 1 : 1 + height] = tower
         for c in range(1, width - 1, 2):  # windows: every other texel, a third lit
             for r in range(2, height - 1, 2):
-                if left + c < PANORAMA_WIDTH and rng.random() < 0.33:
+                if left + c < CITY_WIDTH and rng.random() < 0.33:
                     pano[left + c, 1 + r] = lit
-        if rng.random() < 0.25 and left + width // 2 < PANORAMA_WIDTH:
+        if rng.random() < 0.25 and left + width // 2 < CITY_WIDTH:
             pano[left + width // 2, 1 + height] = red  # an aircraft light on the roof
         left += width + int(rng.integers(0, 3))
+    for i, cols in enumerate(in_front):  # tops under its middle, ragged
+        pano[cols, MOON_ROW - (0, 3, 1, 4, 2)[i % 5] :] = sky
+    # A gap between towers would show the moon's foot as a bright pole down
+    # to the ground: low buildings fill them.
+    span = slice(int(MOON_COLUMN - MOON_RADIUS), int(MOON_COLUMN + MOON_RADIUS) + 1)
+    gaps = np.all(pano[span, 1:3] == sky, axis=1)
+    pano[span, 1 : MOON_ROW - 5][gaps] = tower  # under the lowest capped top
+    return pano
+
+
+def _value_noise(rng: np.random.Generator, size: int, cell: float) -> npt.NDArray[np.float64]:
+    """(size, size) smooth value noise in [0, 1): a random lattice every
+    `cell` points, interpolated bilinearly (not tiling: for one-offs)."""
+    n = int(size / cell) + 2
+    lattice = rng.random((n, n))
+    pos = np.arange(size) / cell
+    i0 = pos.astype(np.int64)
+    t = pos - i0
+    rows = lattice[i0] * (1 - t)[:, None] + lattice[i0 + 1] * t[:, None]
+    out: npt.NDArray[np.float64] = rows[:, i0] * (1 - t)[None, :] + rows[:, i0 + 1] * t[None, :]
+    return out
+
+
+def _moon_shades(seed: int = 41) -> tuple[tuple[int, int], npt.NDArray[np.float64]]:
+    """The moon at the fine scale: (its box's first fine column and row, the
+    CREAM shade of each fine texel in that box), -1 where it isn't.
+
+    Worked out at 4 x 4 points in each fine texel, then averaged: the edge
+    is anti-aliased (a texel part covered takes that part of the moon's
+    brightness, so the rim fades into the dark sky through darker creams),
+    and so are the seas' edges. Each sea (MOON_SEAS) is a soft-edged blob,
+    darkest in its middle; the blobs' field is broken up by noise, so seas
+    run together with ragged shores instead of showing as circles; finer
+    noise mottles the highlands."""
+    rng = np.random.default_rng(seed)
+    f, k = PANORAMA_FINE, 4  # fine texels to a city texel; points to a fine texel
+    cu, cr, radius = MOON_COLUMN * f, MOON_ROW * f, MOON_RADIUS * f
+    c0, r0 = math.floor(cu - radius) - 1, math.floor(cr - radius) - 1
+    size = math.ceil(2 * radius) + 3
+    at = (np.arange(size * k) + 0.5) / k  # points across the box, in fine texels
+    dx = (c0 + at)[:, None] - cu  # [column][row] of points, from the middle
+    dy = (r0 + at)[None, :] - cr  # rows count upwards
+    disc = dx * dx + dy * dy <= radius * radius
+    field = np.zeros(disc.shape)
+    depth = np.zeros(disc.shape)
+    for du, dr, r, dark in MOON_SEAS:
+        d2 = ((dx - du * radius) ** 2 + (dy - dr * radius) ** 2) / (r * radius * 1.4) ** 2
+        blob = np.clip(1.0 - d2, 0.0, 1.0)  # 1 in the middle, 0 a little past its radius
+        depth = np.where(blob > field, dark, depth)
+        field = np.maximum(field, blob)
+    points = size * k
+    ragged = field + 0.8 * (_value_noise(rng, points, 9.0 * k) - 0.5)
+    ragged += 0.35 * (_value_noise(rng, points, 3.0 * k) - 0.5)
+    sea = np.clip((ragged - 0.35) / 0.3, 0.0, 1.0)  # a shore, not a hard line
+    # The highlands: soft patches a shade down (old craters, rays between).
+    mottle = MOON_MOTTLE * _value_noise(rng, points, 2.5 * k)
+    bright = (16.0 - depth * sea - mottle) * disc  # a shade + 1: 16 full, 0 black
+    texel = bright.reshape(size, k, size, k).mean(axis=(1, 3))
+    inside = texel.reshape(size, size) > 0
+    # Grain, a texel at a time (under a screen pixel: it reads as the
+    # photograph's grain, not as blotches), and the small craters: bright
+    # specks, in the seas mostly, where they show.
+    grain = MOON_GRAIN * (rng.random(texel.shape) - 0.5)
+    craters = (rng.random(texel.shape) < MOON_CRATERS) * 2.5
+    edge = disc.reshape(size, k, size, k).mean(axis=(1, 3))  # its rim stays soft
+    texel = np.where(inside, np.minimum(texel + (grain + craters) * edge, 16.0 * edge), 0.0)
+    shade = np.round(texel) - 1
+    # Under 2 it's no brighter than the sky round it (BLUE 1): leave the sky.
+    return (c0, r0), np.where(shade >= 2, shade, -1.0)
+
+
+def panorama(seed: int = 85) -> U8Array:
+    """(PANORAMA_WIDTH, PANORAMA_HEIGHT) in fine texels: [column][row], the
+    city scaled up exactly, the moon over it. Fine row 0 is the ground's
+    lowest (city row 0, the ground, is fine rows 0 to PANORAMA_FINE - 1)."""
+    city = _city(np.random.default_rng(seed))
+    f = PANORAMA_FINE
+    pano = np.repeat(np.repeat(city, f, axis=0), f, axis=1)
+    # A big full moon in the west, low, in the lobby's curtain wall (from
+    # most of the lobby; higher, it'd be above the glass). Only on the sky:
+    # the towers under it (kept low there) stand in front of its foot.
+    (c0, r0), shades = _moon_shades()
+    if r0 < 0:  # its foot below the horizon: never seen (the ground's in front)
+        shades, r0 = shades[:, -r0:], 0
+    w, h = shades.shape
+    box = pano[c0 : c0 + w, r0 : r0 + h]
+    on_moon = (shades >= 0) & (box == indices(BLUE, 1.0))
+    box[on_moon] = indices(CREAM, shades[on_moon])
     return pano
 
 
@@ -314,13 +435,21 @@ def wood_panelling(seed: int = 2) -> U8Array:
     return indices(WOOD, shade)
 
 
+# The painted blocks' joints, a CREAM shade: a third darker than the blocks
+# (11-12). At 9, a fifth darker, the colormap rounded joint and block to the
+# same shade at 7 of the 32 light levels, some of them moderately lit (half
+# brightness), so a wall went flat, one even colour, at some distances and
+# not others: worst in a power cut close up. At 7, only at the darkest two.
+BLOCK_JOINT = 7.0
+
+
 def painted_block(seed: int = 22) -> U8Array:
     """Service areas: painted breeze blocks, cream gloss above a grey dado."""
     rng = np.random.default_rng(seed)
     v, _ = grid()
     mortar, tone, bevel = _blocks(16, 8, rng)
     shade = 11 + tone * 0.6 + bevel * 0.5 + (noise(rng, 16) - 0.5) * 0.6
-    tex = indices(CREAM, np.where(mortar, 9.0, shade))
+    tex = indices(CREAM, np.where(mortar, BLOCK_JOINT, shade))
     grey = indices(GREY, np.where(mortar, 6.5, 8.5 + tone * 0.5 + bevel * 0.5))
     tex = np.where(v >= 40, grey, tex)
     return np.where((v >= 39) & (v < 40), indices(GREY, 5.0), tex).astype(np.uint8)
@@ -331,7 +460,7 @@ def painted_block_upper(seed: int = 22) -> U8Array:
     rng = np.random.default_rng(seed)
     mortar, tone, bevel = _blocks(16, 8, rng)
     shade = 11 + tone * 0.6 + bevel * 0.5 + (noise(rng, 16) - 0.5) * 0.6
-    return indices(CREAM, np.where(mortar, 9.0, shade))
+    return indices(CREAM, np.where(mortar, BLOCK_JOINT, shade))
 
 
 def cubicle_partition(seed: int = 3) -> U8Array:

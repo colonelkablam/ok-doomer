@@ -10,7 +10,7 @@ import logging
 
 import pygame
 
-from ok_doomer.client.automap import RAY_STRIDE, Automap
+from ok_doomer.client.automap import AI_SIZE, RAY_STRIDE, SIZE, Automap
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, ControlsConfig
 from ok_doomer.client.console import Console
@@ -26,6 +26,7 @@ from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
 from ok_doomer.client.scoreboard import draw_round_over, draw_scoreboard
 from ok_doomer.client.session import GameSession
+from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.shared.events import Fired
 from ok_doomer.shared.weapons import WEAPONS
@@ -64,7 +65,9 @@ def play(
     pause menu says so."""
     rc = config.render
     frame = make_frame_surface(rc)
-    renderer = Renderer(rc, config.lighting if config.lighting.enabled else None)
+    view_rows = rc.height - rc.status_bar  # the 3D view's; the status bar under it
+    renderer = Renderer(rc.view(), config.lighting if config.lighting.enabled else None)
+    status_bar = StatusBar()
     hud = Hud(rc.max_messages)
     hud.arrive(session.game_map, 0.0)
     if hint(config.controls):
@@ -76,11 +79,12 @@ def play(
     show_scores = False  # F2: the scoreboard, top right (you can play with it up)
     show_net = False  # F3: fps and the connection's stats
     show_help = False  # F1: the controls
+    show_ai = False  # F4: the enemies' debug overlay, on the whole map
     console = Console()  # backquote: every event, everyone's
     console_font = pygame.font.Font(None, 30)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
     chat = ChatLine()  # T: type to everyone
-    held = HeldWeapon(rc)  # the weapon in your hands
+    held = HeldWeapon(rc.view())  # the weapon in your hands
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
     feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
@@ -144,6 +148,8 @@ def play(
                     show_help = not show_help
                 elif which == "console":
                     console.visible = not console.visible
+                elif which == "ai":
+                    show_ai = not show_ai
             elif event.type == pygame.KEYDOWN and event.key in _ZOOM_KEYS:
                 automap.change_zoom(_ZOOM_KEYS[event.key])
 
@@ -177,8 +183,9 @@ def play(
 
         turn, lift = feedback.jolt(now)  # a flinch: the view only, not your aim
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
-        renderer.render(
-            frame,
+        pixels = pygame.surfarray.pixels2d(frame)
+        scene = pixels[:, :view_rows]  # the 3D view: what's drawn over it goes here
+        scene[:] = renderer.render_indices(
             session.game_map,
             camera,
             session.sprites(),
@@ -188,9 +195,8 @@ def play(
         )
         # The automap: what's in view is now seen; Tab shows or hides it.
         automap.observe(camera.x, camera.y, *renderer.eye_level_rays(RAY_STRIDE))
-        pixels = pygame.surfarray.pixels2d(frame)
         tags = name_tags(renderer, session.people())
-        draw_name_tags(pixels, tags, rc.name_scale, rc.name_panel)
+        draw_name_tags(scene, tags, rc.name_scale, rc.name_panel)
         you = session.you()
         cooldown = 0.0  # 0: nothing to fire (no weapon, dead, out of ammo)
         if you is not None and not you.dead and you.weapon in WEAPONS:
@@ -203,40 +209,44 @@ def play(
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
         if you is not None and not you.dead and you.weapon:
             held.walked(you.x, you.y)
-            held.draw(pixels, you.weapon, now, renderer.light_at(you.x, you.y))
-        if show_map:
-            automap.draw(pixels, camera.x, camera.y, camera.angle)
-        hud.draw_frame(pixels, now, rc.message_scale)  # over the map too
+            held.draw(scene, you.weapon, now, renderer.light_at(you.x, you.y))
+        if show_map or show_ai:
+            automap.draw(
+                scene, camera.x, camera.y, camera.angle, show_ai, AI_SIZE if show_ai else SIZE
+            )
+        if show_ai:
+            automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
+        hud.draw_frame(scene, now, rc.message_scale)  # over the map too
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
-        hud.draw_status(pixels, session.you(), respawn_in, rc.message_scale)
+        hud.draw_status(scene, session.you(), respawn_in, rc.message_scale)
+        status_bar.draw(pixels[:, view_rows:], session.you(), session.passes())
         if over_in is not None:
-            draw_round_over(pixels, session.players(), session.me(), over_in, rc.message_scale)
+            draw_round_over(scene, session.players(), session.me(), over_in, rc.message_scale)
         if show_scores or over_in is not None:
-            draw_scoreboard(pixels, session.players(), session.me(),
+            draw_scoreboard(scene, session.players(), session.me(),
                             session.mode() == "deathmatch", session.frag_limit())  # fmt: skip
-        feedback.draw_marker(pixels, now)
-        chat.draw(pixels, rc.message_scale)
+        feedback.draw_marker(scene, now)
+        chat.draw(scene, rc.message_scale)
         corner = [f"{clock.get_fps():.0f} fps"] if rc.show_fps or show_net else []
         if show_net:
             corner += session.net_stats().lines()
         for i, text in enumerate(corner):  # top left, a line under another
-            draw_text(pixels, text, FONT_5X7, 3, 9 + i * 10, centre=False)
+            draw_text(scene, text, FONT_5X7, 3, 9 + i * 10, centre=False)
         if show_help and paused is None:
             draw_help(pixels, config.controls)
         if paused is not None:
             paused.draw(pixels, others=len(session.people()))
-        del pixels  # unlock the surface
+        del pixels, scene  # unlock the surface
         # 8-bit frame -> window format, then nearest-neighbour scale into
         # the picture's place in the window (it may have been resized).
         view = display.show(frame)
         feedback.draw_pain(view, now)
-        hud.draw(view, session.passes())
         console.draw(view, console_font)
         pygame.display.flip()
 
 
-TOGGLES = ("help", "scoreboard", "stats", "automap", "console")
+TOGGLES = ("help", "scoreboard", "stats", "automap", "console", "ai")
 
 
 def toggle_keys(controls: ControlsConfig) -> dict[int, str]:

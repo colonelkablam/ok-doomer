@@ -14,14 +14,17 @@ centre to the edge of theirs), inside the arc in front of you (widened by
 how wide they look from where you are, so someone right in front of you is
 hit even a little off centre), whose body the swing's heights overlap, and
 not behind a wall (the DDA, as the renderer sees walls) or a block taller
-than the swing, or a shut door. A wide arc hits everyone in it.
+than the swing, or a shut door. A wide arc hits everyone in it. Living
+enemies are hit alike, by their type's radius and height. An enemy's swing
+(shared/brains.py) is worked out the same way, and hits players only.
 """
 
 import math
 from collections.abc import Callable
 
 from ok_doomer.shared.collision import ThinWall, crosses
-from ok_doomer.shared.combat import hurt
+from ok_doomer.shared.combat import strike
+from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Fired
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
@@ -54,7 +57,7 @@ def resolve_attacks(world: World) -> None:
         weapon = WEAPONS[event.weapon]
         ATTACKS[weapon.kind](world, attacker, weapon)
     for shot, victim in flight(world):
-        hurt(world, victim, WEAPONS[shot.kind].damage, by=shot.owner)
+        strike(world, victim, WEAPONS[shot.kind].damage, by=shot.owner)
 
 
 @register_attack("projectile")
@@ -68,25 +71,31 @@ def melee(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
     top = min(weapon.sweep[1], body_height(attacker, move) * 0.95)
     low, high = attacker.z + weapon.sweep[0], attacker.z + top
     for target in in_reach(world, attacker, weapon.reach, weapon.arc, (low, high)):
-        hurt(world, target, weapon.damage, by=attacker.id)
+        strike(world, target, weapon.damage, by=attacker.id)
 
 
 def in_reach(
     world: World,
-    attacker: PlayerState,
+    attacker: PlayerState | Enemy,
     reach: float,
     arc_degrees: float,
     heights: tuple[float, float],
-) -> list[PlayerState]:
+    enemies: bool = True,
+) -> list[PlayerState | Enemy]:
     """The living players a swing from `attacker` reaches (see the module
-    docstring), by id."""
-    move = world.config.movement
-    radius = move.radius
+    docstring), by id, then (`enemies`) the living enemies it reaches."""
     doors = door_panels(world)
-    out = []
-    for target in sorted(world.players.values(), key=lambda p: p.id):
+    out: list[PlayerState | Enemy] = []
+    targets: list[PlayerState | Enemy] = sorted(world.players.values(), key=lambda p: p.id)
+    if enemies:
+        targets += world.enemies
+    for target in targets:
         if target is attacker or target.dead:
             continue
+        if isinstance(target, Enemy):
+            radius, (bottom, top) = target.kind.radius, (0.0, target.kind.height)
+        else:
+            radius, (bottom, top) = world.config.movement.radius, hit_span(target, world.config)
         dx, dy = target.x - attacker.x, target.y - attacker.y
         distance = math.hypot(dx, dy)
         if distance - radius > reach:
@@ -96,7 +105,6 @@ def in_reach(
             looks = math.asin(min(1.0, radius / distance))  # half their width, seen from here
             if off > math.radians(arc_degrees) + looks:
                 continue
-        bottom, top = hit_span(target, world.config)
         if target.z + bottom >= heights[1] or target.z + top <= heights[0]:
             continue
         if not _clear(world.map, doors, attacker.x, attacker.y, target.x, target.y, heights[1]):

@@ -18,6 +18,7 @@ from ok_doomer.shared.world import World
 
 if TYPE_CHECKING:
     from ok_doomer.client.network import NetStats
+    from ok_doomer.shared.ai import EnemyView
 
 EYE_EASE_SPEED = 2.5  # walls per second: standing <-> crouching in ~0.1 s
 
@@ -58,6 +59,11 @@ class GameSession(Protocol):
 
     def me(self) -> int:
         """Your player id."""
+        ...
+
+    def enemy_views(self) -> list["EnemyView"]:
+        """The enemies as the AI debug overlay draws them (shared/ai.py): their
+        routes and memories only where the session has the server's world."""
         ...
 
     def say(self, text: str) -> None:

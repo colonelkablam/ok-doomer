@@ -17,8 +17,8 @@ Every field of every entity type is listed below as changing (sent) or
 fixed by the map (not sent); `tests/test_snapshot.py` checks that none is
 left out, so a new field forces the choice.
 
-Entities that appear during play (enemies, dropped items) aren't
-positional: they'll need ids and to go whole, as players do.
+Enemies go whole too, with their ids (they're the map's, but only in
+co-op, and later floors' will come and go).
 """
 
 import dataclasses
@@ -28,6 +28,7 @@ from typing import Any
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
+from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy
 from ok_doomer.shared.pickups import Pickup
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
@@ -59,11 +60,13 @@ FIXED: dict[type, tuple[str, ...]] = {
 # and go: their ids say which is which).
 PLAYER_FIELDS = tuple(f.name for f in dataclasses.fields(PlayerState))
 PROJECTILE_FIELDS = tuple(f.name for f in dataclasses.fields(Projectile))
+ENEMY_FIELDS = tuple(f.name for f in dataclasses.fields(Enemy))
 
 # The World's own fields: in the snapshot, or not (and why).
 WORLD_SENT = (
     "players", "tick", "doors", "pickups", "passes", "switches", "dispensers",
     "cubicle_doors", "flags", "ride", "complete", "projectiles", "over_until",
+    "enemies",
 )  # fmt: skip
 WORLD_NOT_SENT = {
     "map": "the client loads it from the map the server sent",
@@ -75,6 +78,9 @@ WORLD_NOT_SENT = {
     "screens": "fixed by the map",
     "next_id": "the server's alone: it numbers what comes and goes",
     "returns": "the server's alone: when taken pickups come back",
+    "minds": "the server's alone: what enemies know (what they do about it is sent)",
+    "routes": "the server's alone: where enemies' ways go (worked out from the map)",
+    "obstacle_cells": "a lookup made from the map's furniture (by each end itself)",
 }
 
 
@@ -93,6 +99,7 @@ class Snapshot:
     complete: bool
     projectiles: tuple[Row, ...] = ()  # PROJECTILE_FIELDS values, by id
     over_until: int = -1  # deathmatch: the next round's tick (between rounds)
+    enemies: tuple[Row, ...] = ()  # ENEMY_FIELDS values, by id
 
 
 class SnapshotMismatch(ValueError):
@@ -121,6 +128,7 @@ def capture(world: World) -> Snapshot:
             for s in sorted(world.projectiles, key=lambda s: s.id)
         ),
         over_until=world.over_until,
+        enemies=tuple(tuple(_drawn(getattr(e, f)) for f in ENEMY_FIELDS) for e in world.enemies),
     )
 
 
@@ -151,6 +159,7 @@ def apply(world: World, snap: Snapshot) -> None:
     world.complete = snap.complete
     world.projectiles = [projectile_from_row(row) for row in snap.projectiles]
     world.over_until = snap.over_until
+    world.enemies = [enemy_from_row(row) for row in snap.enemies]
 
 
 def player_from_row(row: Row) -> PlayerState:
@@ -175,6 +184,16 @@ def projectile_from_row(row: Row) -> Projectile:
     return Projectile(**values)
 
 
+def enemy_from_row(row: Row) -> Enemy:
+    """An enemy as a snapshot sent it (ENEMY_FIELDS values)."""
+    if len(row) != len(ENEMY_FIELDS):
+        raise SnapshotMismatch(f"an enemy has {len(row)} fields")
+    values: dict[str, Any] = dict(zip(ENEMY_FIELDS, row, strict=True))
+    if not isinstance(values["type"], str) or values["type"] not in ENEMY_TYPES:
+        raise SnapshotMismatch(f"enemy type {values['type']!r}")
+    return Enemy(**values)
+
+
 def _rows(entities: list[Any], kind: type) -> tuple[Row, ...]:
     return tuple(tuple(_out(getattr(e, f)) for f in STATE[kind]) for e in entities)
 
@@ -196,6 +215,17 @@ def _out(value: Any) -> Value:
         return tuple(sorted(value.items()))
     out: Value = value
     return out
+
+
+DRAWN_DIGITS = 3  # an enemy's floats, as sent: to 0.001 (cells: ~3 mm; radians: 0.06 deg)
+
+
+def _drawn(value: Any) -> Value:
+    """An enemy's field as sent: floats rounded (clients only draw enemies,
+    never simulate them; a moving one's 17-digit position and angle were
+    ~40% of its row: the ground floor's dozen Drones, moving, ~2.3 KB an
+    update before, ~2.1 after)."""
+    return round(value, DRAWN_DIGITS) if isinstance(value, float) else _out(value)
 
 
 def _in(current: Any, value: Value) -> Any:

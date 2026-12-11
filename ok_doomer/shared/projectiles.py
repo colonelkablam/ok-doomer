@@ -15,7 +15,9 @@ through a wall or a player between ticks), and stopped by:
 - a player (not its owner): a circle of the body's radius, as tall as
   they're drawn (`sim.hit_span`: shorter crouched, the feet tucked up in
   the air). That one's hit (`flight`
-  returns who; shared/attacks.py hurts them).
+  returns who; shared/attacks.py hurts them);
+- a living enemy: a circle of its type's radius, from its feet to its
+  height. Hit as a player is.
 
 - a shut door or cubicle door (what of it is shut: a door's jambs always,
   its leaf until it's open; `sim.door_panels`), tested as the line it
@@ -27,9 +29,10 @@ One that's flown LIFE_SECONDS is gone.
 import math
 
 from ok_doomer.shared.collision import crosses
+from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
-from ok_doomer.shared.sim import all_obstacles, door_panels, eye_height, hit_span
+from ok_doomer.shared.sim import door_panels, eye_height, hit_span, obstacles_near
 from ok_doomer.shared.world import World
 
 SUBSTEP = 0.1  # cells (or walls) at most between collision tests
@@ -67,12 +70,12 @@ def fire(world: World, shooter: PlayerState, kind: str, speed: float) -> Project
     return shot
 
 
-def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
+def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy]]:
     """Move every projectile one tick; those that hit something are gone.
-    The ones that hit a player, and who."""
+    The ones that hit a body (a player's or an enemy's), and whose."""
     dt = world.config.dt
     life = round(LIFE_SECONDS * world.config.tick_rate)
-    hits = []
+    hits: list[tuple[Projectile, PlayerState | Enemy]] = []
     flying = []
     doors = door_panels(world) if world.projectiles else []
     for shot in world.projectiles:
@@ -86,7 +89,7 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState]]:
             shot.x += shot.vx * dt / steps
             shot.y += shot.vy * dt / steps
             shot.z += shot.vz * dt / steps
-            victim = player_hit(world, shot)
+            victim = body_hit(world, shot)
             if victim is not None:
                 hits.append((shot, victim))
                 stopped = True
@@ -110,12 +113,13 @@ def solid(world: World, shot: Projectile) -> bool:
         return True  # a wall (its floor's infinite), a block, the floor; the ceiling
     return any(
         abs(shot.x - ob.x) <= ob.half_x and abs(shot.y - ob.y) <= ob.half_y and shot.z < ob.top
-        for ob in all_obstacles(world)
+        for ob in obstacles_near(world, shot.x, shot.y, 0.0)
     )
 
 
-def player_hit(world: World, shot: Projectile) -> PlayerState | None:
-    """The player (not its owner) whose body it's in, if any."""
+def body_hit(world: World, shot: Projectile) -> PlayerState | Enemy | None:
+    """The player (not its owner) or living enemy whose body it's in, if any:
+    players first, each by id."""
     move = world.config.movement
     for p in sorted(world.players.values(), key=lambda p: p.id):
         if p.id == shot.owner or p.dead:
@@ -125,4 +129,12 @@ def player_hit(world: World, shot: Projectile) -> PlayerState | None:
         bottom, top = hit_span(p, world.config)
         if p.z + bottom <= shot.z <= p.z + top:
             return p
+    for e in world.enemies:
+        if e.dead:
+            continue
+        kind = e.kind
+        if math.hypot(e.x - shot.x, e.y - shot.y) <= kind.radius and (
+            e.z <= shot.z <= e.z + kind.height
+        ):
+            return e
     return None

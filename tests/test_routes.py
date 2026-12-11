@@ -66,3 +66,18 @@ def test_routes_are_worked_out_once_a_goal() -> None:
     assert brain._routes(world) is routes
     step(world, {})  # (nothing about the map changes as the world goes on)
     assert brain._routes(world) is routes
+
+
+def test_a_body_lines_up_on_a_doorways_middle_then_goes_straight_through() -> None:
+    rooms = """\
+[walls]
+##############
+#.....#......#
+#............#
+#.....#......#
+"""
+    routes = Routes(parse_map(rooms), radius=0.25)  # the doorway's (6, 2)
+    x, y = routes.toward(7.3, 2.2, 2.5, 2.5)  # before it, off its middle
+    assert y == 2.5 and 6.5 < x < 7.3  # to its middle line, a little on
+    assert routes.toward(7.4, 2.5, 2.5, 2.5) == (2.5, 2.5)  # on it: straight through
+    assert Routes(parse_map(rooms)).toward(7.3, 2.2, 2.5, 2.5) == (2.5, 2.5)  # (a point: no need)

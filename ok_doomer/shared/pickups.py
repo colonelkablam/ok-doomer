@@ -28,7 +28,9 @@ PICKUP_EFFECTS: dict[str, dict[str, int]] = {"coffee_cup": {"coffee": 5}}
 # you can take a pass from just inside a counter's edge (you're stopped at the
 # edge; anything deeper in is out of reach). Maps put passes near the edge.
 REACH = 0.75
-HEIGHT_REACH = 0.5  # walls: you can take one from a counter's top standing on the floor
+# Walls (~1.6 m): standing on the floor you can take one from a counter's
+# top or a filing cabinet's (0.55); not from the balcony over the lobby.
+HEIGHT_REACH = 0.6
 
 
 @dataclass(slots=True)

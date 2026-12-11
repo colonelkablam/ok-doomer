@@ -122,12 +122,12 @@ ceiling_light   6.5   16.5  0
 sofa_two        1.5   13.9  0     at=w
 ficus           1.5   12.5  0     at=nw
 ficus           8.5   12.5  0     at=ne
-poster          8.5   14.2  0     kind=plan at=e
-bin_tall        8.5   15.5  0     kind=steel at=se
+poster          8.5   14.17 0     kind=plan at=e
+bin_tall        8.5   15.5  180   kind=steel at=se
 ceiling_light   4.5   13.5  0
 # The corridor: two cells wide, the sales floor's openings on its north
 # side, the manager's door (red), the lobby and the break room on its south
-water_cooler    20.5  9.5   0     at=ne
+water_cooler    20.5  9.5   180   at=ne
 bin_tall        1.5   10.5  0     kind=orange at=sw
 poster          9.5   9.5   0     kind=plan at=n
 poster          16.5  9.5   0     kind=synergy at=n
@@ -195,10 +195,10 @@ bin             8.88  6.6   180   kind=steel
 bin             12.12 3.6   0     kind=steel
 ficus           1.5   1.5   0     at=nw
 ficus           14.5  1.5   0     at=ne
-poster          14.5  3.0   0     kind=employee_may at=e
-poster          14.5  3.3   0     kind=employee_apr at=e
-poster          14.5  3.6   0     kind=employee_mar at=e
-poster          14.5  5.6   0     kind=teamwork at=e
+poster          14.5  3.17  0     kind=employee_may at=e
+poster          14.5  3.5   0     kind=employee_apr at=e
+poster          14.5  3.83  0     kind=employee_mar at=e
+poster          14.5  5.5   0     kind=teamwork at=e
 ceiling_light   4.5   2.5   0
 ceiling_light   10.5   2.5   0
 ceiling_light   4.5   5.5   0
@@ -215,7 +215,7 @@ filing_cabinet  16.5  4.5   0     at=w
 filing_cabinet  16.5  4.84  0     at=w
 sofa_two        16.5  7.5   0     at=s
 ficus           20.5  1.5   0     at=ne
-poster          16.5  2.4   0     kind=excellence at=w
+poster          16.5  2.5   0     kind=excellence at=w
 bin             17.6  2.55  0     kind=wood
 ceiling_light   18.5  4.5   0
 # The break room: snacks, water, a sofa by the window
@@ -224,8 +224,8 @@ water_cooler    10.5  14.3  0     at=w
 sofa_three      16.5  15.5  0     at=s
 coffee_table    16.5  14.85 0
 fern            16.65 14.85 0
-bin_tall        20.5  12.5  0     kind=orange at=ne
-poster          11.6  12.5  0     kind=teamwork at=n
+bin_tall        20.5  12.5  180   kind=orange at=ne
+poster          11.5  12.5  0     kind=teamwork at=n
 ceiling_light   12.5  13.5  0
 ceiling_light   17.5  13.5  0
 # Deathmatch

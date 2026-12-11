@@ -61,6 +61,17 @@ def test_things_rest_on_the_furniture_they_are_placed_on() -> None:
     assert resting_height(room, by_type["ficus"]) == 0.0  # beside it, on the floor
 
 
+def test_a_picture_over_a_sofa_on_its_wall_hangs_at_its_own_height() -> None:
+    """Both 0.01 off the wall, the picture is on the sofa's footprint's edge:
+    it mustn't count as standing on the sofa (it was lifted the sofa's height)."""
+    room = parse_map(
+        ROOM + "[things]\nsofa_two 8.5 2.5 0 at=e\nposter 8.5 2.5 0 kind=founder at=e\n"
+    )
+    sofa, poster = room.things
+    assert any(p.contains(poster.x, poster.y) for p in placed_footprints(sofa))
+    assert resting_height(room, poster) == 0.0
+
+
 def test_the_reception_desk_blocks_where_it_is_drawn() -> None:
     from ok_doomer.client.boxes import BOX_MODELS
 
@@ -204,7 +215,7 @@ def test_the_nooks_ferns_stand_on_their_coffee_tables() -> None:
 
     office = load_map("maps/office.map")
     ferns = office.things_of_type("fern")
-    assert len(ferns) == len(office.things_of_type("coffee_table")) >= 2  # lobby, lounge
+    assert len(ferns) == len(office.things_of_type("coffee_table")) >= 2  # a fern on each
     for fern in ferns:
         assert resting_height(office, fern) == pytest.approx(0.15)  # the table's top
 

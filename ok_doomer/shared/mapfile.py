@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ok_doomer.shared.building import FLOOR_LABELS
 from ok_doomer.shared.placement import ANCHORS, PlacementError, place
-from ok_doomer.shared.things import THING_TYPES
+from ok_doomer.shared.things import POSTER, POSTER_SLOTS, THING_TYPES, WIDE_POSTERS
 
 EMPTY = 0
 DEFAULT_WALL = 1
@@ -237,7 +237,9 @@ def parse_map(text: str) -> GameMap:
         areas=areas,
     )
     _check_heights(game_map)
-    things = tuple(_parse_thing(n, line, game_map) for n, line in sections.get("things", []))
+    lines = sections.get("things", [])
+    things = tuple(_parse_thing(n, line, game_map) for n, line in lines)
+    _check_posters([n for n, _ in lines], things)
     return replace(game_map, things=things)
 
 
@@ -420,6 +422,35 @@ def _parse_thing(lineno: int, line: str, game_map: GameMap) -> Thing:
     if math.floor(px) != cx or math.floor(py) != cy:
         raise MapError(f"line {lineno}: {type_name} at={at}: too big to fit in its cell")
     return Thing(type_name, px, py, pa, props, written=(x, y, angle))
+
+
+def _check_posters(linenos: list[int], things: tuple[Thing, ...]) -> None:
+    """Every poster hangs at a slot of a wall cell (POSTER_SLOTS: things.py),
+    by `at=` a wall; one to a slot; a wide one alone on its wall cell."""
+    hung: dict[tuple[int, int, str], dict[int, int]] = {}  # wall face: slot -> line
+    for lineno, t in zip(linenos, things, strict=True):
+        if t.type != POSTER.name:
+            continue
+        at = t.prop("at")
+        if at not in ("n", "e", "s", "w"):
+            raise MapError(f"line {lineno}: poster: hang it on a wall (at=n, e, s or w)")
+        along = t.y if at in ("e", "w") else t.x
+        cell = math.floor(along)
+        wide = t.prop("kind") in WIDE_POSTERS
+        slots = (1,) if wide else (0, 1, 2)  # the middle one only, for a wide one
+        slot = next((k for k in slots if abs(along - cell - POSTER_SLOTS[k]) < 0.01), None)
+        if slot is None:
+            at_ = [f"{cell + POSTER_SLOTS[k]:.2f}" for k in slots]
+            spots = ", ".join(at_[:-1]) + " or " + at_[-1] if len(at_) > 1 else at_[0]
+            axis = "y" if at in ("e", "w") else "x"
+            raise MapError(f"line {lineno}: poster at {axis} = {along:g}: hang it at {spots}")
+        face = (math.floor(t.x), math.floor(t.y), at)
+        taken = hung.setdefault(face, {})
+        clash = next((taken[k] for k in ((0, 1, 2) if wide else (slot, -1)) if k in taken), None)
+        if clash is not None:
+            raise MapError(f"line {lineno}: poster: line {clash}'s is already hung there")
+        for k in (0, 1, 2, -1) if wide else (slot,):  # -1: a wide one's there
+            taken[k] = lineno
 
 
 def _parse_props(lineno: int, type_name: str, tokens: list[str]) -> tuple[tuple[str, str], ...]:

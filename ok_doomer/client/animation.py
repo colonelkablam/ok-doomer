@@ -1,5 +1,5 @@
 """Which pose to draw another player in: standing, a step of the walk,
-crouching, in the air.
+crouching, in the air. And an enemy (`enemy_pose`): its gait, its swing.
 
 The walk advances by distance, not time: STRIDE_CELLS travelled is one
 full cycle (WALK's poses in turn), so the feet keep pace with the ground
@@ -16,8 +16,19 @@ frame), so nothing new crosses the network.
 import math
 from dataclasses import dataclass
 
-from ok_doomer.client.sprites import PLAYER_CROUCH, PLAYER_JUMP, PLAYER_SPRITE, PLAYER_WALK
+from ok_doomer.client.sprites import (
+    ENEMY_ART,
+    PLAYER_CROUCH,
+    PLAYER_JUMP,
+    PLAYER_SPRITE,
+    PLAYER_WALK,
+)
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, wind_up_ticks
 
+ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
+HIT_FLASH_SECONDS = 0.1  # and flashes red this long (`flashing`)
+STRIKE_SECONDS = 0.25  # its swing's strike pose shows this long, then it stands
+SHUFFLE_CELLS = 0.5  # an enemy's gait cycle: short steps (a Drone's shuffle)
 STRIDE_CELLS = 1.0  # travel for one whole walk cycle (two steps)
 STILL_FRAMES = 4  # frames without moving before standing (one quiet frame isn't a stop)
 _MOVING = 1e-4  # cells in a frame: less is standing still
@@ -52,3 +63,55 @@ class Stride:
         if self.still >= STILL_FRAMES:
             return PLAYER_SPRITE
         return PLAYER_WALK[int(self.phase * len(PLAYER_WALK)) % len(PLAYER_WALK)]
+
+
+@dataclass(slots=True)
+class Gait:
+    """One enemy's steps, frame to frame: by the distance it's moved (as
+    `Stride`), each frame from where the client draws it."""
+
+    phase: float = 0.0
+    last: tuple[float, float] | None = None
+    still: int = STILL_FRAMES
+
+    def step(self, x: float, y: float) -> float | None:
+        """Through its cycle (0..1) now it's at (x, y); None standing still."""
+        moved = 0.0 if self.last is None else math.dist(self.last, (x, y))
+        self.last = (x, y)
+        if moved > _MOVING:
+            self.phase = (self.phase + moved / SHUFFLE_CELLS) % 1.0
+            self.still = 0
+        else:
+            self.still += 1
+        return None if self.still >= STILL_FRAMES else self.phase
+
+
+def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = None) -> str:
+    """The sprite for an enemy at world tick `tick`: lying dead, swinging
+    (its wind-up, then the strike a moment: `Enemy.swing_at` and its
+    attack's timings; in its recovery it stands), in pain just after a
+    hit, a frame of its gait while it moves (`gait`: through its cycle,
+    from `Gait.step`), or standing. The swing before pain: a hit that
+    doesn't stun it doesn't stop it, and the warning mustn't hide."""
+    art = ENEMY_ART[enemy.type]
+    if enemy.dead:
+        return art.dead
+    if enemy.swing_at >= 0 and enemy.kind.attacks:
+        attack = ENEMY_ATTACKS[enemy.kind.attacks[0]]
+        t = tick - enemy.swing_at
+        strike = wind_up_ticks(enemy, attack, tick_rate)
+        if 0 <= t < strike:
+            return art.wind_up
+        if strike <= t < strike + round(STRIKE_SECONDS * tick_rate):
+            return art.strike
+    if enemy.hurt_at >= 0 and tick - enemy.hurt_at < ENEMY_PAIN_SECONDS * tick_rate:
+        return art.pain
+    if gait is not None:
+        return art.move[int(gait * len(art.move)) % len(art.move)]
+    return art.stand
+
+
+def flashing(enemy: Enemy, tick: int, tick_rate: int) -> bool:
+    """Just hit: drawn flushed red a moment (render.py, HIT_FLASH), so you
+    see the hit land even when it doesn't stun it into its pain pose."""
+    return not enemy.dead and 0 <= tick - enemy.hurt_at < HIT_FLASH_SECONDS * tick_rate

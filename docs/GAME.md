@@ -168,6 +168,19 @@ doors a line (a locked one in its pass's colour), lift cars amber. Only
 what you've seen: a room appears as you look into it. Zoom with the mouse
 wheel or `-` and `=`: the whole floor, the area round you, close up.
 
+## The status bar [built]
+
+Across the bottom of the screen, under the view, as in Doom: a warm-grey
+panel of recessed black windows, green digits, small cream labels. Left to
+right: your vitals (HEALTH, red when it's 25 or under; COFFEE; the
+SPECIAL, an empty greyed gauge until the classes give it something to
+charge), your own face in the middle, then what you carry (the ammo of
+the weapon in hand, "--" for the mop; the team's PASSES, three slots, each
+pass held shown as its own card). The face is drawn from the look you
+chose (see People); it greys when you die. Later it could react, as
+Doom's does: glance towards whoever hit you, wince, look worse as your
+health drops.
+
 ## Player characters
 
 Three classes, each loosely a D&D archetype: a damage dealer, a tank and a
@@ -220,6 +233,13 @@ glasses, moustache, brown suit); the founder (white hair round a bald
 crown, stern); a face per ID pass. New people: a new combination; new
 looks: a new entry in a part's table.
 
+The players' own faces (the status bar's) come from their look, the same
+choices and colours as their sprite (`look_parts`): its skin, hair (a
+quiff swept up to one side, short, long with a middle parting, a bob,
+bald) and hair colour, in shirt sleeves of the shirt's colour (no jacket),
+with a red tie for the first body or an open collar for the second.
+Straight-faced, no glasses.
+
 ## Enemies [planned]
 
 Each maps to a classic shooter role, so the AI needs only a handful of
@@ -230,7 +250,8 @@ behaviours (see "NPC design" below).
 | **Feral Stapler** | Swarm | Hops in groups, fast, weak | Melee bite | Come in fives; the first thing you meet |
 | **Possessed Swivel Chair** | Charger | Lines up, then rolls at you fast | Ram (knockback) | Dodges badly; hits walls and spins |
 | **Haywire Photocopier** | Turret | Stationary, turns to face you | Wads of jammed paper (slow projectile) | Tanky; dies in a toner cloud that briefly blinds. Inert copiers are furniture, so you never quite trust one |
-| **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | The basic grunt. Barks lines: "Synergy!", "Let's take this offline!" |
+| **Office Drone** [built: shuffles after you, swipes when close] | Grunt (Doom's zombieman) | Shuffles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: the stereotype 1980s pen-pusher (chosen 8 Dec 2026): bald, glasses, a short-sleeved cream shirt, a thin dark tie, a pocket protector with pens, grey trousers; sickly green skin; glowing red eyes behind the glasses (2 x 2 voxels each, lit in the dark). The players' build, hunched; its own poses: a shuffle, not the players' stride |
+| **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | A tougher grunt, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
 | **HR Rep** | Support | Keeps away from you, buffs nearby enemies | "Performance Review": slows you | Priority target |
@@ -265,7 +286,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Desk phone (box model, `phone`): brown 1980s plastic: on the left a raised cradle with the handset lying front to back (one solid box, its cups and narrower grip painted on: shaded beside the grip from above, a dark shadow under it from the side), on a low cradle, on the right a keypad and a column of amber line buttons; three boxes; on the boss's desk and reception's | no | [built] |
 | Late-80s business PC (box model, `pc`): pearly off-white, generic (no badge): a wide system unit lying flat (two 5.25" drives, lamps), a big CRT standing on it (deep bezel, the tube's housing behind), a green-phosphor spreadsheet screen that glows while there's power, a long heavy keyboard in front; five boxes, ~1.9x scale; on the boss's desk, turned a little towards the chair | no | [built] |
 | Water cooler (box model: cream cabinet, hot and cold taps, an upturned 19-litre bottle nearly as wide as the cabinet, ~1.45 m to its top; faces its map angle). A health dispenser: use it (E) for 5 health, 25 a player (see Pickups) | yes | [built] |
-| Filing cabinet (box model: five steel drawers with pulls and label cards; faces its map angle) | yes | [built] |
+| Filing cabinet (box model: five steel drawers with pulls and label cards, ~1.5 m; faces its map angle). Things rest on its top: the odd mug left there, in reach from the floor; from a sofa you can jump onto one | yes | [built] |
 | Potted ficus (box model: octagonal terracotta pot, a single trunk, a crown of crossed see-through leaf cards drawn as individual drooping leaves in a ragged outline) | yes | [built] |
 | Fluorescent ceiling light (a panel set into the ceiling) | no | [built] |
 | Exit sign (marks the exit) | no | [built] |
@@ -275,7 +296,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Coffee table (`coffee_table`): amber glass in a dark frame on four chrome legs, three magazines at one end, upright to someone walking up from the open side: two side by side, one fanned over them, each a masthead band, a picture (a skyline, a chart, a portrait) and cover lines; things rest on it, the fern at the other end. A small fern (`fern`) in a copper bowl, for a table or a desk | yes (the fern: no) | [built] |
 | Coffee cup (`coffee_cup`, a pickup): a chunky white office mug with a blue band, full of coffee, its handle turned to its map angle; on the odd desk beside the keyboard. Walk up to it: +5 coffee (a HUD message, "Coffee +5"); left lying if your coffee's full. Four boxes and a handle: a box whose faces across it have a dark square in them, a square loop (see-through, as a C, looked wrong). ~1.9x real size (16 cm across: bigger than the desk things' 1.6x, to catch the eye) | no | [built] |
 | Kitchen area (kitchenette): a run of counter units with a sink, a kettle, a microwave, a fridge, a few mugs, a "PLEASE WASH YOUR OWN CUPS" sign | yes | planned |
-| Washrooms (loos), box models against the walls: runs of toilet cubicles (`cubicles_two` to `_five`, a run of five across a room's end wall, `kind=gents` or `ladies`), big enough to step into: beige laminate partitions on a gap above the floor under a chrome headrail, a lighter return either side of each, so the door between is narrower than the cubicle; a close-coupled WC in each (the pan one solid block of white porcelain, a black lid down on top, a white cistern with a chrome lever); a loo roll on a chrome arm on the partition beside it (drawn, never in the way); a door each, hinged on the left as you face it, opening outwards on use (E), with a small VACANT/ENGAGED slot and knob by the latch on the right, a thumb-turn inside. The first of a run starts open; the second is ENGAGED for good, with feet under the door: black shoes and trousers round the ankles in the gents, red court shoes and a handbag in the ladies ("Engaged: someone's in there"). Step in, shut the door, jump onto the loo: hidden, your feet off the floor. Square wall-hung urinals (`urinals_two` to `_four`), low on the wall, a blue deodorising block, a chrome flush valve and pipe, screens between and at the ends. Vanity units (`basins_two` to `_four`): brown wood-grain doors with chrome knobs, a dark marbled counter with white basins let in, a chrome pillar tap and spout over each, a mirror (a grey sheen: no reflections) the unit's width. White hand dryers (PRESS), in rows. A yellow CAUTION WET FLOOR A-frame. Door plates (`poster kind=gents`, `ladies`): bold white pictograms on blue or red enamel, no words (they'd be a smudge at this resolution); a WASH HANDS card (`kind=wash_hands`) with a tap and cupped hands. The ground floor: Gents (5 cubicles, 6 urinals clear of the cubicle doors, 4 basins, 4 dryers), Ladies (5 cubicles, 4 basins, 4 dryers) | yes (not the dryers, plates or card); the toilets, a sofa or a coffee table can be stood on | [built] |
+| Washrooms (loos), box models against the walls: runs of toilet cubicles (`cubicles_two` to `_five`, a run of five across a room's end wall, `kind=gents` or `ladies`), big enough to step into: beige laminate partitions on a gap above the floor under a chrome headrail, a lighter return either side of each, so the door between is narrower than the cubicle; a close-coupled WC in each (the pan one solid block of white porcelain, a black lid down on top, a white cistern with a chrome lever); a loo roll on a chrome arm on the partition beside it (drawn, never in the way); a door each, hinged on the left as you face it, opening outwards on use (E), with a small VACANT/ENGAGED slot and knob by the latch on the right, a thumb-turn inside. The first of a run starts open; the second is ENGAGED for good, with feet under the door: black shoes and trousers round the ankles in the gents, red court shoes and a handbag in the ladies ("Engaged: someone's in there"). Step in, shut the door, jump onto the loo: hidden, your feet off the floor. Square wall-hung urinals (`urinals_two` to `_four`), low on the wall, a blue deodorising block, a chrome flush valve and pipe, screens between and at the ends. Vanity units (`basins_two` to `_four`): brown wood-grain doors with chrome knobs, a dark marbled counter with white basins let in, a chrome pillar tap and spout over each, a mirror (a grey sheen: no reflections) the unit's width. White hand dryers (PRESS), in rows. A yellow CAUTION WET FLOOR A-frame. Door plates (`poster kind=gents`, `ladies`): the standard pictograms, black on a white plate in an aluminium edge, after the user's reference sign (10 Dec 2026; the woman's A-line dress and angled arms, the man's square shoulders, white gaps between arms and body), no words (they'd be a smudge at this resolution); a WASH HANDS card (`kind=wash_hands`) with a tap and cupped hands. The ground floor: Gents (5 cubicles, 5 urinals a cell clear of the cubicles (a sixth by them left a gap a player wedged in), 4 basins, 4 dryers), Ladies (5 cubicles, 4 basins, 4 dryers) | yes (not the dryers, plates or card); the toilets, a sofa or a coffee table can be stood on | [built] |
 | Office bins (`bin`, and `bin_tall`: ~80 cm, for lounges, corridors, washrooms and plant rooms; box model, one box, `kind=`): a rectangular bin, RUBBISH lettered on its front and back, an open top (a black hole, a screwed-up sheet of paper in it). Charcoal steel with a white stencil (`steel`, the default: offices, plant room), brown wood-effect with cream letters (`wood`: the executive suite), orange moulded plastic (`orange`: lounge, corridor), brushed steel with a swing-flap top (`chrome`: washrooms). At pod ends and by desks, never in an aisle | yes (small; you can hop onto one) | [built] |
 | Photocopier (inert) | yes | planned |
 | Fax machine on stand | yes | planned |
@@ -312,8 +333,10 @@ high window of pale dimpled obscured glass in a white frame. Through the office
 and executive windows, the lobby's curtain wall and its entrance doors you
 see the city at night, from the ground floor: flat dark ground up to the
 horizon, black towers on it against a dark sky, small yellow lit windows,
-a red light on some roofs, and a big full moon low in the west, rising
-behind the buildings over the entrance. It's one panorama all round, like Doom's sky:
+a red light on some roofs, and a big full moon low in the west (~16
+degrees across, its lower half still behind a ragged line of buildings
+over the entrance: rising), its seas laid out after a photograph of one, drawn
+finer than the city so it's round. It's one panorama all round, like Doom's sky:
 it turns with you but doesn't move as you walk, so it reads as far off,
 and it lights itself (the city has power when the office hasn't). No
 blinds (their slats aliased into noisy stripes). The curtain wall
@@ -457,5 +480,113 @@ Built to the code design rules in `DESIGN.md`.
   baked from voxel models, `client/models.py`, as the players' are
   [built]; animation poses would be one model each). Boxy enemies (the
   photocopier) could instead be box models (`client/boxes/`) [planned].
+- **The first enemy, and what comes with it** (decided 8 Dec 2026): the
+  Office Drone, melee only, built as the template every later enemy
+  follows. A few `drone` spawn points on the ground floor for testing
+  (co-op only), there from the start; enemies proper start on floor 1
+  once it's built, the ground floor kept as the calm tutorial.
+- **Enemies are not bots.** Deathmatch bots (`ok_doomer/bot/`) are
+  players: they join as clients, send the inputs a person does and play
+  a character, so they can do only what a human could. Enemies are the
+  world's own things, moved by the server with their own speeds, poses
+  and rules. They share only the low-level tools in `shared/` (sight
+  lines, pathfinding); their decisions are kept apart, so tuning one
+  never changes the other.
+- **The AI, in layers** (approved 8 Dec 2026), each replaceable on its
+  own:
+  1. *Types are data*: `EnemyType` (health, speed, size, sight range and
+     field of view, reaction, pain chance, attacks, a brain's name,
+     personality weights: aggression, caution, curiosity). A new enemy
+     is one entry and its art, unless it needs a new kind of goal.
+  2. *Senses*: sight as above; hearing (shots, swings, doors make noise
+     that travels by path distance: round through doorways, not through
+     walls); pain (being hurt says by whom).
+  3. *Memory*, per enemy: who it knows of, where and when last seen, how
+     sure, fading. It searches where it lost you, then gives up. Later
+     shared, so one shout alerts a room.
+  4. *Decisions: scored goals.* A brain lists goals (idle, wander,
+     investigate, chase, attack, recoil, search, return); each tick
+     each scores itself from memory and the type's weights, and the best
+     runs, the one running getting a bonus so it doesn't dither. A goal
+     is a tiny state machine of its own (an attack: wind-up, strike,
+     recovery, so it can be read and dodged). New behaviour is a goal
+     and its score; adapting is scores reading health, distance, allies
+     and your weapon (a hurt drone backs off, a pack grows bolder). Goal
+     scoring after F.E.A.R. and Halo; Doom's were plain state machines.
+  5. *Movement*: flow fields from each player (one search, shared by
+     every enemy chasing them), A* for one-off places (a noise), steering
+     (follow the path, cut corners where clear, keep apart, open doors;
+     locked ones stop them). Thinking at ~10 Hz, staggered; moving at
+     60 Hz.
+  6. *Later, slots kept*: attack slots round a target (only so many
+     swing at once: they surround you rather than queue), a director
+     pacing spawns by how the players are doing (Left 4 Dead's), squads.
+  Events (alerted, attacked, hurt, died) drive sounds and barks; the AI
+  never touches audio. A debug overlay on the automap (each enemy's
+  goal, path, sight cone) for tuning, and scripted tests (it chases you
+  through a door, loses you, searches, gives up).
+- **Poses per type**: each enemy type has its own (stand, a walk cycle,
+  attack, pain, dead) as data with the type. The Drone shuffles: short
+  dragging steps, little arm swing, hunched, a slow cycle.
+- **Build order**: 1 the Drone, standing and killable (map things, in
+  snapshots, its sprites with glowing eyes) [built: 30 health, three
+  staples or a mop and a staple; three on the ground floor's open-plan
+  office, then twelve over the whole floor for playtesting (10 Dec 2026:
+  none in the lobby, so the start is safe; the rest in the open plan, the
+  east office, the gents, the corridor and each room off it, two at the
+  meeting; nine more boxes of staples about; then five water coolers, not
+  three (125 health a player before the power's on, the only healing until
+  health pickups are built), and sofas in the lobby, the open plan's east
+  side, the meeting room)]; 2 senses and memory [built: `shared/ai.py`; in the dark
+  (the power off, away from an exit sign's glow) a Drone sees only 3 cells
+  (decided 8 Dec 2026)]; 3 goals and movement [built: `shared/brains.py`
+  (idle, return, recoil, chase, investigate, search), `shared/steering.py`
+  (routes with a step's climb, turning, keeping apart, sidestepping when
+  stuck, opening unlocked doors); its shuffle drawn by distance moved;
+  through a doorway it lines up on the middle first, since the gap is
+  barely wider than it (aimed at a jamb it ground on it: crossing from
+  an angle took 6-9 s, now under 3)]; a staple gun (on the reception desk,
+  by the blue pass) and a box of staples just inside the ground floor's
+  doors, to try on them (for testing: the floor starts unarmed in the long
+  run);
+  4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
+  (registered, by name, as types are); the attack goal starts one at
+  someone it can see in front of it within 0.5 cells (centre to your
+  body's edge): a 0.45 s wind-up (0.25-0.45 s since: below), both arms
+  raised over its head (it stops, turning after you at half its rate),
+  the strike (10 damage, on
+  everyone then within 0.6 and 40 degrees either side, the mop's rules:
+  walls and shut doors stop it; players only), a 0.7 s recovery; one
+  standing still takes ~8.5 health a second. Back off in the wind-up
+  and it misses (you're twice its speed). A hit that stuns it (its pain
+  chance) cancels the swing: recoil outscores everything. Your death
+  says "An Office Drone killed you"; no frag to anyone. Drones in a
+  doorway: left as they are until the swipe's been played (a shove
+  later, if they still get in the way)]; after playing it (11 Dec 2026:
+  "a bit too direct", the wind-up too slow, hits should knock them back
+  and show more) [built]: chasing someone in sight it swerves, up to 30
+  degrees either side of straight on its own rhythm (1.6-2.6 s) and
+  leaning to its own side, fading out as it closes (none within 0.8 cells
+  between bodies, none by a doorway), so a group comes at you spread out;
+  each walks at its own pace (its type's give or take 12%); its wind-up
+  is 0.25-0.45 s, each swing its own (from its id and when it started:
+  the client works out the same, nothing more is sent), so you can't learn
+  the beat and the shortest are hard to dodge on reaction alone; a hit
+  shoves it back 0.02 cells a point of damage (a staple 0.2, the mop 0.5),
+  a slide over a fraction of a second that walls stop, not walking while
+  it slides; and it flashes red for 0.1 s, on every hit, stunned or not.
+  5 the debug overlay, and tuning with several on the ground floor (and
+  the benchmark) [built 11 Dec 2026, tuning waits on playing it]: F4
+  (`ai` in the keys) shows the automap larger (128 pixels), the whole
+  floor revealed, and each enemy on it: a dot and a line the way it
+  faces, coloured by its goal (idle grey, return steel, investigate teal,
+  search purple, chase orange, attack red, recoil pink, keyed at the
+  map's side), its sight cone (dashed; 3 cells in the dark), the route
+  it's taking (dashed, in its goal's colour: the next 40 steps of
+  `Routes.toward`) and where it thinks each player is (a cross). Routes
+  and memories are the server's alone: single-player draws them, a
+  client joined over the network draws dots, facings and cones only.
+  The benchmark: `python -m ok_doomer.server.bench` (DESIGN.md,
+  "Enemies: what they cost").
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the
   map, like other mode-specific things.

@@ -59,9 +59,14 @@ def footprint_obstacles(thing: Thing) -> list[Obstacle]:
 
 def resting_height(game_map: GameMap, thing: Thing) -> float:
     """What a thing stands on: the top of a low block in its cell, or the top
-    of furniture it's placed on (another thing's footprint), or the floor."""
+    of furniture it's placed on (another thing's footprint), or the floor.
+    A thing placed against a wall (`at=`) is on the wall or the floor, never
+    on furniture: a sofa backed onto the same wall reaches the same line
+    0.01 off it, and lifted a picture over it by the sofa's height."""
     cx, cy = math.floor(thing.x), math.floor(thing.y)
     z = game_map.floor_at(thing.x, thing.y) if game_map.is_low_block(cx, cy) else 0.0
+    if thing.prop("at") is not None:
+        return z
     for other in game_map.things:
         if other is thing or not THING_TYPES[other.type].footprints:
             continue
