@@ -238,7 +238,7 @@ SCHEMAS = {
     11: "d9c16c83343c34cb",  # enemies in snapshots; their hurts and deaths
     12: "76e4bb20c1e77d74",  # an enemy alerted
     13: "90b7ec9f5d44137b",  # an enemy's swing: its wind-up tick, the attack event
-    14: "90b7ec9f5d44137b",  # fists: a weapon everyone holds (the same shapes, new meaning)
+    14: "d7c69c70050cf69a",  # fists; a weapon key held; a hit's shove
 }
 
 

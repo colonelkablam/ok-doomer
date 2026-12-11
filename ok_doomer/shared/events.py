@@ -145,13 +145,16 @@ class Died(Event):
 @dataclass(frozen=True, slots=True)
 class EnemyHurt(Event):
     """An enemy took a hit of `amount` from player `by`; `health` what's
-    left (0: it's dead, and an EnemyDied follows)."""
+    left (0: it's dead, and an EnemyDied follows). `shove`: how hard it
+    was pushed, in points of damage (as hard as it was hurt, but for a
+    weapon that shoves more: fists)."""
 
     enemy_id: int
     enemy: str  # its type
     amount: int
     by: int
     health: int
+    shove: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)

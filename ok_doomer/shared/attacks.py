@@ -57,7 +57,8 @@ def resolve_attacks(world: World) -> None:
         weapon = WEAPONS[event.weapon]
         ATTACKS[weapon.kind](world, attacker, weapon)
     for shot, victim in flight(world):
-        strike(world, victim, WEAPONS[shot.kind].damage, by=shot.owner)
+        weapon = WEAPONS[shot.kind]
+        strike(world, victim, weapon.damage, by=shot.owner, shove=weapon.shove)
 
 
 @register_attack("projectile")
@@ -71,7 +72,7 @@ def melee(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
     top = min(weapon.sweep[1], body_height(attacker, move) * 0.95)
     low, high = attacker.z + weapon.sweep[0], attacker.z + top
     for target in in_reach(world, attacker, weapon.reach, weapon.arc, (low, high)):
-        strike(world, target, weapon.damage, by=attacker.id)
+        strike(world, target, weapon.damage, by=attacker.id, shove=weapon.shove)
 
 
 def in_reach(

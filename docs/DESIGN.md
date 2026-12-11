@@ -142,7 +142,8 @@ means adding a module and registering it, not editing a dozen files.
   hand, ready; fire and a weapon key), 7 ammo and projectiles, 8 looks,
   9 deathmatch rounds, 10 hit heights by pose, 11 enemies (in snapshots;
   their hurts and deaths), 12 an enemy alerted, 13 an enemy's swing,
-  14 fists (no new fields: a weapon an older client wouldn't know);
+  14 fists, a weapon key held (one press, one switch) and how hard a
+  hit shoved an enemy;
   bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
@@ -1389,7 +1390,8 @@ once: the mop first [built], then the staple gun.
 3. **Weapons and inventory** [built, mop slice]: a registry
    (`shared/weapons.py`: kind, number key (two can share one, ordered by
    `rank`: key 1 takes the mop, pressed again your fists, as Doom's fist
-   and chainsaw; `in_slot`), damage, cooldown; melee
+   and chainsaw; `in_slot`; a press, not a hold: `PlayerState.weapon_held`,
+   as `use_held`), damage, how hard it shoves (`shove`: fists hard), cooldown; melee
    reach, arc, the heights it sweeps). `PlayerState.weapons` (names,
    comma-separated: snapshots carry plain values), `weapon` (in hand),
    `ready_at` (the tick it can next be used); `PlayerInput.fire` (held)

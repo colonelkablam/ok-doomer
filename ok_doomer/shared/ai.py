@@ -148,7 +148,7 @@ def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> N
             by = world.players.get(e.by)
             if by is not None and not by.dead:
                 _know(world, enemy, mind, e.by, by.x, by.y, "pain")
-                shove(world, enemy, mind, by.x, by.y, e.amount)
+                shove(world, enemy, mind, by.x, by.y, e.shove)
             stun(world, enemy, mind)
 
 

@@ -217,6 +217,24 @@ def test_a_hit_shoves_it_away_from_whoever_hit_it() -> None:
     assert abs(d.y - y0) < 0.01
 
 
+def test_fists_shove_further_than_the_mop_and_hurt_less() -> None:
+    from ok_doomer.shared.weapons import FISTS, MOP
+
+    moved = {}
+    for weapon in (FISTS, MOP):
+        world = _world()
+        world.rng = _Always()
+        p = _player(world, 12.5, 3.5)
+        d = _drone(world)
+        x0 = d.x
+        hurt_enemy(world, d, weapon.damage, by=p.id, shove=weapon.shove)
+        _run(world, round(PAIN_SECONDS * RATE) - 2)
+        moved[weapon.name] = x0 - d.x
+    assert FISTS.damage < MOP.damage
+    assert moved["fists"] > moved["mop"]
+    assert math.isclose(moved["fists"], DRONE.knock * FISTS.damage * FISTS.shove, rel_tol=0.1)
+
+
 def test_a_shove_stops_at_a_wall() -> None:
     world = _world(ROOMS.replace("drone 9.5 3.5 0", "drone 7.4 1.5 0"))
     world.rng = _Always()

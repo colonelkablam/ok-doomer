@@ -66,9 +66,10 @@ def veer(world: World, enemy: Enemy, gap: float) -> float:
     return fade * (lean + weave * math.sin(phase))
 
 
-def shove(world: World, enemy: Enemy, mind: Mind, fx: float, fy: float, damage: int) -> None:
-    """A hit from (fx, fy) for `damage`: it slides away from there, its
-    type's `knock` cells a point of damage, all told (`slide` moves it)."""
+def shove(world: World, enemy: Enemy, mind: Mind, fx: float, fy: float, damage: float) -> None:
+    """A hit from (fx, fy) shoving as hard as `damage` points: it slides
+    away from there, its type's `knock` cells a point, all told (`slide`
+    moves it)."""
     dx, dy = enemy.x - fx, enemy.y - fy
     d = math.hypot(dx, dy)
     if d < _EPS or enemy.kind.knock <= 0.0:

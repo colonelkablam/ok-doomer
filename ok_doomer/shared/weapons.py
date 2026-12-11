@@ -47,6 +47,9 @@ class WeaponType:
     # Before others in its slot (its number key) when it's pressed, and when
     # falling back for want of ammo: higher first (the mop before fists).
     rank: int = 0
+    # How hard a hit shoves an enemy, for its damage (an enemy's `knock`:
+    # cells a point): 1, as hard as it hurts; fists, much harder.
+    shove: float = 1.0
 
 
 WEAPONS: dict[str, WeaponType] = {}
@@ -61,22 +64,23 @@ def register_weapon(weapon: WeaponType) -> WeaponType:
     return weapon
 
 
-# Fists: everyone's, always (BARE_HANDS). Jabs, left and right in turn
-# (the client's picture: the server doesn't care which), short and
-# narrow, at chest height; weak: 20 a second to the mop's 42, four to put
-# down a Drone (30 health), twelve and a half a full health bar. Key 1,
-# under the mop. No pickup (no map places one).
+# Fists: everyone's, always (BARE_HANDS). A jab, short and narrow, at
+# chest height, that shoves more than it hurts (the user, 11 Dec 2026):
+# 12.5 a second to the mop's 42, six to put down a Drone (30 health), but
+# each pushes a Drone back 0.6 cells (the mop 0.5), out of its own reach
+# for a moment. Key 1, under the mop. No pickup (no map places one).
 FISTS = register_weapon(
     WeaponType(
         "fists",
         "melee",
         slot=1,
-        damage=8,
+        damage=5,
         cooldown=0.4,
         reach=0.6,
         arc=30.0,
         sweep=(0.25, 0.62),
         title="fists",
+        shove=6.0,  # 30 points' worth: a Drone 0.6 cells
     )
 )
 BARE_HANDS = FISTS.name

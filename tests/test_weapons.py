@@ -114,6 +114,19 @@ def test_key_1_takes_the_mop_then_your_fists_and_back() -> None:
     assert in_slot("fists", 2) is None
 
 
+def test_holding_key_1_switches_once_press_it_again_to_switch_back() -> None:
+    world = _world((1, 2.0, 1.5, 0.0))
+    world.pickups.clear()
+    p = world.players[1]
+    p.weapons, p.weapon = "mop,fists", "mop"
+    for _ in range(5):  # held: once, not mop, fists, mop... a tick
+        _tick(world, {1: PlayerInput(weapon=1)})
+    assert p.weapon == "fists"
+    _tick(world, {1: PlayerInput()})  # let go
+    _tick(world, {1: PlayerInput(weapon=1)})  # and press again
+    assert p.weapon == "mop"
+
+
 def test_out_of_staples_you_fall_back_to_the_mop_else_your_fists() -> None:
     world = _world((1, 2.0, 1.5, 0.0))
     world.pickups.clear()

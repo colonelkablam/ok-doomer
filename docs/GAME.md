@@ -454,11 +454,14 @@ of the floor, round buttons under it, the top one lit as it rides up.
   everyone's, from the start and after dying, never dropped. Jabs: one
   fist, your right, low and right of the middle, punching out and up
   into the middle (two taking turns looked busy: the user, "just one
-  fist ... looks simpler"), 8 a hit, every 0.4 s, short
-  (0.6) and narrow (30 degrees either side), at chest height: 20 a
-  second to the mop's 42, four to put down a Drone. On key 1 with the
-  mop (Doom's fist and chainsaw): 1 takes the mop if you have it, again
-  your fists; out of staples you're switched to the mop, else your
+  fist ... looks simpler"), every 0.4 s, short (0.6) and narrow (30
+  degrees either side), at chest height. It shoves more than it hurts
+  (the user, 11 Dec 2026): 5 a hit, 12.5 a second to the mop's 42, six
+  to put down a Drone, but each knocks a Drone back 0.6 cells (the mop
+  0.5, a staple 0.2), out of its own reach for a moment: for holding one
+  off, not killing it. Players aren't shoved by anything yet. On key 1
+  with the mop (Doom's fist and chainsaw): 1 takes the mop if you have
+  it, pressed again your fists, again the mop; out of staples you're switched to the mop, else your
   fists. A Drone hears a punch 4 cells off. Classes may later give each
   character their own melee (the Caretaker's mop): fists are what
   everyone has under it.
