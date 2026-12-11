@@ -157,12 +157,12 @@ def test_the_client_draws_each_enemy_in_its_pose() -> None:
 def test_the_client_draws_its_swing_wind_up_then_strike_then_stands() -> None:
     from ok_doomer.client.animation import STRIKE_SECONDS, enemy_pose
     from ok_doomer.client.sprites import ENEMY_ART, SPRITES
-    from ok_doomer.shared.enemies import SWIPE
+    from ok_doomer.shared.enemies import SWIPE, wind_up_ticks
 
     art = ENEMY_ART["drone"]
     assert art.wind_up in SPRITES and art.strike in SPRITES
     drone = Enemy(1, "drone", 0.0, 0.0, 0.0, 30, swing_at=200)
-    strike = 200 + round(SWIPE.wind_up * 60)
+    strike = 200 + wind_up_ticks(drone, SWIPE, 60)
     assert enemy_pose(drone, 200, 60) == enemy_pose(drone, strike - 1, 60) == art.wind_up
     drone.hurt_at = 210  # hit, not stunned: the warning still shows
     assert enemy_pose(drone, 215, 60) == art.wind_up
@@ -207,3 +207,17 @@ def test_moving_it_steps_through_its_gait_and_stands_when_it_stops() -> None:
     for _ in range(STILL_FRAMES):
         phase = gait.step(drone.x, drone.y)
     assert enemy_pose(drone, 0, 60, phase) == art.stand
+
+
+def test_a_drone_just_hit_flashes_red_a_moment() -> None:
+    from ok_doomer.client.animation import HIT_FLASH_SECONDS, flashing
+    from ok_doomer.client.palette import BRICK, HIT_FLASH
+
+    drone = Enemy(1, "drone", 0.0, 0.0, 0.0, 30, hurt_at=100)
+    flash = round(HIT_FLASH_SECONDS * 60)
+    assert not flashing(drone, 99, 60)
+    assert all(flashing(drone, t, 60) for t in range(100, 100 + flash))
+    assert not flashing(drone, 100 + flash, 60)
+    assert not flashing(Enemy(2, "drone", 0.0, 0.0, 0.0, 30), 100, 60)  # never hit
+    assert all(int(i) >> 4 == BRICK for i in HIT_FLASH)  # all of it red
+    assert all(int(HIT_FLASH[i]) & 15 >= min(15, (i & 15) + 4) for i in range(256))  # brighter

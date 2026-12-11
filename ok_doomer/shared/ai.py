@@ -44,6 +44,7 @@ from ok_doomer.shared.events import DoorToggled, EnemyAlerted, EnemyHurt, Event,
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.raycast import cast_ray
 from ok_doomer.shared.sim import door_panels
+from ok_doomer.shared.steering import shove, slide
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.things import EXIT_SIGN
 from ok_doomer.shared.world import World
@@ -72,6 +73,7 @@ def think(world: World, events: Iterable[Event]) -> None:
         if mind is None:
             mind = world.minds[enemy.id] = Mind(home=(enemy.x, enemy.y, enemy.angle))
         _feel_pain(world, enemy, mind, events)
+        slide(world, enemy, mind)
         if (world.tick + enemy.id) % THINK_TICKS == 0:
             _look(world, enemy, mind)
             _forget(world, enemy, mind)
@@ -145,6 +147,7 @@ def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> N
             by = world.players.get(e.by)
             if by is not None and not by.dead:
                 _know(world, enemy, mind, e.by, by.x, by.y, "pain")
+                shove(world, enemy, mind, by.x, by.y, e.amount)
             stun(world, enemy, mind)
 
 

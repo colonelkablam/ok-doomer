@@ -552,8 +552,9 @@ Built to the code design rules in `DESIGN.md`.
   4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
   (registered, by name, as types are); the attack goal starts one at
   someone it can see in front of it within 0.5 cells (centre to your
-  body's edge): a 0.45 s wind-up, both arms raised over its head (it
-  stops, turning after you at half its rate), the strike (10 damage, on
+  body's edge): a 0.45 s wind-up (0.25-0.45 s since: below), both arms
+  raised over its head (it stops, turning after you at half its rate),
+  the strike (10 damage, on
   everyone then within 0.6 and 40 degrees either side, the mop's rules:
   walls and shut doors stop it; players only), a 0.7 s recovery; one
   standing still takes ~8.5 health a second. Back off in the wind-up
@@ -561,7 +562,20 @@ Built to the code design rules in `DESIGN.md`.
   chance) cancels the swing: recoil outscores everything. Your death
   says "An Office Drone killed you"; no frag to anyone. Drones in a
   doorway: left as they are until the swipe's been played (a shove
-  later, if they still get in the way)]; 5 the debug overlay, and
-  tuning with several on the ground floor (and the benchmark).
+  later, if they still get in the way)]; after playing it (11 Dec 2026:
+  "a bit too direct", the wind-up too slow, hits should knock them back
+  and show more) [built]: chasing someone in sight it swerves, up to 30
+  degrees either side of straight on its own rhythm (1.6-2.6 s) and
+  leaning to its own side, fading out as it closes (none within 0.8 cells
+  between bodies, none by a doorway), so a group comes at you spread out;
+  each walks at its own pace (its type's give or take 12%); its wind-up
+  is 0.25-0.45 s, each swing its own (from its id and when it started:
+  the client works out the same, nothing more is sent), so you can't learn
+  the beat and the shortest are hard to dodge on reaction alone; a hit
+  shoves it back 0.02 cells a point of damage (a staple 0.2, the mop 0.5),
+  a slide over a fraction of a second that walls stop, not walking while
+  it slides; and it flashes red for 0.1 s, on every hit, stunned or not.
+  5 the debug overlay, and tuning with several on the ground floor (and
+  the benchmark).
 - **Modes**: enemies appear in co-op. Deathmatch ignores enemy things in the
   map, like other mode-specific things.

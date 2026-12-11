@@ -16,10 +16,12 @@ The grunt's goals:
 - **recoil**: a hit stopped it in its tracks (its type's `pain_chance`):
   it stands a moment (PAIN_SECONDS).
 - **chase**: someone it saw or that hit it: after them, to where they
-  are while it can see them, to where it last saw them when it can't.
-  Close enough to swing at, it stops and faces them.
+  are while it can see them (swerving: shared/steering.py, `veer`), to
+  where it last saw them when it can't. Close enough to swing at, it
+  stops and faces them.
 - **attack**: someone it can see in front of it, within its attack's
-  `start_within`: a swing (`EnemyAttack`: wind-up, strike, recovery),
+  `start_within`: a swing (`EnemyAttack`: wind-up, each its own length,
+  strike, recovery),
   seen through unless a hit stuns it (recoil beats it: the swing's
   cancelled). Then, if they're still there, another.
 - **investigate**: a noise it heard: go and see.
@@ -37,10 +39,17 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.attacks import in_reach
 from ok_doomer.shared.combat import hurt
-from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, EnemyAttack, Mind, Sighting
+from ok_doomer.shared.enemies import (
+    ENEMY_ATTACKS,
+    Enemy,
+    EnemyAttack,
+    Mind,
+    Sighting,
+    wind_up_ticks,
+)
 from ok_doomer.shared.events import EnemyAttacked
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.steering import ARRIVE, face, routes, walk_to
+from ok_doomer.shared.steering import ARRIVE, face, routes, veer, walk_to
 from ok_doomer.shared.world import World
 
 STICK = 0.1  # the goal it has scores this much more
@@ -166,7 +175,9 @@ def _chase(world: World, enemy: Enemy, mind: Mind) -> None:
     player = world.players.get(pid)
     if s.in_sight and player is not None:  # it can see them: where they are now
         close = enemy.kind.radius + world.config.movement.radius + CLOSE
-        if walk_to(world, enemy, mind, player.x, player.y, stop=close):
+        gap = math.hypot(player.x - enemy.x, player.y - enemy.y) - close + CLOSE
+        swerve = veer(world, enemy, gap)
+        if walk_to(world, enemy, mind, player.x, player.y, stop=close, swerve=swerve):
             face(world, enemy, math.atan2(player.y - enemy.y, player.x - enemy.x))
         return
     if walk_to(world, enemy, mind, s.x, s.y):  # where it last saw them
@@ -219,7 +230,7 @@ def _attack(world: World, enemy: Enemy, mind: Mind) -> None:
         enemy.swing_at = world.tick
         world.events.append(EnemyAttacked(world.tick, enemy.id, enemy.type, attack.name, player.id))
     t = world.tick - enemy.swing_at
-    strike = round(attack.wind_up * rate)
+    strike = wind_up_ticks(enemy, attack, rate)
     if t < strike:  # winding up: turning after them, slowly
         if player is not None and not player.dead:
             angle = math.atan2(player.y - enemy.y, player.x - enemy.x)

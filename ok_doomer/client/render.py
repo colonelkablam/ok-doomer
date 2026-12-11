@@ -82,6 +82,7 @@ from ok_doomer.client.palette import (
     COLORMAP,
     CREAM,
     GREY,
+    HIT_FLASH,
     PALETTE,
     U8Array,
     light_level,
@@ -178,6 +179,7 @@ class SpriteInstance:
     z: float = 0.0  # height of its base (a desk top; for hanging things, ceiling - 1)
     angle: float = 0.0  # which way it faces (radians), for sprites with views
     emergency: bool = False  # on the emergency circuit (screens stay on in a power cut)
+    flash: bool = False  # just hit: drawn flushed red (HIT_FLASH), its eyes still glowing
 
 
 def sprites_from_things(game_map: GameMap) -> list[SpriteInstance]:
@@ -1718,6 +1720,8 @@ class Renderer:
                 lit = self._light.at(np.array([s.x]), np.array([s.y])) if self._light else 1.0
                 level = light_level(self._brightness(np.array(depth)) * np.minimum(lit, 1.0))
                 shaded = COLORMAP[level, index]
+                if s.flash:
+                    shaded = HIT_FLASH[shaded]
                 if art.glow is not None:  # its own light (a Drone's eyes): as it is
                     shaded = np.where(art.glow[frame_no][su[:, None], sv[None, :]], index, shaded)
                 index = shaded

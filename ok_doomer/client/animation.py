@@ -23,9 +23,10 @@ from ok_doomer.client.sprites import (
     PLAYER_SPRITE,
     PLAYER_WALK,
 )
-from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, wind_up_ticks
 
 ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
+HIT_FLASH_SECONDS = 0.1  # and flashes red this long (`flashing`)
 STRIKE_SECONDS = 0.25  # its swing's strike pose shows this long, then it stands
 SHUFFLE_CELLS = 0.5  # an enemy's gait cycle: short steps (a Drone's shuffle)
 STRIDE_CELLS = 1.0  # travel for one whole walk cycle (two steps)
@@ -98,7 +99,7 @@ def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = Non
     if enemy.swing_at >= 0 and enemy.kind.attacks:
         attack = ENEMY_ATTACKS[enemy.kind.attacks[0]]
         t = tick - enemy.swing_at
-        strike = round(attack.wind_up * tick_rate)
+        strike = wind_up_ticks(enemy, attack, tick_rate)
         if 0 <= t < strike:
             return art.wind_up
         if strike <= t < strike + round(STRIKE_SECONDS * tick_rate):
@@ -108,3 +109,9 @@ def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = Non
     if gait is not None:
         return art.move[int(gait * len(art.move)) % len(art.move)]
     return art.stand
+
+
+def flashing(enemy: Enemy, tick: int, tick_rate: int) -> bool:
+    """Just hit: drawn flushed red a moment (render.py, HIT_FLASH), so you
+    see the hit land even when it doesn't stun it into its pain pose."""
+    return not enemy.dead and 0 <= tick - enemy.hurt_at < HIT_FLASH_SECONDS * tick_rate

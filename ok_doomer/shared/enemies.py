@@ -34,7 +34,10 @@ class EnemyAttack:
     can see, and the time to get out of reach), the strike (the hit, at
     the wind-up's end, on everyone then within `reach` and the `arc`,
     by the mop's rules: shared/attacks.py, `in_reach`), and the recovery
-    (it stands, open). A hit that stuns it (its pain chance) cancels it."""
+    (it stands, open). A hit that stuns it (its pain chance) cancels it.
+    Each wind-up is its own length, `wind_up` give or take `wind_up_spread`
+    (`wind_up_ticks`: from the enemy and when it started, so the client
+    works out the same without being sent it), so you can't learn the beat."""
 
     name: str
     kind: str  # "melee" (later "throw": a projectile)
@@ -43,9 +46,10 @@ class EnemyAttack:
     arc: float  # degrees either side of the way it faces
     sweep: tuple[float, float]  # walls above its feet: the swing's low and high
     start_within: float  # cells (as `reach`): starts a swing at you this near
-    wind_up: float  # seconds
+    wind_up: float  # seconds, on average
     recovery: float  # seconds, after the strike
     track: float  # winding up, it turns this share of its type's turn rate
+    wind_up_spread: float = 0.0  # seconds either side of `wind_up`, swing to swing
 
 
 ENEMY_ATTACKS: dict[str, EnemyAttack] = {}
@@ -60,7 +64,9 @@ def register_enemy_attack(attack: EnemyAttack) -> EnemyAttack:
 
 # The Drone's: both arms up and down on you (decided 10 Dec 2026). Short of
 # the mop's reach (0.85); you walk at twice its speed, so backing off in
-# the wind-up makes it miss. ~8 health a second from one standing still.
+# the wind-up makes it miss. Its wind-up 0.25-0.45 s (11 Dec 2026, after
+# play: 0.45 every time was too slow and too regular). ~9 health a second
+# from one standing still.
 SWIPE = register_enemy_attack(
     EnemyAttack(
         "swipe",
@@ -70,9 +76,10 @@ SWIPE = register_enemy_attack(
         arc=40.0,
         sweep=(0.15, 0.6),
         start_within=0.5,
-        wind_up=0.45,
+        wind_up=0.35,
         recovery=0.7,
         track=0.5,
+        wind_up_spread=0.1,
     )
 )
 
@@ -95,6 +102,14 @@ class EnemyType:
     pain_chance: float  # a hit stops it in its tracks this often (0..1)
     attacks: tuple[str, ...]  # ENEMY_ATTACKS names: what it can do to you, best first
     brain: str  # which goals it weighs (shared/brains.py, BRAINS)
+    # How it moves after you (shared/steering.py, `veer`): it swerves up to
+    # `weave` degrees either side of straight at you, on its own rhythm and
+    # leaning to its own side, so a group comes at you spread out, not in
+    # a line; each one's pace is its type's give or take `pace_spread` (a
+    # share). Hit, it's shoved back `knock` cells a point of damage.
+    weave: float = 0.0
+    pace_spread: float = 0.0
+    knock: float = 0.0
     # Personality, 0..1: how keen to close in, how wary when hurt, how
     # drawn to a noise. The brain's goals read these when they score.
     weights: Mapping[str, float] = field(default_factory=dict)
@@ -133,6 +148,9 @@ DRONE = register_enemy_type(
         pain_chance=0.5,
         attacks=("swipe",),
         brain="grunt",
+        weave=30.0,  # decided 11 Dec 2026, after play: it came too straight at you
+        pace_spread=0.12,
+        knock=0.02,  # a staple shoves it 0.2 cells, the mop 0.5
         weights={"aggression": 0.7, "caution": 0.2, "curiosity": 0.6},
     )
 )
@@ -159,6 +177,36 @@ class Enemy:
     @property
     def kind(self) -> EnemyType:
         return ENEMY_TYPES[self.type]
+
+    def trait(self, n: int) -> float:
+        """Its own number n, 0..1, the same every time (from its id): what
+        makes one Drone unlike the next (its pace, its rhythm, its side)."""
+        return jitter(self.id, n)
+
+    @property
+    def pace(self) -> float:
+        """Its speed: its type's, give or take its own share."""
+        kind = self.kind
+        return kind.speed * (1.0 + kind.pace_spread * (2.0 * self.trait(0) - 1.0))
+
+
+def jitter(*keys: int) -> float:
+    """A number 0..1 from integers, the same for the same ones on any
+    machine (a hash, not the world's random numbers: the client works it
+    out too, and it mustn't shift with what else drew from them)."""
+    h = 0x9E3779B97F4A7C15
+    for k in keys:
+        h = ((h ^ (k & 0xFFFFFFFFFFFFFFFF)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+        h ^= h >> 31
+    h = (h * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    return ((h ^ (h >> 29)) >> 11) / float(1 << 53)
+
+
+def wind_up_ticks(enemy: Enemy, attack: EnemyAttack, tick_rate: int) -> int:
+    """How many ticks this swing's wind-up lasts (it started at
+    `enemy.swing_at`): the attack's, give or take its spread."""
+    spread = attack.wind_up_spread * (2.0 * jitter(enemy.id, enemy.swing_at, 7) - 1.0)
+    return max(1, round((attack.wind_up + spread) * tick_rate))
 
 
 def enemies_from_map(game_map: "GameMap", first_id: int) -> list[Enemy]:
@@ -208,6 +256,8 @@ class Mind:
     stuck: int = 0
     sidestep: float = 0.0  # radians
     sidestep_until: int = -1
+    # Shoved by a hit (shared/steering.py, `shove`): its slide, cells a second.
+    knock: tuple[float, float] = (0.0, 0.0)
 
     def target(self, now: int) -> tuple[int, Sighting] | None:
         """Who it's after, and what it knows of them: one in sight first,

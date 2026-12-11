@@ -7,7 +7,14 @@ brains.py) say where to go; this gets them there, a tick at a time.
   heading there.
 - **Turning**: it turns at its type's speed, and walks the way it faces:
   slowed by how far off its heading it's facing (a Drone turned round
-  turns before it sets off).
+  turns before it sets off). It walks at its own pace (`Enemy.pace`).
+- **Swerving**: chasing someone it can see, in a clear line, it doesn't
+  come straight on: it veers (`veer`) to its own side and back on its own
+  rhythm, less the nearer it gets (straight at you to swing), never by a
+  doorway (it lines up on those).
+- **Shoved**: a hit slides it back (`shove`, then `slide` each tick: fast,
+  slowing over a fraction of a second; walls and furniture stop it); while
+  it slides it doesn't walk.
 - **Keeping apart**: a nudge away from others of its kind close by, so a
   group doesn't stack up in one spot.
 - **Bumping**: walls, steps too high, drops (it won't walk off a balcony
@@ -36,7 +43,54 @@ STUCK_SHARE = 0.25
 SIDESTEP_SECONDS = 0.6
 KEEP_APART = 0.3  # cells between bodies it keeps from others of its kind
 NEAR = 2.0  # cells: what's further than this from it can't be in its way this tick
+WEAVE_PERIOD = (1.6, 2.6)  # seconds, a swerve and back: each its own, in this range
+LEAN = 0.6  # of its weave: how far its own side it leans, on top of the swerve
+VEER_FROM = (0.8, 2.8)  # cells between bodies: no swerve nearer, all of it further
+KNOCK_DECAY = 0.8  # a shove's slide keeps this much of its speed each tick (at 60 a second)
+KNOCK_STILL = 0.05  # cells a second: slower than this, the slide's over
 _EPS = 1e-9
+
+
+def veer(world: World, enemy: Enemy, gap: float) -> float:
+    """How far (radians) off straight at its quarry it heads, `gap` cells
+    between their bodies: its lean to its own side plus a swerve on its own
+    rhythm, both fading to nothing as it closes in."""
+    weave = math.radians(enemy.kind.weave)
+    if weave <= 0.0:
+        return 0.0
+    near, far = VEER_FROM
+    fade = min(1.0, max(0.0, (gap - near) / (far - near)))
+    period = WEAVE_PERIOD[0] + (WEAVE_PERIOD[1] - WEAVE_PERIOD[0]) * enemy.trait(1)
+    phase = math.tau * (world.tick * world.config.dt / period + enemy.trait(2))
+    lean = LEAN * weave * (2.0 * enemy.trait(3) - 1.0)
+    return fade * (lean + weave * math.sin(phase))
+
+
+def shove(world: World, enemy: Enemy, mind: Mind, fx: float, fy: float, damage: int) -> None:
+    """A hit from (fx, fy) for `damage`: it slides away from there, its
+    type's `knock` cells a point of damage, all told (`slide` moves it)."""
+    dx, dy = enemy.x - fx, enemy.y - fy
+    d = math.hypot(dx, dy)
+    if d < _EPS or enemy.kind.knock <= 0.0:
+        return
+    # A slide starting at v, keeping KNOCK_DECAY a tick, goes v dt / (1 - KNOCK_DECAY).
+    v = enemy.kind.knock * damage * (1.0 - KNOCK_DECAY) / world.config.dt
+    kx, ky = mind.knock
+    mind.knock = (kx + dx / d * v, ky + dy / d * v)
+
+
+def sliding(mind: Mind) -> bool:
+    return math.hypot(*mind.knock) > KNOCK_STILL
+
+
+def slide(world: World, enemy: Enemy, mind: Mind) -> None:
+    """A tick of its shove's slide, if it's been shoved."""
+    if not sliding(mind):
+        mind.knock = (0.0, 0.0)
+        return
+    kx, ky = mind.knock
+    _move(world, enemy, kx * world.config.dt, ky * world.config.dt)
+    mind.knock = (kx * KNOCK_DECAY, ky * KNOCK_DECAY)
 
 
 def routes(world: World) -> Routes:
@@ -57,19 +111,33 @@ def face(world: World, enemy: Enemy, angle: float, share: float = 1.0) -> float:
 
 
 def walk_to(
-    world: World, enemy: Enemy, mind: Mind, gx: float, gy: float, stop: float = 0.0
+    world: World,
+    enemy: Enemy,
+    mind: Mind,
+    gx: float,
+    gy: float,
+    stop: float = 0.0,
+    swerve: float = 0.0,
 ) -> bool:
     """Head for (gx, gy) a tick's worth; True once it's within `stop` (or
-    ARRIVE) of it (and it doesn't move)."""
+    ARRIVE) of it (and it doesn't move). `swerve` (radians): off the line
+    to it, where the line's clear and no doorway's near. Shoved, it slides
+    instead (False)."""
     if math.hypot(gx - enemy.x, gy - enemy.y) <= max(stop, ARRIVE):
         mind.stuck = 0
         return True
-    tx, ty = routes(world).toward(enemy.x, enemy.y, gx, gy)
+    if sliding(mind):
+        return False
+    ways = routes(world)
+    tx, ty = ways.toward(enemy.x, enemy.y, gx, gy)
     vx, vy = tx - enemy.x, ty - enemy.y
     length = math.hypot(vx, vy)
     vx, vy = (vx / length, vy / length) if length > _EPS else (0.0, 0.0)
-    if world.tick < mind.sidestep_until:
-        c, s = math.cos(mind.sidestep), math.sin(mind.sidestep)
+    turn = mind.sidestep if world.tick < mind.sidestep_until else 0.0
+    if swerve and (tx, ty) == (gx, gy) and not _by_a_doorway(ways, enemy):
+        turn += swerve
+    if turn:
+        c, s = math.cos(turn), math.sin(turn)
         vx, vy = vx * c - vy * s, vx * s + vy * c
     px, py = _apart(world, enemy)
     vx, vy = vx + px, vy + py
@@ -77,7 +145,7 @@ def walk_to(
         return False
     heading = math.atan2(vy, vx)
     off = face(world, enemy, heading)
-    want = enemy.kind.speed * world.config.dt * max(0.0, math.cos(off))
+    want = enemy.pace * world.config.dt * max(0.0, math.cos(off))
     if want <= _EPS:
         return False  # turning on the spot first
     _open_doors(world, enemy, heading)
@@ -90,6 +158,12 @@ def walk_to(
         mind.sidestep = math.pi / 2 if world.rng.random() < 0.5 else -math.pi / 2
         mind.sidestep_until = world.tick + round(SIDESTEP_SECONDS * world.config.tick_rate)
     return False
+
+
+def _by_a_doorway(ways: Routes, enemy: Enemy) -> bool:
+    """In a doorway's cell or one next to it (round its corners too)."""
+    cx, cy = math.floor(enemy.x), math.floor(enemy.y)
+    return any(ways.doorway((cx + i, cy + j)) for i in (-1, 0, 1) for j in (-1, 0, 1))
 
 
 def _apart(world: World, enemy: Enemy) -> tuple[float, float]:
