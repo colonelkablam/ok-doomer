@@ -14,7 +14,8 @@ swung across you) is rendered once, from the side, and its picture turned
 in 2D for each frame of the swing.
 
 In the game each frame is shaded by the light where you stand (darker in
-a dark corner) and bobs as you walk.
+a dark corner) and bobs as you walk. The hands and sleeves are in your own
+look's skin and top (a `Dress`): baked for each, and kept.
 """
 
 import functools
@@ -35,10 +36,11 @@ from ok_doomer.client.boxes import (
     quarter_turned,
 )
 from ok_doomer.client.config import RenderConfig
-from ok_doomer.client.palette import COLORMAP, CREAM, SAND, STEEL, U8Array, light_level
-from ok_doomer.client.people import SKIN
+from ok_doomer.client.palette import COLORMAP, STEEL, U8Array, light_level
+from ok_doomer.client.people import SKINS, TOPS
 from ok_doomer.client.pixelart import BoolArray, Canvas
 from ok_doomer.client.render import Camera, Renderer
+from ok_doomer.shared.looks import DEFAULT, parse
 from ok_doomer.shared.mapfile import GameMap, parse_map
 
 ROOM = 41  # cells across the empty room the weapons are rendered in
@@ -59,33 +61,56 @@ class HeldFrame:
 # --- hands (boxes, as the weapons are) -----------------------------------------------
 
 
-def _skin(shade: float) -> int:
+@dataclass(frozen=True, slots=True)
+class Dress:
+    """What of your look shows in your hands (shared/looks.py choices):
+    your skin, and your top's sleeves."""
+
+    skin: str = DEFAULT.skin
+    top: str = DEFAULT.top
+
+
+@functools.cache
+def dress_of(look: str) -> Dress:
+    """The dress of a look's code."""
+    chosen = parse(look)
+    return Dress(chosen.skin, chosen.top)
+
+
+@dataclass(frozen=True, slots=True)
+class _Kit:
+    """A dress's face textures. Shades go from the look's own (people.py:
+    skin, the face's; top, the shirt's), lit from above: tops lighter,
+    sides darker."""
+
+    skin: int
+    skin_side: int
+    skin_top: int
+    back_of_hand: int
+    sleeve: int  # with its cuff (the staple gun's hand)
+    shirt: int  # plain: the fist's sleeve
+    shirt_side: int
+    shirt_top: int
+
+
+def _plain(ramp: int, shade: float) -> int:
     c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), SAND, shade)
+    c.paint(c.rect(0, 64, 0, 64), ramp, min(15.0, shade))
     return _texture(c)
 
 
-def _sleeve() -> int:
-    """A white shirt sleeve, its cuff at the front (u = 63 seen from the
-    right, 0 from the left: the cuff band is drawn at both ends)."""
+def _sleeve(ramp: int, shade: float) -> int:
+    """A shirt sleeve, its cuff at the front (u = 63 seen from the right, 0
+    from the left: the cuff band is drawn at both ends)."""
     c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), CREAM, 12.0)
-    c.paint(c.rect(0, 64, 0, 6) | c.rect(0, 64, 58, 64), CREAM, 14.0)
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
+    c.paint(c.rect(0, 64, 0, 6) | c.rect(0, 64, 58, 64), ramp, min(15.0, shade + 2.0))
     c.paint(c.rect(0, 64, 6, 8) | c.rect(0, 64, 56, 58), STEEL, 9.0)  # the cuff's seam
-    c.paint(c.rect(56, 64, 0, 64), CREAM, 9.0)  # its underside in shadow
+    c.paint(c.rect(56, 64, 0, 64), ramp, shade - 3.0)  # its underside in shadow
     return _texture(c)
 
 
-_PALM, _SLEEVE = _skin(10.0), _sleeve()
-
-
-def _arm(x: tuple[float, float], y: tuple[float, float], z: tuple[float, float]) -> Box:
-    return Box(x, y, z, (_SLEEVE,) * 5)
-
-
-def _back_of_hand() -> int:
-    """In the player figure's skin (people.SKIN), as its hands are."""
-    ramp, shade = SKIN
+def _back_of_hand(ramp: int, shade: float) -> int:
     c = Canvas()
     c.paint(c.rect(0, 64, 0, 64), ramp, shade)
     c.paint(c.rect(0, 12, 0, 64), ramp, shade + 1.0)  # the knuckles' ridge, at the top
@@ -93,7 +118,27 @@ def _back_of_hand() -> int:
     return _texture(c)
 
 
-_BACK_OF_HAND, _SKIN = _back_of_hand(), _skin(SKIN[1] - 1.0)
+@functools.cache
+def _kit(dress: Dress) -> _Kit:
+    """Made once a dress (textures are registered for good)."""
+    skin, face = SKINS[dress.skin]
+    top, shirt = TOPS[dress.top]
+    return _Kit(
+        skin=_plain(skin, face - 2.0),
+        skin_side=_plain(skin, face - 3.0),
+        skin_top=_plain(skin, face),
+        back_of_hand=_back_of_hand(skin, face - 1.0),
+        sleeve=_sleeve(top, shirt),
+        shirt=_plain(top, shirt - 1.0),
+        shirt_side=_plain(top, shirt - 2.5),
+        shirt_top=_plain(top, shirt + 0.5),
+    )
+
+
+def _arm(kit: _Kit, x: tuple[float, float], y: tuple[float, float], z: tuple[float, float]) -> Box:
+    return Box(x, y, z, (kit.sleeve,) * 5)
+
+
 HAND_LENGTH = 0.035  # walls: the hand (the back and the palm's side), down the grip from its top
 THUMB_LENGTH = 0.015  # walls: the thumb's side, the same
 CUFF = 0.03  # cells: the shirt cuff, out of the back of the hand towards you
@@ -122,7 +167,7 @@ _GRIP_BACK = -0.096  # x: the lever's back (its top, before pitching)
 _LEVER_HALF = 0.0105  # cells: half the lever's width (boxes._staple_gun's)
 
 
-def _hand() -> tuple[Box, ...]:
+def _hand(kit: _Kit) -> tuple[Box, ...]:
     """Only what shows: a block wrapped close round the grip (the lever's
     end), the thumb up its left, the palm up its right, the back of the
     hand joining them behind (towards you), and out of that, towards you,
@@ -135,7 +180,7 @@ def _hand() -> tuple[Box, ...]:
     thick, deep = 0.016, 0.024  # cells: the hand's thickness; how far round the grip it wraps
     x = (back - thick, back + deep)
     # Plain skin on every face: blocks of one colour meet without a seam.
-    skin = (_SKIN,) * 5
+    skin = (kit.skin,) * 5
     web = Box((back - thick, back), (-side, side + thick), (bottom, top), skin)
     # The thumb's side, shorter: as wide, as high, not as far down.
     thumb = Box(x, (-side - thick, -side), (top - THUMB_LENGTH, top), skin)
@@ -143,6 +188,7 @@ def _hand() -> tuple[Box, ...]:
     # Just the white shirt's cuff: out of the back of the hand towards you
     # (your arm, held out), a little narrower and lower than the hand.
     sleeve = _arm(
+        kit,
         (back - thick - CUFF, back - thick),
         (-side - thick * 0.6, side + thick * 0.6),
         (bottom - 0.004, top - 0.008),
@@ -154,19 +200,20 @@ _GUN_HELD = _pitched(STAPLE_GUN)
 _GUN_HELD_PRESSED = _pitched(STAPLE_GUN_PRESSED)
 
 
-def staple_gun_in_hand(pressed: bool) -> tuple[Box, ...]:
+def staple_gun_in_hand(pressed: bool, dress: Dress = Dress()) -> tuple[Box, ...]:
     """The staple gun held as a gun, in your right hand."""
-    return (*(_GUN_HELD_PRESSED if pressed else _GUN_HELD), *_hand())
+    return (*(_GUN_HELD_PRESSED if pressed else _GUN_HELD), *_hand(_kit(dress)))
 
 
 MOP_HANDS = ((0.355, 0.415), (0.525, 0.585))  # walls up the handle: lower, upper
 
 
-def mop_in_hands() -> tuple[Box, ...]:
+def mop_in_hands(dress: Dress = Dress()) -> tuple[Box, ...]:
     """The mop, upright, a hand round its handle at each hand's place: the
-    back of the hand and its knuckles outward, in the player's skin."""
+    back of the hand and its knuckles outward, in your skin."""
     w = (-0.026, 0.026)
-    hand = (_SKIN, _BACK_OF_HAND, _SKIN, _BACK_OF_HAND, _SKIN)
+    kit = _kit(dress)
+    hand = (kit.skin, kit.back_of_hand, kit.skin, kit.back_of_hand, kit.skin)
     lower, upper = (Box(w, w, z, hand) for z in MOP_HANDS)
     return (*MOP, lower, upper)
 
@@ -185,29 +232,20 @@ NEAR = 0.03  # cells ahead of your eye: the sleeve's end, out of view below
 FIST_TURN = math.radians(-12.0)  # in towards the middle
 
 
-def _plain(ramp: int, shade: float) -> int:
-    c = Canvas()
-    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
-    return _texture(c)
-
-
-_FIST_SIDE, _FIST_TOP = _skin(SKIN[1] - 2.0), _skin(SKIN[1] + 1.0)
-_SHIRT, _SHIRT_SIDE, _SHIRT_TOP = (_plain(CREAM, v) for v in (11.0, 9.5, 12.5))
-
-
-def _fist(forward: float) -> tuple[Box, ...]:
+def _fist(forward: float, dress: Dress = Dress()) -> tuple[Box, ...]:
     """Your right fist, `forward` of your eye: a skin cube, and the sleeve
     behind it back to NEAR."""
+    kit = _kit(dress)
     h = FIST_CUBE / 2
     s = h * SLEEVE
     # Faces: front, right, back, left, top.
-    skin = (_SKIN, _FIST_SIDE, _SKIN, _FIST_SIDE, _FIST_TOP)
+    skin = (kit.skin, kit.skin_side, kit.skin, kit.skin_side, kit.skin_top)
     fist = Box((-h, h), (-h, h), (0.0, FIST_CUBE), skin)
     sleeve = Box(
         (NEAR - forward, -h),
         (-s, s),
         (h - s, h + s),
-        (_SHIRT, _SHIRT_SIDE, _SHIRT, _SHIRT_SIDE, _SHIRT_TOP),
+        (kit.shirt, kit.shirt_side, kit.shirt, kit.shirt_side, kit.shirt_top),
     )
     return (fist, sleeve)
 
@@ -369,20 +407,24 @@ def mop_poses() -> list[Pose]:
     return poses
 
 
-def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, ...]]:
-    """Every weapon's frames: name -> (at rest, then the frames of using
-    it). The staple gun: at rest, firing (the lever down, kicked up a
-    little). The mop: at rest, then the swing. Fists: at rest, then a jab."""
+def bake_held(
+    config: RenderConfig | None = None, dress: Dress = Dress()
+) -> dict[str, tuple[HeldFrame, ...]]:
+    """Every weapon's frames, in your hands (`dress`): name -> (at rest,
+    then the frames of using it). The staple gun: at rest, firing (the
+    lever down, kicked up a little). The mop: at rest, then the swing.
+    Fists: at rest, then a jab."""
     config = config or RenderConfig()
     baker = _Baker(config)
     forward, right, below, turn = GUN_AT
-    rest = _cropped(*baker.shot(staple_gun_in_hand(False), forward, right, below, turn))
+    rest = _cropped(*baker.shot(staple_gun_in_hand(False, dress), forward, right, below, turn))
     # Firing, it kicks up: rendered higher (shifting the picture up instead
     # would leave a gap along the bottom of the view).
-    fired = _cropped(*baker.shot(staple_gun_in_hand(True), forward, right, below - KICK, turn))
+    pressed = staple_gun_in_hand(True, dress)
+    fired = _cropped(*baker.shot(pressed, forward, right, below - KICK, turn))
     # The mop: side on (from its left), far enough off to be all in view,
     # its middle at eye height.
-    index, where = baker.shot(mop_in_hands(), 1.2, 0.0, 0.3, -math.pi / 2)
+    index, where = baker.shot(mop_in_hands(dress), 1.2, 0.0, 0.3, -math.pi / 2)
     w, h = config.width, config.height
     rows = np.nonzero(where.any(axis=0))[0]
     lowest, highest = float(rows[-1]), float(rows[0])  # the strings' ends, the handle's
@@ -399,7 +441,7 @@ def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, 
 
     mop = tuple(mop_pose(*pose) for pose in mop_poses())
     fists = tuple(
-        _cropped(*baker.shot(_fist(forward), forward, right, below, FIST_TURN))
+        _cropped(*baker.shot(_fist(forward, dress), forward, right, below, FIST_TURN))
         for forward, right, below in fist_poses()
     )
     return {"staple_gun": (rest, fired), "mop": mop, "fists": fists}
@@ -452,22 +494,33 @@ def frames_from_arrays(arrays: Arrays) -> dict[str, tuple[HeldFrame, ...]]:
 
 
 @functools.cache
-def _baked(config: RenderConfig) -> dict[str, tuple[HeldFrame, ...]]:
-    """Baked once and kept (client/bakecache.py), for this resolution and
-    field of view."""
-    name = f"held-{config.width}x{config.height}-{config.fov_degrees:g}"
-    return frames_from_arrays(load_or_bake(name, lambda: frames_to_arrays(bake_held(config))))
+def _baked(config: RenderConfig, dress: Dress) -> dict[str, tuple[HeldFrame, ...]]:
+    """Baked once and kept (client/bakecache.py), for this resolution,
+    field of view and dress (a few tenths of a second, the first time)."""
+    view = f"{config.width}x{config.height}-{config.fov_degrees:g}"
+    name = f"held-{view}-{dress.skin}-{dress.top}"
+    bake = lambda: frames_to_arrays(bake_held(config, dress))  # noqa: E731
+    return frames_from_arrays(load_or_bake(name, bake))
 
 
 class HeldWeapon:
     """The weapon in your hands, frame by frame: at rest (swaying as you
     walk: client/bob.py); when the server says you've used it (your
-    `Fired`), its frames of use in turn, then at rest again. Baked once
-    (cached for later games)."""
+    `Fired`), its frames of use in turn, then at rest again. In your
+    look's skin and top (`look`, its code; `wear` follows a change). Baked
+    once (cached for later games)."""
 
-    def __init__(self, config: RenderConfig) -> None:
-        self.frames = _baked(config)
+    def __init__(self, config: RenderConfig, look: str = "") -> None:
+        self.config = config
+        self.dress = dress_of(look)
+        self.frames = _baked(config, self.dress)
         self.used_at = -math.inf
+
+    def wear(self, look: str) -> None:
+        """In this look's hands from now on (baked if they weren't)."""
+        dress = dress_of(look)
+        if dress != self.dress:
+            self.dress, self.frames = dress, _baked(self.config, dress)
 
     def fired(self, now: float) -> None:
         self.used_at = now

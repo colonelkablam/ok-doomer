@@ -28,6 +28,7 @@ from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
 from ok_doomer.client.scoreboard import draw_round_over, draw_scoreboard
 from ok_doomer.client.session import GameSession
+from ok_doomer.client.settings import load_look
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.shared.events import Fired
@@ -86,7 +87,7 @@ def play(
     console_font = pygame.font.Font(None, 30)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
     chat = ChatLine()  # T: type to everyone
-    held = HeldWeapon(rc.view())  # the weapon in your hands
+    held = HeldWeapon(rc.view(), load_look())  # the weapon in your hands, in your look
     bob = Bob(rc.bob)  # the view's bob as you walk, and the weapon's sway
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
     feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
@@ -221,6 +222,7 @@ def play(
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
         if you is not None and not you.dead and you.weapon:
+            held.wear(you.look)  # as the server has it (the same, unless changed)
             held.draw(scene, you.weapon, now, renderer.light_at(you.x, you.y), bob.sway())
         if show_map or show_ai:
             automap.draw(

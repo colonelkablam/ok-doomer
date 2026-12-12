@@ -182,3 +182,28 @@ def test_each_use_of_your_fist_plays_the_same_jab() -> None:
         hands.fired(now)
         assert hands.frame("fists", now + mid) is fists[2]
         assert hands.frame("fists", now + 0.5) is fists[0]  # done
+
+
+def test_your_hands_are_in_your_look_s_skin_and_top() -> None:
+    from ok_doomer.client.viewmodel import Dress
+
+    plain = bake_held(CFG)["fists"][0]
+    other = bake_held(CFG, Dress("dark", "pink"))["fists"][0]
+    assert plain.opaque.shape == other.opaque.shape  # the same shape,
+    shown = plain.opaque & other.opaque
+    assert (plain.index[shown] != other.index[shown]).mean() > 0.9  # other colours
+
+
+def test_held_weapons_follow_a_change_of_look() -> None:
+    from ok_doomer.client.viewmodel import Dress, HeldWeapon, dress_of
+    from ok_doomer.shared.looks import Look
+
+    hands = HeldWeapon(CFG)
+    assert hands.dress == Dress()
+    first = hands.frames
+    hands.wear(Look().code)  # the same: nothing baked
+    assert hands.frames is first
+    look = Look(skin="brown", top="green")
+    hands.wear(look.code)
+    assert hands.dress == dress_of(look.code) == Dress("brown", "green")
+    assert hands.frames is not first

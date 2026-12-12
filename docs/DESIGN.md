@@ -953,7 +953,15 @@ dm_spawn      1.5   3.5   0
   instead would push it through walls you stand close to (games give the
   weapon its own depth range for that; the ray caster has none) and cost
   the most of anything on screen; a picture costs a copy. Shaded by the
-  light where you stand (`draw_held(light=...)`), offset by a bob. Box
+  light where you stand (`draw_held(light=...)`), offset by a bob. The
+  hands and sleeves are in your own look's skin and top (12 Dec 2026, the
+  user's ask): `viewmodel.Dress` (only those two choices show in first
+  person: 5 x 6 at most), its textures made once a dress (`_kit`, shades
+  from the look's own: tops lighter, sides darker), the frames baked and
+  cached per dress (`held-<view>-<skin>-<top>`). The loading screen
+  bakes your saved look; `HeldWeapon.wear` follows the look the server
+  has for you, baking only if it changed. No recolouring of finished
+  pictures: the mop's strings share the old sleeve's cream. Box
   models only turn about the vertical, so the mop, which tilts as it's
   swung, is rendered once side on and its picture turned (nearest pixel,
   so it stays pixel art) and enlarged (2.04x) in 2D for each frame: at
@@ -968,10 +976,10 @@ dm_spawn      1.5   3.5   0
   the axes, so only the axes swap and the side textures turn a quarter
   (`boxes.quarter_turned`). Low on the right, coming up from the bottom of
   the view, turned in a little; of the hand only what shows: a U of
-  blocks in the player figure's skin (`people.SKIN`) wrapped close round
+  blocks in your skin wrapped close round
   the grip (the lever's end), the palm's side and the back of the hand
   0.035 down it, the thumb's side 0.015, and out of the back of the hand
-  towards you (your arm, held out: not down the grip) a white shirt's
+  towards you (your arm, held out: not down the grip) your shirt's
   cuff,
   nothing more (a whole hand and forearm, seen whole, looked all wrong;
   only their top is ever seen). The black grip's end stands out of it. Firing, the lever squeezes in and the gun kicks up

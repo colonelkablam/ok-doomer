@@ -458,7 +458,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   your shirt sleeve, the sleeve a little smaller across, running back
   along your arm and out of the bottom of the view, angled in from your
   shoulder; the jab stays low (the user's pick of several tries, 12 Dec
-  2026), every 0.4 s, short (0.6) and narrow (30
+  2026). The skin and sleeve are your own look's, as are the hands on
+  the mop and the staple gun, every 0.4 s, short (0.6) and narrow (30
   degrees either side), at chest height. It shoves more than it hurts
   (the user, 11 Dec 2026): 5 a hit, 12.5 a second to the mop's 42, six
   to put down a Drone, but each knocks a Drone back 0.6 cells (the mop

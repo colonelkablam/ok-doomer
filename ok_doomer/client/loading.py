@@ -68,10 +68,12 @@ def _renderer(config: ClientConfig) -> None:
 
 
 def _weapons(config: ClientConfig) -> None:
-    """The weapons as you hold them (viewmodel.py), every frame of each."""
+    """The weapons as you hold them (viewmodel.py), every frame of each, in
+    the look you've chosen (settings)."""
+    from ok_doomer.client.settings import load_look
     from ok_doomer.client.viewmodel import HeldWeapon
 
-    HeldWeapon(config.render.view())
+    HeldWeapon(config.render.view(), load_look())
 
 
 STEPS: tuple[Step, ...] = (
