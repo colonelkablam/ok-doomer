@@ -454,9 +454,11 @@ of the floor, round buttons under it, the top one lit as it rides up.
   everyone's, from the start and after dying, never dropped. Jabs: one
   fist, your right, low and right of the middle, punching out and up
   into the middle (two taking turns looked busy: the user, "just one
-  fist ... looks simpler"). Drawn plainly: a skin cube with your shirt
-  sleeve running back from it towards you (the user: "skin colour cube
-  with shirt colour sleeve"), every 0.4 s, short (0.6) and narrow (30
+  fist ... looks simpler"). Drawn plainly: a skin cube on the end of
+  your shirt sleeve, the sleeve a little smaller across, running back
+  along your arm and out of the bottom of the view, angled in from your
+  shoulder; the jab stays low (the user's pick of several tries, 12 Dec
+  2026), every 0.4 s, short (0.6) and narrow (30
   degrees either side), at chest height. It shoves more than it hurts
   (the user, 11 Dec 2026): 5 a hit, 12.5 a second to the mop's 42, six
   to put down a Drone, but each knocks a Drone back 0.6 cells (the mop

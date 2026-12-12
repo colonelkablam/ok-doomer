@@ -171,14 +171,18 @@ def mop_in_hands() -> tuple[Box, ...]:
     return (*MOP, lower, upper)
 
 
-# Fists (11 Dec 2026): kept simple (the user: "skin colour cube with shirt
-# colour sleeve"). From your eye: a skin cube, its top lit, its sides in
-# shade; your sleeve running back from it towards you, nearly as wide and
-# a little lower, so its top widens down to the bottom of the view (the
-# forearm). The first of three tries, the user's pick. Model units
-# (cells, walls): x forward, y right, z up from its base.
-FIST = (0.022, 0.021, 0.04)  # half its depth, half its width; its height
-FOREARM = 0.13  # cells: the sleeve, back towards you from the fist
+# Fists (12 Dec 2026, after a few tries with the user): a skin cube on
+# the end of your shirt sleeve, the sleeve a little smaller across (the
+# user: "a cube of skin, on the end of a rectangle of shirt"). From your
+# eye: the cube's top lit, its sides in shade; the sleeve running back
+# along your arm until it leaves the bottom of the view (NEAR), so you
+# see its top widen down the screen, as a forearm does, and never its
+# end. The arm angles in from your shoulder (FIST_TURN). Model units
+# (cells, walls): x forward (along the arm), y right, z up from its base.
+FIST_CUBE = 0.042  # cells and walls: its side
+SLEEVE = 0.85  # across, of the cube
+NEAR = 0.03  # cells ahead of your eye: the sleeve's end, out of view below
+FIST_TURN = math.radians(-12.0)  # in towards the middle
 
 
 def _plain(ramp: int, shade: float) -> int:
@@ -191,50 +195,35 @@ _FIST_SIDE, _FIST_TOP = _skin(SKIN[1] - 2.0), _skin(SKIN[1] + 1.0)
 _SHIRT, _SHIRT_SIDE, _SHIRT_TOP = (_plain(CREAM, v) for v in (11.0, 9.5, 12.5))
 
 
-def _fist() -> tuple[Box, ...]:
-    """Your right fist: a skin cube, and the sleeve behind it."""
-    hx, hy, h = FIST
+def _fist(forward: float) -> tuple[Box, ...]:
+    """Your right fist, `forward` of your eye: a skin cube, and the sleeve
+    behind it back to NEAR."""
+    h = FIST_CUBE / 2
+    s = h * SLEEVE
     # Faces: front, right, back, left, top.
-    fist = Box((-hx, hx), (-hy, hy), (0.0, h), (_SKIN, _FIST_SIDE, _SKIN, _FIST_SIDE, _FIST_TOP))
+    skin = (_SKIN, _FIST_SIDE, _SKIN, _FIST_SIDE, _FIST_TOP)
+    fist = Box((-h, h), (-h, h), (0.0, FIST_CUBE), skin)
     sleeve = Box(
-        (-hx - FOREARM, -hx),
-        (-hy * 0.9, hy * 0.9),
-        (-h * 0.5, h * 0.6),
+        (NEAR - forward, -h),
+        (-s, s),
+        (h - s, h + s),
         (_SHIRT, _SHIRT_SIDE, _SHIRT, _SHIRT_SIDE, _SHIRT_TOP),
     )
     return (fist, sleeve)
 
 
-def _moved(boxes: tuple[Box, ...], dx: float, dy: float, dz: float) -> tuple[Box, ...]:
-    return tuple(
-        replace(
-            b,
-            x=(b.x[0] + dx, b.x[1] + dx),
-            y=(b.y[0] + dy, b.y[1] + dy),
-            z=(b.z[0] + dz, b.z[1] + dz),
-        )
-        for b in boxes
-    )
-
-
 FistAt = tuple[float, float, float]  # forward, right (cells), below the eye (walls)
 # One fist, your right (simpler than two taking turns: 11 Dec 2026). At
 # rest: low, right of the middle, up from the bottom of the view.
-FIST_REST: FistAt = (0.16, 0.06, 0.072)
-# A jab: out, up and in towards the middle, then back. Its frames: how far
-# along, rest (0) to out (1).
-FIST_OUT: FistAt = (0.27, 0.015, 0.06)
+FIST_REST: FistAt = (0.17, 0.065, 0.075)
+# A jab: out and in towards the middle, kept low (the user, 12 Dec 2026),
+# then back. Its frames: how far along, rest (0) to out (1).
+FIST_OUT: FistAt = (0.27, 0.02, 0.08)
 JAB = (0.55, 1.0, 0.7, 0.3)
 
 
 def _toward(a: FistAt, b: FistAt, t: float) -> FistAt:
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
-
-
-def fist_at(at: FistAt) -> tuple[Box, ...]:
-    """The fist where it's put, as a model placed at the eye."""
-    forward, side, below = at
-    return _moved(_fist(), forward, side, -below)
 
 
 def fist_poses() -> list[FistAt]:
@@ -409,7 +398,10 @@ def bake_held(config: RenderConfig | None = None) -> dict[str, tuple[HeldFrame, 
         return _cropped(turned, shown)
 
     mop = tuple(mop_pose(*pose) for pose in mop_poses())
-    fists = tuple(_cropped(*baker.shot(fist_at(at), 0.0, 0.0, 0.0, 0.0)) for at in fist_poses())
+    fists = tuple(
+        _cropped(*baker.shot(_fist(forward), forward, right, below, FIST_TURN))
+        for forward, right, below in fist_poses()
+    )
     return {"staple_gun": (rest, fired), "mop": mop, "fists": fists}
 
 
