@@ -252,11 +252,12 @@ def _fist(forward: float, dress: Dress = Dress()) -> tuple[Box, ...]:
 
 FistAt = tuple[float, float, float]  # forward, right (cells), below the eye (walls)
 # One fist, your right (simpler than two taking turns: 11 Dec 2026). At
-# rest: low, right of the middle, up from the bottom of the view.
-FIST_REST: FistAt = (0.17, 0.065, 0.075)
+# rest: low, right of the middle, just up from the bottom of the view, a
+# strip of sleeve still showing (lowered a tenth of the view, 12 Dec 2026).
+FIST_REST: FistAt = (0.17, 0.065, 0.09)
 # A jab: out and in towards the middle, kept low (the user, 12 Dec 2026),
 # then back. Its frames: how far along, rest (0) to out (1).
-FIST_OUT: FistAt = (0.27, 0.02, 0.08)
+FIST_OUT: FistAt = (0.27, 0.02, 0.104)
 JAB = (0.55, 1.0, 0.7, 0.3)
 
 
