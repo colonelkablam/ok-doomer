@@ -62,7 +62,7 @@ def test_loops_have_no_jump_where_their_end_meets_their_start() -> None:
 
 
 def test_sounds_are_the_same_every_run_and_variants_differ() -> None:
-    kind = SOUNDS["step"]
+    kind = SOUNDS["step_carpet"]
     from ok_doomer.client.sounds import make
 
     assert np.array_equal(make(kind, RATE, 0), make(kind, RATE, 0))
@@ -137,7 +137,9 @@ class Heard:
     def place(self, x: float, y: float, facing: float) -> None:
         pass
 
-    def at(self, name: str, x: float, y: float, loudness: float = 1.0) -> None:
+    def at(
+        self, name: str, x: float, y: float, loudness: float = 1.0, hearing: float | None = None
+    ) -> None:
         self.played.append((name, x, y, loudness))
 
     def here(self, name: str, loudness: float = 1.0) -> None:
@@ -179,7 +181,7 @@ def test_your_steps_come_once_a_step_walked_and_not_in_the_air() -> None:
     for _ in range(100):  # 3 steps' worth, in small moves
         me.x += 3 * STEP_CELLS / 100
         _frame(scape, me)
-    assert heard.names().count("step") == 3
+    assert heard.names().count("step_carpet") == 3
     assert all(p[1] is None for p in heard.played)  # yours: in the middle
     heard.played.clear()
     me.on_ground, me.z_velocity = False, 1.0
@@ -197,7 +199,7 @@ def test_landing_a_jump_thumps_but_stepping_down_a_stair_doesnt() -> None:
     _frame(scape, me)
     me.on_ground = True
     _frame(scape, me)
-    assert heard.names() == ["land"]
+    assert heard.names() == ["land_carpet"]
     heard.played.clear()
     me.on_ground, me.z_velocity = False, -1.5  # off a stair
     _frame(scape, me)
@@ -215,7 +217,7 @@ def test_others_steps_and_shots_come_from_where_they_are_yours_from_the_loop() -
         bob.y += STEP_CELLS / 60
         _frame(scape, me, (bob,))
     ((name, x, _, loudness),) = heard.played
-    assert name == "step" and x == 9.0 and loudness < 1.0  # crouched: softer
+    assert name == "step_carpet" and x == 9.0 and loudness < 0.5  # crouched: softer
     heard.played.clear()
     _frame(scape, me, (bob,), events=(Fired(0, 2, "mop"), Fired(0, 1, "mop")))
     assert heard.played == [("fire_mop", 9.0, bob.y, 1.0)]  # yours: the loop plays it
@@ -299,3 +301,28 @@ def test_the_vending_machine_hums_only_with_the_power_on() -> None:
     _frame(scape, me, power=True, dt=1.0)
     left, right = heard.loops["vending_hum"]
     assert left > 0.0 and left == pytest.approx(right, rel=0.2)
+
+
+def test_the_four_carpet_steps_are_unlike_each_other() -> None:
+    """Not one recipe with a little noise (noise alone makes any two
+    uncorrelated): their brightness, the spectrum's centre, spreads wide."""
+    centres = []
+    for v in bank(RATE)["step_carpet"]:
+        spectrum = np.abs(np.fft.rfft(v.astype(np.float64)))
+        freqs = np.fft.rfftfreq(len(v), 1.0 / RATE)
+        centres.append(float(np.sum(spectrum * freqs) / np.sum(spectrum)))
+    assert len(centres) == 4
+    assert max(centres) / min(centres) > 2.5  # FOOTFALLS: ~4x
+
+
+def test_servers_bleep_with_the_power_on_and_close_by_only() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 29.5, 14.7, 0.0)
+    for frame in range(60 * 30):
+        _frame(scape, me, now=frame / 60)
+    assert "server_bleep" not in heard.names()
+    for frame in range(60 * 30):
+        _frame(scape, me, now=30 + frame / 60, power=True)
+    bleeps = [p for p in heard.played if p[0] == "server_bleep"]
+    assert len(bleeps) >= 5  # several cabinets, every 3-12 s each

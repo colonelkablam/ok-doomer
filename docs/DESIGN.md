@@ -1674,12 +1674,19 @@ players holding what they hold, the arena's mess room and WC.
 Milestone 3d, on `claude/audio` (started 13 Dec 2026, ahead of netcode:
 it's client-only, so it changes nothing on the wire). First sounds,
 kept simple: footsteps, weapons, E, the Drones, the servers' hum; then
-(the user, the same day) the water coolers and the vending machine.
+(the user, the same day) the water coolers and the vending machine,
+footsteps by the floor's surface (carpet tiles for now; hard floors and
+metal later) in four clearly different footfalls, and the servers'
+bleeps.
 
 - **Made in code** (`client/sounds.py`): each sound a function registered
   by name, making numpy samples from a seeded generator (the same every
-  run), some in several variants played in turn so a repeat isn't
-  identical. No sound files: no licences, nothing to package. Noises are
+  run), some in several variants, chosen at random as they're played
+  (never the same twice running). A maker is told which variant it's
+  making, so variants can differ by design, not only by chance: the four
+  carpet footfalls (`FOOTFALLS`) are a heel's thud then the ball of the
+  foot 40-80 ms later, each its own gap, pitch, brightness (~370 to
+  ~1460 Hz, their spectra's centres) and scuff of the pile. No sound files: no licences, nothing to package. Noises are
   white noise band-limited in the FFT and shaped by an envelope; the
   staple gun's spring is inharmonic sine partials; the Drones' voices are
   additive synthesis (every harmonic of a gliding pitch, loud near the
@@ -1688,7 +1695,8 @@ kept simple: footsteps, weapons, E, the Drones, the servers' hum; then
   a drive's whine); the vending machine's chiller is another (a 2 s
   compressor throb). Bubbles (the water cooler) are sines that start at
   a pitch set by their size, rise as they reach the surface and die in
-  tens of milliseconds; the vending machine's motor is a sawtooth buzz
+  tens of milliseconds; the servers' bleeps are 2-5 soft sine notes
+  from C, E, G and C (eight patterns); the vending machine's motor is a sawtooth buzz
   with gear noise, then a thump and a rattle as the snack drops. Made once on the loading screen ("TUNING THE
   SOUNDS", ~0.9 s on the VM, nearly all the Drones' voices), never in
   play. `python -m ok_doomer.client.sounds [folder]` writes them all as
@@ -1706,7 +1714,9 @@ kept simple: footsteps, weapons, E, the Drones, the servers' hum; then
 - **What plays when** (`client/soundscape.py`, through a `Speaker`
   Protocol, so the tests record instead of playing): footsteps,
   everyone's, by distance walked (a step each `bob.STEP_CELLS`, at the
-  bottom of the view's dip), softer crouching, a landing off a jump or a
+  bottom of the view's dip), `step_<surface>` (`Soundscape.surface`:
+  carpet everywhere for now; later from the floor's area), each 15%
+  louder or quieter at random, softer crouching, a landing off a jump or a
   fall but not off a stair; `fire_<weapon>` on others' `Fired`, yours as
   the loop shows your shot (on the click, as the held weapon); `use` on
   each press of E (yours only: presses aren't events); each enemy type's
@@ -1717,7 +1727,7 @@ kept simple: footsteps, weapons, E, the Drones, the servers' hum; then
   drop), `<type>_refuse` when it won't (empty or full: the vending
   machine's two beeps; no power: dead, silent); `IDLE` things now and
   then on their own timers (the water coolers' bottles blub every 12-40
-  s); `AMBIENCE` loops by thing type, only with the power on, each one
+  s; the servers bleep every 3-12 s, power on, within 8 cells); `AMBIENCE` loops by thing type, only with the power on, each one
   loop whose volume is all of that type in reach (powers added): the
   servers' hum (rising over 3 s, fans spinning up) and the vending
   machines' chiller.

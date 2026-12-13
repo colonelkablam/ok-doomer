@@ -103,9 +103,11 @@ class Audio:
         """Where you are and face: sounds `at` a place are heard from here."""
         self.ear = (x, y, facing)
 
-    def at(self, name: str, x: float, y: float, loudness: float = 1.0) -> None:
+    def at(
+        self, name: str, x: float, y: float, loudness: float = 1.0, hearing: float | None = None
+    ) -> None:
         """Play a sound from a place in the world."""
-        left, right = stereo(self.ear, x, y, self.hearing)
+        left, right = stereo(self.ear, x, y, hearing or self.hearing)
         self._play(name, left * loudness, right * loudness)
 
     def here(self, name: str, loudness: float = 1.0) -> None:

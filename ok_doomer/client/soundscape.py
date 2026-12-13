@@ -9,7 +9,10 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
 
 - **Footsteps**: everyone's, yours included, by distance walked, a step
   each `bob.STEP_CELLS` (as the view's bob dips: the step lands at the
-  bottom of the dip), on the ground only; softer crouching. Coming down
+  bottom of the dip), on the ground only; softer crouching; each a little
+  louder or quieter than the last (STEP_WOBBLE), one of four footfalls
+  chosen at random. By the floor's surface (`step_<surface>`): carpet
+  tiles everywhere for now. Coming down
   from a jump (or a fall), a heavier landing; stepping down stairs isn't
   one (LAND_SPEED).
 - **Weapons**: `fire_<weapon>` from where they stand, on others' `Fired`
@@ -29,7 +32,8 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
   machine with no power is dead and silent). A type with no such sound:
   nothing but E's click.
 - **Idle things** (IDLE): a sound now and then, each on its own timer:
-  the water coolers' bottles blub.
+  the water coolers' bottles blub; the servers bleep (power on only,
+  heard within 8 cells).
 - **Ambience** (AMBIENCE): things that sound all the time they're on, as
   one loop each type: the servers' hum (rising over 3 s when the power
   comes on: fans spinning up) and the vending machines' chiller. Silent
@@ -57,6 +61,7 @@ from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 
 CROUCHED = 0.4  # a crouching step's loudness
+STEP_WOBBLE = 0.15  # each step's loudness, up or down by up to this, at random
 LAND_SPEED = 1.8  # walls a second down, at least, to land (a stair down is ~1.5)
 JUMPED = 0.5  # cells moved in a frame: a jump in place (a respawn), not a stride
 MOAN_GAP = (5.0, 12.0)  # seconds between an enemy's moans
@@ -88,19 +93,26 @@ class Idle:
     gap: tuple[float, float]  # seconds between, at random
     loudness: float = 1.0
     needs_power: bool = False
+    hearing: float | None = None  # cells; None: as far as anything's heard
 
 
 AMBIENCE = (
     Ambience("server", "server_hum", 9.0, 0.5, 3.0),  # fans: slow to spin up
     Ambience("vending_machine", "vending_hum", 5.0, 0.35, 0.5),  # its chiller
 )
-IDLE = (Idle("water_cooler", "water_cooler_blub", (12.0, 40.0), 0.6),)
+IDLE = (
+    Idle("water_cooler", "water_cooler_blub", (12.0, 40.0), 0.6),
+    Idle("server", "server_bleep", (3.0, 12.0), 0.5, needs_power=True, hearing=8.0),
+)
+CARPET = "carpet"
 
 
 class Speaker(Protocol):
     def place(self, x: float, y: float, facing: float) -> None: ...
 
-    def at(self, name: str, x: float, y: float, loudness: float = 1.0) -> None: ...
+    def at(
+        self, name: str, x: float, y: float, loudness: float = 1.0, hearing: float | None = None
+    ) -> None: ...
 
     def here(self, name: str, loudness: float = 1.0) -> None: ...
 
@@ -201,10 +213,12 @@ class Soundscape:
             if heard is None:
                 continue
             loudness = CROUCHED if p.crouching and heard == "step" else 1.0
+            loudness *= self._rng.uniform(1.0 - STEP_WOBBLE, 1.0 + STEP_WOBBLE)
+            name = f"{heard}_{self.surface(x, y)}"
             if p.id == me:
-                self.speaker.here(heard, loudness)
+                self.speaker.here(name, loudness)
             else:
-                self.speaker.at(heard, x, y, loudness)
+                self.speaker.at(name, x, y, loudness)
         for gone in set(self.feet) - here:
             del self.feet[gone]
 
@@ -259,6 +273,12 @@ class Soundscape:
         for gone in set(self.moans) - alive:
             del self.moans[gone]
 
+    def surface(self, x: float, y: float) -> str:
+        """What the floor at (x, y) is, for footsteps (`step_<surface>`):
+        carpet tiles everywhere, for now. Hard floors and metal will come
+        from the floor's area (client/areas.py) and their own sounds."""
+        return CARPET
+
     def _nearest(self, thing: str, x: float, y: float) -> tuple[float, float]:
         """The thing of this type nearest (x, y) (a player using it: it's
         in front of them); (x, y) if there's none."""
@@ -273,7 +293,7 @@ class Soundscape:
                 if due is None:  # not all at once: somewhere in their first gap
                     self.idle[kind.thing, n] = now + self._rng.uniform(0.0, kind.gap[1])
                 elif now >= due:
-                    self.speaker.at(kind.sound, x, y, kind.loudness)
+                    self.speaker.at(kind.sound, x, y, kind.loudness, kind.hearing)
                     self.idle[kind.thing, n] = now + self._rng.uniform(*kind.gap)
 
     def _ambience(self, ear: tuple[float, float, float], power: bool, real_dt: float) -> None:
