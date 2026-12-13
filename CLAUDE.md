@@ -15,7 +15,8 @@ the [built]/[planned] markers in GAME.md).
   2026: sending less (delta snapshots, then by measurement) and a server
   password and flood limits; DESIGN.md Networking, "Sending less" and
   "Password and flood limits"; before classes, as it changes the
-  protocol; at 0.2.0.dev0: merge `main` into it first). Then
+  protocol; at 0.3.0.dev0, as `claude/audio` (3d) went first at
+  0.2.0.dev0, 13 Dec 2026: merge `main` into it first). Then
   `claude/classes` (3c: a tank, a damage dealer and a healer, made for
   co-op against enemies), `claude/audio` (3d), then `claude/lighting`
   (parked 8 Dec 2026: plant-room darkness, emergency lights, maybe
