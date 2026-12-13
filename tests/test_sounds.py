@@ -10,14 +10,22 @@ from ok_doomer.client.audio import Audio, stereo
 from ok_doomer.client.bob import STEP_CELLS
 from ok_doomer.client.config import AudioConfig
 from ok_doomer.client.sounds import SOUNDS, bank, save_wavs
-from ok_doomer.client.soundscape import LAND_SPEED, SPIN_UP, Soundscape
+from ok_doomer.client.soundscape import AMBIENCE, LAND_SPEED, Soundscape
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.enemies import Enemy
-from ok_doomer.shared.events import EnemyAlerted, EnemyAttacked, EnemyDied, Event, Fired
+from ok_doomer.shared.events import (
+    Dispensed,
+    EnemyAlerted,
+    EnemyAttacked,
+    EnemyDied,
+    Event,
+    Fired,
+)
 from ok_doomer.shared.mapfile import GameMap, parse_map
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.weapons import WEAPONS
 
+SPIN_UP = next(a.spin_up for a in AMBIENCE if a.sound == "server_hum")
 RATE = 22050  # quicker to make than the mixer's 44100; the same shapes
 
 
@@ -43,11 +51,14 @@ def test_one_shots_start_and_end_silent_so_they_dont_click() -> None:
             assert abs(int(samples[0])) < 50 and abs(int(samples[-1])) < 50, name
 
 
-def test_the_hum_loops_without_a_jump_where_its_end_meets_its_start() -> None:
-    (hum,) = bank(RATE)["server_hum"]
-    x = hum.astype(np.int32)
-    steps = np.abs(np.diff(x))
-    assert abs(x[0] - x[-1]) <= 3 * np.percentile(steps, 99)
+def test_loops_have_no_jump_where_their_end_meets_their_start() -> None:
+    loops = [name for name, kind in SOUNDS.items() if kind.loop]
+    assert {"server_hum", "vending_hum"} <= set(loops)
+    for name in loops:
+        (samples,) = bank(RATE)[name]
+        x = samples.astype(np.int32)
+        steps = np.abs(np.diff(x))
+        assert abs(x[0] - x[-1]) <= 3 * np.percentile(steps, 99), name
 
 
 def test_sounds_are_the_same_every_run_and_variants_differ() -> None:
@@ -99,15 +110,16 @@ def test_audio_plays_on_the_dummy_driver_and_off_does_nothing() -> None:
         audio.place(0.0, 0.0, 0.0)
         audio.at("drone_moan", 2.0, 1.0)
         audio.here("use")
-        audio.hum(0.2, 0.3)
+        audio.loop("server_hum", 0.2, 0.3)
+        audio.loop("vending_hum", 0.2, 0.3)
         audio.pause(True)
         audio.pause(False)
-        audio.hum(0.0, 0.0)
+        audio.loop("server_hum", 0.0, 0.0)
         audio.stop()
         off = Audio(AudioConfig(enabled=False))
         assert not off.on
         off.at("drone_moan", 1.0, 1.0)  # quietly nothing
-        off.hum(1.0, 1.0)
+        off.loop("server_hum", 1.0, 1.0)
     finally:
         pygame.mixer.quit()
 
@@ -120,7 +132,7 @@ class Heard:
 
     def __init__(self) -> None:
         self.played: list[tuple[str, float | None, float | None, float]] = []
-        self.humming = (0.0, 0.0)
+        self.loops: dict[str, tuple[float, float]] = {}
 
     def place(self, x: float, y: float, facing: float) -> None:
         pass
@@ -131,8 +143,12 @@ class Heard:
     def here(self, name: str, loudness: float = 1.0) -> None:
         self.played.append((name, None, None, loudness))
 
-    def hum(self, left: float, right: float) -> None:
-        self.humming = (left, right)
+    def loop(self, name: str, left: float, right: float) -> None:
+        self.loops[name] = (left, right)
+
+    @property
+    def humming(self) -> tuple[float, float]:
+        return self.loops.get("server_hum", (0.0, 0.0))
 
     def names(self) -> list[str]:
         return [p[0] for p in self.played]
@@ -247,3 +263,39 @@ def test_the_servers_hum_only_with_the_power_on_rising_as_they_spin_up() -> None
     far = PlayerState(1, "me", 5.0, 5.0, 0.0)
     _frame(scape, far, power=True, dt=SPIN_UP)
     assert heard.humming == (0.0, 0.0)  # out of earshot
+
+
+def test_dispensers_sound_from_the_machine_giving_or_refusing_but_dead_without_power() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.6, 7.3, 0.0)  # at the cooler at (5.65, 6.87)
+    _frame(scape, me, events=(Dispensed(0, 1, "water_cooler", "health", 5, 20),))
+    ((name, x, y, _),) = heard.played
+    assert name == "water_cooler_dispense" and x == 5.65 and y == pytest.approx(6.87)
+    heard.played.clear()
+    vend = PlayerState(1, "me", 9.5, 15.5, math.pi)  # at the vending machine (9.01, 15.5)
+    for reason in ("full", "no power"):
+        _frame(scape, vend, events=(Dispensed(0, 1, "vending_machine", "health", 0, 40, reason),))
+    assert heard.names() == ["vending_machine_refuse"]
+
+
+def test_water_coolers_blub_now_and_then_each_on_its_own() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.6, 7.3, 0.0)
+    for frame in range(60 * 120):
+        _frame(scape, me, now=frame / 60)
+    blubs = [p for p in heard.played if p[0] == "water_cooler_blub"]
+    assert len({(x, y) for _, x, y, _ in blubs}) >= 3  # several coolers, not in step
+    assert 120 / 40 <= len(blubs) / 6 <= 120 / 12 + 1  # each every 12-40 s
+
+
+def test_the_vending_machine_hums_only_with_the_power_on() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 10.0, 15.5, math.pi)  # facing it, a cell off
+    _frame(scape, me)
+    assert heard.loops["vending_hum"] == (0.0, 0.0)
+    _frame(scape, me, power=True, dt=1.0)
+    left, right = heard.loops["vending_hum"]
+    assert left > 0.0 and left == pytest.approx(right, rel=0.2)

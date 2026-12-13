@@ -22,10 +22,18 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
   silent): each living one moans every MOAN_GAP seconds or so, on its own
   timer; on `EnemyAlerted` it calls out, on `EnemyAttacked` grunts as its
   wind-up begins (a warning to dodge), on `EnemyDied` dies.
-- **The servers' hum** (`server` things): silent while the power's off;
-  when it comes on the hum rises over SPIN_UP seconds. One loop, its
-  volume from every cabinet in reach (their powers added: the same sound
-  from several places doesn't add up the way different ones do).
+- **Dispensers**, on `Dispensed`, from the machine (the one of its type
+  nearest the player): `<type>_dispense` when it gives (the water
+  cooler's glugging bubbles, the vending machine's motor and the snack
+  dropping), `<type>_refuse` when it won't (empty, or you're full; a
+  machine with no power is dead and silent). A type with no such sound:
+  nothing but E's click.
+- **Idle things** (IDLE): a sound now and then, each on its own timer:
+  the water coolers' bottles blub.
+- **Ambience** (AMBIENCE): things that sound all the time they're on, as
+  one loop each type: the servers' hum (rising over 3 s when the power
+  comes on: fans spinning up) and the vending machines' chiller. Silent
+  with the power off.
 """
 
 import math
@@ -35,8 +43,16 @@ from typing import Protocol
 
 from ok_doomer.client.audio import stereo
 from ok_doomer.client.bob import STEP_CELLS
+from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.enemies import Enemy
-from ok_doomer.shared.events import EnemyAlerted, EnemyAttacked, EnemyDied, Event, Fired
+from ok_doomer.shared.events import (
+    Dispensed,
+    EnemyAlerted,
+    EnemyAttacked,
+    EnemyDied,
+    Event,
+    Fired,
+)
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 
@@ -46,10 +62,39 @@ JUMPED = 0.5  # cells moved in a frame: a jump in place (a respawn), not a strid
 MOAN_GAP = (5.0, 12.0)  # seconds between an enemy's moans
 FIRST_MOAN = (0.5, 6.0)  # seconds before one first heard moans (not all at once)
 AFTER_CALL = (3.0, 6.0)  # seconds after calling out before it moans
-SPIN_UP = 3.0  # seconds for the servers' hum to rise when the power's on
-HUM_HEARING = 9.0  # cells: the hum's reach
-HUM_LOUDNESS = 0.5  # beside the cabinets: background, under the rest
-HUM_THING = "server"
+REFUSED = frozenset({"empty", "full"})  # a dispenser saying no (not: no power, dead)
+
+
+@dataclass(frozen=True, slots=True)
+class Ambience:
+    """Things of a type that sound all the time they're on: one loop,
+    its volume from every one in reach (their powers added: the same sound
+    from several places doesn't add up the way different ones do)."""
+
+    thing: str  # its thing type
+    sound: str  # a looping sound (client/sounds.py)
+    hearing: float  # cells
+    loudness: float  # beside one: background, under the rest
+    spin_up: float  # seconds to rise when the power comes on
+    needs_power: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Idle:
+    """Things of a type that make a sound now and then, each on its own timer."""
+
+    thing: str
+    sound: str
+    gap: tuple[float, float]  # seconds between, at random
+    loudness: float = 1.0
+    needs_power: bool = False
+
+
+AMBIENCE = (
+    Ambience("server", "server_hum", 9.0, 0.5, 3.0),  # fans: slow to spin up
+    Ambience("vending_machine", "vending_hum", 5.0, 0.35, 0.5),  # its chiller
+)
+IDLE = (Idle("water_cooler", "water_cooler_blub", (12.0, 40.0), 0.6),)
 
 
 class Speaker(Protocol):
@@ -59,7 +104,7 @@ class Speaker(Protocol):
 
     def here(self, name: str, loudness: float = 1.0) -> None: ...
 
-    def hum(self, left: float, right: float) -> None: ...
+    def loop(self, name: str, left: float, right: float) -> None: ...
 
 
 @dataclass(slots=True)
@@ -97,21 +142,24 @@ class Soundscape:
     seed: int = 0
     feet: dict[int, Feet] = field(default_factory=dict)  # by player id
     moans: dict[int, float] = field(default_factory=dict)  # each enemy's next, by id
-    hum_level: float = 0.0  # 0..1: how far the servers have spun up
+    levels: dict[str, float] = field(default_factory=dict)  # each loop's spin-up, 0..1
+    idle: dict[tuple[str, int], float] = field(default_factory=dict)  # (type, n): next sound
     _rng: random.Random = field(init=False)
-    _cabinets: list[tuple[float, float]] = field(init=False)
+    _things: dict[str, list[tuple[float, float]]] = field(init=False)  # where, by type
 
     def __post_init__(self) -> None:
         self._rng = random.Random(self.seed)
         self.arrive(self.game_map)
 
     def arrive(self, game_map: GameMap) -> None:
-        """A new floor: its server cabinets; nobody's mid-step."""
+        """A new floor: where its noisy things are; nobody's mid-step."""
         self.game_map = game_map
-        self._cabinets = [(t.x, t.y) for t in game_map.things_of_type(HUM_THING)]
+        noisy = {a.thing for a in AMBIENCE} | {i.thing for i in IDLE} | DISPENSERS.keys()
+        self._things = {k: [(t.x, t.y) for t in game_map.things_of_type(k)] for k in noisy}
         self.feet.clear()
         self.moans.clear()
-        self.hum_level = 0.0
+        self.levels.clear()
+        self.idle.clear()
 
     def update(
         self,
@@ -130,7 +178,8 @@ class Soundscape:
         self._steps(ear, me, players)
         self._events(now, events, me, players, enemies)
         self._moan(now, enemies)
-        self._hum(ear, power, real_dt)
+        self._idle(now, power)
+        self._ambience(ear, power, real_dt)
 
     def fired(self, weapon: str) -> None:
         """Your weapon went off (as the game loop shows it)."""
@@ -187,6 +236,13 @@ class Soundscape:
                 self.speaker.at(f"{e.type}_{call}", e.x, e.y)
                 if call == "alert":  # not a moan on top of it
                     self.moans[e.id] = now + self._rng.uniform(*AFTER_CALL)
+            elif isinstance(ev, Dispensed) and ev.player_id in who:
+                p = who[ev.player_id]
+                x, y = self._nearest(ev.dispenser, p.x, p.y)
+                if ev.amount > 0:
+                    self.speaker.at(f"{ev.dispenser}_dispense", x, y)
+                elif ev.reason in REFUSED:
+                    self.speaker.at(f"{ev.dispenser}_refuse", x, y)
 
     def _moan(self, now: float, enemies: list[Enemy]) -> None:
         alive = set()
@@ -203,14 +259,38 @@ class Soundscape:
         for gone in set(self.moans) - alive:
             del self.moans[gone]
 
-    def _hum(self, ear: tuple[float, float, float], power: bool, real_dt: float) -> None:
-        if not self._cabinets:
-            return
-        self.hum_level = min(1.0, self.hum_level + real_dt / SPIN_UP) if power else 0.0
-        left = right = 0.0
-        if self.hum_level > 0.0:
-            for x, y in self._cabinets:
-                lv, rv = stereo(ear, x, y, HUM_HEARING)
-                left, right = left + lv * lv, right + rv * rv
-        level = HUM_LOUDNESS * self.hum_level**2  # slow to start, as a fan is
-        self.speaker.hum(min(1.0, math.sqrt(left)) * level, min(1.0, math.sqrt(right)) * level)
+    def _nearest(self, thing: str, x: float, y: float) -> tuple[float, float]:
+        """The thing of this type nearest (x, y) (a player using it: it's
+        in front of them); (x, y) if there's none."""
+        return min(self._things.get(thing, ()), key=lambda t: math.dist(t, (x, y)), default=(x, y))
+
+    def _idle(self, now: float, power: bool) -> None:
+        for kind in IDLE:
+            if kind.needs_power and not power:
+                continue
+            for n, (x, y) in enumerate(self._things[kind.thing]):
+                due = self.idle.get((kind.thing, n))
+                if due is None:  # not all at once: somewhere in their first gap
+                    self.idle[kind.thing, n] = now + self._rng.uniform(0.0, kind.gap[1])
+                elif now >= due:
+                    self.speaker.at(kind.sound, x, y, kind.loudness)
+                    self.idle[kind.thing, n] = now + self._rng.uniform(*kind.gap)
+
+    def _ambience(self, ear: tuple[float, float, float], power: bool, real_dt: float) -> None:
+        for kind in AMBIENCE:
+            places = self._things[kind.thing]
+            if not places:
+                continue
+            on = power or not kind.needs_power
+            level = self.levels.get(kind.sound, 0.0)
+            level = min(1.0, level + real_dt / kind.spin_up) if on else 0.0
+            self.levels[kind.sound] = level
+            left = right = 0.0
+            if level > 0.0:
+                for x, y in places:
+                    lv, rv = stereo(ear, x, y, kind.hearing)
+                    left, right = left + lv * lv, right + rv * rv
+            gain = kind.loudness * level**2  # slow to start, as a motor is
+            self.speaker.loop(
+                kind.sound, min(1.0, math.sqrt(left)) * gain, min(1.0, math.sqrt(right)) * gain
+            )

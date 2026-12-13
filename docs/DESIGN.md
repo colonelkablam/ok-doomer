@@ -1673,7 +1673,8 @@ players holding what they hold, the arena's mess room and WC.
 
 Milestone 3d, on `claude/audio` (started 13 Dec 2026, ahead of netcode:
 it's client-only, so it changes nothing on the wire). First sounds,
-kept simple: footsteps, weapons, E, the Drones, the servers' hum.
+kept simple: footsteps, weapons, E, the Drones, the servers' hum; then
+(the user, the same day) the water coolers and the vending machine.
 
 - **Made in code** (`client/sounds.py`): each sound a function registered
   by name, making numpy samples from a seeded generator (the same every
@@ -1684,7 +1685,11 @@ kept simple: footsteps, weapons, E, the Drones, the servers' hum.
   additive synthesis (every harmonic of a gliding pitch, loud near the
   vowel's formants, a growl from the subharmonic); the hum is a 3 s loop
   whose partials are whole cycles in it (50 Hz mains and harmonics, a fan,
-  a drive's whine). Made once on the loading screen ("TUNING THE
+  a drive's whine); the vending machine's chiller is another (a 2 s
+  compressor throb). Bubbles (the water cooler) are sines that start at
+  a pitch set by their size, rise as they reach the surface and die in
+  tens of milliseconds; the vending machine's motor is a sawtooth buzz
+  with gear noise, then a thump and a rattle as the snack drops. Made once on the loading screen ("TUNING THE
   SOUNDS", ~0.9 s on the VM, nearly all the Drones' voices), never in
   play. `python -m ok_doomer.client.sounds [folder]` writes them all as
   WAVs (default `out/sounds`) to listen to. A recorded sound could
@@ -1694,7 +1699,7 @@ kept simple: footsteps, weapons, E, the Drones, the servers' hum.
   from a place in the world (`at`: 1 / distance past 1.5 cells, nothing
   past `AudioConfig.hearing`, 20 cells; panned equal-power by the side
   it's on, to 80% at most, less close up) or your own (`here`: the
-  middle). 32 channels, the first kept for the hum's loop; a sound under
+  middle). 32 channels, the first kept for the loops, one each; a sound under
   2% isn't started; the same variant never twice running. No device or
   `AudioConfig.enabled = false`: it does nothing (said once in the log).
   Paused with the pause menu, stopped on leaving a game.
@@ -1706,13 +1711,20 @@ kept simple: footsteps, weapons, E, the Drones, the servers' hum.
   the loop shows your shot (on the click, as the held weapon); `use` on
   each press of E (yours only: presses aren't events); each enemy type's
   `<type>_moan` on its own timer (5-12 s), `_alert`, `_attack` (the
-  wind-up's grunt: a warning) and `_death` on its events; the servers'
-  hum (`server` things) only with the power on, rising over 3 s, one
-  loop whose volume is all the cabinets' in reach (powers added).
+  wind-up's grunt: a warning) and `_death` on its events; dispensers on
+  `Dispensed`, from the machine nearest the player, `<type>_dispense`
+  when it gives (the cooler's glugs, the vending machine's motor and
+  drop), `<type>_refuse` when it won't (empty or full: the vending
+  machine's two beeps; no power: dead, silent); `IDLE` things now and
+  then on their own timers (the water coolers' bottles blub every 12-40
+  s); `AMBIENCE` loops by thing type, only with the power on, each one
+  loop whose volume is all of that type in reach (powers added): the
+  servers' hum (rising over 3 s, fans spinning up) and the vending
+  machines' chiller.
   ~13 microseconds a frame with 4 players and 24 Drones (the VM, a
   recording Speaker).
-- **Not yet**: doors, the lift (its ding, music), dispensers and pickups
-  (their events are sent already); the Drones' shuffling feet; sounds
+- **Not yet**: doors, the lift (its ding, music), pickups (their events
+  are sent already); the Drones' shuffling feet; sounds
   muffled through walls and shut doors (shared/ai.py already carries a
   noise along the way it would go: the same could set a sound's
   loudness); others' E presses; a volume control in the menus (the

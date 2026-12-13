@@ -297,6 +297,81 @@ def _drone_death(rate: int, rng: np.random.Generator) -> F64Array:
     return _voice(rate, rng, 1.2, (start, start * 0.45), (OH, OO), 0.35, 0.12)
 
 
+# -- dispensers -----------------------------------------------------------
+
+
+def _bubble(t: F64Array, start: float, pitch: float, tau: float, rise: float) -> F64Array:
+    """One bubble: a bubble in water rings at a pitch set by its size (big:
+    low), rising as it nears the surface (`rise`: by this fraction a
+    second), and dies away in tens of milliseconds."""
+    s = np.maximum(t - start, 0.0)
+    phase = 2 * np.pi * pitch * (s + rise * s * s / 2)
+    return np.asarray(np.sin(phase) * _decay(t, 0.001, tau, start) * (t >= start))
+
+
+def _bubbles(
+    rate: int, rng: np.random.Generator, seconds: float, count: int, pitch: tuple[float, float]
+) -> F64Array:
+    t = _time(rate, seconds)
+    out = np.zeros(len(t))
+    at = rng.uniform(0.02, 0.08)
+    for _ in range(count):
+        size = rng.uniform(0.6, 1.0)
+        out += size * _bubble(
+            t, at, rng.uniform(*pitch), rng.uniform(0.03, 0.07), rng.uniform(4, 9)
+        )
+        at += rng.uniform(0.08, 0.22)
+        if at > seconds - 0.12:
+            break
+    return out
+
+
+@sound("water_cooler_dispense", variants=3, loudness=0.6)
+def _cooler_glug(rate: int, rng: np.random.Generator) -> F64Array:
+    """Water run into a cup: a trickle, and big bubbles glugging up the
+    bottle as air goes in to take its place."""
+    seconds = 1.3
+    t = _time(rate, seconds)
+    glugs = _bubbles(rate, rng, seconds, 8, (180.0, 420.0))
+    trickle = _band(_noise(rng, len(t)), rate, 900, 5000) * _swell(t, 0.3)
+    return np.asarray(glugs / np.max(np.abs(glugs)) + 0.2 * trickle / np.max(np.abs(trickle)))
+
+
+@sound("water_cooler_blub", variants=3, loudness=0.5)
+def _cooler_blub(rate: int, rng: np.random.Generator) -> F64Array:
+    """A bottle settling on its own: a bubble or two."""
+    return _bubbles(rate, rng, 0.5, int(rng.integers(1, 3)), (220.0, 380.0))
+
+
+@sound("vending_machine_dispense", variants=2, loudness=0.75)
+def _vend(rate: int, rng: np.random.Generator) -> F64Array:
+    """The spiral turning (a small motor's buzz through its gears), then
+    the snack dropping into the tray: a thump and a rattle."""
+    seconds, drop = 1.5, rng.uniform(1.0, 1.1)
+    t = _time(rate, seconds)
+    hz = rng.uniform(85, 100)
+    buzz = sum(np.sin(2 * np.pi * k * hz * t) / k for k in range(1, 24))  # a sawtooth
+    stops = drop - 0.1
+    turning = np.clip(t / 0.05, 0.0, 1.0) * np.clip((stops - t) / 0.05, 0.0, 1.0)
+    gears = _band(_noise(rng, len(t)), rate, 400, 2500)
+    motor = (0.5 * buzz / np.max(np.abs(buzz)) + 0.3 * gears / np.max(np.abs(gears))) * turning
+    thump = _band(_noise(rng, len(t)), rate, 50, 500) * _decay(t, 0.002, 0.04, drop)
+    rattle = sum(
+        _band(_noise(rng, len(t)), rate, 2000, 7000) * _decay(t, 0.0005, 0.006, drop + d)
+        for d in (0.03, 0.07, 0.1)
+    )
+    return np.asarray(motor + thump / np.max(np.abs(thump)) + 0.3 * rattle / np.max(np.abs(rattle)))
+
+
+@sound("vending_machine_refuse", loudness=0.45)
+def _vend_refuse(rate: int, rng: np.random.Generator) -> F64Array:
+    """No: two short electronic beeps."""
+    t = _time(rate, 0.32)
+    tone = np.sin(2 * np.pi * 1000 * t) + 0.3 * np.sin(2 * np.pi * 3000 * t)
+    gate = ((t > 0.01) & (t < 0.11)) | ((t > 0.19) & (t < 0.29))
+    return np.asarray(tone * _band(gate.astype(np.float64), rate, 0, 400))  # soft edges
+
+
 # -- the servers' hum -----------------------------------------------------
 
 HUM_SECONDS = 3.0  # the loop's length: long enough that the fan's noise doesn't audibly repeat
@@ -314,6 +389,19 @@ def _server_hum(rate: int, rng: np.random.Generator) -> F64Array:
     whine = 0.04 * np.sin(2 * np.pi * 3100 * t)  # a drive spinning
     wobble = 1.0 + 0.1 * np.sin(2 * np.pi * t / HUM_SECONDS)  # once round the loop
     return np.asarray(hum * wobble + 0.25 * fan / np.max(np.abs(fan)) + whine)
+
+
+@sound("vending_hum", loudness=0.5, loop=True)
+def _vending_hum(rate: int, rng: np.random.Generator) -> F64Array:
+    """A vending machine's chiller: a compressor's low throb (mains, 50 Hz
+    and harmonics, beating slowly) and a faint rattle in its panels."""
+    seconds = 2.0  # every partial a whole number of cycles in it (half-hertz steps)
+    t = _time(rate, seconds)
+    throb = sum(
+        a * np.sin(2 * np.pi * f * t) for f, a in ((50, 0.6), (100, 0.8), (100.5, 0.4), (150, 0.2))
+    )
+    rattle = _band(_noise(rng, len(t)), rate, 200, 900, circular=True)
+    return np.asarray(throb + 0.15 * rattle / np.max(np.abs(rattle)))
 
 
 def save_wavs(folder: str, rate: int = 44100) -> list[str]:

@@ -11,8 +11,9 @@ milliseconds of sound at a time, so playing costs the game loop almost
 nothing (a call to start a sound, one to set its two volumes). The mixer
 has a fixed number of channels (CHANNELS), one sound each at once; when
 all are busy a new sound is dropped, so nothing quieter than QUIETEST is
-started at all. Channel 0 is kept for the servers' hum, looping, its
-volume set each frame.
+started at all. The first channels are kept for the loops (the servers'
+hum, the vending machines' chiller), one each, their volumes set each
+frame.
 
 No sound device (a server, a VM, a broken driver), or sound turned off
 (AudioConfig.enabled): `Audio` does nothing, and says so once in the log.
@@ -27,12 +28,11 @@ import pygame
 from numpy.typing import NDArray
 
 from ok_doomer.client.config import AudioConfig
-from ok_doomer.client.sounds import I16Array, bank
+from ok_doomer.client.sounds import SOUNDS, I16Array, bank
 
 log = logging.getLogger(__name__)
 
 CHANNELS = 32
-HUM_CHANNEL = 0  # reserved: the hum's loop
 NEAR = 1.5  # cells: as loud as it gets this close; half as loud twice as far
 FADE = 0.25  # of the hearing distance: the last part, where sounds fade to nothing
 PAN = 0.8  # how far to one side a sound beside you goes (1: in one ear only)
@@ -71,7 +71,7 @@ class Audio:
         self._sounds: dict[str, tuple[pygame.mixer.Sound, ...]] = {}
         self._last: dict[str, int] = {}  # each sound's variant played last
         self._rng = random.Random(seed)
-        self._hum: pygame.mixer.Channel | None = None
+        self._loops: dict[str, pygame.mixer.Channel] = {}  # a reserved channel a loop
         if not config.enabled:
             log.info("sound off (AudioConfig.enabled)")
             return
@@ -90,12 +90,13 @@ class Audio:
             log.warning("no sound: the mixer's samples are %d-bit", size)
             return
         pygame.mixer.set_num_channels(CHANNELS)
-        pygame.mixer.set_reserved(HUM_CHANNEL + 1)
+        loops = sorted(name for name, kind in SOUNDS.items() if kind.loop)
+        pygame.mixer.set_reserved(len(loops))
         self._sounds = {
             name: tuple(pygame.sndarray.make_sound(_layout(a, channels, size)) for a in variants)
             for name, variants in bank(rate).items()
         }
-        self._hum = pygame.mixer.Channel(HUM_CHANNEL)
+        self._loops = {name: pygame.mixer.Channel(i) for i, name in enumerate(loops)}
         self.on = True
 
     def place(self, x: float, y: float, facing: float) -> None:
@@ -112,17 +113,18 @@ class Audio:
         side = loudness * math.cos(math.pi / 4)  # as `stereo` has a sound in the middle
         self._play(name, side, side)
 
-    def hum(self, left: float, right: float) -> None:
-        """The servers' hum, looping, at these volumes (0, 0: silent)."""
-        if self._hum is None or "server_hum" not in self._sounds:
+    def loop(self, name: str, left: float, right: float) -> None:
+        """A looping sound (on its own channel) at these volumes; (0, 0) stops it."""
+        channel = self._loops.get(name)
+        if channel is None:
             return
         if left <= 0.0 and right <= 0.0:
-            if self._hum.get_busy():
-                self._hum.stop()
+            if channel.get_busy():
+                channel.stop()
             return
-        if not self._hum.get_busy():
-            self._hum.play(self._sounds["server_hum"][0], loops=-1)
-        self._hum.set_volume(min(1.0, left * self.volume), min(1.0, right * self.volume))
+        if not channel.get_busy():
+            channel.play(self._sounds[name][0], loops=-1)
+        channel.set_volume(min(1.0, left * self.volume), min(1.0, right * self.volume))
 
     def pause(self, paused: bool) -> None:
         """Everything held where it is (the pause menu), or carried on."""
