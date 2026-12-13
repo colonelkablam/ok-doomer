@@ -319,7 +319,7 @@ def test_the_about_page_says_who_what_terms_and_where() -> None:
     assert menu.screen == "about" and menu.title() == "ABOUT"
     assert [i.label for i in menu.items()] == ["BACK"]
     words = " ".join(line for line, _ in about_lines())
-    assert f"VERSION {VERSION}" in words and STUDIO.upper() in words.upper()
+    assert f"VERSION {VERSION.upper()}" in words and STUDIO.upper() in words.upper()
     assert "GPL" in words and "NO WARRANTY" in words and HOME in words
     assert "DONATIONS" in words
     assert "IS OUT" not in words and "9.9.9 IS OUT" in " ".join(w for w, _ in about_lines("9.9.9"))

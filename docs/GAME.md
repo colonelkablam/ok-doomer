@@ -139,7 +139,7 @@ Planned, roughly in order [planned]:
     chosen on the menu; they arm themselves and fight (DESIGN.md, Combat).
     Rounds [built]: first to 10 frags wins; "ANN WINS" across the middle
     and the scoreboard for 8 s (nobody moves), then a fresh round: frags
-    to nothing, everyone back in empty-handed, every pickup back.
+    to nothing, everyone back with only their fists, every pickup back.
     The scoreboard [built]: F2, a small list top right, best first, you
     marked; you can play with it up.
 - **Later floors** reuse the loop with variations: a stairwell as an
@@ -442,10 +442,34 @@ of the floor, round buttons under it, the top one lit as it rides up.
   forward, nose block up, the lever's end the grip), staples out of its
   base; the
   **mop**, a caretaker's string mop (varnished handle, steel clamp,
-  grubby off-white strings), swung across the view right to left. Lying
-  about they spin slowly and hover, bigger than in your hands so they
-  read across a room. In deathmatch they stay (anyone without one can
-  take it); ammo is taken, and comes back.
+  grubby off-white strings), swung across the view right to left
+  (11 Dec 2026, after playing: "too high in view", "a different swipe"
+  [built]: carried low, the head in the lower left under the horizon;
+  the swing snaps back low to the right and swabs flat across through
+  the middle, at body height, as its hit does, out low on the left).
+  Lying about they spin slowly and hover, bigger than in your hands so
+  they read across a room. In deathmatch they stay (anyone without one
+  can take it); ammo is taken, and comes back.
+- **Fists** [built 11 Dec 2026, the user: "a default punch fist"]:
+  everyone's, from the start and after dying, never dropped. Jabs: one
+  fist, your right, low and right of the middle, punching out and up
+  into the middle (two taking turns looked busy: the user, "just one
+  fist ... looks simpler"). Drawn plainly: a skin cube on the end of
+  your shirt sleeve, the sleeve a little smaller across, running back
+  along your arm and out of the bottom of the view, angled in from your
+  shoulder; the jab stays low (the user's pick of several tries, 12 Dec
+  2026). The skin and sleeve are your own look's, as are the hands on
+  the mop and the staple gun, every 0.4 s, short (0.6) and narrow (30
+  degrees either side), at chest height. It shoves more than it hurts
+  (the user, 11 Dec 2026): 5 a hit, 12.5 a second to the mop's 42, six
+  to put down a Drone, but each knocks a Drone back 0.6 cells (the mop
+  0.5, a staple 0.2), out of its own reach for a moment: for holding one
+  off, not killing it. Players aren't shoved by anything yet. On key 1
+  with the mop (Doom's fist and chainsaw): 1 takes the mop if you have
+  it, pressed again your fists, again the mop; out of staples you're switched to the mop, else your
+  fists. A Drone hears a punch 4 cells off. Classes may later give each
+  character their own melee (the Caretaker's mop): fists are what
+  everyone has under it.
 
 ## NPC design (how enemies will work in code)
 
@@ -547,8 +571,8 @@ Built to the code design rules in `DESIGN.md`.
   barely wider than it (aimed at a jamb it ground on it: crossing from
   an angle took 6-9 s, now under 3)]; a staple gun (on the reception desk,
   by the blue pass) and a box of staples just inside the ground floor's
-  doors, to try on them (for testing: the floor starts unarmed in the long
-  run);
+  doors, to try on them (for testing: the floor starts with only fists in
+  the long run);
   4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
   (registered, by name, as types are); the attack goal starts one at
   someone it can see in front of it within 0.5 cells (centre to your

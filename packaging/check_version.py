@@ -34,6 +34,11 @@ def problems(tag: str, root: Path = ROOT) -> list[str]:
     out = []
     if not _TAG.fullmatch(tag):
         out.append(f"tag {tag!r} isn't a version: tags are v1.2.3")
+    elif ".dev" in code:  # a milestone's branch (version.py): not for release
+        out.append(
+            f"the code says {code}, a version in work: drop {code[code.index('.dev') :]} "
+            "(the milestone's pull request does, on main) before tagging"
+        )
     elif tag != f"v{code}":
         out.append(
             f"tag {tag} but the code says {code}: set VERSION in ok_doomer/version.py "
@@ -48,7 +53,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print("usage: check_version.py TAG (e.g. v0.2.0)", file=sys.stderr)
         return 2
-    found = problems(argv[0])
+    found = problems(argv[0], ROOT)
     for problem in found:
         print(f"error: {problem}", file=sys.stderr)
     if not found:

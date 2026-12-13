@@ -137,11 +137,14 @@ means adding a module and registering it, not editing a dozen files.
   and enemies go whole too, with ids (from `World.next_id`, never reused
   on a floor: enemies take the first, as the world's built).
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 11: 2 added join events,
+- **The protocol** (`shared/protocol.py`, version 14: 2 added join events,
   3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
   hand, ready; fire and a weapon key), 7 ammo and projectiles, 8 looks,
   9 deathmatch rounds, 10 hit heights by pose, 11 enemies (in snapshots;
-  their hurts and deaths), 12 an enemy alerted; bumped whenever the
+  their hurts and deaths), 12 an enemy alerted, 13 an enemy's swing,
+  14 fists, a weapon key held (one press, one switch) and how hard a
+  hit shoved an enemy;
+  bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
   join events, let newer clients in and they never heard who came and
@@ -253,6 +256,13 @@ means adding a module and registering it, not editing a dozen files.
      snapshots every tick; a fresh client after a keyframe plays on
      identically; a delta for an unchanged world is (near) empty.
      Single player sends nothing (the in-memory link) and is unchanged.
+     **Ready for UDP** (13 Dec 2026: internet play may move to UDP,
+     below): each delta names the tick it's against (`base`), and the
+     code is a pair that doesn't care which base it's given,
+     `delta(old, new)` and `patch(old, delta)`. Over TCP the base is
+     always the tick before; over UDP it would be the last snapshot the
+     client says it has (so a lost packet costs nothing: the next delta
+     is against what did arrive), with only the choice of base to change.
   2. **Measure**: the server benchmark's snapshot column (bytes a tick,
      deltas), the bot load test's Mbit/s at 4, 8, 16. Expected: an idle
      floor near nothing; most of a tick's bytes the moving players and
@@ -266,6 +276,49 @@ means adding a module and registering it, not editing a dozen files.
      between snapshots 3 ticks behind; fewer snapshots means drawing
      further behind, a gameplay cost) or rounding players' positions
      (prediction would correct every update: above).
+- **Password and flood limits** [planned, `claude/netcode`, the user 13
+  Dec 2026; were Internet, step 5 (a) and (c), worth having on a LAN
+  too]:
+  - *A server password* (optional: `--password`, and on the host's
+    menu). Never sent as itself: the server's hello carries a random
+    challenge, the client answers with `hmac(password, challenge)`
+    (stdlib `hmac`, SHA-256), the server compares (`hmac.compare_digest`).
+    Nothing to sniff or replay, no TLS needed for it, and it works the
+    same over UDP. Wrong or missing: refused, with why ("WRONG
+    PASSWORD"); the start screen asks for it when a server says it needs
+    one (LAN discovery says so too). Protocol bump.
+  - *Flood limits*, on the server: a client's line capped at a few KB
+    (only the server sends big ones: maps), longer drops the connection;
+    inputs at most a few ticks' worth ahead (more are dropped, as a
+    client can't play faster than the tick); chat a few lines a second;
+    connections per address and handshakes pending at once capped, and
+    a handshake not finished in a few seconds dropped. Each refusal
+    logged once, not once a message.
+- **Internet play** [planned, its own milestone (the user, 13 Dec 2026),
+  after netcode; its place in the order not yet decided]. Today it works
+  over a private network (Tailscale and the like: Internet, step 5) with
+  nothing to build. What the milestone is for is the link itself: over
+  TCP one lost packet holds up everything behind it until it's resent (a
+  round trip or more: a visible hitch), though a newer snapshot would
+  make the lost one worthless. Fast shooters use UDP for that reason
+  (Quake, Source). Likely shape, to confirm by measurement first (the
+  lag proxy's `--loss` on TCP, then the same with UDP):
+  - Snapshots unreliable, as deltas against the client's acknowledged
+    base (above); a client that falls too far behind gets a keyframe.
+  - Inputs sent with the last few repeated in each packet, so a lost
+    one is covered by the next.
+  - What must arrive (joins, chat, the tick's events, a new floor's map)
+    on a small reliable channel over the same socket: numbered, resent
+    until acknowledged (as ENet or QUIC do; a library only if a pure
+    Python one is small and maintained, else our own).
+  - Packets kept under ~1200 bytes (below the internet's usual MTU, so
+    nothing is fragmented): deltas and compression are what make that
+    possible, so netcode comes first.
+  - A connection handshake with the challenge above (also stops spoofed
+    addresses being used to aim our replies at someone else).
+  - Then what a public server needs (Internet, step 5): TLS or DTLS if
+    anything secret is sent, the server as a sandboxed service, one port
+    forwarded. A relay (players without an open port) only if asked for.
 - **The game client on a server** (`client/network.py`; `python -m
   ok_doomer.client --connect HOST:PORT --name NAME`): a `Connection` (a
   plain socket, `TCP_NODELAY`; a reader thread blocks on it and queues
@@ -950,7 +1003,15 @@ dm_spawn      1.5   3.5   0
   instead would push it through walls you stand close to (games give the
   weapon its own depth range for that; the ray caster has none) and cost
   the most of anything on screen; a picture costs a copy. Shaded by the
-  light where you stand (`draw_held(light=...)`), offset by a bob. Box
+  light where you stand (`draw_held(light=...)`), offset by a bob. The
+  hands and sleeves are in your own look's skin and top (12 Dec 2026, the
+  user's ask): `viewmodel.Dress` (only those two choices show in first
+  person: 5 x 6 at most), its textures made once a dress (`_kit`, shades
+  from the look's own: tops lighter, sides darker), the frames baked and
+  cached per dress (`held-<view>-<skin>-<top>`). The loading screen
+  bakes your saved look; `HeldWeapon.wear` follows the look the server
+  has for you, baking only if it changed. No recolouring of finished
+  pictures: the mop's strings share the old sleeve's cream. Box
   models only turn about the vertical, so the mop, which tilts as it's
   swung, is rendered once side on and its picture turned (nearest pixel,
   so it stays pixel art) and enlarged (2.04x) in 2D for each frame: at
@@ -965,10 +1026,10 @@ dm_spawn      1.5   3.5   0
   the axes, so only the axes swap and the side textures turn a quarter
   (`boxes.quarter_turned`). Low on the right, coming up from the bottom of
   the view, turned in a little; of the hand only what shows: a U of
-  blocks in the player figure's skin (`people.SKIN`) wrapped close round
+  blocks in your skin wrapped close round
   the grip (the lever's end), the palm's side and the back of the hand
   0.035 down it, the thumb's side 0.015, and out of the back of the hand
-  towards you (your arm, held out: not down the grip) a white shirt's
+  towards you (your arm, held out: not down the grip) your shirt's
   cuff,
   nothing more (a whole hand and forearm, seen whole, looked all wrong;
   only their top is ever seen). The black grip's end stands out of it. Firing, the lever squeezes in and the gun kicks up
@@ -1385,15 +1446,19 @@ them (registry, pickup, held view, use, hit), so each can be played at
 once: the mop first [built], then the staple gun.
 
 3. **Weapons and inventory** [built, mop slice]: a registry
-   (`shared/weapons.py`: kind, number key, damage, cooldown; melee
+   (`shared/weapons.py`: kind, number key (two can share one, ordered by
+   `rank`: key 1 takes the mop, pressed again your fists, as Doom's fist
+   and chainsaw; `in_slot`; a press, not a hold: `PlayerState.weapon_held`,
+   as `use_held`), damage, how hard it shoves (`shove`: fists hard), cooldown; melee
    reach, arc, the heights it sweeps). `PlayerState.weapons` (names,
    comma-separated: snapshots carry plain values), `weapon` (in hand),
    `ready_at` (the tick it can next be used); `PlayerInput.fire` (held)
    and `weapon` (a number key's slot); protocol 6. The server merges a
    fire or weapon tap as it does use and jump. Hold fire and it repeats
    each cooldown; a switch (or a weapon just picked up) takes 0.3 s to be
-   ready. You spawn with nothing (fire does nothing); dying, you lose
-   what you held, and in deathmatch the dispensers' allowance for you
+   ready. You spawn with your fists (since 11 Dec 2026: before, with
+   nothing, fire doing nothing); dying, you lose what you held but
+   them, and in deathmatch the dispensers' allowance for you
    starts again. Ammo: `PlayerState.ammo` by type ({"staples": 30};
    a snapshot sends a dict as (key, number) pairs); a weapon's
    `ammo`, `per_use`, `given` (with it when picked up); `AMMO_MAX`.
@@ -1460,7 +1525,8 @@ once: the mop first [built], then the staple gun.
    click that captures the mouse doesn't fire), number keys switch
    (`ControlsConfig.weapons`). The weapon in hand is drawn
    (`viewmodel.HeldWeapon`), shaded by the light where you stand
-   (`Renderer.light_at`), swaying as you walk. **Weapon prediction**
+   (`Renderer.light_at`), swaying as you walk (`client/bob.py`, in step
+   with the view's bob: below). **Weapon prediction**
    (`client/firing.py`), as Quake III and Half-Life did: your own
    swing plays on the click, not a round trip later; what it hit is
    never predicted (damage, deaths, frags: the server's alone), and
@@ -1492,7 +1558,7 @@ once: the mop first [built], then the staple gun.
 8. **Bots that fight** [built] (`shared/bots.py`): run by the server as
    players with no connection (`GameServer.bots`; `ServerConfig.bots`,
    `--bots`), deathmatch only; each tick a `Fighter` brain reads the world
-   and gives the input a player would. Empty-handed it goes for a weapon
+   and gives the input a player would. With only its fists it goes for a weapon
    (or staples, running low; under 6 with a box within 8 cells it breaks
    off a fight to fetch it, rather than shoot itself dry); armed, it turns on the nearest player in
    sight (the DDA, full walls), closes in (the mop's reach; with the
@@ -1526,6 +1592,17 @@ once: the mop first [built], then the staple gun.
    (30 damage: full): the view washes red (as Doom's did) and fades over
    0.4 s, and the camera jerks up and aside and settles over 0.2 s. The
    jolt moves only the view, never your aim or what's sent.
+   **The view's bob** (`client/bob.py`, 11 Dec 2026, the user: "it looks
+   too smooth"): the eye dips once a cell walked (3.5 a second at full
+   speed), 0.02 walls (~5 cm) at most, its size following your speed
+   (smoothed over 0.12 s: half crouch-walking, none in the air); landing,
+   it dips by how fast you came down (0.012 walls a wall a second, at
+   most 0.05) and comes back in ~0.3 s. The held weapon sways in step,
+   lowest at either side. Like the jolt, the picture only: shots and aim
+   use the steady eye, nothing is sent. Up and down only (a raycaster
+   can't roll the view). `[render] bob` scales it, 0 for none (bobs make
+   some people queasy). Measured: no cost (the renderer draws from any
+   eye height every frame anyway: stairs, crouching).
 9. **Player looks** [built]
    (`shared/looks.py`): body type (1: broader shoulders and a tie; 2:
    narrower, an open collar), hair (quiff, short, long, bob, bald) and
@@ -1573,7 +1650,7 @@ once: the mop first [built], then the staple gun.
    shows "ANN WINS" (or "YOU WIN") and "NEXT ROUND IN 5" across the
    middle with the scoreboard. At `over_until` a fresh round
    (`MatchStarted`): frags to nothing, everyone placed again at full
-   health, empty-handed, every pickup and dispenser back, nothing in
+   health, only their fists, every pickup and dispenser back, nothing in
    flight. The winner is drawn from the frags (most, the first in on a
    tie, as the server picks), so someone joining mid-intermission sees
    it too. `over_until` rides in snapshots (protocol 9).
@@ -1702,6 +1779,23 @@ Rules that have come out of it (details in the sections above):
 
 Noted at the end of a session, to pick up next:
 
+- **Left over from `claude/feel` (0.1.1), to judge in play** (parked
+  13 Dec 2026, merged before they were played):
+  - The fists' shove (0.6 cells a punch, 5 damage): a Drone is pushed
+    just out of its own reach and back in about one cooldown, so
+    punching may hold one off for good. If it's too safe: `FISTS.shove`
+    6 -> 4 (0.4 cells).
+  - Dark skin's fist in a dim room: its shaded sides (the look's shade
+    less 3) may go near black. If so, lift the held view's skin shades a
+    little for dark looks (`viewmodel._kit`).
+  - The view bob's size and the mop's low carry (`bob = 1.0` in the
+    client config scales the bob; 0 turns it off).
+  - Shoving players (fists in deathmatch): nothing shoves a player yet;
+    it needs knockback in the predicted movement, better done with or
+    after netcode.
+- **Enemy tuning by play** (milestone 4, still open): wind-up fairness
+  (0.25-0.45 s), Drones bunching in doorways, whether the swerve reads
+  as menacing (GAME.md, NPC design).
 - **Option, if held fire feels uneven** (most likely with the staple
   gun's 0.25 s cooldown): fold weapon timing into the movement
   prediction, as Quake III did (`PM_Weapon` in its shared `bg_pmove`).
@@ -2218,6 +2312,37 @@ that takes and built the first pieces.
 - **Size, looked at again**: stripping LLVM's library saves 19 of its 179 MB
   (10%), and stripping bundled libraries is a known way to break them:
   not done.
+- **Versions** (decided 11 Dec 2026, with the user: "we need to bump the
+  v as we add"). `0.MINOR.PATCH` until 1.0, in `ok_doomer/version.py`
+  (`VERSION`) and `pyproject.toml`:
+  - **A milestone merged into `main` bumps MINOR** (0.1.0 -> 0.2.0).
+    While its branch is in work it says the next number with `.dev0`
+    (`0.2.0.dev0`, PEP 440's form, which pyproject.toml accepts): set by
+    the branch's first commit, dropped by its pull request's last. A
+    checkout of the branch says it's unfinished (the start screen shows
+    V0.2.0.DEV0: the menus' font is capitals), and `main` only ever holds
+    plain numbers.
+  - **Anything merged between milestones bumps PATCH** (0.2.0 -> 0.2.1):
+    a fix, tuning (the Drones' numbers after play), a level tweak, in its
+    own small pull request with the bump in it.
+  - **0.1.0** is everything up to and including milestone 4 (enemies): it
+    was never released, and isn't renumbered. The first under this rule:
+    `claude/feel` (between milestones: the view's bob, the mop held low,
+    fists), 0.1.1; then netcode, 0.2.0.
+  - **1.0.0: the full game loop** (the user, 11 Dec 2026: "procedural
+    levels leading to boss fight", with the network improvements, the
+    AI's development, classes and gameplay tweaks on the way there).
+    What exactly counts is decided nearer the time.
+  - **Releasing is separate**: a release tags whatever `main` says (below),
+    and most versions are never released (releases are parked). A version
+    in work is never released: `packaging/check_version.py` refuses one.
+  - **The protocol version** (`shared/protocol.py`) stays its own
+    integer, bumped whenever the wire format changes, whatever the game's
+    version: it decides who can play with whom, the game's version says
+    what's in it. Tying them would lock players apart over a fix that
+    sends nothing different.
+  - In code: `client/updates.py` reads `0.2.0.dev0` as older than the
+    0.2.0 release; the bake cache keys on the whole string.
 - **Releasing** (the steps; the first hasn't been done: Parked, below).
   The version is in two places, `ok_doomer/version.py` (`VERSION`) and
   `pyproject.toml`, and a test fails if they differ. For a release:

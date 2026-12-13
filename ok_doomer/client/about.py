@@ -15,14 +15,14 @@ Line = tuple[str, bool]  # the words, and whether they're lit up
 
 def credit() -> str:
     """One line: the game, its version, its makers (the pause menu's)."""
-    return f"OK DOOMER V{VERSION} - {STUDIO}"
+    return f"OK DOOMER V{VERSION.upper()} - {STUDIO}"  # (a version in work: .DEV0)
 
 
 def about_lines(newer: str | None = None) -> list[Line]:
     """The ABOUT page, a line at a time ("": a gap). `newer`: a version
     that's out and isn't this one (client/updates.py)."""
     # One line either way: with a newer one out, the page also has its button.
-    version = f"VERSION {VERSION}" + (f" - {newer} IS OUT" if newer is not None else "")
+    version = f"VERSION {VERSION.upper()}" + (f" - {newer} IS OUT" if newer is not None else "")
     donations = (
         f"DONATIONS: {DONATE}" if DONATE else "DONATIONS: NOT OPEN YET. THEY'LL BE THERE TOO."
     )

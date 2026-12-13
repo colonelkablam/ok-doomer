@@ -18,6 +18,7 @@ from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.pickups import METER_MAX
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.spawn import place_player
+from ok_doomer.shared.weapons import BARE_HANDS
 from ok_doomer.shared.world import World
 
 NOBODY = 0  # `by` for harm that's nobody's doing (no player has id 0)
@@ -37,22 +38,29 @@ def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY, what:
         _die(world, victim, by, what)
 
 
-def hurt_enemy(world: World, victim: Enemy, amount: int, by: int = NOBODY) -> None:
-    """Enemy `victim` takes a hit of `amount` from player `by`."""
+def hurt_enemy(
+    world: World, victim: Enemy, amount: int, by: int = NOBODY, shove: float = 1.0
+) -> None:
+    """Enemy `victim` takes a hit of `amount` from player `by`, shoving it
+    `shove` times as hard as it hurts (WeaponType.shove)."""
     if victim.dead or amount <= 0:
         return
     victim.health = max(0, victim.health - amount)
     victim.hurt_at = world.tick
-    world.events.append(EnemyHurt(world.tick, victim.id, victim.type, amount, by, victim.health))
+    world.events.append(
+        EnemyHurt(world.tick, victim.id, victim.type, amount, by, victim.health, amount * shove)
+    )
     if victim.health == 0:
         victim.dead_at = world.tick
         world.events.append(EnemyDied(world.tick, victim.id, victim.type, by))
 
 
-def strike(world: World, victim: PlayerState | Enemy, amount: int, by: int = NOBODY) -> None:
-    """A hit on whoever it is: a player or an enemy."""
+def strike(
+    world: World, victim: PlayerState | Enemy, amount: int, by: int = NOBODY, shove: float = 1.0
+) -> None:
+    """A hit on whoever it is: a player or an enemy (shoved: `hurt_enemy`)."""
     if isinstance(victim, Enemy):
-        hurt_enemy(world, victim, amount, by)
+        hurt_enemy(world, victim, amount, by, shove)
     else:
         hurt(world, victim, amount, by)
 
@@ -66,6 +74,7 @@ def _die(world: World, victim: PlayerState, by: int, what: str = "") -> None:
     delay = round(world.config.combat.respawn_seconds * world.config.tick_rate)
     victim.respawn_at = world.tick + max(1, delay)
     victim.z_velocity, victim.crouching, victim.use_held = 0.0, False, False
+    victim.weapon_held = 0
     by_name = killer.name if killer is not None else what
     world.events.append(Died(world.tick, victim.id, victim.name, by, by_name))
 
@@ -98,20 +107,22 @@ def check_match(world: World) -> None:
     for player in sorted(world.players.values(), key=lambda p: p.id):
         player.frags, player.respawn_at = 0, -1
         player.health, player.coffee = METER_MAX["health"], 0
-        player.weapons, player.weapon, player.ready_at, player.ammo = "", "", 0, {}
+        player.weapons = player.weapon = BARE_HANDS
+        player.ready_at, player.ammo = 0, {}
         place_player(world, player)
     world.events.append(MatchStarted(world.tick))
 
 
 def respawn_due(world: World) -> None:
     """Bring back the dead whose time's up (the server, each tick): full
-    health, no coffee, empty-handed (what they held is lost); in deathmatch
+    health, no coffee, their fists (what else they held is lost); in deathmatch
     the dispensers' allowance for them starts again (GAME.md, Pickups)."""
     for player in sorted(world.players.values(), key=lambda p: p.id):
         if player.dead and world.tick >= player.respawn_at:
             player.respawn_at = -1
             player.health, player.coffee = METER_MAX["health"], 0
-            player.weapons, player.weapon, player.ready_at = "", "", 0
+            player.weapons = player.weapon = BARE_HANDS
+            player.ready_at = 0
             player.ammo = {}
             if world.mode == DEATHMATCH.name:
                 for dispenser in world.dispensers:

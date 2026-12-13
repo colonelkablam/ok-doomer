@@ -77,8 +77,8 @@ def test_the_mop_sweeps_right_to_left_smoothly_and_comes_back() -> None:
 
     poses = mop_poses()
     sweep = poses[MOP_WIND_FRAMES : MOP_WIND_FRAMES + MOP_SWING_FRAMES + 1]
-    hands = [x for _, (x, _) in sweep]
-    heads = [head for head, _ in sweep]
+    hands = [x for _, (x, _), _ in sweep]
+    heads = [head for head, _, _ in sweep]
     assert hands == sorted(hands, reverse=True)  # the hands go right to left
     assert heads == sorted(heads)  # the head turns through
     steps = [b - a for a, b in zip(heads, heads[1:], strict=False)]
@@ -150,3 +150,60 @@ def test_the_held_view_tool_bakes_every_weapons_frames(tmp_path: object) -> None
     data = np.load(out)
     assert data["room"].shape == (CFG.width, CFG.height)
     assert "staple_gun/1/index" in data and "mop/0/opaque" in data
+
+
+def test_your_fist_jabs_up_and_in_towards_the_middle(
+    held: dict[str, tuple[HeldFrame, ...]],
+) -> None:
+    from ok_doomer.client.viewmodel import JAB
+
+    fists = held["fists"]
+    assert len(fists) == 1 + len(JAB)  # at rest, then the jab
+
+    def middle(f: HeldFrame) -> float:
+        """Across, the middle of its top."""
+        cols = np.nonzero(f.opaque[:, :4].any(axis=1))[0]
+        return f.left + float(cols.mean())
+
+    rest, out = fists[0], fists[1 + JAB.index(1.0)]
+    assert middle(rest) > CFG.width / 2  # one fist, your right
+    assert out.top < rest.top  # out, it's higher up
+    assert abs(middle(out) - CFG.width / 2) < abs(middle(rest) - CFG.width / 2)  # and nearer
+
+
+def test_each_use_of_your_fist_plays_the_same_jab() -> None:
+    from ok_doomer.client.viewmodel import USE_FRAME_SECONDS, HeldWeapon
+
+    hands = HeldWeapon(CFG)
+    fists = hands.frames["fists"]
+    mid = USE_FRAME_SECONDS["fists"] * 1.5  # into the jab's second frame
+    assert hands.frame("fists", 0.0) is fists[0]  # at rest
+    for now in (1.0, 2.0):
+        hands.fired(now)
+        assert hands.frame("fists", now + mid) is fists[2]
+        assert hands.frame("fists", now + 0.5) is fists[0]  # done
+
+
+def test_your_hands_are_in_your_look_s_skin_and_top() -> None:
+    from ok_doomer.client.viewmodel import Dress
+
+    plain = bake_held(CFG)["fists"][0]
+    other = bake_held(CFG, Dress("dark", "pink"))["fists"][0]
+    assert plain.opaque.shape == other.opaque.shape  # the same shape,
+    shown = plain.opaque & other.opaque
+    assert (plain.index[shown] != other.index[shown]).mean() > 0.9  # other colours
+
+
+def test_held_weapons_follow_a_change_of_look() -> None:
+    from ok_doomer.client.viewmodel import Dress, HeldWeapon, dress_of
+    from ok_doomer.shared.looks import Look
+
+    hands = HeldWeapon(CFG)
+    assert hands.dress == Dress()
+    first = hands.frames
+    hands.wear(Look().code)  # the same: nothing baked
+    assert hands.frames is first
+    look = Look(skin="brown", top="green")
+    hands.wear(look.code)
+    assert hands.dress == dress_of(look.code) == Dress("brown", "green")
+    assert hands.frames is not first

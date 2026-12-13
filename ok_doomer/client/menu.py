@@ -498,7 +498,7 @@ class Menu:
         )
         text(hint, w / 2, h - 5, colour=DIM)
         if self.screen == "main":  # which version this is; a newer one, if it's out
-            version = f"V{VERSION}"
+            version = f"V{VERSION.upper()}"  # (the font: capitals)
             text(version, w - 3 - text_width(version, FONT_5X7), 9, centre=False, colour=DIM)
             lines = wrap(notice(self.update), FONT_5X7, w - 2 * LEFT) if self.update else []
             # Over the hint, if the items leave room (REJOIN's block may not).

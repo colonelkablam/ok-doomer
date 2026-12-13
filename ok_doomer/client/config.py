@@ -23,6 +23,10 @@ class RenderConfig:
     ceiling_colour: Colour | None = None
     floor_colour: Colour | None = None
     show_fps: bool = False  # always (the stats toggle shows it too)
+    # The view bobbing as you walk and dipping as you land, and the held
+    # weapon's sway (client/bob.py): 1 as made, 0 none (bobs make some
+    # people queasy), anything between.
+    bob: float = 1.0
     # Other players' names over their heads: the terminals' green pixel font,
     # `name_scale` frame pixels a font pixel (1: 3x5 letters), on a black
     # panel (False: a black outline round the letters).
@@ -90,7 +94,8 @@ class ControlsConfig:
     crouch: tuple[str, ...] = ("left ctrl", "c")
     use: tuple[str, ...] = ("e",)  # open and close doors
     fire: tuple[str, ...] = ()  # keys that fire, as well as the left mouse button
-    # Weapon keys: the first picks the weapon in slot 1 (the mop), and so on.
+    # Weapon keys: the first picks the weapon in slot 1 (the mop, or your
+    # fists: pressed again, the other), and so on.
     weapons: tuple[str, ...] = ("1", "2", "3", "4", "5")
     chat: tuple[str, ...] = ("t",)  # type a message to everyone; Enter sends it
     # Toggles in the game (F11 / Alt+Enter, full screen, is fixed: it works

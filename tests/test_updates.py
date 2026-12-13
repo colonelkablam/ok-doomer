@@ -37,6 +37,14 @@ def test_this_game_s_own_version_reads() -> None:
     assert parse_version(VERSION) is not None
 
 
+def test_a_version_in_work_is_older_than_its_release() -> None:
+    assert parse_version("0.2.0.dev0") == (0, 2, 0)
+    assert newer("v0.2.0", "0.2.0.dev0") == "0.2.0"  # its release is out
+    assert newer("v0.1.0", "0.2.0.dev0") is None  # the last one: older
+    assert newer("v0.3.0", "0.2.0.dev0") == "0.3.0"
+    assert newer("v0.2.0.dev0", "0.2.0.dev0") is None  # (never released, but)
+
+
 def test_the_check_asks_once_on_its_own_thread() -> None:
     asked = []
 
@@ -109,7 +117,7 @@ def test_the_menu_says_a_newer_version_is_out_and_which_this_is() -> None:
 def test_the_notice_is_in_the_font() -> None:
     from ok_doomer.client.pixelart import FONT_5X7
 
-    missing = set(notice("10.20.30") + f"V{VERSION}") - set(FONT_5X7)
+    missing = set(notice("10.20.30") + f"V{VERSION.upper()}") - set(FONT_5X7)
     assert not missing, missing
 
 
