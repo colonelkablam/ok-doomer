@@ -11,13 +11,16 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/netcode` (decided 11 Dec 2026, widened 13 Dec
+- Active branch: `claude/audio` (3d, started 13 Dec 2026 ahead of
+  netcode at the user's word: first sounds, kept simple: footsteps,
+  weapons, E, the Drones, the servers' hum; DESIGN.md, Sound; at
+  0.2.0.dev0). Then `claude/netcode` (decided 11 Dec 2026, widened 13 Dec
   2026: sending less (delta snapshots, then by measurement) and a server
   password and flood limits; DESIGN.md Networking, "Sending less" and
   "Password and flood limits"; before classes, as it changes the
-  protocol; at 0.2.0.dev0: merge `main` into it first). Then
+  protocol; renumbered 0.3.0.dev0: merge `main` into it first). Then
   `claude/classes` (3c: a tank, a damage dealer and a healer, made for
-  co-op against enemies), `claude/audio` (3d), then `claude/lighting`
+  co-op against enemies), then `claude/lighting`
   (parked 8 Dec 2026: plant-room darkness, emergency lights, maybe
   coloured light; DESIGN.md, Visual fixes). Internet play is a milestone
   of its own (13 Dec 2026; likely UDP: DESIGN.md Networking, "Internet
