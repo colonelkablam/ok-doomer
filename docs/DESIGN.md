@@ -256,6 +256,13 @@ means adding a module and registering it, not editing a dozen files.
      snapshots every tick; a fresh client after a keyframe plays on
      identically; a delta for an unchanged world is (near) empty.
      Single player sends nothing (the in-memory link) and is unchanged.
+     **Ready for UDP** (13 Dec 2026: internet play may move to UDP,
+     below): each delta names the tick it's against (`base`), and the
+     code is a pair that doesn't care which base it's given,
+     `delta(old, new)` and `patch(old, delta)`. Over TCP the base is
+     always the tick before; over UDP it would be the last snapshot the
+     client says it has (so a lost packet costs nothing: the next delta
+     is against what did arrive), with only the choice of base to change.
   2. **Measure**: the server benchmark's snapshot column (bytes a tick,
      deltas), the bot load test's Mbit/s at 4, 8, 16. Expected: an idle
      floor near nothing; most of a tick's bytes the moving players and
@@ -269,6 +276,49 @@ means adding a module and registering it, not editing a dozen files.
      between snapshots 3 ticks behind; fewer snapshots means drawing
      further behind, a gameplay cost) or rounding players' positions
      (prediction would correct every update: above).
+- **Password and flood limits** [planned, `claude/netcode`, the user 13
+  Dec 2026; were Internet, step 5 (a) and (c), worth having on a LAN
+  too]:
+  - *A server password* (optional: `--password`, and on the host's
+    menu). Never sent as itself: the server's hello carries a random
+    challenge, the client answers with `hmac(password, challenge)`
+    (stdlib `hmac`, SHA-256), the server compares (`hmac.compare_digest`).
+    Nothing to sniff or replay, no TLS needed for it, and it works the
+    same over UDP. Wrong or missing: refused, with why ("WRONG
+    PASSWORD"); the start screen asks for it when a server says it needs
+    one (LAN discovery says so too). Protocol bump.
+  - *Flood limits*, on the server: a client's line capped at a few KB
+    (only the server sends big ones: maps), longer drops the connection;
+    inputs at most a few ticks' worth ahead (more are dropped, as a
+    client can't play faster than the tick); chat a few lines a second;
+    connections per address and handshakes pending at once capped, and
+    a handshake not finished in a few seconds dropped. Each refusal
+    logged once, not once a message.
+- **Internet play** [planned, its own milestone (the user, 13 Dec 2026),
+  after netcode; its place in the order not yet decided]. Today it works
+  over a private network (Tailscale and the like: Internet, step 5) with
+  nothing to build. What the milestone is for is the link itself: over
+  TCP one lost packet holds up everything behind it until it's resent (a
+  round trip or more: a visible hitch), though a newer snapshot would
+  make the lost one worthless. Fast shooters use UDP for that reason
+  (Quake, Source). Likely shape, to confirm by measurement first (the
+  lag proxy's `--loss` on TCP, then the same with UDP):
+  - Snapshots unreliable, as deltas against the client's acknowledged
+    base (above); a client that falls too far behind gets a keyframe.
+  - Inputs sent with the last few repeated in each packet, so a lost
+    one is covered by the next.
+  - What must arrive (joins, chat, the tick's events, a new floor's map)
+    on a small reliable channel over the same socket: numbered, resent
+    until acknowledged (as ENet or QUIC do; a library only if a pure
+    Python one is small and maintained, else our own).
+  - Packets kept under ~1200 bytes (below the internet's usual MTU, so
+    nothing is fragmented): deltas and compression are what make that
+    possible, so netcode comes first.
+  - A connection handshake with the challenge above (also stops spoofed
+    addresses being used to aim our replies at someone else).
+  - Then what a public server needs (Internet, step 5): TLS or DTLS if
+    anything secret is sent, the server as a sandboxed service, one port
+    forwarded. A relay (players without an open port) only if asked for.
 - **The game client on a server** (`client/network.py`; `python -m
   ok_doomer.client --connect HOST:PORT --name NAME`): a `Connection` (a
   plain socket, `TCP_NODELAY`; a reader thread blocks on it and queues
@@ -1729,6 +1779,23 @@ Rules that have come out of it (details in the sections above):
 
 Noted at the end of a session, to pick up next:
 
+- **Left over from `claude/feel` (0.1.1), to judge in play** (parked
+  13 Dec 2026, merged before they were played):
+  - The fists' shove (0.6 cells a punch, 5 damage): a Drone is pushed
+    just out of its own reach and back in about one cooldown, so
+    punching may hold one off for good. If it's too safe: `FISTS.shove`
+    6 -> 4 (0.4 cells).
+  - Dark skin's fist in a dim room: its shaded sides (the look's shade
+    less 3) may go near black. If so, lift the held view's skin shades a
+    little for dark looks (`viewmodel._kit`).
+  - The view bob's size and the mop's low carry (`bob = 1.0` in the
+    client config scales the bob; 0 turns it off).
+  - Shoving players (fists in deathmatch): nothing shoves a player yet;
+    it needs knockback in the predicted movement, better done with or
+    after netcode.
+- **Enemy tuning by play** (milestone 4, still open): wind-up fairness
+  (0.25-0.45 s), Drones bunching in doorways, whether the swerve reads
+  as menacing (GAME.md, NPC design).
 - **Option, if held fire feels uneven** (most likely with the staple
   gun's 0.25 s cooldown): fold weapon timing into the movement
   prediction, as Quake III did (`PM_Weapon` in its shared `bg_pmove`).
