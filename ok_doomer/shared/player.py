@@ -16,12 +16,14 @@ class PlayerState:
     health: int = 100
     coffee: int = 0  # the armour meter, 0..MAX_COFFEE (GAME.md, Pickups)
     use_held: bool = False  # last tick's use button, so one press is one use
+    weapon_held: int = 0  # last tick's weapon key (its slot): one press, one switch
     frags: int = 0  # deathmatch score: kills, less suicides
     respawn_at: int = -1  # dead: the world tick they come back; -1 alive
     # Weapons (shared/weapons.py): those held (names, comma-separated), the
-    # one in hand ("" none), and the world tick it can next be used.
-    weapons: str = ""
-    weapon: str = ""
+    # one in hand ("" none), and the world tick it can next be used. Everyone
+    # has their fists (weapons.BARE_HANDS), from the start and after dying.
+    weapons: str = "fists"
+    weapon: str = "fists"
     ready_at: int = 0
     ammo: dict[str, int] = field(default_factory=dict)  # by type: {"staples": 30}
     look: str = ""  # how they look (shared/looks.py: a code; "": the default)

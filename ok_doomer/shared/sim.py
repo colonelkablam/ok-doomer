@@ -227,10 +227,12 @@ def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     SWITCH_SECONDS to be ready), and fire the one in hand while the button's
     held, once each cooldown: a Fired event, whose hits the server works out
     (shared/attacks.py)."""
-    if player_input.weapon:
-        name = in_slot(player.weapons, player_input.weapon)
+    # A press, not a hold: held, key 1 would go mop, fists, mop... a tick.
+    if player_input.weapon and player_input.weapon != player.weapon_held:
+        name = in_slot(player.weapons, player_input.weapon, player.weapon)
         if name is not None and name != player.weapon:
             _take_in_hand(world, player, name)
+    player.weapon_held = player_input.weapon
     if player_input.fire and player.weapon and world.tick >= player.ready_at:
         weapon = WEAPONS[player.weapon]
         if weapon.ammo and player.ammo.get(weapon.ammo, 0) < weapon.per_use:
@@ -243,9 +245,13 @@ def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
 
 
 def _out_of_ammo(world: World, player: PlayerState) -> None:
-    """Fire with nothing to fire: to a weapon that needs no ammo (the mop),
-    if you hold one; else nothing."""
-    spare = next((n for n in held(player.weapons) if not WEAPONS[n].ammo), None)
+    """Fire with nothing to fire: to the best weapon that needs no ammo (the
+    mop, else your fists), if you hold one; else nothing."""
+    spare = min(
+        (n for n in held(player.weapons) if not WEAPONS[n].ammo),
+        key=lambda n: -WEAPONS[n].rank,
+        default=None,
+    )
     if spare is not None and spare != player.weapon:
         _take_in_hand(world, player, spare)
 
