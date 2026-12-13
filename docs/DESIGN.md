@@ -1667,7 +1667,56 @@ players holding what they hold, the arena's mess room and WC.
 - Respawn: deathmatch = spawn point farthest from other players; co-op = start.
 - Scoring: frags, first to N.
 - Sound: `pygame.mixer` on each client, triggered by events in snapshots
-  (e.g. `{"ev": "shot", "by": 2}`).
+  and by what the client sees move (below, "Sound").
+
+## Sound
+
+Milestone 3d, on `claude/audio` (started 13 Dec 2026, ahead of netcode:
+it's client-only, so it changes nothing on the wire). First sounds,
+kept simple: footsteps, weapons, E, the Drones, the servers' hum.
+
+- **Made in code** (`client/sounds.py`): each sound a function registered
+  by name, making numpy samples from a seeded generator (the same every
+  run), some in several variants played in turn so a repeat isn't
+  identical. No sound files: no licences, nothing to package. Noises are
+  white noise band-limited in the FFT and shaped by an envelope; the
+  staple gun's spring is inharmonic sine partials; the Drones' voices are
+  additive synthesis (every harmonic of a gliding pitch, loud near the
+  vowel's formants, a growl from the subharmonic); the hum is a 3 s loop
+  whose partials are whole cycles in it (50 Hz mains and harmonics, a fan,
+  a drive's whine). Made once on the loading screen ("TUNING THE
+  SOUNDS", ~0.9 s on the VM, nearly all the Drones' voices), never in
+  play. `python -m ok_doomer.client.sounds [folder]` writes them all as
+  WAVs (default `out/sounds`) to listen to. A recorded sound could
+  replace any of them later: what plays them only knows the name.
+- **Played** (`client/audio.py`): `Audio` turns them into
+  `pygame.mixer.Sound`s at the mixer's rate and format and plays one
+  from a place in the world (`at`: 1 / distance past 1.5 cells, nothing
+  past `AudioConfig.hearing`, 20 cells; panned equal-power by the side
+  it's on, to 80% at most, less close up) or your own (`here`: the
+  middle). 32 channels, the first kept for the hum's loop; a sound under
+  2% isn't started; the same variant never twice running. No device or
+  `AudioConfig.enabled = false`: it does nothing (said once in the log).
+  Paused with the pause menu, stopped on leaving a game.
+- **What plays when** (`client/soundscape.py`, through a `Speaker`
+  Protocol, so the tests record instead of playing): footsteps,
+  everyone's, by distance walked (a step each `bob.STEP_CELLS`, at the
+  bottom of the view's dip), softer crouching, a landing off a jump or a
+  fall but not off a stair; `fire_<weapon>` on others' `Fired`, yours as
+  the loop shows your shot (on the click, as the held weapon); `use` on
+  each press of E (yours only: presses aren't events); each enemy type's
+  `<type>_moan` on its own timer (5-12 s), `_alert`, `_attack` (the
+  wind-up's grunt: a warning) and `_death` on its events; the servers'
+  hum (`server` things) only with the power on, rising over 3 s, one
+  loop whose volume is all the cabinets' in reach (powers added).
+  ~13 microseconds a frame with 4 players and 24 Drones (the VM, a
+  recording Speaker).
+- **Not yet**: doors, the lift (its ding, music), dispensers and pickups
+  (their events are sent already); the Drones' shuffling feet; sounds
+  muffled through walls and shut doors (shared/ai.py already carries a
+  noise along the way it would go: the same could set a sound's
+  loudness); others' E presses; a volume control in the menus (the
+  client config has it).
 
 ## Level editor
 
@@ -1686,7 +1735,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
-| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
+| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat. In work on `claude/audio` (13 Dec 2026, ahead of netcode): footsteps, weapons, E, the Drones, the servers' hum (above, "Sound") | Footsteps you can place by ear; every weapon heard |
 | 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13); step 5, the debug overlay (F4: `automap.draw_enemies`, from `ai.enemy_views`, the session's `enemy_views()`; routes and memories only where the server's world is to hand, single-player) and the server benchmark (Open work, "Enemies: what they cost") | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
@@ -1778,6 +1827,15 @@ Rules that have come out of it (details in the sections above):
 ## Open work
 
 Noted at the end of a session, to pick up next:
+
+- **First sounds, to judge by ear** (`claude/audio`, 13 Dec 2026; made
+  without being heard: the VM has no speakers). Most at risk: the
+  Drones' moans (a voice made in code can come out a kazoo: if so,
+  record one and drop it in by name); the balance of loudness between
+  sounds (`@sound(loudness=)` in client/sounds.py; the hum's
+  `HUM_LOUDNESS`); the footsteps' rate (one a cell walked: 3.5 a second
+  at full speed, a jog's). Listen first with `python -m
+  ok_doomer.client.sounds`, then in play.
 
 - **Left over from `claude/feel` (0.1.1), to judge in play** (parked
   13 Dec 2026, merged before they were played):
@@ -2328,7 +2386,8 @@ that takes and built the first pieces.
   - **0.1.0** is everything up to and including milestone 4 (enemies): it
     was never released, and isn't renumbered. The first under this rule:
     `claude/feel` (between milestones: the view's bob, the mop held low,
-    fists), 0.1.1; then netcode, 0.2.0.
+    fists), 0.1.1; then audio's first sounds, 0.2.0 (taken ahead of
+    netcode on 13 Dec 2026, which moved to 0.3.0.dev0).
   - **1.0.0: the full game loop** (the user, 11 Dec 2026: "procedural
     levels leading to boss fight", with the network improvements, the
     AI's development, classes and gameplay tweaks on the way there).

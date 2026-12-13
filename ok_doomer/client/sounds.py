@@ -1,0 +1,343 @@
+"""The game's sounds, made in code: numpy arrays, no sound files.
+
+Each sound is a function registered by name (`@sound`), making one
+variant from a seeded random generator, so the same sounds come out every
+run. `bank(rate)` makes them all (every variant) at the mixer's sample
+rate, once: the loading screen does it (client/loading.py), so play never
+waits for one. The mixer side, and what plays what, is client/audio.py.
+
+How they're made, roughly:
+
+- **Noises** (footsteps, swishes, clicks): white noise, band-limited by
+  zeroing the FFT bins outside a band, shaped by an envelope (a quick
+  attack, an exponential decay). A footstep on carpet is mostly a dull
+  thud under 1 kHz; a swish is noise whose louder band moves from low to
+  high as it goes.
+- **Rings** (the staple gun's spring): a few sine partials, not in
+  harmonic ratios, as struck metal's aren't, each decaying.
+- **Voices** (the Drones): additive synthesis. A voice is a buzz (the
+  vocal folds: every harmonic of the pitch f0, falling off as 1/k) heard
+  through the throat and mouth, which boost bands called formants; their
+  positions are the vowel ("oo" F1 ~300 Hz, F2 ~870 Hz; "uh" ~640, ~1190).
+  So each harmonic k is a sine at k * f0(t), loud where it's near a
+  formant. f0 glides down, wobbles (vibrato) and drifts, and a growl adds
+  the subharmonic f0 / 2, as a strained voice does.
+- **Loops** (the servers' hum): every partial a whole number of cycles in
+  the loop's length, and noise filtered round the FFT's circle, so the end
+  runs into the start without a click. UK mains: 50 Hz and its harmonics.
+"""
+
+import functools
+import math
+import zlib
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+F64Array = NDArray[np.float64]
+I16Array = NDArray[np.int16]
+Maker = Callable[[int, np.random.Generator], F64Array]
+
+PEAK = 0.9  # the loudest sample, of full scale, after normalising
+EDGE_SECONDS = 0.004  # faded in and out at the ends: a hard edge clicks
+
+
+@dataclass(frozen=True, slots=True)
+class SoundType:
+    name: str
+    make: Maker  # (rate, rng) -> samples, -1..1
+    variants: int  # made with different seeds; played in turn, so a repeat isn't identical
+    loudness: float  # its peak, 0..1: how loud it is beside the others
+    loop: bool  # played round and round (its ends meet)
+
+
+SOUNDS: dict[str, SoundType] = {}
+
+
+def sound(
+    name: str, variants: int = 1, loudness: float = 1.0, loop: bool = False
+) -> Callable[[Maker], Maker]:
+    """Register a sound maker by name."""
+
+    def register(make: Maker) -> Maker:
+        if name in SOUNDS:
+            raise ValueError(f"sound already registered: {name}")
+        SOUNDS[name] = SoundType(name, make, variants, loudness, loop)
+        return make
+
+    return register
+
+
+@functools.cache
+def bank(rate: int) -> dict[str, tuple[I16Array, ...]]:
+    """Every sound, every variant, at `rate` samples a second: 16-bit mono."""
+    return {
+        name: tuple(make(kind, rate, i) for i in range(kind.variants))
+        for name, kind in SOUNDS.items()
+    }
+
+
+def make(kind: SoundType, rate: int, variant: int) -> I16Array:
+    """One variant of a sound, normalised to its loudness, as 16-bit."""
+    rng = np.random.default_rng(zlib.crc32(kind.name.encode()) + variant)
+    x = kind.make(rate, rng)
+    if not kind.loop:
+        x = _edges(x, rate)
+    peak = float(np.max(np.abs(x))) or 1.0
+    return np.asarray(np.round(x / peak * kind.loudness * PEAK * 32767), dtype=np.int16)
+
+
+# -- building blocks ------------------------------------------------------
+
+
+def _time(rate: int, seconds: float) -> F64Array:
+    return np.arange(round(rate * seconds), dtype=np.float64) / rate
+
+
+def _band(x: F64Array, rate: int, low: float, high: float, circular: bool = False) -> F64Array:
+    """`x` with only frequencies between low and high (Hz) left. Done in
+    the FFT, which wraps round: a one-shot is padded so its tail doesn't
+    land on its start; a loop is meant to wrap."""
+    n = len(x)
+    padded = x if circular else np.concatenate([x, np.zeros(n)])
+    spectrum = np.fft.rfft(padded)
+    freqs = np.fft.rfftfreq(len(padded), 1.0 / rate)
+    spectrum[(freqs < low) | (freqs > high)] = 0.0
+    return np.fft.irfft(spectrum, len(padded))[:n]
+
+
+def _decay(t: F64Array, attack: float, tau: float, start: float = 0.0) -> F64Array:
+    """0 before `start`, rising over `attack` seconds, then falling by e
+    each `tau` seconds."""
+    s = t - start
+    rise = np.clip(s / attack, 0.0, 1.0) if attack > 0 else (s >= 0).astype(np.float64)
+    return np.asarray(rise * np.exp(-np.maximum(s - attack, 0.0) / tau))
+
+
+def _swell(t: F64Array, peak_at: float) -> F64Array:
+    """Up and down once over t's length, loudest `peak_at` (0..1) through."""
+    u = t / t[-1]
+    a = np.where(u < peak_at, u / peak_at, (1.0 - u) / (1.0 - peak_at))
+    return np.asarray(np.sin(0.5 * np.pi * np.clip(a, 0.0, 1.0)) ** 2)
+
+
+def _edges(x: F64Array, rate: int) -> F64Array:
+    n = min(len(x) // 2, max(1, round(rate * EDGE_SECONDS)))
+    ramp = np.linspace(0.0, 1.0, n)
+    x = x.copy()
+    x[:n] *= ramp
+    x[-n:] *= ramp[::-1]
+    return x
+
+
+def _noise(rng: np.random.Generator, n: int) -> F64Array:
+    return rng.standard_normal(n)
+
+
+# -- footsteps ------------------------------------------------------------
+
+
+def _footfall(rate: int, rng: np.random.Generator, seconds: float, weight: float) -> F64Array:
+    """A shoe on office carpet: a dull thud (under ~900 Hz) and a faint
+    scuff above it. `weight`: heavier is lower and longer."""
+    t = _time(rate, seconds)
+    thud = _band(_noise(rng, len(t)), rate, 60, 900 / weight) * _decay(t, 0.002, 0.018 * weight)
+    knock = np.sin(2 * np.pi * rng.uniform(65, 90) / weight * t) * _decay(t, 0.001, 0.025 * weight)
+    scuff = _band(_noise(rng, len(t)), rate, 1500, 4000) * _decay(
+        t, 0.003, 0.008, rng.uniform(0.0, 0.01)
+    )
+    return np.asarray(
+        thud / np.max(np.abs(thud)) + 0.6 * knock + 0.15 * scuff / np.max(np.abs(scuff))
+    )
+
+
+@sound("step", variants=4, loudness=0.5)
+def _step(rate: int, rng: np.random.Generator) -> F64Array:
+    return _footfall(rate, rng, 0.09, rng.uniform(0.9, 1.1))
+
+
+@sound("land", variants=2, loudness=0.75)
+def _land(rate: int, rng: np.random.Generator) -> F64Array:
+    """Coming down off a jump: both feet, heavier."""
+    return _footfall(rate, rng, 0.18, 1.6)
+
+
+# -- weapons --------------------------------------------------------------
+
+
+@sound("fire_staple_gun", variants=3, loudness=0.8)
+def _staple_gun(rate: int, rng: np.random.Generator) -> F64Array:
+    """A heavy stapler fired: the click of the trigger, the spring's ring
+    and the thump of the body, then the hammer coming back."""
+    t = _time(rate, 0.16)
+    click = _band(_noise(rng, len(t)), rate, 2000, 9000) * _decay(t, 0.0005, 0.003)
+    body = np.sin(2 * np.pi * rng.uniform(110, 140) * t) * _decay(t, 0.001, 0.02)
+    ring = sum(
+        a * np.sin(2 * np.pi * f * rng.uniform(0.97, 1.03) * t)
+        for f, a in ((1830.0, 0.5), (2710.0, 0.35), (4130.0, 0.2))
+    ) * _decay(t, 0.0005, 0.035)
+    back = _band(_noise(rng, len(t)), rate, 1500, 6000) * _decay(t, 0.0005, 0.004, 0.05)
+    return np.asarray(
+        click / np.max(np.abs(click)) + 0.7 * body + 0.3 * ring + 0.35 * back / np.max(np.abs(back))
+    )
+
+
+def _swish(
+    rate: int, rng: np.random.Generator, seconds: float, low: float, high: float
+) -> F64Array:
+    """Something swung through the air: noise in a low band, then a higher
+    one, crossfaded, so it seems to rise as it goes past."""
+    t = _time(rate, seconds)
+    n = _noise(rng, len(t))
+    middle = math.sqrt(low * high)
+    under = _band(n, rate, low, middle) * _swell(t, 0.35)
+    over = _band(n, rate, middle, high) * _swell(t, 0.55)
+    return np.asarray(under + 0.8 * over)
+
+
+@sound("fire_mop", variants=3, loudness=0.6)
+def _mop(rate: int, rng: np.random.Generator) -> F64Array:
+    return _swish(rate, rng, 0.28, 180, 2200)
+
+
+@sound("fire_fists", variants=3, loudness=0.45)
+def _fists(rate: int, rng: np.random.Generator) -> F64Array:
+    return _swish(rate, rng, 0.15, 400, 3500)
+
+
+# -- using things ---------------------------------------------------------
+
+
+@sound("use", variants=2, loudness=0.45)
+def _use(rate: int, rng: np.random.Generator) -> F64Array:
+    """E, whatever it's used on: a chunky switch, pressed and let go."""
+    t = _time(rate, 0.12)
+    press = _band(_noise(rng, len(t)), rate, 1000, 5000) * _decay(t, 0.0005, 0.004)
+    knock = np.sin(2 * np.pi * rng.uniform(190, 230) * t) * _decay(t, 0.001, 0.015)
+    let_go = _band(_noise(rng, len(t)), rate, 1500, 6000) * _decay(t, 0.0005, 0.003, 0.065)
+    return np.asarray(
+        press / np.max(np.abs(press)) + 0.5 * knock + 0.5 * let_go / np.max(np.abs(let_go))
+    )
+
+
+# -- the Drones' voices ---------------------------------------------------
+
+# Vowels as their first three formants: (centre Hz, width Hz, strength).
+Vowel = tuple[tuple[float, float, float], ...]
+OO: Vowel = ((300, 80, 1.0), (870, 100, 0.5), (2240, 150, 0.15))
+OH: Vowel = ((450, 90, 1.0), (800, 100, 0.6), (2830, 150, 0.12))
+UH: Vowel = ((640, 100, 1.0), (1190, 120, 0.5), (2390, 150, 0.12))
+AH: Vowel = ((730, 110, 1.0), (1090, 120, 0.55), (2440, 150, 0.12))
+BRIGHTEST = 4000.0  # Hz: no harmonic above this (a voice's energy is low)
+
+
+def _voice(
+    rate: int,
+    rng: np.random.Generator,
+    seconds: float,
+    pitch: tuple[float, float],
+    vowels: tuple[Vowel, Vowel],
+    growl: float,
+    peak_at: float,
+) -> F64Array:
+    """A voice gliding from pitch[0] to pitch[1] (Hz) and from one vowel to
+    the other, swelling to its loudest `peak_at` through; `growl` (0..1)
+    adds the subharmonic and a rasp."""
+    t = _time(rate, seconds)
+    u = t / seconds
+    drift = np.cumsum(_noise(rng, len(t))) / math.sqrt(rate)  # a slow random walk
+    drift = _band(drift - drift.mean(), rate, 0.5, 6.0)
+    drift *= 0.03 / (float(np.max(np.abs(drift))) or 1.0)
+    vibrato = 0.015 * np.sin(2 * np.pi * rng.uniform(4.0, 6.0) * t)
+    f0 = pitch[0] * (pitch[1] / pitch[0]) ** u * (1.0 + vibrato + drift)
+    phase = 2 * np.pi * np.cumsum(f0) / rate
+    out = np.zeros(len(t))
+    for k in range(1, int(BRIGHTEST / min(pitch)) + 1):
+        freq = k * f0
+        gain = np.zeros(len(t))
+        for (c0, w, a0), (c1, _, a1) in zip(*vowels, strict=True):
+            centre = c0 + (c1 - c0) * u
+            gain += (a0 + (a1 - a0) * u) / (1.0 + ((freq - centre) / w) ** 2)
+        out += np.where(freq < BRIGHTEST, gain / k, 0.0) * np.sin(k * phase)
+    if growl:
+        out += growl * 0.4 * float(np.max(np.abs(out))) * np.sin(phase / 2)  # f0 / 2
+        out *= 1.0 + growl * 0.4 * np.sin(2 * np.pi * 31.0 * t)
+    breath = _band(_noise(rng, len(t)), rate, 500, 2500)
+    out = out / np.max(np.abs(out)) + 0.06 * (1.0 + growl) * breath / np.max(np.abs(breath))
+    return np.asarray(out * _swell(t, peak_at))
+
+
+@sound("drone_moan", variants=4, loudness=0.7)
+def _drone_moan(rate: int, rng: np.random.Generator) -> F64Array:
+    """Shuffling about: a long, low "ooo-uhh", falling."""
+    start = rng.uniform(95, 120)
+    return _voice(rate, rng, rng.uniform(1.4, 2.0), (start, start * 0.7), (OO, UH), 0.15, 0.3)
+
+
+@sound("drone_alert", variants=2, loudness=0.85)
+def _drone_alert(rate: int, rng: np.random.Generator) -> F64Array:
+    """It's seen or heard you: a short, rough "ahh"."""
+    start = rng.uniform(130, 150)
+    return _voice(rate, rng, 0.7, (start, start * 0.75), (AH, UH), 0.6, 0.15)
+
+
+@sound("drone_attack", variants=2, loudness=0.8)
+def _drone_attack(rate: int, rng: np.random.Generator) -> F64Array:
+    """Its swing's wind-up: a grunt, so you hear it coming."""
+    start = rng.uniform(115, 135)
+    return _voice(rate, rng, 0.28, (start, start * 0.9), (UH, UH), 0.8, 0.25)
+
+
+@sound("drone_death", variants=2, loudness=0.8)
+def _drone_death(rate: int, rng: np.random.Generator) -> F64Array:
+    """Down: an "ohh" that sinks away."""
+    start = rng.uniform(115, 130)
+    return _voice(rate, rng, 1.2, (start, start * 0.45), (OH, OO), 0.35, 0.12)
+
+
+# -- the servers' hum -----------------------------------------------------
+
+HUM_SECONDS = 3.0  # the loop's length: long enough that the fan's noise doesn't audibly repeat
+
+
+@sound("server_hum", loudness=0.6, loop=True)
+def _server_hum(rate: int, rng: np.random.Generator) -> F64Array:
+    """Mains hum (50 Hz and its harmonics) under a fan's rush, looping."""
+    t = _time(rate, HUM_SECONDS)
+    hum = sum(
+        a * np.sin(2 * np.pi * f * t)
+        for f, a in ((50, 0.25), (100, 0.5), (150, 0.3), (200, 0.12), (300, 0.06))
+    )
+    fan = _band(_noise(rng, len(t)), rate, 150, 1500, circular=True)
+    whine = 0.04 * np.sin(2 * np.pi * 3100 * t)  # a drive spinning
+    wobble = 1.0 + 0.1 * np.sin(2 * np.pi * t / HUM_SECONDS)  # once round the loop
+    return np.asarray(hum * wobble + 0.25 * fan / np.max(np.abs(fan)) + whine)
+
+
+def save_wavs(folder: str, rate: int = 44100) -> list[str]:
+    """Every sound as a WAV file in `folder` (made if need be), to listen
+    to: `python -m ok_doomer.client.sounds [folder]`. Their file names."""
+    import os
+    import wave
+
+    os.makedirs(folder, exist_ok=True)
+    names = []
+    for name, variants in bank(rate).items():
+        for i, samples in enumerate(variants):
+            path = os.path.join(folder, f"{name}_{i}.wav")
+            with wave.open(path, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(rate)
+                w.writeframes(samples.tobytes())
+            names.append(path)
+    return names
+
+
+if __name__ == "__main__":
+    import sys
+
+    where = sys.argv[1] if len(sys.argv) > 1 else "out/sounds"
+    print(f"{len(save_wavs(where))} sounds written to {where}")

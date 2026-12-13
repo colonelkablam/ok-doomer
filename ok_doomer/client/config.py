@@ -117,8 +117,16 @@ class UpdatesConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class AudioConfig:
+    enabled: bool = True  # False: no sound at all (the mixer isn't started)
+    volume: float = 0.8  # everything, 0..1
+    hearing: float = 20.0  # cells: nothing further away is heard
+
+
+@dataclass(frozen=True, slots=True)
 class ClientConfig:
     render: RenderConfig = field(default_factory=RenderConfig)
     controls: ControlsConfig = field(default_factory=ControlsConfig)
     lighting: LightingConfig = field(default_factory=LightingConfig)
     updates: UpdatesConfig = field(default_factory=UpdatesConfig)
+    audio: AudioConfig = field(default_factory=AudioConfig)

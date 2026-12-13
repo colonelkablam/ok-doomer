@@ -1,0 +1,249 @@
+"""The sounds made in code (client/sounds.py), the mixer (client/audio.py)
+and what plays when (client/soundscape.py)."""
+
+import math
+
+import numpy as np
+import pytest
+
+from ok_doomer.client.audio import Audio, stereo
+from ok_doomer.client.bob import STEP_CELLS
+from ok_doomer.client.config import AudioConfig
+from ok_doomer.client.sounds import SOUNDS, bank, save_wavs
+from ok_doomer.client.soundscape import LAND_SPEED, SPIN_UP, Soundscape
+from ok_doomer.shared.building import floor_map_text
+from ok_doomer.shared.enemies import Enemy
+from ok_doomer.shared.events import EnemyAlerted, EnemyAttacked, EnemyDied, Event, Fired
+from ok_doomer.shared.mapfile import GameMap, parse_map
+from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.weapons import WEAPONS
+
+RATE = 22050  # quicker to make than the mixer's 44100; the same shapes
+
+
+# -- sounds ---------------------------------------------------------------
+
+
+def test_every_sound_is_made_16_bit_loud_enough_and_never_clipped() -> None:
+    made = bank(RATE)
+    assert set(made) == set(SOUNDS)
+    for name, variants in made.items():
+        assert len(variants) == SOUNDS[name].variants
+        for samples in variants:
+            assert samples.dtype == np.int16 and samples.ndim == 1, name
+            peak = int(np.max(np.abs(samples.astype(np.int32))))
+            assert 0.2 * 32767 < peak < 32767, name
+
+
+def test_one_shots_start_and_end_silent_so_they_dont_click() -> None:
+    for name, variants in bank(RATE).items():
+        if SOUNDS[name].loop:
+            continue
+        for samples in variants:
+            assert abs(int(samples[0])) < 50 and abs(int(samples[-1])) < 50, name
+
+
+def test_the_hum_loops_without_a_jump_where_its_end_meets_its_start() -> None:
+    (hum,) = bank(RATE)["server_hum"]
+    x = hum.astype(np.int32)
+    steps = np.abs(np.diff(x))
+    assert abs(x[0] - x[-1]) <= 3 * np.percentile(steps, 99)
+
+
+def test_sounds_are_the_same_every_run_and_variants_differ() -> None:
+    kind = SOUNDS["step"]
+    from ok_doomer.client.sounds import make
+
+    assert np.array_equal(make(kind, RATE, 0), make(kind, RATE, 0))
+    assert not np.array_equal(make(kind, RATE, 0), make(kind, RATE, 1))
+
+
+def test_every_weapon_and_the_drone_have_their_sounds() -> None:
+    for weapon in WEAPONS:
+        assert f"fire_{weapon}" in SOUNDS
+    for call in ("moan", "alert", "attack", "death"):
+        assert f"drone_{call}" in SOUNDS
+
+
+def test_save_wavs_writes_one_file_a_variant(tmp_path: object) -> None:
+    names = save_wavs(str(tmp_path), RATE)
+    assert len(names) == sum(k.variants for k in SOUNDS.values())
+
+
+# -- placing a sound ------------------------------------------------------
+
+
+def test_a_sound_to_your_right_is_louder_in_your_right_ear() -> None:
+    # Facing east (0), y down: south (+y) is on your right.
+    left, right = stereo((0.0, 0.0, 0.0), 0.0, 4.0, 20.0)
+    assert right > left > 0.0
+    left, right = stereo((0.0, 0.0, math.pi), 0.0, 4.0, 20.0)  # facing west: now on your left
+    assert left > right > 0.0
+
+
+def test_a_sound_ahead_is_in_the_middle_and_quieter_further_off() -> None:
+    near = stereo((0.0, 0.0, 0.0), 2.0, 0.0, 20.0)
+    far = stereo((0.0, 0.0, 0.0), 8.0, 0.0, 20.0)
+    assert near[0] == pytest.approx(near[1]) and far[0] == pytest.approx(far[1])
+    assert far[0] < near[0]
+    assert stereo((0.0, 0.0, 0.0), 25.0, 0.0, 20.0) == (0.0, 0.0)
+
+
+def test_audio_plays_on_the_dummy_driver_and_off_does_nothing() -> None:
+    import pygame
+
+    pygame.mixer.init()
+    try:
+        audio = Audio(AudioConfig())
+        assert audio.on
+        audio.place(0.0, 0.0, 0.0)
+        audio.at("drone_moan", 2.0, 1.0)
+        audio.here("use")
+        audio.hum(0.2, 0.3)
+        audio.pause(True)
+        audio.pause(False)
+        audio.hum(0.0, 0.0)
+        audio.stop()
+        off = Audio(AudioConfig(enabled=False))
+        assert not off.on
+        off.at("drone_moan", 1.0, 1.0)  # quietly nothing
+        off.hum(1.0, 1.0)
+    finally:
+        pygame.mixer.quit()
+
+
+# -- what plays when ------------------------------------------------------
+
+
+class Heard:
+    """A Speaker that writes down what it's asked to play."""
+
+    def __init__(self) -> None:
+        self.played: list[tuple[str, float | None, float | None, float]] = []
+        self.humming = (0.0, 0.0)
+
+    def place(self, x: float, y: float, facing: float) -> None:
+        pass
+
+    def at(self, name: str, x: float, y: float, loudness: float = 1.0) -> None:
+        self.played.append((name, x, y, loudness))
+
+    def here(self, name: str, loudness: float = 1.0) -> None:
+        self.played.append((name, None, None, loudness))
+
+    def hum(self, left: float, right: float) -> None:
+        self.humming = (left, right)
+
+    def names(self) -> list[str]:
+        return [p[0] for p in self.played]
+
+
+def _ground() -> GameMap:
+    return parse_map(floor_map_text("G"))
+
+
+def _frame(
+    scape: Soundscape,
+    me: PlayerState,
+    others: tuple[PlayerState, ...] = (),
+    enemies: tuple[Enemy, ...] = (),
+    events: tuple[Event, ...] = (),
+    now: float = 0.0,
+    power: bool = False,
+    dt: float = 1 / 60,
+) -> None:
+    ear = (me.x, me.y, me.angle)
+    scape.update(now, dt, ear, me.id, [me, *others], list(enemies), list(events), power)
+
+
+def test_your_steps_come_once_a_step_walked_and_not_in_the_air() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    for _ in range(100):  # 3 steps' worth, in small moves
+        me.x += 3 * STEP_CELLS / 100
+        _frame(scape, me)
+    assert heard.names().count("step") == 3
+    assert all(p[1] is None for p in heard.played)  # yours: in the middle
+    heard.played.clear()
+    me.on_ground, me.z_velocity = False, 1.0
+    for _ in range(100):
+        me.x += 3 * STEP_CELLS / 100
+        _frame(scape, me)
+    assert heard.names() == []
+
+
+def test_landing_a_jump_thumps_but_stepping_down_a_stair_doesnt() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    me.on_ground, me.z_velocity = False, -(LAND_SPEED + 0.5)
+    _frame(scape, me)
+    me.on_ground = True
+    _frame(scape, me)
+    assert heard.names() == ["land"]
+    heard.played.clear()
+    me.on_ground, me.z_velocity = False, -1.5  # off a stair
+    _frame(scape, me)
+    me.on_ground = True
+    _frame(scape, me)
+    assert heard.names() == []
+
+
+def test_others_steps_and_shots_come_from_where_they_are_yours_from_the_loop() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    bob = PlayerState(2, "bob", 9.0, 5.0, 0.0, crouching=True)
+    for _ in range(60):
+        bob.y += STEP_CELLS / 60
+        _frame(scape, me, (bob,))
+    ((name, x, _, loudness),) = heard.played
+    assert name == "step" and x == 9.0 and loudness < 1.0  # crouched: softer
+    heard.played.clear()
+    _frame(scape, me, (bob,), events=(Fired(0, 2, "mop"), Fired(0, 1, "mop")))
+    assert heard.played == [("fire_mop", 9.0, bob.y, 1.0)]  # yours: the loop plays it
+    scape.fired("staple_gun")
+    scape.used()
+    assert heard.names()[-2:] == ["fire_staple_gun", "use"]
+
+
+def test_drones_moan_on_their_own_and_call_out_attack_and_die_where_they_stand() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    drones = tuple(Enemy(10 + i, "drone", 6.0 + i, 5.0, 0.0, 30) for i in range(3))
+    for frame in range(60 * 30):
+        _frame(scape, me, enemies=drones, now=frame / 60)
+    moans = heard.names().count("drone_moan")
+    assert 3 * 30 / 12 <= moans <= 3 * 30 / 5 + 3  # each every 5-12 s
+    heard.played.clear()
+    events = (EnemyAlerted(0, 10, "drone", 1, "sight"), EnemyAttacked(0, 11, "drone", "swipe", 1))
+    _frame(scape, me, enemies=drones, events=events, now=30.0)
+    drones[2].dead_at = 5
+    _frame(scape, me, enemies=drones, events=(EnemyDied(0, 12, "drone", 1),), now=30.0)
+    assert heard.played == [
+        ("drone_alert", 6.0, 5.0, 1.0),
+        ("drone_attack", 7.0, 5.0, 1.0),
+        ("drone_death", 8.0, 5.0, 1.0),
+    ]
+    assert 12 not in scape.moans  # the dead don't moan
+
+
+def test_the_servers_hum_only_with_the_power_on_rising_as_they_spin_up() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 29.5, 14.7, 0.0)  # by the plant room's cabinets, facing them
+    _frame(scape, me)
+    assert heard.humming == (0.0, 0.0)
+    _frame(scape, me, power=True, dt=SPIN_UP / 3)
+    early = heard.humming
+    _frame(scape, me, power=True, dt=SPIN_UP)
+    full = heard.humming
+    assert 0.0 < early[0] < full[0]
+    assert full[0] == pytest.approx(full[1], rel=0.2)  # ahead of you: both ears
+    _frame(scape, me, power=False)
+    assert heard.humming == (0.0, 0.0)
+    far = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    _frame(scape, far, power=True, dt=SPIN_UP)
+    assert heard.humming == (0.0, 0.0)  # out of earshot

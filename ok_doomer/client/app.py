@@ -11,6 +11,7 @@ from dataclasses import replace
 
 import pygame
 
+from ok_doomer.client.audio import Audio
 from ok_doomer.client.automap import AI_SIZE, RAY_STRIDE, SIZE, Automap
 from ok_doomer.client.bob import Bob
 from ok_doomer.client.chat import ChatLine
@@ -29,6 +30,7 @@ from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
 from ok_doomer.client.scoreboard import draw_round_over, draw_scoreboard
 from ok_doomer.client.session import GameSession
 from ok_doomer.client.settings import load_look
+from ok_doomer.client.soundscape import Soundscape
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.shared.events import Fired
@@ -66,6 +68,22 @@ def play(
     screen). `greeting`: a message to start with (where others can join
     you, hosting). `hosting`: leaving ends the game for everyone, so the
     pause menu says so."""
+    audio = Audio(config.audio)
+    try:
+        return _play(display, session, config, start_angle, greeting, hosting, audio)
+    finally:
+        audio.stop()  # nothing carries on into the start screen
+
+
+def _play(
+    display: Display,
+    session: GameSession,
+    config: ClientConfig,
+    start_angle: float,
+    greeting: str | None,
+    hosting: bool,
+    audio: Audio,
+) -> bool:
     rc = config.render
     frame = make_frame_surface(rc)
     view_rows = rc.height - rc.status_bar  # the 3D view's; the status bar under it
@@ -92,6 +110,9 @@ def play(
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
     feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
+    was_paused = False
+    sounds = Soundscape(audio, session.game_map)  # what plays when (client/soundscape.py)
+    used = False  # E held last frame: a sound a press
     chat_keys = {pygame.key.key_code(k) for k in config.controls.chat}
     toggles = toggle_keys(config.controls)
     controls.set_captured(True)
@@ -158,6 +179,9 @@ def play(
                 automap.change_zoom(_ZOOM_KEYS[event.key])
 
         player_input = controls.poll(real_dt, keyboard=not chat.open and paused is None)
+        if (paused is not None) != was_paused:  # the sound stops with the game
+            was_paused = paused is not None
+            audio.pause(was_paused)
         now = pygame.time.get_ticks() / 1000.0
         floor = session.game_map
         if paused is not None and session.solo():
@@ -173,6 +197,7 @@ def play(
                 continue
             if not firing.confirmed():  # the server fired one we didn't guess
                 held.fired(now)
+                sounds.fired(happened.weapon)
                 shot_from = muzzle(happened.weapon, controls.pitch)
                 if shot_from is not None:  # your staples are drawn as stand-ins only
                     session.shoot(session.camera(controls.angle, controls.pitch), shot_from)
@@ -183,6 +208,7 @@ def play(
             automap = Automap(session.game_map)
             controls.angle = session.spawn_angle()
             hud.arrive(session.game_map, now)
+            sounds.arrive(session.game_map)
             log.info("arrived at %r", session.game_map.name)
 
         turn, lift = feedback.jolt(now)  # a flinch: the view only, not your aim
@@ -196,6 +222,13 @@ def play(
             you.z_velocity if alive and you is not None else 0.0,
             real_dt,
         )
+        if paused is None:
+            ear = (camera.x, camera.y, camera.angle)
+            sounds.update(now, real_dt, ear, session.me(), session.players(),
+                          session.enemies(), events, session.power())  # fmt: skip
+            if player_input.use and not used and alive:
+                sounds.used()
+        used = player_input.use
         if alive:  # the eye bobs and dips (the picture only: aim and shots use `camera`'s)
             camera = replace(camera, z=camera.z + bob.offset())
         pixels = pygame.surfarray.pixels2d(frame)
@@ -219,6 +252,8 @@ def play(
                 cooldown = weapon.cooldown
         if firing.fire(now, player_input.fire, cooldown, session.weapon_ready_in()):
             held.fired(now)  # predicted: the server's Fired confirms it later
+            if you is not None:
+                sounds.fired(you.weapon)
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
         if you is not None and not you.dead and you.weapon:
