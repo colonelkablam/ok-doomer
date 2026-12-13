@@ -141,11 +141,13 @@ def _noise(rng: np.random.Generator, n: int) -> F64Array:
 
 # Four footfalls, each its own: (heel to ball, seconds; the knock's pitch,
 # Hz; the thud's top, Hz: its brightness; the ball's loudness; scuff).
+# Deep and soft (the user, 13 Dec 2026): low knocks, dull tops, a slow
+# onset (no click at the heel), little scuff.
 FOOTFALLS = (
-    (0.070, 60.0, 600.0, 0.6, 0.0),  # a slow, heavy heel
-    (0.040, 95.0, 1300.0, 0.4, 0.25),  # quick and bright, the pile brushed
-    (0.055, 75.0, 850.0, 0.7, 0.1),  # flat-footed
-    (0.080, 105.0, 1100.0, 0.35, 0.15),  # a long roll onto the toes
+    (0.075, 42.0, 280.0, 0.6, 0.0),  # a slow, heavy heel
+    (0.045, 62.0, 620.0, 0.45, 0.06),  # quicker, the pile brushed
+    (0.060, 50.0, 420.0, 0.7, 0.03),  # flat-footed
+    (0.085, 68.0, 600.0, 0.4, 0.06),  # a long roll onto the toes
 )
 
 
@@ -162,11 +164,11 @@ def _footfall(
     gap *= rng.uniform(0.9, 1.1) / weight
     pitch *= rng.uniform(0.9, 1.1) / weight
     top *= rng.uniform(0.9, 1.1) / weight
-    heel = _band(_noise(rng, len(t)), rate, 50, top) * _decay(t, 0.002, 0.016 * weight)
+    heel = _band(_noise(rng, len(t)), rate, 30, top) * _decay(t, 0.006, 0.022 * weight)
     heel = heel / np.max(np.abs(heel))
-    ball = _band(_noise(rng, len(t)), rate, 80, top * 1.3) * _decay(t, 0.004, 0.012 * weight, gap)
+    ball = _band(_noise(rng, len(t)), rate, 40, top * 1.3) * _decay(t, 0.008, 0.016 * weight, gap)
     ball = ball / np.max(np.abs(ball))
-    knock = np.sin(2 * np.pi * pitch * t) * _decay(t, 0.001, 0.022 * weight)
+    knock = np.sin(2 * np.pi * pitch * t) * _decay(t, 0.005, 0.03 * weight)
     scuff = _band(_noise(rng, len(t)), rate, 2000, 6000)
     scuff *= _decay(t, 0.008, 0.02, gap + rng.uniform(0.0, 0.03))
     return np.asarray(
@@ -174,12 +176,12 @@ def _footfall(
     )
 
 
-@sound("step_carpet", variants=4, loudness=0.5)
+@sound("step_carpet", variants=4, loudness=0.38)
 def _step_carpet(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return _footfall(rate, rng, 0.16, 1.0, variant)
 
 
-@sound("land_carpet", variants=2, loudness=0.75)
+@sound("land_carpet", variants=2, loudness=0.6)
 def _land_carpet(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     """Coming down off a jump: both feet, heavier."""
     return _footfall(rate, rng, 0.22, 1.6, variant)
@@ -252,6 +254,7 @@ OH: Vowel = ((450, 90, 1.0), (800, 100, 0.6), (2830, 150, 0.12))
 UH: Vowel = ((640, 100, 1.0), (1190, 120, 0.5), (2390, 150, 0.12))
 AH: Vowel = ((730, 110, 1.0), (1090, 120, 0.55), (2440, 150, 0.12))
 BRIGHTEST = 4000.0  # Hz: no harmonic above this (a voice's energy is low)
+COARSE = 32  # samples: how often a harmonic's loudness is worked out (< 1 ms)
 
 
 def _voice(
@@ -262,39 +265,58 @@ def _voice(
     vowels: tuple[Vowel, Vowel],
     growl: float,
     peak_at: float,
+    rise: float = 0.0,
+    breathy: float = 0.06,
+    tilt: float = 1.0,
+    waver: float = 0.015,
 ) -> F64Array:
     """A voice gliding from pitch[0] to pitch[1] (Hz) and from one vowel to
     the other, swelling to its loudest `peak_at` through; `growl` (0..1)
-    adds the subharmonic and a rasp."""
+    adds the subharmonic and a rasp. `rise`: the pitch lifts by this
+    fraction early on and sinks back (a sigh's shape). `breathy`: breath
+    noise; `tilt`: how fast the harmonics fall away (1: 1/k; more is a
+    softer, darker voice, as soft phonation is); `waver`: the vibrato's
+    depth, deepening as it goes (a voice near breaking)."""
     t = _time(rate, seconds)
     u = t / seconds
     drift = np.cumsum(_noise(rng, len(t))) / math.sqrt(rate)  # a slow random walk
     drift = _band(drift - drift.mean(), rate, 0.5, 6.0)
     drift *= 0.03 / (float(np.max(np.abs(drift))) or 1.0)
-    vibrato = 0.015 * np.sin(2 * np.pi * rng.uniform(4.0, 6.0) * t)
-    f0 = pitch[0] * (pitch[1] / pitch[0]) ** u * (1.0 + vibrato + drift)
+    vibrato = waver * (0.5 + u) * np.sin(2 * np.pi * rng.uniform(4.0, 6.0) * t)
+    lift = 1.0 + rise * np.sin(np.pi * np.clip(u / 0.7, 0.0, 1.0))
+    f0 = pitch[0] * (pitch[1] / pitch[0]) ** u * lift * (1.0 + vibrato + drift)
     phase = 2 * np.pi * np.cumsum(f0) / rate
+    # Each harmonic's loudness (near a formant: loud) changes slowly, so it's
+    # worked out every COARSE samples and filled in between: ~4x quicker.
+    coarse = np.arange(0, len(t), COARSE)
+    f0_c, u_c = f0[coarse], u[coarse]
     out = np.zeros(len(t))
     for k in range(1, int(BRIGHTEST / min(pitch)) + 1):
-        freq = k * f0
-        gain = np.zeros(len(t))
+        freq = k * f0_c
+        gain = np.zeros(len(coarse))
         for (c0, w, a0), (c1, _, a1) in zip(*vowels, strict=True):
-            centre = c0 + (c1 - c0) * u
-            gain += (a0 + (a1 - a0) * u) / (1.0 + ((freq - centre) / w) ** 2)
-        out += np.where(freq < BRIGHTEST, gain / k, 0.0) * np.sin(k * phase)
+            centre = c0 + (c1 - c0) * u_c
+            gain += (a0 + (a1 - a0) * u_c) / (1.0 + ((freq - centre) / w) ** 2)
+        gain = np.where(freq < BRIGHTEST, gain / k**tilt, 0.0)
+        out += np.interp(np.arange(len(t)), coarse, gain) * np.sin(k * phase)
     if growl:
         out += growl * 0.4 * float(np.max(np.abs(out))) * np.sin(phase / 2)  # f0 / 2
         out *= 1.0 + growl * 0.4 * np.sin(2 * np.pi * 31.0 * t)
     breath = _band(_noise(rng, len(t)), rate, 500, 2500)
-    out = out / np.max(np.abs(out)) + 0.06 * (1.0 + growl) * breath / np.max(np.abs(breath))
+    out = out / np.max(np.abs(out)) + breathy * (1.0 + growl) * breath / np.max(np.abs(breath))
     return np.asarray(out * _swell(t, peak_at))
 
 
 @sound("drone_moan", variants=4, loudness=0.7)
 def _drone_moan(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """Shuffling about: a long, low "ooo-uhh", falling."""
-    start = rng.uniform(95, 120)
-    return _voice(rate, rng, rng.uniform(1.4, 2.0), (start, start * 0.7), (OO, UH), 0.15, 0.3)
+    """Shuffling about: a long, low, plaintive "ohh-ooo" (the user, 13 Dec
+    2026: lower and more plaintive): a sigh's shape, lifting a little then
+    sinking away, soft and breathy, wavering more as it fades."""
+    start = rng.uniform(65, 80)
+    return _voice(
+        rate, rng, rng.uniform(2.0, 2.8), (start, start * 0.75), (OH, OO), 0.0, 0.35,
+        rise=rng.uniform(0.12, 0.2), breathy=0.14, tilt=1.4, waver=0.025,
+    )  # fmt: skip
 
 
 @sound("drone_alert", variants=2, loudness=0.85)

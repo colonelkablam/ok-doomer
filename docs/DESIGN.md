@@ -1685,8 +1685,15 @@ then doors and the lift's ding.
   (never the same twice running). A maker is told which variant it's
   making, so variants can differ by design, not only by chance: the four
   carpet footfalls (`FOOTFALLS`) are a heel's thud then the ball of the
-  foot 40-80 ms later, each its own gap, pitch, brightness (~370 to
-  ~1460 Hz, their spectra's centres) and scuff of the pile. No sound files: no licences, nothing to package. Noises are
+  foot 45-85 ms later, each its own gap, pitch, brightness and scuff of
+  the pile; deep and soft (the user, 13 Dec 2026): knocks at 40-70 Hz,
+  a slow onset, their spectra's centres ~190 to ~600 Hz. The Drones'
+  moan, lower and plaintive (the same day): ~65-80 Hz falling a
+  quarter, a sigh's shape (lifting 12-20% early, sinking away), "oh" to
+  "oo", no growl, soft and breathy (harmonics falling as 1/k^1.4, more
+  breath noise: soft phonation's), its waver deepening as it fades, 2-2.8
+  s. A harmonic's loudness is worked out every 32 samples and filled in
+  between (no audible difference; the bank builds in ~1.4 s). No sound files: no licences, nothing to package. Noises are
   white noise band-limited in the FFT and shaped by an envelope; the
   staple gun's spring is inharmonic sine partials; the Drones' voices are
   additive synthesis (every harmonic of a gliding pitch, loud near the
@@ -1698,7 +1705,7 @@ then doors and the lift's ding.
   tens of milliseconds; the servers' bleeps are 2-5 soft sine notes
   from C, E, G and C (eight patterns); the vending machine's motor is a sawtooth buzz
   with gear noise, then a thump and a rattle as the snack drops. Made once on the loading screen ("TUNING THE
-  SOUNDS", ~0.9 s on the VM, nearly all the Drones' voices), never in
+  SOUNDS", ~1.4 s on the VM, nearly all the Drones' voices), never in
   play. `python -m ok_doomer.client.sounds [folder]` writes them all as
   WAVs (default `out/sounds`) to listen to. A recorded sound could
   replace any of them later: what plays them only knows the name.
