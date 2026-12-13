@@ -393,6 +393,162 @@ def _vend_refuse(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(tone * _band(gate.astype(np.float64), rate, 0, 400))  # soft edges
 
 
+# -- doors ----------------------------------------------------------------
+
+
+def _click(
+    rate: int, rng: np.random.Generator, t: F64Array, at: float, low: float = 1500
+) -> F64Array:
+    """A latch or a handle: a few milliseconds of bright noise."""
+    c = _band(_noise(rng, len(t)), rate, low, 8000) * _decay(t, 0.0005, 0.004, at)
+    return np.asarray(c / (np.max(np.abs(c)) or 1.0))
+
+
+def _thud(
+    rate: int, rng: np.random.Generator, t: F64Array, at: float, top: float, tau: float, ring: float
+) -> F64Array:
+    """Something heavy meeting its frame: low noise dying away, and the
+    panel's own note (`ring`, Hz) under it."""
+    body = _band(_noise(rng, len(t)), rate, 40, top) * _decay(t, 0.002, tau, at)
+    note = np.sin(2 * np.pi * ring * np.maximum(t - at, 0.0)) * _decay(t, 0.002, tau * 1.5, at)
+    return np.asarray(body / (np.max(np.abs(body)) or 1.0) + 0.5 * note)
+
+
+def _creak(
+    rate: int, rng: np.random.Generator, t: F64Array, start: float, seconds: float
+) -> F64Array:
+    """A hinge creaking: stick-slip, a train of tiny jolts whose rate
+    wanders (the pitch you hear, ~60-200 a second), heard through the
+    door's wood (a band, 400-2500 Hz)."""
+    u = np.clip((t - start) / seconds, 0.0, 1.0)
+    rate_hz = rng.uniform(70, 110) * (1.0 + 0.8 * np.sin(np.pi * u * rng.uniform(0.8, 1.6)))
+    phase = np.cumsum(rate_hz) / rate
+    jolts = (np.diff(np.floor(phase), prepend=0.0) > 0).astype(np.float64)
+    voiced = _band(jolts, rate, 400, 2500)
+    shape = np.sin(np.pi * u) ** 2 * (t >= start) * (t < start + seconds)
+    return np.asarray(voiced / (np.max(np.abs(voiced)) or 1.0) * shape)
+
+
+def _roll(rate: int, rng: np.random.Generator, t: F64Array, low: float, high: float) -> F64Array:
+    """Something sliding on rollers or a track: band noise, up and down."""
+    r = _band(_noise(rng, len(t)), rate, low, high) * _swell(t, 0.3)
+    return np.asarray(r / (np.max(np.abs(r)) or 1.0))
+
+
+@sound("door_open", variants=3, loudness=0.5)
+def _door_open(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A wooden office door: the latch, then the hinge creaking a little."""
+    t = _time(rate, 0.65)
+    return np.asarray(0.7 * _click(rate, rng, t, 0.01) + 0.6 * _creak(rate, rng, t, 0.05, 0.5))
+
+
+@sound("door_shut", variants=3, loudness=0.7)
+def _door_shut(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """It meets the frame: a thud, the latch catching."""
+    t = _time(rate, 0.35)
+    thud = _thud(rate, rng, t, 0.005, 700, 0.05, rng.uniform(110, 150))
+    return np.asarray(thud + 0.5 * _click(rate, rng, t, 0.02))
+
+
+@sound("door_locked", variants=2, loudness=0.55)
+def _door_locked(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Locked: the handle rattled, the door knocking in its frame."""
+    t = _time(rate, 0.4)
+    out = np.zeros(len(t))
+    for at in (0.01, 0.1, 0.19, 0.27):
+        at += rng.uniform(-0.01, 0.01)
+        out += _click(rate, rng, t, at, 1000) + 0.6 * _thud(rate, rng, t, at, 500, 0.02, 160)
+    return out
+
+
+@sound("glass_open", variants=2, loudness=0.45)
+def _glass_open(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Automatic doors: a motor's whirr and the leaves running on their
+    track (as long as they take: 0.5 s)."""
+    t = _time(rate, 0.6)
+    hz = rng.uniform(110, 130)
+    motor = sum(np.sin(2 * np.pi * k * hz * t) / k**1.5 for k in range(1, 12))
+    return np.asarray(_roll(rate, rng, t, 150, 1200) + 0.25 * motor * _swell(t, 0.3))
+
+
+@sound("glass_close", variants=2, loudness=0.45)
+def _glass_close(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    return _glass_open(rate, rng, variant)
+
+
+@sound("glass_shut", variants=2, loudness=0.35)
+def _glass_shut(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The two leaves meeting on their rubber seals: a soft bump."""
+    t = _time(rate, 0.15)
+    return _thud(rate, rng, t, 0.003, 400, 0.025, rng.uniform(180, 220))
+
+
+@sound("lift_open", variants=2, loudness=0.55)
+def _lift_open(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Steel doors parting: a low rumble on their track and the door
+    motor's whine (0.8 s)."""
+    t = _time(rate, 0.9)
+    whine = np.sin(2 * np.pi * rng.uniform(280, 320) * t) * _swell(t, 0.4)
+    return np.asarray(_roll(rate, rng, t, 60, 700) + 0.15 * whine)
+
+
+@sound("lift_close", variants=2, loudness=0.55)
+def _lift_close(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    return _lift_open(rate, rng, variant)
+
+
+@sound("lift_shut", variants=2, loudness=0.7)
+def _lift_shut(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The steel leaves meeting: a clunk with a metallic ring."""
+    t = _time(rate, 0.4)
+    thud = _thud(rate, rng, t, 0.003, 900, 0.04, rng.uniform(140, 170))
+    ring = sum(
+        a * np.sin(2 * np.pi * f * t) for f, a in ((620.0, 0.5), (1430.0, 0.3), (2270.0, 0.15))
+    ) * _decay(t, 0.002, 0.08, 0.003)
+    return np.asarray(thud + 0.3 * ring)
+
+
+@sound("lift_ding", loudness=0.7)
+def _lift_ding(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The car's here: one chime, a struck tuned bar. Its partials: the
+    note, its octave and a twelfth, a little sharp of exact (as a real
+    bar's are), each dying away faster than the one below."""
+    t = _time(rate, 1.8)
+    pitch = 1046.5  # C6
+    partials = ((1.0, 1.0, 0.9), (2.0, 0.35, 0.45), (3.01, 0.15, 0.25), (4.17, 0.06, 0.12))
+    chime = sum(
+        a * np.sin(2 * np.pi * pitch * r * t) * _decay(t, 0.002, tau) for r, a, tau in partials
+    )
+    strike = _click(rate, rng, t, 0.0, 3000)
+    return np.asarray(chime + 0.08 * strike)
+
+
+@sound("cubicle_open", variants=2, loudness=0.4)
+def _cubicle_open(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A toilet cubicle's door: the bolt's slide and a light swing."""
+    t = _time(rate, 0.3)
+    bolt = _band(_noise(rng, len(t)), rate, 1500, 6000) * _decay(t, 0.01, 0.02, 0.005)
+    return np.asarray(bolt / np.max(np.abs(bolt)) + 0.3 * _swish(rate, rng, 0.3, 300, 1500))
+
+
+@sound("cubicle_shut", variants=2, loudness=0.55)
+def _cubicle_shut(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The thin laminate door hitting its stop: a hollow bang."""
+    t = _time(rate, 0.3)
+    bang = _thud(rate, rng, t, 0.003, 1500, 0.03, rng.uniform(200, 240))
+    return np.asarray(bang + 0.4 * _click(rate, rng, t, 0.01))
+
+
+@sound("cubicle_engaged", variants=2, loudness=0.45)
+def _cubicle_engaged(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """ENGAGED: the door rattled against its bolt."""
+    t = _time(rate, 0.3)
+    out = np.zeros(len(t))
+    for at in (0.01, 0.09, 0.17):
+        out += _thud(rate, rng, t, at + rng.uniform(0.0, 0.01), 1200, 0.015, 230)
+    return out
+
+
 # -- the servers ----------------------------------------------------------
 
 BLEEPS = (1046.5, 1318.5, 1568.0, 2093.0)  # Hz: C, E, G, C (a computer's idea of a tune)

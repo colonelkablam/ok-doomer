@@ -115,7 +115,8 @@ floors to come).
 
 Planned, roughly in order [planned]:
 
-- **Lift music**, and a ding as the doors open (no sound yet).
+- **Lift music** [planned], and a ding as the doors open [built: on the
+  car's arrival; DESIGN.md, Sound].
 - **A start screen** [built]: the title, single player, host a game, join
   one (found on the LAN, or an address), your name (DESIGN.md,
   Networking). Single player and host each ask which mode: **campaign**

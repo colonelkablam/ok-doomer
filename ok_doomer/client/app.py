@@ -225,7 +225,8 @@ def _play(
         if paused is None:
             ear = (camera.x, camera.y, camera.angle)
             sounds.update(now, real_dt, ear, session.me(), session.players(),
-                          session.enemies(), events, session.power())  # fmt: skip
+                          session.enemies(), events, session.power(),
+                          session.doors(), session.cubicle_doors())  # fmt: skip
             if player_input.use and not used and alive:
                 sounds.used()
         used = player_input.use

@@ -43,6 +43,8 @@ from ok_doomer.client.settings import load_look
 from ok_doomer.client.sprites import HELD_SPRITES, PLAYER_DEAD, PLAYER_PAIN, armed_name
 from ok_doomer.client.standin import StandIns, staple_in_flight
 from ok_doomer.shared.ai import EnemyView, enemy_views
+from ok_doomer.shared.cubicles import CubicleDoor
+from ok_doomer.shared.doors import Door
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
@@ -525,6 +527,12 @@ class NetworkSession:
 
     def power(self) -> bool:
         return POWER in self.mirror.world.flags
+
+    def doors(self) -> list[Door]:
+        return list(self.mirror.world.doors)
+
+    def cubicle_doors(self) -> list[CubicleDoor]:
+        return list(self.mirror.world.cubicle_doors)
 
     def enemies(self) -> list[Enemy]:
         return list(self.mirror.world.enemies)

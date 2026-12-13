@@ -31,6 +31,16 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
   dropping), `<type>_refuse` when it won't (empty, or you're full; a
   machine with no power is dead and silent). A type with no such sound:
   nothing but E's click.
+- **Doors**, by watching each door's state frame to frame (so doors that
+  move with no event sound too: glass doors opening for whoever's near,
+  a lift arriving, a door reopening rather than shut on someone), from
+  the door: `<family>_open` as it starts to open, `_close` as it starts
+  to shut, `_shut` as it gets there; the family by kind (DOOR_FAMILY:
+  wooden hinged and double doors, glass sliding ones, steel lift doors,
+  cubicle doors; a family with no such sound: silent). A lift's doors
+  opening as its car arrives (it was called, or the floor began with the
+  team in it) ding first. A locked door (`DoorLocked`) or an engaged
+  cubicle (`CubicleDoorUsed`, unmoved) rattles.
 - **Idle things** (IDLE): a sound now and then, each on its own timer:
   the water coolers' bottles blub; the servers bleep (power on only,
   heard within 8 cells).
@@ -42,15 +52,20 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
 
 import math
 import random
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
 from ok_doomer.client.audio import stereo
 from ok_doomer.client.bob import STEP_CELLS
+from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import DISPENSERS
+from ok_doomer.shared.doors import DOUBLE, HINGED, LIFT, SLIDING, Door
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import (
+    CubicleDoorUsed,
     Dispensed,
+    DoorLocked,
     EnemyAlerted,
     EnemyAttacked,
     EnemyDied,
@@ -105,6 +120,17 @@ IDLE = (
     Idle("server", "server_bleep", (3.0, 12.0), 0.5, needs_power=True, hearing=8.0),
 )
 CARPET = "carpet"
+DOOR_FAMILY = {HINGED: "door", DOUBLE: "door", SLIDING: "glass", LIFT: "lift"}
+CUBICLE = "cubicle"  # cubicle doors' family
+
+
+@dataclass(frozen=True, slots=True)
+class DoorWas:
+    """A door as it was last frame: enough to hear what it's started doing."""
+
+    opening: bool
+    open: float
+    arriving: bool  # a lift: its car on its way here, or about to open on arrival
 
 
 class Speaker(Protocol):
@@ -156,6 +182,7 @@ class Soundscape:
     moans: dict[int, float] = field(default_factory=dict)  # each enemy's next, by id
     levels: dict[str, float] = field(default_factory=dict)  # each loop's spin-up, 0..1
     idle: dict[tuple[str, int], float] = field(default_factory=dict)  # (type, n): next sound
+    doors_were: dict[tuple[str, int], DoorWas] = field(default_factory=dict)  # (family, id)
     _rng: random.Random = field(init=False)
     _things: dict[str, list[tuple[float, float]]] = field(init=False)  # where, by type
 
@@ -172,6 +199,7 @@ class Soundscape:
         self.moans.clear()
         self.levels.clear()
         self.idle.clear()
+        self.doors_were.clear()
 
     def update(
         self,
@@ -183,12 +211,15 @@ class Soundscape:
         enemies: list[Enemy],
         events: list[Event],
         power: bool,
+        doors: Sequence[Door] = (),
+        cubicles: Sequence[CubicleDoor] = (),
     ) -> None:
         """One frame's sounds. `ear`: where you hear from (your eye: x, y,
         facing), and where your own steps are counted from."""
         self.speaker.place(*ear)
         self._steps(ear, me, players)
         self._events(now, events, me, players, enemies)
+        self._doors(events, doors, cubicles)
         self._moan(now, enemies)
         self._idle(now, power)
         self._ambience(ear, power, real_dt)
@@ -257,6 +288,41 @@ class Soundscape:
                     self.speaker.at(f"{ev.dispenser}_dispense", x, y)
                 elif ev.reason in REFUSED:
                     self.speaker.at(f"{ev.dispenser}_refuse", x, y)
+
+    def _doors(
+        self, events: list[Event], doors: Sequence[Door], cubicles: Sequence[CubicleDoor]
+    ) -> None:
+        for door in doors:
+            arriving = door.kind == LIFT and (door.called or door.arrive_in > 0.0)
+            self._door(DOOR_FAMILY.get(door.kind, "door"), door.id, door.centre,
+                       DoorWas(door.opening, door.open, arriving))  # fmt: skip
+        for cubicle in cubicles:
+            self._door(CUBICLE, cubicle.id, cubicle.centre(),
+                       DoorWas(cubicle.opening, cubicle.open, False))  # fmt: skip
+        if not events:
+            return
+        by_id = {d.id: d for d in doors}
+        cubicle_by_id = {c.id: c for c in cubicles}
+        for ev in events:
+            if isinstance(ev, DoorLocked) and ev.door_id in by_id:
+                self.speaker.at("door_locked", *by_id[ev.door_id].centre)
+            elif isinstance(ev, CubicleDoorUsed) and ev.engaged and ev.door_id in cubicle_by_id:
+                self.speaker.at("cubicle_engaged", *cubicle_by_id[ev.door_id].centre())
+
+    def _door(self, family: str, id_: int, where: tuple[float, float], now: DoorWas) -> None:
+        was = self.doors_were.get((family, id_))
+        self.doors_were[family, id_] = now
+        if was is None:  # first seen (a new floor): it's not just done anything
+            return
+        x, y = where
+        if now.opening and not was.opening:
+            if family == "lift" and was.arriving:
+                self.speaker.at("lift_ding", x, y)
+            self.speaker.at(f"{family}_open", x, y)
+        elif was.opening and not now.opening and now.open > 0.0:
+            self.speaker.at(f"{family}_close", x, y)
+        if now.open == 0.0 and was.open > 0.0:
+            self.speaker.at(f"{family}_shut", x, y)
 
     def _moan(self, now: float, enemies: list[Enemy]) -> None:
         alive = set()

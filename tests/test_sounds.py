@@ -10,11 +10,15 @@ from ok_doomer.client.audio import Audio, stereo
 from ok_doomer.client.bob import STEP_CELLS
 from ok_doomer.client.config import AudioConfig
 from ok_doomer.client.sounds import SOUNDS, bank, save_wavs
-from ok_doomer.client.soundscape import AMBIENCE, LAND_SPEED, Soundscape
+from ok_doomer.client.soundscape import AMBIENCE, CUBICLE, DOOR_FAMILY, LAND_SPEED, Soundscape
 from ok_doomer.shared.building import floor_map_text
+from ok_doomer.shared.cubicles import CubicleDoor
+from ok_doomer.shared.doors import HINGED, LIFT, SLIDING, Door
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import (
+    CubicleDoorUsed,
     Dispensed,
+    DoorLocked,
     EnemyAlerted,
     EnemyAttacked,
     EnemyDied,
@@ -326,3 +330,76 @@ def test_servers_bleep_with_the_power_on_and_close_by_only() -> None:
         _frame(scape, me, now=30 + frame / 60, power=True)
     bleeps = [p for p in heard.played if p[0] == "server_bleep"]
     assert len(bleeps) >= 5  # several cabinets, every 3-12 s each
+
+
+def _door_frame(
+    scape: Soundscape,
+    doors: tuple[Door, ...] = (),
+    cubicles: tuple[CubicleDoor, ...] = (),
+    events: tuple[Event, ...] = (),
+) -> None:
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    scape.update(0.0, 1 / 60, (5.0, 5.0, 0.0), 1, [me], [], list(events), False, doors, cubicles)
+
+
+def test_a_door_sounds_as_it_starts_to_open_to_close_and_as_it_shuts() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    door = Door(7, HINGED, 6.5, 5.5, 0.0)
+    _door_frame(scape, (door,))
+    assert heard.names() == []  # first seen: nothing's happened
+    door.opening, door.open = True, 0.1
+    _door_frame(scape, (door,))
+    door.open = 1.0
+    _door_frame(scape, (door,))
+    door.opening, door.open = False, 0.9
+    _door_frame(scape, (door,))
+    door.open = 0.0
+    _door_frame(scape, (door,))
+    assert heard.names() == ["door_open", "door_close", "door_shut"]
+    assert all((x, y) == door.centre for _, x, y, _ in heard.played)
+
+
+def test_a_lift_dings_as_its_car_arrives_but_not_reopened_from_inside() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    lift = Door(3, LIFT, 2.5, 2.5, 0.0, called=True, car_floor=2.0, here=0)
+    _door_frame(scape, (lift,))
+    lift.called, lift.car_floor, lift.opening, lift.open = False, 0.0, True, 0.05
+    _door_frame(scape, (lift,))
+    assert heard.names() == ["lift_ding", "lift_open"]
+    heard.played.clear()
+    lift.opening = False  # shut from the car's panel, then opened again
+    _door_frame(scape, (lift,))
+    lift.opening = True
+    _door_frame(scape, (lift,))
+    assert heard.names() == ["lift_close", "lift_open"]
+
+
+def test_glass_doors_open_for_whoever_is_near_with_no_event() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    glass = Door(4, SLIDING, 8.5, 5.5, 0.0)
+    _door_frame(scape, (glass,))
+    glass.opening, glass.open = True, 0.1
+    _door_frame(scape, (glass,))
+    assert heard.names() == ["glass_open"]
+
+
+def test_locked_doors_and_engaged_cubicles_rattle_where_they_are() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    door = Door(7, HINGED, 6.5, 5.5, 0.0, lock="blue")
+    cubicle = CubicleDoor(9, 3.0, 3.0, 0.0, 0, 2, locked=True)
+    events = (DoorLocked(0, 7, 1, "blue"), CubicleDoorUsed(0, 9, 1, False, engaged=True))
+    _door_frame(scape, (door,), (cubicle,), events)
+    assert heard.played == [
+        ("door_locked", *door.centre, 1.0),
+        ("cubicle_engaged", *cubicle.centre(), 1.0),
+    ]
+
+
+def test_every_door_family_has_its_sounds_and_the_lift_its_ding() -> None:
+    for family in {*DOOR_FAMILY.values(), CUBICLE}:
+        assert f"{family}_open" in SOUNDS and f"{family}_shut" in SOUNDS, family
+    assert "lift_ding" in SOUNDS and "door_locked" in SOUNDS
