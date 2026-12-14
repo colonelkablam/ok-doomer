@@ -253,6 +253,7 @@ OO: Vowel = ((300, 80, 1.0), (870, 100, 0.5), (2240, 150, 0.15))
 OH: Vowel = ((450, 90, 1.0), (800, 100, 0.6), (2830, 150, 0.12))
 UH: Vowel = ((640, 100, 1.0), (1190, 120, 0.5), (2390, 150, 0.12))
 AH: Vowel = ((730, 110, 1.0), (1090, 120, 0.55), (2440, 150, 0.12))
+MM: Vowel = ((250, 80, 1.0), (1000, 150, 0.1), (2300, 200, 0.04))  # lips shut: a hum
 BRIGHTEST = 4000.0  # Hz: no harmonic above this (a voice's energy is low)
 COARSE = 32  # samples: how often a harmonic's loudness is worked out (< 1 ms)
 
@@ -269,6 +270,7 @@ def _voice(
     breathy: float = 0.06,
     tilt: float = 1.0,
     waver: float = 0.015,
+    harsh: float = 0.0,
 ) -> F64Array:
     """A voice gliding from pitch[0] to pitch[1] (Hz) and from one vowel to
     the other, swelling to its loudest `peak_at` through; `growl` (0..1)
@@ -276,7 +278,9 @@ def _voice(
     fraction early on and sinks back (a sigh's shape). `breathy`: breath
     noise; `tilt`: how fast the harmonics fall away (1: 1/k; more is a
     softer, darker voice, as soft phonation is); `waver`: the vibrato's
-    depth, deepening as it goes (a voice near breaking)."""
+    depth, deepening as it goes (a voice near breaking); `harsh` (0..1):
+    random wobble from one cycle to the next, in pitch and in loudness
+    (jitter and shimmer: what makes a voice rough, strained, raging)."""
     t = _time(rate, seconds)
     u = t / seconds
     drift = np.cumsum(_noise(rng, len(t))) / math.sqrt(rate)  # a slow random walk
@@ -285,6 +289,12 @@ def _voice(
     vibrato = waver * (0.5 + u) * np.sin(2 * np.pi * rng.uniform(4.0, 6.0) * t)
     lift = 1.0 + rise * np.sin(np.pi * np.clip(u / 0.7, 0.0, 1.0))
     f0 = pitch[0] * (pitch[1] / pitch[0]) ** u * lift * (1.0 + vibrato + drift)
+    shimmer = np.ones(len(t))
+    if harsh:
+        jitter = _band(_noise(rng, len(t)), rate, 20, 150)
+        f0 = f0 * (1.0 + harsh * 0.06 * jitter / np.max(np.abs(jitter)))
+        wobble = _band(_noise(rng, len(t)), rate, 20, 120)
+        shimmer += harsh * 0.35 * wobble / np.max(np.abs(wobble))
     phase = 2 * np.pi * np.cumsum(f0) / rate
     # Each harmonic's loudness (near a formant: loud) changes slowly, so it's
     # worked out every COARSE samples and filled in between: ~4x quicker.
@@ -302,6 +312,7 @@ def _voice(
     if growl:
         out += growl * 0.4 * float(np.max(np.abs(out))) * np.sin(phase / 2)  # f0 / 2
         out *= 1.0 + growl * 0.4 * np.sin(2 * np.pi * 31.0 * t)
+    out *= shimmer
     breath = _band(_noise(rng, len(t)), rate, 500, 2500)
     out = out / np.max(np.abs(out)) + breathy * (1.0 + growl) * breath / np.max(np.abs(breath))
     return np.asarray(out * _swell(t, peak_at))
@@ -319,25 +330,51 @@ def _drone_moan(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     )  # fmt: skip
 
 
-@sound("drone_alert", variants=2, loudness=0.85)
+@sound("drone_alert", variants=2, loudness=0.75)
 def _drone_alert(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """It's seen or heard you: a short, rough "ahh"."""
-    start = rng.uniform(130, 150)
-    return _voice(rate, rng, 0.7, (start, start * 0.75), (AH, UH), 0.6, 0.15)
+    """It's seen or heard you, and wonders (the user, 14 Dec 2026: more
+    curious): "hm-uh?", a hum opening to "uh", its pitch dipping then
+    rising at the end as a question does. Odd variants ask twice, "hm?
+    hm?", the second higher."""
+    start = rng.uniform(70, 80)
+    if variant % 2 == 0:
+        return _voice(
+            rate, rng, 0.65, (start, start * 1.5), (MM, UH), 0.0, 0.65,
+            rise=-0.1, breathy=0.08, tilt=1.2,
+        )  # fmt: skip
+    first = _voice(rate, rng, 0.3, (start, start * 1.3), (MM, MM), 0.0, 0.6, breathy=0.08, tilt=1.3)
+    second = _voice(
+        rate, rng, 0.35, (start * 1.1, start * 1.6), (MM, UH), 0.0, 0.65, breathy=0.08, tilt=1.2
+    )
+    return np.concatenate([first, np.zeros(round(rate * 0.12)), second])
 
 
-@sound("drone_attack", variants=2, loudness=0.8)
+@sound("drone_attack", variants=3, loudness=0.95)
 def _drone_attack(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """Its swing's wind-up: a grunt, so you hear it coming."""
-    start = rng.uniform(115, 135)
-    return _voice(rate, rng, 0.28, (start, start * 0.9), (UH, UH), 0.8, 0.25)
+    """Its swing's wind-up, so you hear it coming (the user, 14 Dec 2026:
+    more vicious): a snarled "RAAH", loud at once, pressed and harsh (a
+    flat spectrum, jitter and shimmer, growl), through the teeth (a hiss
+    at its onset)."""
+    seconds = rng.uniform(0.4, 0.5)
+    start = rng.uniform(88, 100)
+    roar = _voice(
+        rate, rng, seconds, (start, start * 0.8), (AH, AH), 1.0, 0.12,
+        rise=0.15, breathy=0.1, tilt=0.75, harsh=1.0,
+    )  # fmt: skip
+    t = _time(rate, seconds)
+    hiss = _band(_noise(rng, len(t)), rate, 2500, 7000) * _decay(t, 0.005, 0.05)
+    return np.asarray(roar + 0.25 * hiss / np.max(np.abs(hiss)))
 
 
 @sound("drone_death", variants=2, loudness=0.8)
 def _drone_death(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """Down: an "ohh" that sinks away."""
-    start = rng.uniform(115, 130)
-    return _voice(rate, rng, 1.2, (start, start * 0.45), (OH, OO), 0.35, 0.12)
+    """Down: an "ohh" sinking by half, breathy, wavering out (in the
+    moan's register, 14 Dec 2026, so it's the same creature)."""
+    start = rng.uniform(72, 82)
+    return _voice(
+        rate, rng, 1.5, (start, start * 0.5), (OH, OO), 0.15, 0.12,
+        breathy=0.15, tilt=1.35, waver=0.03,
+    )  # fmt: skip
 
 
 # -- dispensers -----------------------------------------------------------

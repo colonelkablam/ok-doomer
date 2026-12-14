@@ -1693,7 +1693,15 @@ then doors and the lift's ding.
   "oo", no growl, soft and breathy (harmonics falling as 1/k^1.4, more
   breath noise: soft phonation's), its waver deepening as it fades, 2-2.8
   s. A harmonic's loudness is worked out every 32 samples and filled in
-  between (no audible difference; the bank builds in ~1.4 s). No sound files: no licences, nothing to package. Noises are
+  between (no audible difference; the bank builds in ~1.5 s). The
+  Drone's other calls in the same register (the user, 14 Dec 2026): its
+  alert curious, "hm-uh?" (a hum, `MM`, opening to "uh", the pitch
+  dipping then rising half as much again, as a question does; or twice,
+  "hm? hm?"); its attack vicious, a snarled "RAAH" (loud at once, an
+  open vowel, pressed: harmonics falling only as 1/k^0.75; `harsh`:
+  jitter and shimmer, random wobble in pitch and loudness cycle to cycle,
+  as a raging voice has; growl; a hiss through the teeth at the onset);
+  its death a breathy "ohh" sinking by half. No sound files: no licences, nothing to package. Noises are
   white noise band-limited in the FFT and shaped by an envelope; the
   staple gun's spring is inharmonic sine partials; the Drones' voices are
   additive synthesis (every harmonic of a gliding pitch, loud near the
