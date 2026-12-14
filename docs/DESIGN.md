@@ -1713,7 +1713,7 @@ then doors and the lift's ding.
   tens of milliseconds; the servers' bleeps are 2-5 soft sine notes
   from C, E, G and C (eight patterns); the vending machine's motor is a sawtooth buzz
   with gear noise, then a thump and a rattle as the snack drops. Made once on the loading screen ("TUNING THE
-  SOUNDS", ~1.4 s on the VM, nearly all the Drones' voices), never in
+  SOUNDS", ~1.5 s on the VM, nearly all the Drones' voices), never in
   play. `python -m ok_doomer.client.sounds [folder]` writes them all as
   WAVs (default `out/sounds`) to listen to. A recorded sound could
   replace any of them later: what plays them only knows the name.
