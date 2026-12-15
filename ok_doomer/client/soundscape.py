@@ -34,13 +34,15 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
 - **Doors**, by watching each door's state frame to frame (so doors that
   move with no event sound too: glass doors opening for whoever's near,
   a lift arriving, a door reopening rather than shut on someone), from
-  the door: `<family>_open` as it starts to open, `_close` as it starts
-  to shut, `_shut` as it gets there; the family by kind (DOOR_FAMILY:
-  wooden hinged and double doors, glass sliding ones, steel lift doors,
-  cubicle doors; a family with no such sound: silent). A lift's doors
-  opening as its car arrives (it was called, or the floor began with the
-  team in it) ding first. A locked door (`DoorLocked`) or an engaged
-  cubicle (`CubicleDoorUsed`, unmoved) rattles.
+  the door: `<family>_open` as it starts to open, `_opened` as it gets
+  there, `_close` as it starts to shut, `_shut` as it gets there (a
+  wooden door: a click, a clunk at its stop; a clunk and a click shut);
+  the family by kind (DOOR_FAMILY: wooden hinged and double doors, glass
+  sliding ones, steel lift doors, cubicle doors; a family with no such
+  sound: silent). A lift's doors opening as its car arrives (it was
+  called, or the floor began with the team in it) ding first. A locked
+  door (`DoorLocked`) or an engaged cubicle (`CubicleDoorUsed`, unmoved)
+  rattles.
 - **Idle things** (IDLE): a sound now and then, each on its own timer:
   the water coolers' bottles blub; the servers bleep (power on only,
   heard within 8 cells).
@@ -321,6 +323,8 @@ class Soundscape:
             self.speaker.at(f"{family}_open", x, y)
         elif was.opening and not now.opening and now.open > 0.0:
             self.speaker.at(f"{family}_close", x, y)
+        if now.open == 1.0 and was.open < 1.0:
+            self.speaker.at(f"{family}_opened", x, y)
         if now.open == 0.0 and was.open > 0.0:
             self.speaker.at(f"{family}_shut", x, y)
 

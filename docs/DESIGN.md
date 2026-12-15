@@ -1682,8 +1682,20 @@ then doors and the lift's ding.
 - **Made in code** (`client/sounds.py`): each sound a function registered
   by name, making numpy samples from a seeded generator (the same every
   run), some in several variants, chosen at random as they're played
-  (never the same twice running). A maker is told which variant it's
-  making, so variants can differ by design, not only by chance: the four
+  (never the same twice running). Variants only where a sound is heard
+  over and over, and then different by design (the user, 15 Dec 2026:
+  most had been copies but for the noise's grain): the footsteps and
+  landings, the staple gun (`STAPLES`: its ring ~2.5 semitones apart,
+  its thump and hammer's timing), the mop and fists (`MOP_SWINGS`,
+  `PUNCHES`: slow and heavy to quick and light), E (`PRESSES`), the
+  Drones' moans (`MOANS`: pitch, fall, length, vowels, swell, one with a
+  catch in the throat), the alerts, the coolers' blubs and the servers'
+  bleeps. Everything heard once at a time (doors, the lift, dispensers,
+  the Drone's attack and death) is one sound. A test keeps variants
+  apart: two sounds' loudness over time and spectra's shape, correlated
+  and multiplied, under 0.93 for every pair (the old mop swings: 0.99).
+  A maker is told which variant it's making, so variants differ by
+  design, not only by chance: the four
   carpet footfalls (`FOOTFALLS`) are a heel's thud then the ball of the
   foot 45-85 ms later, each its own gap, pitch, brightness and scuff of
   the pile; deep and soft (the user, 13 Dec 2026): knocks at 40-70 Hz,
@@ -1755,8 +1767,11 @@ then doors and the lift's ding.
   lift's `called` and `arrive_in`, all in snapshots already), so doors
   that move with no event are heard too (glass doors opening for whoever
   is near, a lift arriving, a door reopening rather than shut on
-  someone): `<family>_open` as one starts to open, `_close` as it starts
-  to shut, `_shut` as it gets there, the family by kind (`DOOR_FAMILY`:
+  someone): `<family>_open` as one starts to open, `_opened` as it gets
+  there, `_close` as it starts to shut, `_shut` as it gets there (a
+  wooden office door, the user, 15 Dec 2026: the latch's click opening,
+  a clunk against its stop, then a clunk on the frame and the latch
+  clicking home shutting; no creak), the family by kind (`DOOR_FAMILY`:
   wooden `door`, `glass`, steel `lift`, `cubicle`); a lift opening as
   its car arrives (called, or the floor began with the team in it) dings
   first, but not reopened from the car's panel; `door_locked` (a rattled

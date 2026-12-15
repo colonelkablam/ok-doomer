@@ -9,7 +9,7 @@ import pytest
 from ok_doomer.client.audio import Audio, stereo
 from ok_doomer.client.bob import STEP_CELLS
 from ok_doomer.client.config import AudioConfig
-from ok_doomer.client.sounds import SOUNDS, bank, save_wavs
+from ok_doomer.client.sounds import SOUNDS, _band, bank, save_wavs
 from ok_doomer.client.soundscape import AMBIENCE, CUBICLE, DOOR_FAMILY, LAND_SPEED, Soundscape
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.cubicles import CubicleDoor
@@ -342,7 +342,7 @@ def _door_frame(
     scape.update(0.0, 1 / 60, (5.0, 5.0, 0.0), 1, [me], [], list(events), False, doors, cubicles)
 
 
-def test_a_door_sounds_as_it_starts_to_open_to_close_and_as_it_shuts() -> None:
+def test_a_door_sounds_as_it_starts_to_open_gets_there_starts_to_close_and_shuts() -> None:
     heard = Heard()
     scape = Soundscape(heard, _ground())
     door = Door(7, HINGED, 6.5, 5.5, 0.0)
@@ -356,7 +356,7 @@ def test_a_door_sounds_as_it_starts_to_open_to_close_and_as_it_shuts() -> None:
     _door_frame(scape, (door,))
     door.open = 0.0
     _door_frame(scape, (door,))
-    assert heard.names() == ["door_open", "door_close", "door_shut"]
+    assert heard.names() == ["door_open", "door_opened", "door_close", "door_shut"]
     assert all((x, y) == door.centre for _, x, y, _ in heard.played)
 
 
@@ -403,3 +403,46 @@ def test_every_door_family_has_its_sounds_and_the_lift_its_ding() -> None:
     for family in {*DOOR_FAMILY.values(), CUBICLE}:
         assert f"{family}_open" in SOUNDS and f"{family}_shut" in SOUNDS, family
     assert "lift_ding" in SOUNDS and "door_locked" in SOUNDS
+
+
+def _likeness(a: np.ndarray, b: np.ndarray) -> float:
+    """How alike two sounds are, 0..1: their loudness over time (to ~16 ms)
+    times their spectra's shape (log, smoothed over 40 Hz, so not the
+    noise's grain), each a correlation."""
+
+    def envelope(v: np.ndarray, n: int) -> np.ndarray:
+        e = np.pad(_band(np.abs(v.astype(np.float64)), RATE, 0, 60), (0, n - len(v)))
+        return np.asarray(e / np.linalg.norm(e))
+
+    def shape(v: np.ndarray) -> np.ndarray:
+        s = np.abs(np.fft.rfft(v.astype(np.float64), 2 * RATE))
+        s = np.log(np.convolve(s, np.ones(80) / 80, "same")[40:16000] + 1e-6)
+        s -= s.mean()
+        return np.asarray(s / np.linalg.norm(s))
+
+    n = max(len(a), len(b))
+    return float(envelope(a, n) @ envelope(b, n)) * float(shape(a) @ shape(b))
+
+
+def test_no_two_variants_of_a_sound_are_near_copies() -> None:
+    """Variants are for sounds heard over and over, and are worth having
+    only if you can tell them apart (the user, 15 Dec 2026). Before that,
+    most were copies but for the noise's grain: the mop's swings were
+    0.99 alike by this measure, the lift doors' 0.97; designed ones are
+    0.9 or less."""
+    for name, variants in bank(RATE).items():
+        for i, a in enumerate(variants):
+            for b in variants[i + 1 :]:
+                assert _likeness(a, b) < 0.93, name
+
+
+def test_the_staple_guns_shots_ring_at_different_pitches() -> None:
+    rings = []
+    for samples in bank(RATE)["fire_staple_gun"]:
+        spectrum = np.abs(np.fft.rfft(samples.astype(np.float64)))
+        freqs = np.fft.rfftfreq(len(samples), 1.0 / RATE)
+        near = (freqs > 1400) & (freqs < 2400)  # the ring's lowest partial
+        rings.append(float(freqs[near][np.argmax(spectrum[near])]))
+    rings.sort()
+    for low, high in zip(rings, rings[1:], strict=False):
+        assert high / low > 1.1  # more than a semitone and a half apart
