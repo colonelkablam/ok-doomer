@@ -1697,10 +1697,18 @@ then doors and the lift's ding.
   Drone's other calls in the same register (the user, 14 Dec 2026): its
   alert curious, "hm-uh?" (a hum, `MM`, opening to "uh", the pitch
   dipping then rising half as much again, as a question does; or twice,
-  "hm? hm?"); its attack vicious, a snarled "RAAH" (loud at once, an
-  open vowel, pressed: harmonics falling only as 1/k^0.75; `harsh`:
-  jitter and shimmer, random wobble in pitch and loudness cycle to cycle,
-  as a raging voice has; growl; a hiss through the teeth at the onset);
+  "hm? hm?"); its attack vicious, then snarlier (the same day):
+  "grrr-RAAH", a low growl in the throat (~0.15 s) then the burst
+  through bared teeth ("ae": lips pulled back lift the second formant),
+  loud at once, pressed (harmonics falling only as 1/k^0.7), `harsh`
+  (jitter and shimmer: random wobble in pitch and loudness cycle to
+  cycle) and `snarl`: period doubling (every other pulse weaker: the
+  loudness swung at half the pitch, locked to it), a deep, clipped flutter
+  at 25-70 Hz (the band heard as rough; the voice all but cutting out
+  between bursts, as in vocal fry) and a rasp of breath through the teeth
+  fluttering with it, then a hiss at the onset. Its flutter, measured as
+  the loudness's swing at 20-55 Hz once its slow rise and fall is divided
+  out: ~0.5 (the first vicious one's ~0.3, from a steady 31 Hz wobble);
   its death a breathy "ohh" sinking by half. No sound files: no licences, nothing to package. Noises are
   white noise band-limited in the FFT and shaped by an envelope; the
   staple gun's spring is inharmonic sine partials; the Drones' voices are

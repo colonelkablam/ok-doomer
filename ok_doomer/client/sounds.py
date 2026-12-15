@@ -254,6 +254,7 @@ OH: Vowel = ((450, 90, 1.0), (800, 100, 0.6), (2830, 150, 0.12))
 UH: Vowel = ((640, 100, 1.0), (1190, 120, 0.5), (2390, 150, 0.12))
 AH: Vowel = ((730, 110, 1.0), (1090, 120, 0.55), (2440, 150, 0.12))
 MM: Vowel = ((250, 80, 1.0), (1000, 150, 0.1), (2300, 200, 0.04))  # lips shut: a hum
+AE: Vowel = ((660, 110, 1.0), (1720, 140, 0.7), (2410, 160, 0.25))  # lips back: teeth bared
 BRIGHTEST = 4000.0  # Hz: no harmonic above this (a voice's energy is low)
 COARSE = 32  # samples: how often a harmonic's loudness is worked out (< 1 ms)
 
@@ -271,6 +272,7 @@ def _voice(
     tilt: float = 1.0,
     waver: float = 0.015,
     harsh: float = 0.0,
+    snarl: float = 0.0,
 ) -> F64Array:
     """A voice gliding from pitch[0] to pitch[1] (Hz) and from one vowel to
     the other, swelling to its loudest `peak_at` through; `growl` (0..1)
@@ -280,7 +282,13 @@ def _voice(
     softer, darker voice, as soft phonation is); `waver`: the vibrato's
     depth, deepening as it goes (a voice near breaking); `harsh` (0..1):
     random wobble from one cycle to the next, in pitch and in loudness
-    (jitter and shimmer: what makes a voice rough, strained, raging)."""
+    (jitter and shimmer: what makes a voice rough, strained, raging);
+    `snarl` (0..1): a growl's three marks. Period doubling: every other
+    pulse of the voice weaker (its loudness swung at half its pitch,
+    locked to it), the broken rattle of a real growl. Roughness: its
+    loudness fluttering irregularly 25-70 times a second, the band the
+    ear hears as rough. A rasp: air through the teeth, fluttering with
+    it."""
     t = _time(rate, seconds)
     u = t / seconds
     drift = np.cumsum(_noise(rng, len(t))) / math.sqrt(rate)  # a slow random walk
@@ -313,6 +321,16 @@ def _voice(
         out += growl * 0.4 * float(np.max(np.abs(out))) * np.sin(phase / 2)  # f0 / 2
         out *= 1.0 + growl * 0.4 * np.sin(2 * np.pi * 31.0 * t)
     out *= shimmer
+    if snarl:
+        out *= 1.0 + 0.9 * snarl * np.sin(phase / 2)  # f0 / 2, in step with the voice
+        flutter = _band(_noise(rng, len(t)), rate, 25, 70)
+        flutter /= np.sqrt(np.mean(flutter**2))
+        # Deep and clipped: the voice all but cuts out between bursts, as
+        # in vocal fry, rather than a gentle wobble.
+        flutter = np.clip(1.0 + 0.9 * snarl * flutter, 0.05, 2.0)
+        out *= flutter
+        rasp = _band(_noise(rng, len(t)), rate, 1500, 6000) * flutter
+        out = out / np.max(np.abs(out)) + 0.3 * snarl * rasp / np.max(np.abs(rasp))
     breath = _band(_noise(rng, len(t)), rate, 500, 2500)
     out = out / np.max(np.abs(out)) + breathy * (1.0 + growl) * breath / np.max(np.abs(breath))
     return np.asarray(out * _swell(t, peak_at))
@@ -352,18 +370,28 @@ def _drone_alert(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
 @sound("drone_attack", variants=3, loudness=0.95)
 def _drone_attack(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     """Its swing's wind-up, so you hear it coming (the user, 14 Dec 2026:
-    more vicious): a snarled "RAAH", loud at once, pressed and harsh (a
-    flat spectrum, jitter and shimmer, growl), through the teeth (a hiss
-    at its onset)."""
-    seconds = rng.uniform(0.4, 0.5)
-    start = rng.uniform(88, 100)
-    roar = _voice(
-        rate, rng, seconds, (start, start * 0.8), (AH, AH), 1.0, 0.12,
-        rise=0.15, breathy=0.1, tilt=0.75, harsh=1.0,
+    vicious, then snarlier): "grrr-RAAH". A low growl in the throat, then
+    the burst through bared teeth ("ae": lips pulled back lift the second
+    formant): loud at once, pressed (a flat spectrum), harsh (jitter and
+    shimmer) and snarled (period doubling, a rough flutter, a rasp)."""
+    growl_s, burst_s = rng.uniform(0.14, 0.2), rng.uniform(0.38, 0.46)
+    low = rng.uniform(62, 70)
+    growl = _voice(
+        rate, rng, growl_s + 0.03, (low, low * 1.1), (UH, UH), 0.0, 0.85,
+        breathy=0.15, tilt=0.9, harsh=1.0, snarl=1.0,
     )  # fmt: skip
-    t = _time(rate, seconds)
+    start = rng.uniform(88, 100)
+    burst = _voice(
+        rate, rng, burst_s, (start, start * 0.8), (AE, AH), 0.0, 0.1,
+        rise=0.15, breathy=0.1, tilt=0.7, harsh=1.0, snarl=1.0,
+    )  # fmt: skip
+    t = _time(rate, burst_s)
     hiss = _band(_noise(rng, len(t)), rate, 2500, 7000) * _decay(t, 0.005, 0.05)
-    return np.asarray(roar + 0.25 * hiss / np.max(np.abs(hiss)))
+    burst = burst + 0.25 * hiss / np.max(np.abs(hiss))
+    out = np.zeros(round(rate * growl_s) + len(burst))
+    out[: len(growl)] += 0.5 * growl  # it runs on 30 ms under the burst
+    out[round(rate * growl_s) :] += burst
+    return out
 
 
 @sound("drone_death", variants=2, loudness=0.8)
