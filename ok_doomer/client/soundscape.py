@@ -23,8 +23,10 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
   used on (or nothing). Yours only: the presses aren't sent as events.
 - **Enemies**, by type (`<type>_moan` and so on; a type with no sound is
   silent): each living one moans every MOAN_GAP seconds or so, on its own
-  timer; on `EnemyAlerted` it calls out, on `EnemyAttacked` grunts as its
-  wind-up begins (a warning to dodge), on `EnemyDied` dies.
+  timer; while it's looking for someone (its goal one of SEARCHING: lost
+  them, or going to see a noise) it sniffs and clicks instead
+  (`<type>_search`, every SEARCH_GAP); on `EnemyAlerted` it calls out,
+  on `EnemyAttacked` grunts as its wind-up begins (a warning to dodge), on `EnemyDied` dies.
 - **Dispensers**, on `Dispensed`, from the machine (the one of its type
   nearest the player): `<type>_dispense` when it gives (the water
   cooler's glugging bubbles, the vending machine's motor and the snack
@@ -84,6 +86,9 @@ JUMPED = 0.5  # cells moved in a frame: a jump in place (a respawn), not a strid
 MOAN_GAP = (5.0, 12.0)  # seconds between an enemy's moans
 FIRST_MOAN = (0.5, 6.0)  # seconds before one first heard moans (not all at once)
 AFTER_CALL = (3.0, 6.0)  # seconds after calling out before it moans
+SEARCHING = frozenset({"search", "investigate"})  # goals (shared/brains.py) it sniffs in
+FIRST_SEARCH = (0.2, 0.8)  # seconds into a search before it first sniffs
+SEARCH_GAP = (1.4, 2.6)  # seconds between sniffs
 REFUSED = frozenset({"empty", "full"})  # a dispenser saying no (not: no power, dead)
 
 
@@ -182,6 +187,7 @@ class Soundscape:
     seed: int = 0
     feet: dict[int, Feet] = field(default_factory=dict)  # by player id
     moans: dict[int, float] = field(default_factory=dict)  # each enemy's next, by id
+    searches: dict[int, float] = field(default_factory=dict)  # each searcher's next sniff
     levels: dict[str, float] = field(default_factory=dict)  # each loop's spin-up, 0..1
     idle: dict[tuple[str, int], float] = field(default_factory=dict)  # (type, n): next sound
     doors_were: dict[tuple[str, int], DoorWas] = field(default_factory=dict)  # (family, id)
@@ -199,6 +205,7 @@ class Soundscape:
         self._things = {k: [(t.x, t.y) for t in game_map.things_of_type(k)] for k in noisy}
         self.feet.clear()
         self.moans.clear()
+        self.searches.clear()
         self.levels.clear()
         self.idle.clear()
         self.doors_were.clear()
@@ -222,7 +229,7 @@ class Soundscape:
         self._steps(ear, me, players)
         self._events(now, events, me, players, enemies)
         self._doors(events, doors, cubicles)
-        self._moan(now, enemies)
+        self._calls(now, enemies)
         self._idle(now, power)
         self._ambience(ear, power, real_dt)
 
@@ -328,12 +335,23 @@ class Soundscape:
         if now.open == 0.0 and was.open > 0.0:
             self.speaker.at(f"{family}_shut", x, y)
 
-    def _moan(self, now: float, enemies: list[Enemy]) -> None:
+    def _calls(self, now: float, enemies: list[Enemy]) -> None:
         alive = set()
         for e in enemies:
             if e.dead:
                 continue
             alive.add(e.id)
+            if e.goal in SEARCHING:
+                sniff = self.searches.get(e.id)
+                if sniff is None:
+                    self.searches[e.id] = now + self._rng.uniform(*FIRST_SEARCH)
+                elif now >= sniff:
+                    self.speaker.at(f"{e.type}_search", e.x, e.y)
+                    self.searches[e.id] = now + self._rng.uniform(*SEARCH_GAP)
+                # no moan while it looks, nor straight after
+                self.moans[e.id] = max(self.moans.get(e.id, 0.0), now + AFTER_CALL[0])
+                continue
+            self.searches.pop(e.id, None)
             due = self.moans.get(e.id)
             if due is None:
                 self.moans[e.id] = now + self._rng.uniform(*FIRST_MOAN)
@@ -342,6 +360,8 @@ class Soundscape:
                 self.moans[e.id] = now + self._rng.uniform(*MOAN_GAP)
         for gone in set(self.moans) - alive:
             del self.moans[gone]
+        for gone in set(self.searches) - alive:
+            del self.searches[gone]
 
     def surface(self, x: float, y: float) -> str:
         """What the floor at (x, y) is, for footsteps (`step_<surface>`):

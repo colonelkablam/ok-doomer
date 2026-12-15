@@ -76,7 +76,7 @@ def test_sounds_are_the_same_every_run_and_variants_differ() -> None:
 def test_every_weapon_and_the_drone_have_their_sounds() -> None:
     for weapon in WEAPONS:
         assert f"fire_{weapon}" in SOUNDS
-    for call in ("moan", "alert", "attack", "death"):
+    for call in ("moan", "alert", "attack", "death", "search"):
         assert f"drone_{call}" in SOUNDS
 
 
@@ -250,6 +250,22 @@ def test_drones_moan_on_their_own_and_call_out_attack_and_die_where_they_stand()
         ("drone_death", 8.0, 5.0, 1.0),
     ]
     assert 12 not in scape.moans  # the dead don't moan
+
+
+def test_a_searching_drone_sniffs_instead_of_moaning_and_stops_when_it_gives_up() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    drone = Enemy(10, "drone", 7.0, 5.0, 0.0, 30, goal="search")
+    for frame in range(60 * 5):  # a search: 5 s
+        _frame(scape, me, enemies=(drone,), now=frame / 60)
+    assert "drone_moan" not in heard.names()
+    assert 2 <= heard.names().count("drone_search") <= 4  # one soon, then every 1.4-2.6 s
+    heard.played.clear()
+    drone.goal = "return"  # it gave up
+    for frame in range(60 * 5, 60 * 7):
+        _frame(scape, me, enemies=(drone,), now=frame / 60)
+    assert heard.names() == []  # not straight away: neither a sniff nor a moan
 
 
 def test_the_servers_hum_only_with_the_power_on_rising_as_they_spin_up() -> None:

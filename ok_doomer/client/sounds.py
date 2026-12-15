@@ -401,23 +401,92 @@ def _drone_moan(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return out
 
 
+def _sniff(rate: int, rng: np.random.Generator, seconds: float, low: float = 900.0) -> F64Array:
+    """A sharp sniff through the nose: hiss in the nose's band, drawn in
+    harder and harder, then cut off (the breath stopped, not faded)."""
+    t = _time(rate, seconds)
+    hiss = _band(_noise(rng, len(t)), rate, low, low * 5.0)
+    drawn = np.clip(t / (0.75 * seconds), 0.0, 1.0) ** 1.5
+    stop = np.clip((0.95 * seconds - t) / 0.006, 0.0, 1.0)
+    out = hiss * drawn * stop
+    return np.asarray(out / (np.max(np.abs(out)) or 1.0))
+
+
+def _huff(rate: int, rng: np.random.Generator, seconds: float) -> F64Array:
+    """A breath out through the nose: lower and duller than a sniff, out
+    at once and dying away."""
+    t = _time(rate, seconds)
+    out = _band(_noise(rng, len(t)), rate, 250, 1800) * _decay(t, 0.012, seconds / 3.0)
+    return np.asarray(out / (np.max(np.abs(out)) or 1.0))
+
+
+# A throat's click rings at its vowel's formants ("uh": the tract's shape
+# as the click comes; vocal fry slowed down until each pulse is heard).
+THROAT = ((620.0, 1.0), (1180.0, 0.5), (2400.0, 0.15))
+
+
+def _clicks(rate: int, seconds: float, gap: float, quicken: float, fastest: float) -> F64Array:
+    """Clicks in the throat, `gap` seconds apart at first, each gap
+    `quicken` times the last (under 1: quickening; 1: steady) down to
+    `fastest`."""
+    t = _time(rate, seconds)
+    out = np.zeros(len(t))
+    at = 0.01
+    while at < seconds - 0.03:
+        ring = _decay(t, 0.0005, 0.007, at) * (t >= at)
+        for f, a in THROAT:
+            out += a * np.sin(2 * np.pi * f * np.maximum(t - at, 0.0)) * ring
+        at += gap
+        gap = max(fastest, gap * quicken)
+    return np.asarray(out / (np.max(np.abs(out)) or 1.0))
+
+
+def _then(rate: int, *parts: F64Array | float) -> F64Array:
+    """Sounds one after another; a number is a gap, in seconds."""
+    return np.concatenate([np.zeros(round(rate * p)) if isinstance(p, float) else p for p in parts])
+
+
 @sound("drone_alert", variants=2, loudness=0.75)
 def _drone_alert(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """It's seen or heard you, and wonders (the user, 14 Dec 2026: more
-    curious): "hm-uh?", a hum opening to "uh", its pitch dipping then
-    rising at the end as a question does. Odd variants ask twice, "hm?
-    hm?", the second higher."""
-    start = rng.uniform(70, 80)
-    if variant % 2 == 0:
-        return _voice(
-            rate, rng, 0.65, (start, start * 1.5), (MM, UH), 0.0, 0.65,
-            rise=-0.1, breathy=0.08, tilt=1.2,
+    """It's seen or heard you (the user, 15 Dec 2026: the sniffs and the
+    throat clicks, spooky): a creature's noticing, ending in a rising
+    "uh?" or "hm?" (a question rises): it's found something. Variant 0:
+    clicks in the throat, quickening, into "uh?" with a touch of the
+    attack's snarl; 1: two sniffs, scenting you, then "hm?"."""
+    start = rng.uniform(70, 76)
+    if variant == 0:
+        uh = _voice(
+            rate, rng, 0.42, (start, start * 1.6), (UH, UH), 0.0, 0.65,
+            breathy=0.08, tilt=1.15, snarl=0.25,
         )  # fmt: skip
-    first = _voice(rate, rng, 0.3, (start, start * 1.3), (MM, MM), 0.0, 0.6, breathy=0.08, tilt=1.3)
-    second = _voice(
-        rate, rng, 0.35, (start * 1.1, start * 1.6), (MM, UH), 0.0, 0.65, breathy=0.08, tilt=1.2
-    )
-    return np.concatenate([first, np.zeros(round(rate * 0.12)), second])
+        return _then(rate, 0.7 * _clicks(rate, 0.36, 0.07, 0.86, 0.035), uh)
+    hm = _voice(rate, rng, 0.42, (start, start * 1.5), (MM, MM), 0.0, 0.7, breathy=0.06, tilt=1.3)
+    return _then(rate, 0.5 * _sniff(rate, rng, 0.09), 0.06, 0.6 * _sniff(rate, rng, 0.12), 0.1, hm)
+
+
+@sound("drone_search", variants=4, loudness=0.55)
+def _drone_search(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Lost you, looking (the brain's "search" and "investigate" goals):
+    sniffing and clicking, no voice, nothing rising: it hasn't found
+    anything. Four, each its own: 0 three quick sniffs, the last drawn
+    longer; 1 a slow, steady run of clicks, fading; 2 two sniffs, then a
+    few clicks; 3 one long sniff and a huff out."""
+    if variant == 0:
+        a, b, c = (rng.uniform(0.07, 0.09) for _ in range(3))
+        return _then(
+            rate, 0.55 * _sniff(rate, rng, a), 0.05, 0.5 * _sniff(rate, rng, b, 1000.0),
+            0.05, 0.7 * _sniff(rate, rng, c + 0.08, 800.0),
+        )  # fmt: skip
+    if variant == 1:
+        seconds = rng.uniform(0.6, 0.75)
+        clicks = _clicks(rate, seconds, 0.09, 1.0, 0.09)
+        return np.asarray(clicks * np.linspace(1.0, 0.35, len(clicks)))
+    if variant == 2:
+        return _then(
+            rate, 0.5 * _sniff(rate, rng, 0.08), 0.06, 0.55 * _sniff(rate, rng, 0.1),
+            0.12, 0.7 * _clicks(rate, 0.28, 0.06, 0.92, 0.045),
+        )  # fmt: skip
+    return _then(rate, 0.6 * _sniff(rate, rng, 0.3, 700.0), 0.15, 0.45 * _huff(rate, rng, 0.28))
 
 
 @sound("drone_attack", loudness=0.95)  # one: the variants sounded alike (the user, 15 Dec 2026)

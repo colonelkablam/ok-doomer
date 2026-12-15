@@ -1689,7 +1689,7 @@ then doors and the lift's ding.
   its thump and hammer's timing), the mop and fists (`MOP_SWINGS`,
   `PUNCHES`: slow and heavy to quick and light), E (`PRESSES`), the
   Drones' moans (`MOANS`: pitch, fall, length, vowels, swell, one with a
-  catch in the throat), the alerts, the coolers' blubs and the servers'
+  catch in the throat), the alerts, the searching sniffs, the coolers' blubs and the servers'
   bleeps. Everything heard once at a time (doors, the lift, dispensers,
   the Drone's attack and death) is one sound. A test keeps variants
   apart: two sounds' loudness over time and spectra's shape, correlated
@@ -1707,9 +1707,17 @@ then doors and the lift's ding.
   s. A harmonic's loudness is worked out every 32 samples and filled in
   between (no audible difference; the bank builds in ~1.5 s). The
   Drone's other calls in the same register (the user, 14 Dec 2026): its
-  alert curious, "hm-uh?" (a hum, `MM`, opening to "uh", the pitch
-  dipping then rising half as much again, as a question does; or twice,
-  "hm? hm?"); its attack vicious, then snarlier (the same day):
+  alert curious; then (15 Dec 2026, the user's pick of four tried:
+  "spooky") a creature's, not a puzzled clerk's: clicks in the throat
+  (vocal fry slowed until each pulse is heard: a click ringing at "uh"'s
+  formants), quickening, into a rising "uh?" with a touch of the
+  attack's snarl; or two sniffs (hiss in the nose's band, drawn harder,
+  cut off) and a rising "hm?". Rising: it's found something. Searching
+  (its goal `search` or `investigate`: it lost you, or heard a noise)
+  it sniffs and clicks with no voice and nothing rising (`drone_search`,
+  four: three sniffs; a slow steady run of clicks, fading; two sniffs
+  and a few clicks; a long sniff and a huff out), every 1.4-2.6 s,
+  instead of moaning. Its attack vicious, then snarlier (the same day):
   "grrr-RAAH", a low growl in the throat (~0.15 s) then the burst
   through bared teeth ("ae": lips pulled back lift the second formant),
   loud at once, pressed (harmonics falling only as 1/k^0.7), `harsh`
@@ -1755,7 +1763,8 @@ then doors and the lift's ding.
   fall but not off a stair; `fire_<weapon>` on others' `Fired`, yours as
   the loop shows your shot (on the click, as the held weapon); `use` on
   each press of E (yours only: presses aren't events); each enemy type's
-  `<type>_moan` on its own timer (5-12 s), `_alert`, `_attack` (the
+  `<type>_moan` on its own timer (5-12 s), `_search` while it looks
+  for someone (its goal, as sent: no event), `_alert`, `_attack` (the
   wind-up's grunt: a warning) and `_death` on its events; dispensers on
   `Dispensed`, from the machine nearest the player, `<type>_dispense`
   when it gives (the cooler's glugs, the vending machine's motor and
