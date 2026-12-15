@@ -594,26 +594,79 @@ def _door_locked(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return out
 
 
-@sound("glass_open", loudness=0.45)
+def _rattle(
+    rate: int, rng: np.random.Generator, t: F64Array, start: float, end: float, per_second: float
+) -> F64Array:
+    """Glass loose in its frame: tiny bright ticks at random, `per_second`
+    of them on average, between start and end (seconds)."""
+    out = np.zeros(len(t))
+    for at in np.sort(rng.uniform(start, end, rng.poisson(per_second * (end - start)) + 1)):
+        out += rng.uniform(0.3, 1.0) * _click(rate, rng, t, float(at), 3000)
+    return out
+
+
+GLASS_PARTIALS = ((1270.0, 0.6), (2930.0, 0.4), (4610.0, 0.25))  # Hz, loudness
+
+
+def _glass_ring(t: F64Array, at: float, tau: float) -> F64Array:
+    """A pane of glass struck: high partials, out of tune with each other."""
+    ring = sum(a * np.sin(2 * np.pi * f * t) for f, a in GLASS_PARTIALS)
+    return np.asarray(ring * _decay(t, 0.001, tau, at))
+
+
+@sound("glass_open", loudness=0.6)
 def _glass_open(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """Automatic doors: a motor's whirr and the leaves running on their
-    track (as long as they take: 0.5 s)."""
-    t = _time(rate, 0.6)
-    hz = rng.uniform(110, 130)
-    motor = sum(np.sin(2 * np.pi * k * hz * t) / k**1.5 for k in range(1, 12))
-    return np.asarray(_roll(rate, rng, t, 150, 1200) + 0.25 * motor * _swell(t, 0.3))
+    """1980s automatic doors, harsh (the user, 15 Dec 2026): a gearmotor
+    spinning up (a buzz with all its harmonics), its gear teeth grinding
+    (noise chopped ~60 times a second: heard as rough), the track's rumble,
+    a roller squealing now and then, the panes rattling. 0.5 s, as long
+    as they take."""
+    seconds = 0.6
+    t = _time(rate, seconds)
+    hz = 90.0 + 45.0 * np.clip(t / 0.1, 0.0, 1.0)  # spinning up
+    phase = 2 * np.pi * np.cumsum(hz) / rate
+    motor = sum(np.sin(k * phase) / k for k in range(1, 30))
+    teeth = 0.5 + 0.5 * np.sign(np.sin(phase / 2))  # meshing: on, off, ~60 a second
+    chop = _band(teeth, rate, 0, 400)
+    motor = motor * (0.35 + 0.65 * chop)  # the whole drive chopped by the teeth, not just a noise
+    grind = _band(_noise(rng, len(t)), rate, 600, 3000) * chop
+    squeal = _band(_noise(rng, len(t)), rate, 2750, 2850)
+    squeal *= np.clip(np.sin(2 * np.pi * rng.uniform(5, 7) * t), 0.0, 1.0) ** 2  # now and then
+    rumble = _roll(rate, rng, t, 100, 900)
+    shape = _swell(t, 0.25)
+
+    def unit(x: F64Array) -> F64Array:
+        return np.asarray(x / (np.max(np.abs(x)) or 1.0))
+
+    return np.asarray(
+        (0.5 * unit(motor) + 0.6 * unit(grind) + 0.2 * unit(squeal)) * shape
+        + 0.3 * rumble
+        + 0.25 * _rattle(rate, rng, t, 0.02, seconds - 0.08, 25)
+    )
 
 
-@sound("glass_close", loudness=0.45)
+@sound("glass_close", loudness=0.6)
 def _glass_close(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return _glass_open(rate, rng, variant)
 
 
-@sound("glass_shut", loudness=0.35)
+@sound("glass_opened", loudness=0.45)
+def _glass_opened(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Fully open: the leaves hit their end stops, the panes rattling."""
+    t = _time(rate, 0.25)
+    knock = _thud(rate, rng, t, 0.003, 900, 0.025, 170.0)
+    return np.asarray(knock + 0.3 * _rattle(rate, rng, t, 0.005, 0.08, 60))
+
+
+@sound("glass_shut", loudness=0.7)
 def _glass_shut(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """The two leaves meeting on their rubber seals: a soft bump."""
-    t = _time(rate, 0.15)
-    return _thud(rate, rng, t, 0.003, 400, 0.025, rng.uniform(180, 220))
+    """The two leaves banging together: a hard knock, the glass ringing,
+    the panes clattering in their frames."""
+    t = _time(rate, 0.4)
+    bang = _thud(rate, rng, t, 0.002, 1500, 0.03, 210.0)
+    return np.asarray(
+        bang + 0.35 * _glass_ring(t, 0.002, 0.12) + 0.4 * _rattle(rate, rng, t, 0.01, 0.12, 80)
+    )
 
 
 @sound("lift_open", loudness=0.55)

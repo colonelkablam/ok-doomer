@@ -1771,7 +1771,12 @@ then doors and the lift's ding.
   there, `_close` as it starts to shut, `_shut` as it gets there (a
   wooden office door, the user, 15 Dec 2026: the latch's click opening,
   a clunk against its stop, then a clunk on the frame and the latch
-  clicking home shutting; no creak), the family by kind (`DOOR_FAMILY`:
+  clicking home shutting; no creak; the glass doors harsh, the same day:
+  a gearmotor spinning up, its whole drive chopped by the gear teeth ~67
+  times a second, near where the ear hears roughness most, a roller
+  squealing now and then, the panes rattling, a clunk and rattle at
+  their stops, a bang, a ring and a clatter shutting; ~9-12% of their
+  energy above 2 kHz, where the soft ones had none), the family by kind (`DOOR_FAMILY`:
   wooden `door`, `glass`, steel `lift`, `cubicle`); a lift opening as
   its car arrives (called, or the floor began with the team in it) dings
   first, but not reopened from the car's panel; `door_locked` (a rattled
