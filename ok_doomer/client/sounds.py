@@ -367,7 +367,7 @@ def _drone_alert(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.concatenate([first, np.zeros(round(rate * 0.12)), second])
 
 
-@sound("drone_attack", variants=3, loudness=0.95)
+@sound("drone_attack", loudness=0.95)  # one: the variants sounded alike (the user, 15 Dec 2026)
 def _drone_attack(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     """Its swing's wind-up, so you hear it coming (the user, 14 Dec 2026:
     vicious, then snarlier): "grrr-RAAH". A low growl in the throat, then
