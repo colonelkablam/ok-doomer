@@ -1716,8 +1716,15 @@ then doors and the lift's ding.
   (its goal `search` or `investigate`: it lost you, or heard a noise)
   it sniffs and clicks with no voice and nothing rising (`drone_search`,
   four: three sniffs; a slow steady run of clicks, fading; two sniffs
-  and a few clicks; a long sniff and a huff out), every 1.4-2.6 s,
-  instead of moaning. Its attack vicious, then snarlier (the same day):
+  and a few clicks; a long sniff and a huff out), one at a time, every
+  1.4-2.6 s, instead of moaning. All of them softer (the user, 17 Dec
+  2026, the softest of three tried): the clicks darker (the formants
+  x0.65, nothing above ~1 kHz) and starting over 4 ms, not 0.5 (a
+  click's sharpness is mostly its onset: more a soft knock); the sniffs
+  in a lower, narrower band (~540-1350 Hz), drawn in smoothly and eased
+  off over 50 ms rather than cut; the searching at half the level
+  (0.275), heard close; their brightness ~470-920 Hz (was ~760-2600).
+  The alerts keep their level: they should stand out. Its attack vicious, then snarlier (the same day):
   "grrr-RAAH", a low growl in the throat (~0.15 s) then the burst
   through bared teeth ("ae": lips pulled back lift the second formant),
   loud at once, pressed (harmonics falling only as 1/k^0.7), `harsh`

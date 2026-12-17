@@ -402,27 +402,32 @@ def _drone_moan(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
 
 
 def _sniff(rate: int, rng: np.random.Generator, seconds: float, low: float = 900.0) -> F64Array:
-    """A sharp sniff through the nose: hiss in the nose's band, drawn in
-    harder and harder, then cut off (the breath stopped, not faded)."""
+    """A sniff through the nose, soft (the user, 17 Dec 2026): breathy
+    hiss in a low, narrow band, drawn in smoothly and eased off over 50
+    ms, not cut (a hard edge is what makes a sniff sharp)."""
     t = _time(rate, seconds)
-    hiss = _band(_noise(rng, len(t)), rate, low, low * 5.0)
-    drawn = np.clip(t / (0.75 * seconds), 0.0, 1.0) ** 1.5
-    stop = np.clip((0.95 * seconds - t) / 0.006, 0.0, 1.0)
-    out = hiss * drawn * stop
+    bottom = 0.6 * low
+    hiss = _band(_noise(rng, len(t)), rate, bottom, 2.5 * bottom)
+    drawn = np.sin(0.5 * np.pi * np.clip(t / (0.8 * seconds), 0.0, 1.0)) ** 2
+    eased = np.clip((seconds - t) / 0.05, 0.0, 1.0)
+    out = hiss * drawn * eased
     return np.asarray(out / (np.max(np.abs(out)) or 1.0))
 
 
 def _huff(rate: int, rng: np.random.Generator, seconds: float) -> F64Array:
-    """A breath out through the nose: lower and duller than a sniff, out
-    at once and dying away."""
+    """A breath out through the nose: lower and duller than a sniff,
+    out quickly and dying away."""
     t = _time(rate, seconds)
-    out = _band(_noise(rng, len(t)), rate, 250, 1800) * _decay(t, 0.012, seconds / 3.0)
+    out = _band(_noise(rng, len(t)), rate, 200, 900) * _decay(t, 0.03, seconds / 3.0)
     return np.asarray(out / (np.max(np.abs(out)) or 1.0))
 
 
 # A throat's click rings at its vowel's formants ("uh": the tract's shape
-# as the click comes; vocal fry slowed down until each pulse is heard).
-THROAT = ((620.0, 1.0), (1180.0, 0.5), (2400.0, 0.15))
+# as the click comes; vocal fry slowed down until each pulse is heard),
+# soft (the user, 17 Dec 2026): a darker, longer throat (the formants
+# x0.65), no ring above 1 kHz.
+THROAT = ((403.0, 1.0), (767.0, 0.5))
+CLICK_ONSET = 0.004  # seconds: a soft knock (a click's sharpness is its onset)
 
 
 def _clicks(rate: int, seconds: float, gap: float, quicken: float, fastest: float) -> F64Array:
@@ -433,7 +438,7 @@ def _clicks(rate: int, seconds: float, gap: float, quicken: float, fastest: floa
     out = np.zeros(len(t))
     at = 0.01
     while at < seconds - 0.03:
-        ring = _decay(t, 0.0005, 0.007, at) * (t >= at)
+        ring = _decay(t, CLICK_ONSET, 0.011, at) * (t >= at)
         for f, a in THROAT:
             out += a * np.sin(2 * np.pi * f * np.maximum(t - at, 0.0)) * ring
         at += gap
@@ -464,7 +469,7 @@ def _drone_alert(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return _then(rate, 0.5 * _sniff(rate, rng, 0.09), 0.06, 0.6 * _sniff(rate, rng, 0.12), 0.1, hm)
 
 
-@sound("drone_search", variants=4, loudness=0.55)
+@sound("drone_search", variants=4, loudness=0.275)  # quiet: heard close (17 Dec 2026)
 def _drone_search(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     """Lost you, looking (the brain's "search" and "investigate" goals):
     sniffing and clicking, no voice, nothing rising: it hasn't found
