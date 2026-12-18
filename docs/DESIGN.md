@@ -91,7 +91,9 @@ means adding a module and registering it, not editing a dozen files.
 
 - `ruff` for lint and formatting, `mypy --strict` for types, `pytest` for
   tests. All three must pass before a commit; CI runs them on Linux and
-  Windows (`.github/workflows/ci.yml`).
+  Windows with Python 3.13, and on Linux with the newest Python too
+  (3.15, added 18 Dec 2026: an up-to-date Fedora's, so a break shows in
+  CI before it shows on a player's machine) (`.github/workflows/ci.yml`).
 - Every public function is type-annotated. Tests sit alongside every module in
   `shared` and `server`; rendering is checked by rendering to PNG.
 
