@@ -1673,13 +1673,15 @@ players holding what they hold, the arena's mess room and WC.
 
 ## Sound
 
-Milestone 3d, on `claude/audio` (started 13 Dec 2026, ahead of netcode:
-it's client-only, so it changes nothing on the wire). First sounds,
-kept simple: footsteps, weapons, E, the Drones, the servers' hum; then
-(the user, the same day) the water coolers and the vending machine,
-footsteps by the floor's surface (carpet tiles for now; hard floors and
-metal later) in four clearly different footfalls, the servers' bleeps,
-then doors and the lift's ding.
+Milestone 3d, on `claude/audio` (13-18 Dec 2026, ahead of netcode:
+it's client-only, so it changes nothing on the wire; 0.2.0). First
+sounds, kept simple: footsteps, weapons, E, the Drones, the servers'
+hum; then (the user, the same day) the water coolers and the vending
+machine, footsteps by the floor's surface (carpet tiles for now; hard
+floors and metal later) in four clearly different footfalls, the
+servers' bleeps, then doors and the lift's ding; then (15-18 Dec) the
+Drones searching, hits and cries, deaths and pickups. The rest is
+parked for a second audio pass ("Not yet", below).
 
 - **Made in code** (`client/sounds.py`): each sound a function registered
   by name, making numpy samples from a seeded generator (the same every
@@ -1850,7 +1852,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
-| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat. In work on `claude/audio` (13 Dec 2026, ahead of netcode): footsteps, weapons, E, the Drones, the servers' hum (above, "Sound") | Footsteps you can place by ear; every weapon heard |
+| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat. Done on `claude/audio` (13-18 Dec 2026, ahead of netcode; 0.2.0): footsteps, weapons, E, the Drones (moans, alerts, searching, attacks, cries, deaths), hits, pickups, doors and the lift, dispensers, the servers' hum and bleeps (above, "Sound"); a second pass parked (Sound, "Not yet") | Footsteps you can place by ear; every weapon heard |
 | 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13); step 5, the debug overlay (F4: `automap.draw_enemies`, from `ai.enemy_views`, the session's `enemy_views()`; routes and memories only where the server's world is to hand, single-player) and the server benchmark (Open work, "Enemies: what they cost") | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
