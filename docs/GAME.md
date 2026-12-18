@@ -115,7 +115,8 @@ floors to come).
 
 Planned, roughly in order [planned]:
 
-- **Lift music**, and a ding as the doors open (no sound yet).
+- **Lift music** [planned], and a ding as the doors open [built: on the
+  car's arrival; DESIGN.md, Sound].
 - **A start screen** [built]: the title, single player, host a game, join
   one (found on the LAN, or an address), your name (DESIGN.md,
   Networking). Single player and host each ask which mode: **campaign**
@@ -498,7 +499,11 @@ Built to the code design rules in `DESIGN.md`.
 - **Attacks**: melee (range check), hitscan (the DDA again), or projectiles
   (projectiles are entities with their own movement and collision).
 - **Events** (`EnemyAlerted`, `EnemyAttacked`, `EnemyHurt`, `EnemyDied`) drive
-  sounds and barks on the client; the AI never touches audio.
+  sounds and barks on the client; the AI never touches audio. [built for
+  the Drone: a moan every 5-12 s on its own timer (one in four a sniff),
+  sniffing and throat clicks while it searches, sometimes two at once
+  (from its goal, not an event), a call when
+  alerted, a grunt as a swing winds up, a cry when hit, a death; made in code: DESIGN.md, Sound]
 - **Sprites**: frame chosen by state (walk, attack, pain, death) and, for
   enemies that face somewhere, by viewing angle, as in Doom (16 rotations,
   baked from voxel models, `client/models.py`, as the players' are

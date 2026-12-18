@@ -76,11 +76,24 @@ def _weapons(config: ClientConfig) -> None:
     HeldWeapon(config.render.view(), load_look())
 
 
+def _sounds(config: ClientConfig) -> None:
+    """Every sound, made in code (sounds.py) at the mixer's rate, kept for
+    the game (audio.py). No mixer (no sound device): nothing to make."""
+    if not config.audio.enabled:
+        return
+    from ok_doomer.client.sounds import bank
+
+    init = pygame.mixer.get_init()
+    if init is not None:
+        bank(init[0])
+
+
 STEPS: tuple[Step, ...] = (
     ("DRAWING THE STAFF", _staff),
     ("BUILDING THE FURNITURE", _furniture),
     ("WARMING UP THE RENDERER", _renderer),
     ("POLISHING THE WEAPONS", _weapons),
+    ("TUNING THE SOUNDS", _sounds),
 )
 
 

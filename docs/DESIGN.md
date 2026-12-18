@@ -91,7 +91,9 @@ means adding a module and registering it, not editing a dozen files.
 
 - `ruff` for lint and formatting, `mypy --strict` for types, `pytest` for
   tests. All three must pass before a commit; CI runs them on Linux and
-  Windows (`.github/workflows/ci.yml`).
+  Windows with Python 3.13, and on Linux with the newest Python too
+  (3.15, added 18 Dec 2026: an up-to-date Fedora's, so a break shows in
+  CI before it shows on a player's machine) (`.github/workflows/ci.yml`).
 - Every public function is type-annotated. Tests sit alongside every module in
   `shared` and `server`; rendering is checked by rendering to PNG.
 
@@ -1667,7 +1669,171 @@ players holding what they hold, the arena's mess room and WC.
 - Respawn: deathmatch = spawn point farthest from other players; co-op = start.
 - Scoring: frags, first to N.
 - Sound: `pygame.mixer` on each client, triggered by events in snapshots
-  (e.g. `{"ev": "shot", "by": 2}`).
+  and by what the client sees move (below, "Sound").
+
+## Sound
+
+Milestone 3d, on `claude/audio` (13-18 Dec 2026, ahead of netcode:
+it's client-only, so it changes nothing on the wire; 0.2.0). First
+sounds, kept simple: footsteps, weapons, E, the Drones, the servers'
+hum; then (the user, the same day) the water coolers and the vending
+machine, footsteps by the floor's surface (carpet tiles for now; hard
+floors and metal later) in four clearly different footfalls, the
+servers' bleeps, then doors and the lift's ding; then (15-18 Dec) the
+Drones searching, hits and cries, deaths and pickups. The rest is
+parked for a second audio pass ("Not yet", below).
+
+- **Made in code** (`client/sounds.py`): each sound a function registered
+  by name, making numpy samples from a seeded generator (the same every
+  run), some in several variants, chosen at random as they're played
+  (never the same twice running). Variants only where a sound is heard
+  over and over, and then different by design (the user, 15 Dec 2026:
+  most had been copies but for the noise's grain): the footsteps and
+  landings, the staple gun (`STAPLES`: its ring ~2.5 semitones apart,
+  its thump and hammer's timing), the mop and fists (`MOP_SWINGS`,
+  `PUNCHES`: slow and heavy to quick and light), E (`PRESSES`), the
+  Drones' moans (`MOANS`: pitch, fall, length, vowels, swell, one with a
+  catch in the throat), the alerts, the searching sniffs, the coolers' blubs and the servers'
+  bleeps. Everything heard once at a time (doors, the lift, dispensers,
+  the Drone's attack and death) is one sound. A test keeps variants
+  apart: two sounds' loudness over time and spectra's shape, correlated
+  and multiplied, under 0.93 for every pair (the old mop swings: 0.99).
+  A maker is told which variant it's making, so variants differ by
+  design, not only by chance: the four
+  carpet footfalls (`FOOTFALLS`) are a heel's thud then the ball of the
+  foot 45-85 ms later, each its own gap, pitch, brightness and scuff of
+  the pile; deep and soft (the user, 13 Dec 2026): knocks at 40-70 Hz,
+  a slow onset, their spectra's centres ~190 to ~600 Hz. The Drones'
+  moan, lower and plaintive (the same day): ~65-80 Hz falling a
+  quarter, a sigh's shape (lifting 12-20% early, sinking away), "oh" to
+  "oo", no growl, soft and breathy (harmonics falling as 1/k^1.4, more
+  breath noise: soft phonation's), its waver deepening as it fades, 2-2.8
+  s. A harmonic's loudness is worked out every 32 samples and filled in
+  between (no audible difference; the bank builds in ~1.2 s). The
+  Drone's other calls in the same register (the user, 14 Dec 2026): its
+  alert curious; then (15 Dec 2026, the user's pick of four tried:
+  "spooky") a creature's, not a puzzled clerk's: clicks in the throat
+  (vocal fry slowed until each pulse is heard: a click ringing at "uh"'s
+  formants), quickening, into a rising "uh?" with a touch of the
+  attack's snarl; or two sniffs (hiss in the nose's band, drawn harder,
+  cut off) and a rising "hm?". Rising: it's found something. Searching
+  (its goal `search` or `investigate`: it lost you, or heard a noise)
+  it sniffs and clicks with no voice and nothing rising (`drone_search`,
+  four: three sniffs; a slow steady run of clicks, fading; two sniffs
+  and a few clicks; a long sniff and a huff out), every 1.4-2.6 s,
+  instead of moaning, and half the time a second 0.8-1.0 s after the
+  first (the user, 18 Dec 2026: strung together, hunting). Not
+  searching, one call in four is a sniff, not a moan (the same day): a
+  Drone round a corner gives itself away. All of them softer (the user, 17 Dec
+  2026, the softest of three tried): the clicks darker (the formants
+  x0.65, nothing above ~1 kHz) and starting over 4 ms, not 0.5 (a
+  click's sharpness is mostly its onset: more a soft knock); the sniffs
+  in a lower, narrower band (~540-1350 Hz), drawn in smoothly and eased
+  off over 50 ms rather than cut; the searching at half the level
+  (0.275), heard close; their brightness ~470-920 Hz (was ~760-2600).
+  The alerts keep their level: they should stand out. Its attack vicious, then snarlier (the same day):
+  "grrr-RAAH", a low growl in the throat (~0.15 s) then the burst
+  through bared teeth ("ae": lips pulled back lift the second formant),
+  loud at once, pressed (harmonics falling only as 1/k^0.7), `harsh`
+  (jitter and shimmer: random wobble in pitch and loudness cycle to
+  cycle) and `snarl`: period doubling (every other pulse weaker: the
+  loudness swung at half the pitch, locked to it), a deep, clipped flutter
+  at 25-70 Hz (the band heard as rough; the voice all but cutting out
+  between bursts, as in vocal fry) and a rasp of breath through the teeth
+  fluttering with it, then a hiss at the onset. Its flutter, measured as
+  the loudness's swing at 20-55 Hz once its slow rise and fall is divided
+  out: ~0.5 (the first vicious one's ~0.3, from a steady 31 Hz wobble);
+  its death a breathy "ohh" sinking by half. No sound files: no licences, nothing to package. Noises are
+  white noise band-limited in the FFT and shaped by an envelope; the
+  staple gun's spring is inharmonic sine partials; the Drones' voices are
+  additive synthesis (every harmonic of a gliding pitch, loud near the
+  vowel's formants, a growl from the subharmonic); the hum is a 3 s loop
+  whose partials are whole cycles in it (50 Hz mains and harmonics, a fan,
+  a drive's whine); the vending machine's chiller is another (a 2 s
+  compressor throb). Bubbles (the water cooler) are sines that start at
+  a pitch set by their size, rise as they reach the surface and die in
+  tens of milliseconds; the servers' bleeps are 2-5 soft sine notes
+  from C, E, G and C (eight patterns); the vending machine's motor is a sawtooth buzz
+  with gear noise, then a thump and a rattle as the snack drops. Made once on the loading screen ("TUNING THE
+  SOUNDS", ~1.2 s on the VM, nearly all the Drones' voices), never in
+  play. `python -m ok_doomer.client.sounds [folder]` writes them all as
+  WAVs (default `out/sounds`) to listen to. A recorded sound could
+  replace any of them later: what plays them only knows the name.
+- **Played** (`client/audio.py`): `Audio` turns them into
+  `pygame.mixer.Sound`s at the mixer's rate and format and plays one
+  from a place in the world (`at`: 1 / distance past 1.5 cells, nothing
+  past `AudioConfig.hearing`, 20 cells; panned equal-power by the side
+  it's on, to 80% at most, less close up) or your own (`here`: the
+  middle). 32 channels, the first kept for the loops, one each; a sound under
+  2% isn't started; the same variant never twice running. No device or
+  `AudioConfig.enabled = false`: it does nothing (said once in the log).
+  Paused with the pause menu, stopped on leaving a game.
+- **What plays when** (`client/soundscape.py`, through a `Speaker`
+  Protocol, so the tests record instead of playing): footsteps,
+  everyone's, by distance walked (a step each `bob.STEP_CELLS`, at the
+  bottom of the view's dip), `step_<surface>` (`Soundscape.surface`:
+  carpet everywhere for now; later from the floor's area), each 15%
+  louder or quieter at random, softer crouching, a landing off a jump or a
+  fall but not off a stair; `fire_<weapon>` on others' `Fired`, yours as
+  the loop shows your shot (on the click, as the held weapon); `use` on
+  each press of E (yours only: presses aren't events); each enemy type's
+  `<type>_moan` on its own timer (5-12 s; one in four a `_search`
+  instead), `_search` while it looks for someone (its goal, as sent: no
+  event; now and then two back to back), `_alert`, `_attack` (the
+  wind-up's grunt: a warning) and `_death` on its events; hits (the
+  user, 18 Dec 2026), from where they land, on `Hurt` and `EnemyHurt`:
+  the blow by what dealt it, `hit_<weapon>` for the hitter's weapon in
+  hand (a staple's tick and dull thud, the wet mop's slap and flying
+  drops, a punch's thump and knuckles' slap) or `hit_<attack>` for an
+  enemy's (the Drone's swipe: heavier than a punch; an enemy's hit
+  names nobody, `by` 0, so it's the nearest living enemy's, mid-swing
+  first), then a cry from whoever took it, `hurt` for a player (one
+  human voice for now, an octave over the Drones'), `<type>_hurt` for an
+  enemy, at most one each CRY_GAP (0.4 s: not one a staple) and none for
+  the blow that kills (its death says it: `death` for a player, on
+  `Died`); pickups, yours in the middle, others' from them:
+  `pickup_<thing type>` on `Refreshed` when it gave something (a box of
+  staples rattling; coffee slurped, then a gulp, sometimes an "ahh"),
+  `pickup_weapon` (a hand closing on it, two clacks), `pickup_pass` for
+  everyone, in the middle, as it's the team's (a card's flick and two
+  chimes rising a fifth, G5 and D6: not the lift's single C6);
+  dispensers on
+  `Dispensed`, from the machine nearest the player, `<type>_dispense`
+  when it gives (the cooler's glugs, the vending machine's motor and
+  drop), `<type>_refuse` when it won't (empty or full: the vending
+  machine's two beeps; no power: dead, silent); `IDLE` things now and
+  then on their own timers (the water coolers' bottles blub every 12-40
+  s; the servers bleep every 3-12 s, power on, within 8 cells); doors,
+  by watching each one's state frame to frame (`opening`, `open`, and a
+  lift's `called` and `arrive_in`, all in snapshots already), so doors
+  that move with no event are heard too (glass doors opening for whoever
+  is near, a lift arriving, a door reopening rather than shut on
+  someone): `<family>_open` as one starts to open, `_opened` as it gets
+  there, `_close` as it starts to shut, `_shut` as it gets there (a
+  wooden office door, the user, 15 Dec 2026: the latch's click opening,
+  a clunk against its stop, then a clunk on the frame and the latch
+  clicking home shutting; no creak; the glass doors harsh, the same day:
+  a gearmotor spinning up, its whole drive chopped by the gear teeth ~67
+  times a second, near where the ear hears roughness most, a roller
+  squealing now and then, the panes rattling, a clunk and rattle at
+  their stops, a bang, a ring and a clatter shutting; ~9-12% of their
+  energy above 2 kHz, where the soft ones had none), the family by kind (`DOOR_FAMILY`:
+  wooden `door`, `glass`, steel `lift`, `cubicle`); a lift opening as
+  its car arrives (called, or the floor began with the team in it) dings
+  first, but not reopened from the car's panel; `door_locked` (a rattled
+  handle) on `DoorLocked`, `cubicle_engaged` on an engaged cubicle; `AMBIENCE` loops by thing type, only with the power on, each one
+  loop whose volume is all of that type in reach (powers added): the
+  servers' hum (rising over 3 s, fans spinning up) and the vending
+  machines' chiller.
+  ~13 microseconds a frame with 4 players and 24 Drones (the VM, a
+  recording Speaker).
+- **Not yet**, parked for a second audio pass (the user, 18 Dec 2026):
+  the lift's ride and music; switches (the breaker), a lift called with
+  no power, the lift leaving, the floor done; the Drones' shuffling feet; sounds
+  muffled through walls and shut doors (shared/ai.py already carries a
+  noise along the way it would go: the same could set a sound's
+  loudness); others' E presses; a volume control in the menus (the
+  client config has it).
 
 ## Level editor
 
@@ -1686,7 +1852,7 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
-| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat | Footsteps you can place by ear; every weapon heard |
+| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat. Done on `claude/audio` (13-18 Dec 2026, ahead of netcode; 0.2.0): footsteps, weapons, E, the Drones (moans, alerts, searching, attacks, cries, deaths), hits, pickups, doors and the lift, dispensers, the servers' hum and bleeps (above, "Sound"); a second pass parked (Sound, "Not yet") | Footsteps you can place by ear; every weapon heard |
 | 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13); step 5, the debug overlay (F4: `automap.draw_enemies`, from `ai.enemy_views`, the session's `enemy_views()`; routes and memories only where the server's world is to hand, single-player) and the server benchmark (Open work, "Enemies: what they cost") | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
@@ -1778,6 +1944,15 @@ Rules that have come out of it (details in the sections above):
 ## Open work
 
 Noted at the end of a session, to pick up next:
+
+- **First sounds, to judge by ear** (`claude/audio`, 13 Dec 2026; made
+  without being heard: the VM has no speakers). Most at risk: the
+  Drones' moans (a voice made in code can come out a kazoo: if so,
+  record one and drop it in by name); the balance of loudness between
+  sounds (`@sound(loudness=)` in client/sounds.py; the hum's
+  `HUM_LOUDNESS`); the footsteps' rate (one a cell walked: 3.5 a second
+  at full speed, a jog's). Listen first with `python -m
+  ok_doomer.client.sounds`, then in play.
 
 - **Left over from `claude/feel` (0.1.1), to judge in play** (parked
   13 Dec 2026, merged before they were played):
@@ -2328,7 +2503,8 @@ that takes and built the first pieces.
   - **0.1.0** is everything up to and including milestone 4 (enemies): it
     was never released, and isn't renumbered. The first under this rule:
     `claude/feel` (between milestones: the view's bob, the mop held low,
-    fists), 0.1.1; then netcode, 0.2.0.
+    fists), 0.1.1; then audio's first sounds, 0.2.0 (taken ahead of
+    netcode on 13 Dec 2026, which moved to 0.3.0.dev0).
   - **1.0.0: the full game loop** (the user, 11 Dec 2026: "procedural
     levels leading to boss fight", with the network improvements, the
     AI's development, classes and gameplay tweaks on the way there).
