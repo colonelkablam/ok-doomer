@@ -15,23 +15,24 @@ the [built]/[planned] markers in GAME.md).
   2026: sending less (delta snapshots, then by measurement) and a server
   password and flood limits; DESIGN.md Networking, "Sending less" and
   "Password and flood limits"; before classes, as it changes the
-  protocol; at 0.3.0.dev0, as `claude/audio` (3d) went first at
-  0.2.0.dev0, 13 Dec 2026: merge `main` into it first). Then
-  `claude/classes` (3c: a tank, a damage dealer and a healer, made for
-  co-op against enemies), `claude/audio` (3d), then `claude/lighting`
+  protocol; at 0.3.0.dev0, `main` merged in 18 Dec 2026 with audio,
+  0.2.0). Then `claude/classes` (3c: a tank, a damage dealer
+  and a healer, made for co-op against enemies), then `claude/lighting`
   (parked 8 Dec 2026: plant-room darkness, emergency lights, maybe
   coloured light; DESIGN.md, Visual fixes). Internet play is a milestone
   of its own (13 Dec 2026; likely UDP: DESIGN.md Networking, "Internet
-  play"), its place in the order not yet decided. Merged: milestone 3b
-  (combat), packaging (installable builds, releases: DESIGN.md,
-  Packaging; releasing is parked), optimisation (DESIGN.md, "Rendering
-  speed": the benchmark, golden frames, what was done and what wasn't),
-  milestone 4 (enemies, 11 Dec 2026: the Office Drone; tuning it by play
-  is still open, GAME.md NPC design) and `claude/feel` (0.1.1, 13 Dec
-  2026: the view bob, the mop held low, fists; what's left to judge in
-  play: DESIGN.md, Open work). Work and push there, whatever branch name
-  the session was started with. Update this line when a new milestone
-  branch starts.
+  play"), its place in the order not yet decided; so is a second audio
+  pass (parked 18 Dec 2026: DESIGN.md, Sound, "Not yet"). Merged:
+  milestone 3b (combat), packaging (installable builds, releases:
+  DESIGN.md, Packaging; releasing is parked), optimisation (DESIGN.md,
+  "Rendering speed": the benchmark, golden frames, what was done and
+  what wasn't), milestone 4 (enemies, 11 Dec 2026: the Office Drone;
+  tuning it by play is still open, GAME.md NPC design), `claude/feel`
+  (0.1.1, 13 Dec 2026: the view bob, the mop held low, fists; what's
+  left to judge in play: DESIGN.md, Open work) and milestone 3d
+  (`claude/audio`, 0.2.0, 18 Dec 2026: sounds made in code; DESIGN.md,
+  Sound). Work and push there, whatever branch name the session was
+  started with. Update this line when a new milestone branch starts.
 - Versions (decided 11 Dec 2026; DESIGN.md, Packaging, "Versions"):
   `0.MINOR.PATCH` until 1.0, in `ok_doomer/version.py` and
   `pyproject.toml` (a test keeps them equal). A milestone branch's first
@@ -67,9 +68,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy && .venv/bin/pytest -q
 ```
 
-All four checks must pass before committing. CI runs them on Linux and Windows,
-so also type-check as Windows sees the code (code for one platform only must
-sit under `if sys.platform ...`, or mypy fails CI's Windows job):
+All four checks must pass before committing. CI runs them on Linux and Windows
+(Python 3.13), and on Linux with Python 3.15 too, so also type-check as
+Windows sees the code (code for one platform only must sit under
+`if sys.platform ...`, or mypy fails CI's Windows job):
 
 ```bash
 .venv/bin/mypy --platform win32

@@ -10,6 +10,9 @@ from typing import TYPE_CHECKING, Protocol
 
 from ok_doomer.client.boxes import PlacedBox, cubicle_door_boxes, door_boxes, switch_boxes
 from ok_doomer.client.render import Camera, SpriteInstance, sprites_from_things
+from ok_doomer.shared.cubicles import CubicleDoor
+from ok_doomer.shared.doors import Door
+from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerInput, PlayerState
@@ -59,6 +62,19 @@ class GameSession(Protocol):
 
     def me(self) -> int:
         """Your player id."""
+        ...
+
+    def doors(self) -> list[Door]:
+        """This floor's doors as they are now (for their sounds)."""
+        ...
+
+    def cubicle_doors(self) -> list[CubicleDoor]:
+        """This floor's cubicle doors as they are now (for their sounds)."""
+        ...
+
+    def enemies(self) -> list[Enemy]:
+        """The enemies on this floor as last heard (dead ones too): where
+        each is, for its sounds (client/soundscape.py)."""
         ...
 
     def enemy_views(self) -> list["EnemyView"]:
