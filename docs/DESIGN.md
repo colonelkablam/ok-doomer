@@ -1716,8 +1716,11 @@ then doors and the lift's ding.
   (its goal `search` or `investigate`: it lost you, or heard a noise)
   it sniffs and clicks with no voice and nothing rising (`drone_search`,
   four: three sniffs; a slow steady run of clicks, fading; two sniffs
-  and a few clicks; a long sniff and a huff out), one at a time, every
-  1.4-2.6 s, instead of moaning. All of them softer (the user, 17 Dec
+  and a few clicks; a long sniff and a huff out), every 1.4-2.6 s,
+  instead of moaning, and half the time a second 0.8-1.0 s after the
+  first (the user, 18 Dec 2026: strung together, hunting). Not
+  searching, one call in four is a sniff, not a moan (the same day): a
+  Drone round a corner gives itself away. All of them softer (the user, 17 Dec
   2026, the softest of three tried): the clicks darker (the formants
   x0.65, nothing above ~1 kHz) and starting over 4 ms, not 0.5 (a
   click's sharpness is mostly its onset: more a soft knock); the sniffs
@@ -1770,8 +1773,9 @@ then doors and the lift's ding.
   fall but not off a stair; `fire_<weapon>` on others' `Fired`, yours as
   the loop shows your shot (on the click, as the held weapon); `use` on
   each press of E (yours only: presses aren't events); each enemy type's
-  `<type>_moan` on its own timer (5-12 s), `_search` while it looks
-  for someone (its goal, as sent: no event), `_alert`, `_attack` (the
+  `<type>_moan` on its own timer (5-12 s; one in four a `_search`
+  instead), `_search` while it looks for someone (its goal, as sent: no
+  event; now and then two back to back), `_alert`, `_attack` (the
   wind-up's grunt: a warning) and `_death` on its events; dispensers on
   `Dispensed`, from the machine nearest the player, `<type>_dispense`
   when it gives (the cooler's glugs, the vending machine's motor and

@@ -23,9 +23,11 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
   used on (or nothing). Yours only: the presses aren't sent as events.
 - **Enemies**, by type (`<type>_moan` and so on; a type with no sound is
   silent): each living one moans every MOAN_GAP seconds or so, on its own
-  timer; while it's looking for someone (its goal one of SEARCHING: lost
-  them, or going to see a noise) it sniffs and clicks instead
-  (`<type>_search`, every SEARCH_GAP); on `EnemyAlerted` it calls out,
+  timer, one call in IDLE_SNIFF a sniff instead (a Drone round a corner
+  gives itself away); while it's looking for someone (its goal one of
+  SEARCHING: lost them, or going to see a noise) it only sniffs and
+  clicks (`<type>_search`, every SEARCH_GAP), now and then two
+  back to back (CHAIN); on `EnemyAlerted` it calls out,
   on `EnemyAttacked` grunts as its wind-up begins (a warning to dodge), on `EnemyDied` dies.
 - **Dispensers**, on `Dispensed`, from the machine (the one of its type
   nearest the player): `<type>_dispense` when it gives (the water
@@ -89,6 +91,9 @@ AFTER_CALL = (3.0, 6.0)  # seconds after calling out before it moans
 SEARCHING = frozenset({"search", "investigate"})  # goals (shared/brains.py) it sniffs in
 FIRST_SEARCH = (0.2, 0.8)  # seconds into a search before it first sniffs
 SEARCH_GAP = (1.4, 2.6)  # seconds between sniffs
+CHAIN = 0.5  # the chance a sniff has a second straight after it (searching)
+CHAIN_AFTER = (0.8, 1.0)  # seconds from the first's start (they're 0.4-0.75 s long)
+IDLE_SNIFF = 0.25  # the share of its calls, not searching, that are a sniff, not a moan
 REFUSED = frozenset({"empty", "full"})  # a dispenser saying no (not: no power, dead)
 
 
@@ -187,7 +192,8 @@ class Soundscape:
     seed: int = 0
     feet: dict[int, Feet] = field(default_factory=dict)  # by player id
     moans: dict[int, float] = field(default_factory=dict)  # each enemy's next, by id
-    searches: dict[int, float] = field(default_factory=dict)  # each searcher's next sniff
+    # each searcher's next sniff, by id, and whether it's a chain's second
+    searches: dict[int, tuple[float, bool]] = field(default_factory=dict)
     levels: dict[str, float] = field(default_factory=dict)  # each loop's spin-up, 0..1
     idle: dict[tuple[str, int], float] = field(default_factory=dict)  # (type, n): next sound
     doors_were: dict[tuple[str, int], DoorWas] = field(default_factory=dict)  # (family, id)
@@ -344,10 +350,13 @@ class Soundscape:
             if e.goal in SEARCHING:
                 sniff = self.searches.get(e.id)
                 if sniff is None:
-                    self.searches[e.id] = now + self._rng.uniform(*FIRST_SEARCH)
-                elif now >= sniff:
+                    self.searches[e.id] = (now + self._rng.uniform(*FIRST_SEARCH), False)
+                elif now >= sniff[0]:
                     self.speaker.at(f"{e.type}_search", e.x, e.y)
-                    self.searches[e.id] = now + self._rng.uniform(*SEARCH_GAP)
+                    if not sniff[1] and self._rng.random() < CHAIN:
+                        self.searches[e.id] = (now + self._rng.uniform(*CHAIN_AFTER), True)
+                    else:
+                        self.searches[e.id] = (now + self._rng.uniform(*SEARCH_GAP), False)
                 # no moan while it looks, nor straight after
                 self.moans[e.id] = max(self.moans.get(e.id, 0.0), now + AFTER_CALL[0])
                 continue
@@ -356,7 +365,8 @@ class Soundscape:
             if due is None:
                 self.moans[e.id] = now + self._rng.uniform(*FIRST_MOAN)
             elif now >= due:
-                self.speaker.at(f"{e.type}_moan", e.x, e.y)
+                call = "search" if self._rng.random() < IDLE_SNIFF else "moan"
+                self.speaker.at(f"{e.type}_{call}", e.x, e.y)
                 self.moans[e.id] = now + self._rng.uniform(*MOAN_GAP)
         for gone in set(self.moans) - alive:
             del self.moans[gone]

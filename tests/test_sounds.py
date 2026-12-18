@@ -237,8 +237,9 @@ def test_drones_moan_on_their_own_and_call_out_attack_and_die_where_they_stand()
     drones = tuple(Enemy(10 + i, "drone", 6.0 + i, 5.0, 0.0, 30) for i in range(3))
     for frame in range(60 * 30):
         _frame(scape, me, enemies=drones, now=frame / 60)
-    moans = heard.names().count("drone_moan")
-    assert 3 * 30 / 12 <= moans <= 3 * 30 / 5 + 3  # each every 5-12 s
+    calls = heard.names().count("drone_moan") + heard.names().count("drone_search")
+    assert 3 * 30 / 12 <= calls <= 3 * 30 / 5 + 3  # each every 5-12 s
+    assert heard.names().count("drone_search") < calls / 2  # now and then a sniff, mostly moans
     heard.played.clear()
     events = (EnemyAlerted(0, 10, "drone", 1, "sight"), EnemyAttacked(0, 11, "drone", "swipe", 1))
     _frame(scape, me, enemies=drones, events=events, now=30.0)
@@ -257,10 +258,19 @@ def test_a_searching_drone_sniffs_instead_of_moaning_and_stops_when_it_gives_up(
     scape = Soundscape(heard, _ground())
     me = PlayerState(1, "me", 5.0, 5.0, 0.0)
     drone = Enemy(10, "drone", 7.0, 5.0, 0.0, 30, goal="search")
-    for frame in range(60 * 5):  # a search: 5 s
+    when = []
+    for frame in range(60 * 60):  # searching a minute (a search is 5 s: many searches' worth)
+        heard.played.clear()
         _frame(scape, me, enemies=(drone,), now=frame / 60)
-    assert "drone_moan" not in heard.names()
-    assert 2 <= heard.names().count("drone_search") <= 4  # one soon, then every 1.4-2.6 s
+        drone_calls = [n for n in heard.names() if n.startswith("drone_")]
+        assert "drone_moan" not in drone_calls
+        when += [frame / 60 for _ in drone_calls]
+    gaps = [b - a for a, b in zip(when, when[1:], strict=False)]
+    pairs = sum(0.8 <= g <= 1.02 for g in gaps)  # a second straight after the first
+    alone = sum(1.4 <= g <= 2.62 for g in gaps)
+    assert pairs + alone == len(gaps) and pairs >= 5 and alone >= 5
+    assert when[0] <= 0.82  # the first soon
+    heard.played.clear()
     heard.played.clear()
     drone.goal = "return"  # it gave up
     for frame in range(60 * 5, 60 * 7):
