@@ -503,7 +503,7 @@ Built to the code design rules in `DESIGN.md`.
   the Drone: a moan every 5-12 s on its own timer (one in four a sniff),
   sniffing and throat clicks while it searches, sometimes two at once
   (from its goal, not an event), a call when
-  alerted, a grunt as a swing winds up, a death; made in code: DESIGN.md, Sound]
+  alerted, a grunt as a swing winds up, a cry when hit, a death; made in code: DESIGN.md, Sound]
 - **Sprites**: frame chosen by state (walk, attack, pain, death) and, for
   enemies that face somewhere, by viewing angle, as in Doom (16 rotations,
   baked from voxel models, `client/models.py`, as the players' are

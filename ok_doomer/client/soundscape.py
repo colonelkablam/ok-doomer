@@ -29,6 +29,15 @@ a `Speaker` (client/audio.py's `Audio`; a recording one in the tests).
   clicks (`<type>_search`, every SEARCH_GAP), now and then two
   back to back (CHAIN); on `EnemyAlerted` it calls out,
   on `EnemyAttacked` grunts as its wind-up begins (a warning to dodge), on `EnemyDied` dies.
+- **Hits**, on `Hurt` and `EnemyHurt`, from where they land: the blow by
+  what dealt it (`hit_<weapon>`, the hitter's weapon in hand;
+  `hit_<attack>`, an enemy's: its hits name nobody, so the nearest
+  enemy's, mid-swing first), then a cry from whoever took it (`hurt`,
+  `<type>_hurt`), not within CRY_GAP of its last, nor for a killing blow:
+  `death` (on `Died`) or the enemy's death call says it.
+- **Pickups**, yours in the middle, others' from them: `pickup_<thing
+  type>` when a `Refreshed` gave something, `pickup_weapon`;
+  `pickup_pass` for everyone, in the middle (it's the team's).
 - **Dispensers**, on `Dispensed`, from the machine (the one of its type
   nearest the player): `<type>_dispense` when it gives (the water
   cooler's glugging bubbles, the vending machine's motor and the snack
@@ -64,19 +73,26 @@ from typing import Protocol
 
 from ok_doomer.client.audio import stereo
 from ok_doomer.client.bob import STEP_CELLS
+from ok_doomer.shared.combat import NOBODY
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.doors import DOUBLE, HINGED, LIFT, SLIDING, Door
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import (
     CubicleDoorUsed,
+    Died,
     Dispensed,
     DoorLocked,
     EnemyAlerted,
     EnemyAttacked,
     EnemyDied,
+    EnemyHurt,
     Event,
     Fired,
+    Hurt,
+    PassPickedUp,
+    Refreshed,
+    WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
@@ -94,6 +110,7 @@ SEARCH_GAP = (1.4, 2.6)  # seconds between sniffs
 CHAIN = 0.5  # the chance a sniff has a second straight after it (searching)
 CHAIN_AFTER = (0.8, 1.0)  # seconds from the first's start (they're 0.4-0.75 s long)
 IDLE_SNIFF = 0.25  # the share of its calls, not searching, that are a sniff, not a moan
+CRY_GAP = 0.4  # seconds: the least between one body's cries of pain (a staple gun's hits)
 REFUSED = frozenset({"empty", "full"})  # a dispenser saying no (not: no power, dead)
 
 
@@ -194,6 +211,7 @@ class Soundscape:
     moans: dict[int, float] = field(default_factory=dict)  # each enemy's next, by id
     # each searcher's next sniff, by id, and whether it's a chain's second
     searches: dict[int, tuple[float, bool]] = field(default_factory=dict)
+    cried: dict[tuple[str, int], float] = field(default_factory=dict)  # ("player"|"enemy", id)
     levels: dict[str, float] = field(default_factory=dict)  # each loop's spin-up, 0..1
     idle: dict[tuple[str, int], float] = field(default_factory=dict)  # (type, n): next sound
     doors_were: dict[tuple[str, int], DoorWas] = field(default_factory=dict)  # (family, id)
@@ -212,6 +230,7 @@ class Soundscape:
         self.feet.clear()
         self.moans.clear()
         self.searches.clear()
+        self.cried.clear()
         self.levels.clear()
         self.idle.clear()
         self.doors_were.clear()
@@ -296,6 +315,24 @@ class Soundscape:
                 self.speaker.at(f"{e.type}_{call}", e.x, e.y)
                 if call == "alert":  # not a moan on top of it
                     self.moans[e.id] = now + self._rng.uniform(*AFTER_CALL)
+            elif isinstance(ev, Hurt) and ev.player_id in who:
+                p = who[ev.player_id]
+                self._blow(ev.by, who, enemies, p.x, p.y, ev.player_id == me)
+                if ev.amount > ev.soaked and ev.health > 0 and self._cry(now, "player", p.id):
+                    self._from(p, "hurt", me)
+            elif isinstance(ev, Died) and ev.player_id in who:
+                self._from(who[ev.player_id], "death", me)
+            elif isinstance(ev, EnemyHurt) and ev.enemy_id in what:
+                e = what[ev.enemy_id]
+                self._blow(ev.by, who, enemies, e.x, e.y, False)
+                if ev.health > 0 and self._cry(now, "enemy", e.id):  # dead: its death instead
+                    self.speaker.at(f"{e.type}_hurt", e.x, e.y)
+            elif isinstance(ev, Refreshed) and ev.amount > 0 and ev.player_id in who:
+                self._from(who[ev.player_id], f"pickup_{ev.pickup}", me)
+            elif isinstance(ev, WeaponPickedUp) and ev.player_id in who:
+                self._from(who[ev.player_id], "pickup_weapon", me)
+            elif isinstance(ev, PassPickedUp):  # the team's: everyone hears it, as theirs
+                self.speaker.here("pickup_pass")
             elif isinstance(ev, Dispensed) and ev.player_id in who:
                 p = who[ev.player_id]
                 x, y = self._nearest(ev.dispenser, p.x, p.y)
@@ -303,6 +340,47 @@ class Soundscape:
                     self.speaker.at(f"{ev.dispenser}_dispense", x, y)
                 elif ev.reason in REFUSED:
                     self.speaker.at(f"{ev.dispenser}_refuse", x, y)
+
+    def _from(self, p: PlayerState, name: str, me: int) -> None:
+        """A player's sound: in the middle if it's yours, else from them."""
+        if p.id == me:
+            self.speaker.here(name)
+        else:
+            self.speaker.at(name, p.x, p.y)
+
+    def _blow(
+        self,
+        by: int,
+        who: dict[int, PlayerState],
+        enemies: list[Enemy],
+        x: float,
+        y: float,
+        mine: bool,
+    ) -> None:
+        """A blow landing at (x, y), by what dealt it: a player's weapon in
+        hand (`hit_<weapon>`), or an enemy's attack (`hit_<attack>`). An
+        enemy's hit names nobody (`by` NOBODY: enemies' ids aren't
+        players'), and it's the world's only harm, so it's the nearest
+        living enemy's, mid-swing first. `mine`: it landed on you."""
+        if by in who:
+            name = f"hit_{who[by].weapon}"
+        else:
+            alive = [e for e in enemies if not e.dead and e.kind.attacks]
+            if by != NOBODY or not alive:
+                return
+            e = min(alive, key=lambda e: (e.swing_at < 0, math.dist((e.x, e.y), (x, y))))
+            name = f"hit_{e.kind.attacks[0]}"
+        if mine:
+            self.speaker.here(name)
+        else:
+            self.speaker.at(name, x, y)
+
+    def _cry(self, now: float, kind: str, id_: int) -> bool:
+        """Whether a body hit cries out now: not within CRY_GAP of its last."""
+        if now - self.cried.get((kind, id_), -math.inf) < CRY_GAP:
+            return False
+        self.cried[kind, id_] = now
+        return True
 
     def _doors(
         self, events: list[Event], doors: Sequence[Door], cubicles: Sequence[CubicleDoor]

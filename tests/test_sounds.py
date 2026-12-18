@@ -14,20 +14,27 @@ from ok_doomer.client.soundscape import AMBIENCE, CUBICLE, DOOR_FAMILY, LAND_SPE
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.doors import HINGED, LIFT, SLIDING, Door
-from ok_doomer.shared.enemies import Enemy
+from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy
 from ok_doomer.shared.events import (
     CubicleDoorUsed,
+    Died,
     Dispensed,
     DoorLocked,
     EnemyAlerted,
     EnemyAttacked,
     EnemyDied,
+    EnemyHurt,
     Event,
     Fired,
+    Hurt,
+    PassPickedUp,
+    Refreshed,
+    WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap, parse_map
+from ok_doomer.shared.pickups import PICKUP_EFFECTS
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS
 
 SPIN_UP = next(a.spin_up for a in AMBIENCE if a.sound == "server_hum")
 RATE = 22050  # quicker to make than the mixer's 44100; the same shapes
@@ -76,7 +83,7 @@ def test_sounds_are_the_same_every_run_and_variants_differ() -> None:
 def test_every_weapon_and_the_drone_have_their_sounds() -> None:
     for weapon in WEAPONS:
         assert f"fire_{weapon}" in SOUNDS
-    for call in ("moan", "alert", "attack", "death", "search"):
+    for call in ("moan", "alert", "attack", "death", "search", "hurt"):
         assert f"drone_{call}" in SOUNDS
 
 
@@ -472,3 +479,70 @@ def test_the_staple_guns_shots_ring_at_different_pitches() -> None:
     rings.sort()
     for low, high in zip(rings, rings[1:], strict=False):
         assert high / low > 1.1  # more than a semitone and a half apart
+
+
+def test_every_blow_and_pickup_the_soundscape_can_name_has_its_sound() -> None:
+    for weapon in WEAPONS:
+        assert f"hit_{weapon}" in SOUNDS
+    for kind in ENEMY_TYPES.values():
+        assert f"{kind.name}_hurt" in SOUNDS
+        for attack in kind.attacks:
+            assert f"hit_{attack}" in SOUNDS
+    for pickup in (*AMMO_PICKUPS, *PICKUP_EFFECTS):
+        assert f"pickup_{pickup}" in SOUNDS
+    for name in ("hurt", "death", "pickup_weapon", "pickup_pass"):
+        assert name in SOUNDS
+
+
+def test_a_hit_is_the_blow_by_what_dealt_it_then_a_cry_from_whoever_took_it() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    bob = PlayerState(2, "bob", 9.0, 5.0, 0.0, weapon="mop")
+    _frame(scape, me, (bob,), events=(Hurt(0, 1, 20, 0, 2, 80),))
+    assert heard.played == [("hit_mop", None, None, 1.0), ("hurt", None, None, 1.0)]  # yours
+    heard.played.clear()
+    drones = (Enemy(10, "drone", 8.0, 5.0, 0.0, 30), Enemy(11, "drone", 6.0, 5.0, 0.0, 30))
+    drones[0].swing_at = 3  # the far one's mid-swing: its blow, not the near one's idle hands
+    _frame(scape, me, (bob,), drones, events=(Hurt(0, 2, 10, 0, 0, 70),), now=1.0)
+    assert heard.played == [("hit_swipe", 9.0, 5.0, 1.0), ("hurt", 9.0, 5.0, 1.0)]
+    heard.played.clear()
+    dying = (Hurt(0, 2, 70, 0, 0, 0), Died(0, 2, "bob", 0, ""))
+    _frame(scape, me, (bob,), drones, events=dying, now=2.0)
+    assert heard.names() == ["hit_swipe", "death"]  # no cry as well: the death is it
+
+
+def test_a_drone_shot_cries_out_but_not_at_every_staple_and_not_as_it_dies() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0, weapon="staple_gun")
+    drone = Enemy(10, "drone", 8.0, 5.0, 0.0, 30)
+    for i, health in enumerate((26, 22, 18)):
+        hit = (EnemyHurt(0, 10, "drone", 4, 1, health),)
+        _frame(scape, me, enemies=(drone,), events=hit, now=0.1 * i)
+    assert heard.names() == ["hit_staple_gun", "drone_hurt", "hit_staple_gun", "hit_staple_gun"]
+    assert all(p[1:3] == (8.0, 5.0) for p in heard.played)  # from the Drone
+    heard.played.clear()
+    _frame(scape, me, enemies=(drone,), events=(EnemyHurt(0, 10, "drone", 18, 1, 0),), now=5.0)
+    assert heard.names() == ["hit_staple_gun"]  # dead: its death call follows (EnemyDied)
+
+
+def test_pickups_yours_in_the_middle_others_from_them_and_a_pass_for_everyone() -> None:
+    heard = Heard()
+    scape = Soundscape(heard, _ground())
+    me = PlayerState(1, "me", 5.0, 5.0, 0.0)
+    bob = PlayerState(2, "bob", 9.0, 5.0, 0.0)
+    events = (
+        Refreshed(0, 1, "coffee_cup", "coffee", 5),
+        Refreshed(0, 1, "coffee_cup", "coffee", 0),  # full: nothing taken, nothing heard
+        Refreshed(0, 2, "staples", "staples", 20),
+        WeaponPickedUp(0, 2, "staple_gun"),
+        PassPickedUp(0, 2, "blue"),
+    )
+    _frame(scape, me, (bob,), events=events)
+    assert heard.played == [
+        ("pickup_coffee_cup", None, None, 1.0),
+        ("pickup_staples", 9.0, 5.0, 1.0),
+        ("pickup_weapon", 9.0, 5.0, 1.0),
+        ("pickup_pass", None, None, 1.0),
+    ]

@@ -1705,7 +1705,7 @@ then doors and the lift's ding.
   "oo", no growl, soft and breathy (harmonics falling as 1/k^1.4, more
   breath noise: soft phonation's), its waver deepening as it fades, 2-2.8
   s. A harmonic's loudness is worked out every 32 samples and filled in
-  between (no audible difference; the bank builds in ~1.5 s). The
+  between (no audible difference; the bank builds in ~1.2 s). The
   Drone's other calls in the same register (the user, 14 Dec 2026): its
   alert curious; then (15 Dec 2026, the user's pick of four tried:
   "spooky") a creature's, not a puzzled clerk's: clicks in the throat
@@ -1751,7 +1751,7 @@ then doors and the lift's ding.
   tens of milliseconds; the servers' bleeps are 2-5 soft sine notes
   from C, E, G and C (eight patterns); the vending machine's motor is a sawtooth buzz
   with gear noise, then a thump and a rattle as the snack drops. Made once on the loading screen ("TUNING THE
-  SOUNDS", ~1.5 s on the VM, nearly all the Drones' voices), never in
+  SOUNDS", ~1.2 s on the VM, nearly all the Drones' voices), never in
   play. `python -m ok_doomer.client.sounds [folder]` writes them all as
   WAVs (default `out/sounds`) to listen to. A recorded sound could
   replace any of them later: what plays them only knows the name.
@@ -1776,7 +1776,24 @@ then doors and the lift's ding.
   `<type>_moan` on its own timer (5-12 s; one in four a `_search`
   instead), `_search` while it looks for someone (its goal, as sent: no
   event; now and then two back to back), `_alert`, `_attack` (the
-  wind-up's grunt: a warning) and `_death` on its events; dispensers on
+  wind-up's grunt: a warning) and `_death` on its events; hits (the
+  user, 18 Dec 2026), from where they land, on `Hurt` and `EnemyHurt`:
+  the blow by what dealt it, `hit_<weapon>` for the hitter's weapon in
+  hand (a staple's tick and dull thud, the wet mop's slap and flying
+  drops, a punch's thump and knuckles' slap) or `hit_<attack>` for an
+  enemy's (the Drone's swipe: heavier than a punch; an enemy's hit
+  names nobody, `by` 0, so it's the nearest living enemy's, mid-swing
+  first), then a cry from whoever took it, `hurt` for a player (one
+  human voice for now, an octave over the Drones'), `<type>_hurt` for an
+  enemy, at most one each CRY_GAP (0.4 s: not one a staple) and none for
+  the blow that kills (its death says it: `death` for a player, on
+  `Died`); pickups, yours in the middle, others' from them:
+  `pickup_<thing type>` on `Refreshed` when it gave something (a box of
+  staples rattling; coffee slurped, then a gulp, sometimes an "ahh"),
+  `pickup_weapon` (a hand closing on it, two clacks), `pickup_pass` for
+  everyone, in the middle, as it's the team's (a card's flick and two
+  chimes rising a fifth, G5 and D6: not the lift's single C6);
+  dispensers on
   `Dispensed`, from the machine nearest the player, `<type>_dispense`
   when it gives (the cooler's glugs, the vending machine's motor and
   drop), `<type>_refuse` when it won't (empty or full: the vending
@@ -1806,8 +1823,9 @@ then doors and the lift's ding.
   machines' chiller.
   ~13 microseconds a frame with 4 players and 24 Drones (the VM, a
   recording Speaker).
-- **Not yet**: the lift's ride and music, pickups (their events are
-  sent already); switches (the breaker); the Drones' shuffling feet; sounds
+- **Not yet**, parked for a second audio pass (the user, 18 Dec 2026):
+  the lift's ride and music; switches (the breaker), a lift called with
+  no power, the lift leaving, the floor done; the Drones' shuffling feet; sounds
   muffled through walls and shut doors (shared/ai.py already carries a
   noise along the way it would go: the same could set a sound's
   loudness); others' E presses; a volume control in the menus (the

@@ -532,6 +532,206 @@ def _drone_death(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     )  # fmt: skip
 
 
+# -- hits, hurts and deaths ----------------------------------------------
+# (the user, 18 Dec 2026: combat sounds). A hit is two sounds from where
+# it lands: the blow, by what dealt it (`hit_<weapon>`, `hit_<attack>`),
+# then the one hit crying out (`hurt`, `<enemy type>_hurt`).
+
+
+def _unit(x: F64Array) -> F64Array:
+    return np.asarray(x / (np.max(np.abs(x)) or 1.0))
+
+
+def _body(rate: int, rng: np.random.Generator, t: F64Array, top: float, tau: float) -> F64Array:
+    """A blow into a body: low noise, dying fast (cloth over flesh: no ring)."""
+    return _unit(_band(_noise(rng, len(t)), rate, 50, top) * _decay(t, 0.001, tau))
+
+
+# A staple going in: (the body's top, Hz: how bright; its thump, Hz; the
+# staple's tick, lowest Hz).
+STAPLE_HITS = ((600.0, 110.0, 3000.0), (950.0, 145.0, 3900.0), (420.0, 88.0, 2500.0))
+
+
+@sound("hit_staple_gun", variants=len(STAPLE_HITS), loudness=0.6)
+def _hit_staple_gun(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A staple striking someone: a thin metal tick and a short, dull
+    thud into cloth. Three, as it's heard at the gun's rate."""
+    top, thump, tick_low = STAPLE_HITS[variant]
+    t = _time(rate, 0.12)
+    tick = _unit(_band(_noise(rng, len(t)), rate, tick_low, 10000) * _decay(t, 0.0002, 0.0015))
+    note = np.sin(2 * np.pi * thump * t) * _decay(t, 0.001, 0.025, 0.002)
+    return np.asarray(0.6 * tick + _body(rate, rng, t, top, 0.018) + 0.4 * note)
+
+
+@sound("hit_mop", variants=2, loudness=0.75)
+def _hit_mop(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A wet mop head landing: a broad slap, a thump under it, drops
+    flying off it after. Variant 0 heavy and low; 1 splashier."""
+    t = _time(rate, 0.2)
+    top = 2500.0 if variant == 0 else 4000.0
+    slap = _unit(_band(_noise(rng, len(t)), rate, 250, top) * _decay(t, 0.001, 0.014))
+    thump = _body(rate, rng, t, 400, 0.035 if variant == 0 else 0.02)
+    drops = _rattle(rate, rng, t, 0.015, 0.14, 90 if variant == 0 else 200)
+    return np.asarray(slap + 0.7 * thump + (0.15 if variant == 0 else 0.3) * drops)
+
+
+# A punch landing: (the thump, Hz; when it comes, s; how long it lasts,
+# s; the slap's lowest, Hz; the slap's decay, s): an even one, a snappy
+# one (the knuckles' slap, then the thump), a heavy, slow one.
+PUNCH_HITS = (
+    (75.0, 0.0, 0.04, 900.0, 0.006),
+    (110.0, 0.014, 0.022, 1700.0, 0.003),
+    (56.0, 0.006, 0.08, 600.0, 0.014),
+)
+
+
+@sound("hit_fists", variants=len(PUNCH_HITS), loudness=0.7)
+def _hit_fists(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A punch landing: a low thump, and the slap of knuckles on cloth."""
+    thump_hz, thump_at, thump_tau, slap_low, slap_tau = PUNCH_HITS[variant]
+    t = _time(rate, 0.18)
+    s = np.maximum(t - thump_at, 0.0)
+    thump = np.sin(2 * np.pi * thump_hz * s * (1.0 - 0.8 * s)) * _decay(
+        t, 0.002, thump_tau, thump_at
+    )
+    slap = _unit(_band(_noise(rng, len(t)), rate, slap_low, 4500) * _decay(t, 0.0005, slap_tau))
+    body = _unit(
+        _band(_noise(rng, len(t)), rate, 50, 500) * _decay(t, 0.001, thump_tau * 0.75, thump_at)
+    )
+    return np.asarray(thump + 0.8 * body + 0.7 * slap)
+
+
+@sound("hit_swipe", variants=2, loudness=0.8)
+def _hit_swipe(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A Drone's swipe landing on you: heavier than a punch. Variant 0:
+    a deep thump and a smack, a scuff of cloth; 1: a flat-handed smack
+    first, the hand dragging off you after it."""
+    t = _time(rate, 0.2)
+    smack = _unit(_band(_noise(rng, len(t)), rate, 800, 5000) * _decay(t, 0.0005, 0.008))
+    if variant == 0:
+        thump = np.sin(2 * np.pi * 55.0 * t * (1.0 - 0.8 * t)) * _decay(t, 0.002, 0.06)
+        out = thump + 0.9 * _body(rate, rng, t, 600, 0.045) + 0.6 * smack
+        scuff = _swish(rate, rng, 0.08, 1000.0, 5000.0, peak=0.4)
+        out[: len(scuff)] += 0.25 * _unit(scuff)
+        return np.asarray(out)
+    thump = np.sin(2 * np.pi * 85.0 * t * (1.0 - 0.8 * t)) * _decay(t, 0.002, 0.03)
+    drag = _unit(_band(_noise(rng, len(t)), rate, 600, 3000) * _decay(t, 0.01, 0.04, 0.05))
+    return np.asarray(smack + 0.5 * thump + 0.5 * _body(rate, rng, t, 900, 0.025) + 0.35 * drag)
+
+
+# A player hurt: (seconds; pitch from, to; vowels; loudest at; harsh).
+# A human's register, an octave or so over the Drones' (~65-100 Hz).
+GRUNTS = (
+    (0.18, (140.0, 108.0), (UH, UH), 0.15, 0.4),  # "uh!"
+    (0.21, (126.0, 100.0), (MM, UH), 0.4, 0.3),  # "hnh!", through the nose first
+    (0.26, (165.0, 115.0), (AH, AH), 0.35, 0.6),  # "hah!", a breath knocked out first
+)
+
+
+@sound("hurt", variants=len(GRUNTS), loudness=0.65)
+def _hurt(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A player hit: a short grunt forced out, falling. One voice for
+    everyone for now (characters may get their own)."""
+    seconds, pitch, vowels, peak_at, harsh = GRUNTS[variant]
+    voice = _voice(
+        rate, rng, seconds, pitch, vowels, 0.0, peak_at, breathy=0.15, tilt=1.0, harsh=harsh
+    )
+    if variant != 2:
+        return voice
+    t = _time(rate, 0.06)
+    breath = _unit(_band(_noise(rng, len(t)), rate, 500, 3500) * _decay(t, 0.003, 0.02))
+    return np.concatenate([0.5 * breath, _unit(voice)])
+
+
+@sound("death", loudness=0.8)
+def _death(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A player going down: a cry falling away, "aah" to "uhh"."""
+    return _voice(
+        rate, rng, 0.9, (155.0, 80.0), (AH, UH), 0.0, 0.15,
+        breathy=0.15, tilt=1.1, waver=0.03, harsh=0.4,
+    )  # fmt: skip
+
+
+@sound("drone_hurt", variants=2, loudness=0.7)
+def _drone_hurt(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A Drone hit, in its own register: a pained "uh!" (0) or a "hngh"
+    through the nose (1), rough with the attack's snarl, but less."""
+    if variant == 0:
+        return _voice(
+            rate, rng, 0.25, (92.0, 70.0), (UH, UH), 0.0, 0.15,
+            breathy=0.1, tilt=1.0, harsh=0.6, snarl=0.3,
+        )  # fmt: skip
+    return _voice(
+        rate, rng, 0.3, (82.0, 64.0), (MM, UH), 0.0, 0.5,
+        breathy=0.1, tilt=1.05, harsh=0.5, snarl=0.4,
+    )  # fmt: skip
+
+
+# -- pickups ----------------------------------------------------------------
+# (the user, 18 Dec 2026). `pickup_<thing type>` for what tops you up;
+# `pickup_weapon` and `pickup_pass` for the rest.
+
+
+@sound("pickup_weapon", loudness=0.6)
+def _pickup_weapon(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Picking up a weapon: a hand closing on it, then two clacks as
+    it's made ready."""
+    t = _time(rate, 0.32)
+    grab = _body(rate, rng, t, 600, 0.02)
+    out = 0.6 * grab
+    for at, amp in ((0.07, 1.0), (0.16, 0.6)):
+        clack = _band(_noise(rng, len(t)), rate, 1500, 7000) * _decay(t, 0.0003, 0.004, at)
+        ring = np.sin(2 * np.pi * 900 * np.maximum(t - at, 0.0)) * _decay(t, 0.0005, 0.02, at)
+        out = out + amp * (_unit(clack) + 0.3 * ring * (t >= at))
+    return np.asarray(out)
+
+
+@sound("pickup_staples", loudness=0.55)
+def _pickup_staples(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A box of staples picked up: the cardboard knocked, the staples
+    rattling inside."""
+    t = _time(rate, 0.25)
+    box = _unit(_band(_noise(rng, len(t)), rate, 150, 1500) * _decay(t, 0.001, 0.012))
+    return np.asarray(box + 0.6 * _rattle(rate, rng, t, 0.01, 0.18, 140))
+
+
+@sound("pickup_coffee_cup", variants=2, loudness=0.55)
+def _pickup_coffee_cup(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Coffee, drunk: a slurp, its hiss rising as the air pulls more of
+    it in, then a gulp (0), or a gulp and a satisfied breath out (1)."""
+    t = _time(rate, 0.26)
+    u = t / t[-1]
+    noise = _noise(rng, len(t))
+    slurp = (
+        _band(noise, rate, 500, 1200) * (1 - u)
+        + _band(noise, rate, 1200, 2500) * np.sin(np.pi * u)
+        + _band(noise, rate, 2500, 4000) * u
+    )
+    flutter = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * rng.uniform(35, 45) * t))
+    slurp = _unit(slurp * _swell(t, 0.6) * _band(flutter, rate, 0, 150))
+    gt = _time(rate, 0.12)
+    gulp = _unit(_bubble(gt, 0.005, 260.0, 0.03, 1.5) + 0.5 * _body(rate, rng, gt, 300, 0.02))
+    parts = [0.6 * slurp, np.zeros(round(rate * 0.05)), gulp]
+    if variant == 1:
+        ah = _voice(rate, rng, 0.35, (125.0, 105.0), (AH, UH), 0.0, 0.3, breathy=0.6, tilt=1.4)
+        parts += [np.zeros(round(rate * 0.08)), 0.35 * _unit(ah)]
+    return np.concatenate(parts)
+
+
+@sound("pickup_pass", loudness=0.55)
+def _pickup_pass(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """An ID pass, the team's now: a plastic card's flick, then two soft
+    chimes rising a fifth (G5, D6: not the lift's single C6)."""
+    t = _time(rate, 0.7)
+    flick = _click(rate, rng, t, 0.0, 2000) + 0.5 * _click(rate, rng, t, 0.025, 2500)
+    chime = np.zeros(len(t))
+    for at, pitch in ((0.07, 784.0), (0.2, 1174.7)):
+        s = np.maximum(t - at, 0.0)
+        for ratio, a, tau in ((1.0, 1.0, 0.3), (2.0, 0.25, 0.15), (3.0, 0.08, 0.08)):
+            chime += a * np.sin(2 * np.pi * pitch * ratio * s) * _decay(t, 0.002, tau, at)
+    return np.asarray(0.35 * flick + chime)
+
+
 # -- dispensers -----------------------------------------------------------
 
 
