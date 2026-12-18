@@ -12,6 +12,12 @@ left waiting are merged (presses kept): a backlog would otherwise stand,
 lag for good. A client with nothing queued
 has their last input repeated for `hold_ticks` (late packets don't make
 them stutter), then stands still (one who's dropped off doesn't walk on).
+
+Each tick's Update carries the world as a Delta against the tick before
+(the same for everyone: what changed), and whole, a keyframe, only to a
+client that's just joined or arrived on a new floor (docs/DESIGN.md,
+Networking, "Sending less"). The transport is TCP, so a client always
+has the tick before: no acks of snapshots, no history kept per client.
 """
 
 import dataclasses
@@ -46,7 +52,7 @@ from ok_doomer.shared.protocol import (
     Welcome,
 )
 from ok_doomer.shared.sim import idle_input, step
-from ok_doomer.shared.snapshot import capture
+from ok_doomer.shared.snapshot import Delta, Snapshot, capture, delta
 from ok_doomer.shared.spawn import arrive_on_floor, return_player, spawn_player
 from ok_doomer.shared.world import World, drain_events, new_world
 
@@ -69,6 +75,7 @@ class Client:
     newest: int = 0  # the newest input queued (older ones arriving are stale)
     last_heard: int = 0  # GameServer.ticks when a message last came from them
     said: deque[int] = field(default_factory=deque)  # GameServer.ticks of recent chat
+    keyframe: bool = True  # their next Update has the world whole (new here, or a new floor)
 
 
 @dataclass(slots=True)
@@ -149,6 +156,8 @@ class GameServer:
         # Ticks since the server started: the world's tick starts again on
         # each floor, so timeouts count these.
         self.ticks = 0
+        # The last tick's snapshot, sent to everyone: the next delta's base.
+        self.last_snapshot: Snapshot | None = None
 
     @property
     def timeout_ticks(self) -> int:
@@ -232,8 +241,11 @@ class GameServer:
 
     def update_for(self, player_id: int) -> Update:
         """The world as it is, for a client that's just joined (so it's in
-        the world before the next tick)."""
-        return Update(self.clients[player_id].ack, capture(self.world))
+        the world before the next tick). Whole; and their next tick's is
+        whole too, as this isn't the snapshot the next delta is against."""
+        client = self.clients[player_id]
+        client.keyframe = True
+        return Update(client.ack, capture(self.world))
 
     def receive(self, player_id: int, message: Message) -> None:
         """A message from a client that's joined."""
@@ -307,8 +319,15 @@ class GameServer:
         if arrived is not None:
             events += self._new_floor(arrived, out)
         snapshot = capture(self.world)
+        changes: Delta | None = None
+        if self.last_snapshot is not None and not all(c.keyframe for c in self.clients.values()):
+            changes = delta(self.last_snapshot, snapshot)  # once, for everyone
+        shared = tuple(events)
         for pid, client in self.clients.items():
-            out[pid].append(Update(client.ack, snapshot, tuple(events)))
+            sent = snapshot if client.keyframe or changes is None else changes
+            client.keyframe = False
+            out[pid].append(Update(client.ack, sent, shared))
+        self.last_snapshot = snapshot
         self.ticks += 1
         return out
 
@@ -333,8 +352,10 @@ class GameServer:
         self.map_text = floor_map_text(storey)
         self.world = arrive_on_floor(self.world, self.map_text)
         self.departed.clear()  # where they were is on the floor below
+        self.last_snapshot = None  # the old floor's: nothing to send a change from
         for pid, client in self.clients.items():
             out[pid].append(NewFloor(self.map_text))
+            client.keyframe = True
             # Inputs meant for the old floor don't play out on this one.
             client.inputs.clear()
             client.ack = client.newest

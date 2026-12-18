@@ -82,6 +82,7 @@ EXTRAPOLATE_SECONDS = 0.2  # staples are carried on at most this far ahead of a 
 HISTORY = 32  # snapshots of positions kept (~0.5 s)
 MAX_SENDS = 2  # inputs sent in one frame, at most
 LOST = "the connection to the server was lost"
+OUT_OF_STEP = "out of step with the server"
 
 
 class JoinFailed(Exception):
@@ -318,6 +319,8 @@ class NetworkSession:
             events = self.mirror.handle(message)
         except ProtocolError as e:
             log.warning("server: %s", e)
+            if isinstance(message, Update):  # a delta that didn't fit: every next one won't
+                self._ended = self._ended or OUT_OF_STEP
             return []
         # Your own joining isn't news to you.
         own = self.mirror.player_id
@@ -325,7 +328,7 @@ class NetworkSession:
         if isinstance(message, NewFloor):
             self._new_floor()
         elif isinstance(message, Update):
-            when = message.snapshot.tick * self.mirror.config.dt
+            when = self.mirror.world.tick * self.mirror.config.dt
             poses = {
                 p.id: Pose(p.x, p.y, p.z, p.angle, p.crouching, not p.on_ground)
                 for p in self.mirror.world.players.values()
@@ -342,7 +345,7 @@ class NetworkSession:
                 own = self.mirror.player_id
                 names = tuple(p.name for p in self.mirror.world.players.values() if p.id != own)
                 if names:
-                    self._news.append(PlayersHere(message.snapshot.tick, names))
+                    self._news.append(PlayersHere(self.mirror.world.tick, names))
             me = self.mirror.player
             if self.predict and me is not None:
                 self.predictor.reconcile(self.mirror.world, me, message.ack)

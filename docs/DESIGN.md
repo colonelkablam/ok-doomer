@@ -122,7 +122,8 @@ means adding a module and registering it, not editing a dozen files.
   With a dozen Drones, 10 Dec 2026: ~2.1 KB, ~4 Mbit/s, their floats sent
   to 0.001 (`snapshot.DRAWN_DIGITS`: clients only draw enemies; full
   digits were ~2.3 KB moving). Deltas still not needed on a LAN.) So full snapshots first;
-  since 11 Dec 2026, deltas are planned anyway (below, "Sending less"). A tick with 4 players took 0.58 ms
+  deltas since 18 Dec 2026 (below, "Sending less": an idle floor's tick is
+  72 bytes, not 2.6 KB). A tick with 4 players took 0.58 ms
   on the cloud VM (budget 16.7 ms); a Pi 5 is perhaps 2-3x slower.
 - **Snapshots** (`shared/snapshot.py`): only what changes in play. The
   client builds its own `World` from the map the server sent, so a
@@ -139,13 +140,14 @@ means adding a module and registering it, not editing a dozen files.
   and enemies go whole too, with ids (from `World.next_id`, never reused
   on a floor: enemies take the first, as the world's built).
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 14: 2 added join events,
+- **The protocol** (`shared/protocol.py`, version 15: 2 added join events,
   3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
   hand, ready; fire and a weapon key), 7 ammo and projectiles, 8 looks,
   9 deathmatch rounds, 10 hit heights by pose, 11 enemies (in snapshots;
   their hurts and deaths), 12 an enemy alerted, 13 an enemy's swing,
   14 fists, a weapon key held (one press, one switch) and how hard a
-  hit shoved an enemy;
+  hit shoved an enemy, 15 deltas (an `Update` carries a `Snapshot`
+  whole, as `"snapshot"`, or a `Delta`, as `"delta"`);
   bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
@@ -191,7 +193,13 @@ means adding a module and registering it, not editing a dozen files.
   Timeouts count the server's own ticks (`GameServer.ticks`: the world's
   start again on each floor), `timeout_seconds` of silence. The lift
   arriving: `NewFloor` to everyone, then the new floor's first `Update`;
-  inputs queued for the old floor are dropped (and acked). Player ids are
+  inputs queued for the old floor are dropped (and acked). Each tick's
+  world goes as a delta against the last tick's snapshot
+  (`GameServer.last_snapshot`), worked out once for everyone; a client
+  flagged `keyframe` (just joined, or a new floor) gets it whole. A
+  joiner's `update_for` (single player's first, taken between ticks)
+  leaves them flagged: the next tick's delta is against a snapshot from
+  before they were in it. Player ids are
   never reused. Names tidied (spaces collapsed, 16 characters, never
   empty). Settings in `server/config.py` (`ServerConfig`).
 - **The transport** (`server/net.py`, `TcpServer`; run with `python -m
@@ -211,7 +219,11 @@ means adding a module and registering it, not editing a dozen files.
   `NewFloor`, numbering inputs and noting the `ack`) and a brain
   (`bot/brain.py`, `Wanderer`: walk ahead; stuck for 10 ticks, press use
   and turn a random way). The game client's `NetworkSession` uses the
-  same mirror.
+  same mirror. It keeps the last whole snapshot (`WorldMirror.snapshot`),
+  patches it with each delta and applies the result; a delta that
+  doesn't fit (another base, a row that isn't there) is a
+  `ProtocolError`, and the game client ends the game with "out of step
+  with the server" (every delta after it would fail too).
 - **Load, measured** (the cloud VM, bots in the same process as the
   server): 60 ticks/s held at 4, 8 and 16 bots; tick median 0.96 / 1.32 /
   2.37 ms, p99 1.28 / 2.38 / 7.33 ms; sent 2.1 / 5.5 / 16.4 Mbit/s.
@@ -229,7 +241,7 @@ means adding a module and registering it, not editing a dozen files.
   (byte-identical to `encode`). Not done: rounding floats (would make the
   client's world differ from the server's by rounding, so prediction would
   correct every update) or deltas (planned since: "Sending less").
-- **Sending less** [planned, `claude/netcode`, the active branch since 11 Dec 2026; decided 11 Dec 2026, the user: "I am all for
+- **Sending less** [step 1 built 18 Dec 2026, `claude/netcode`; decided 11 Dec 2026, the user: "I am all for
   cheaper/efficient data use wherever possible"]. Bytes on the wire are
   worth cutting even where a LAN doesn't need it: the same game should
   play over the internet and on poor Wi-Fi. What prompted it: every
@@ -237,7 +249,8 @@ means adding a module and registering it, not editing a dozen files.
   changes (~56 bytes a Drone a tick, 60 times a second, to each client:
   40 killed on a floor is ~130 KB/s per client of bodies lying still).
   In order:
-  1. **Deltas: send what changed since the last tick.** The connection
+  1. **Deltas: send what changed since the last tick** [built:
+     `snapshot.delta`, `snapshot.patch`, `Delta`, `Rows`]. The connection
      is TCP: every message arrives, in order, so a client always holds
      the snapshot of the tick before. A delta against it needs no acks
      and no history of what each client has (Quake III over UDP kept
@@ -245,10 +258,15 @@ means adding a module and registering it, not editing a dozen files.
      client, so `protocol.Encoder` still encodes a tick once. A full
      snapshot (a keyframe) only to a client that's just joined and after
      `NewFloor`. Each section as rows: positional ones (doors, pickups,
-     switches, dispensers, cubicle doors) as the indices that changed
-     and their rows; ones by id (players, enemies, projectiles) as rows
-     changed or new, and the ids gone. A corpse, a shut door, a pickup
-     on the floor: nothing. The client (`WorldMirror`) keeps the last
+     switches, dispensers, cubicle doors) as the indices that changed;
+     ones by id (players, enemies, projectiles) as the ids changed, rows
+     new (whole), and ids gone (and their order, only if it isn't the
+     old one less the gone then the new: it never is today, but the
+     patch must be exact). A changed row goes as only its changed
+     fields: `[key, field, value, field, value...]` (a running player
+     is `[1, 2, 16.275108001239055, 3, 9.5]`, not 21 fields). A corpse,
+     a shut door, a pickup on the floor: nothing; nothing at all
+     changed is `{"base":N,"tick":N+1}`. The client (`WorldMirror`) keeps the last
      whole snapshot, patches it with each delta and applies the result
      as now, so `apply`, prediction and reconciling (which compare
      against the latest snapshot's own player, changed or not) stay as
@@ -256,8 +274,10 @@ means adding a module and registering it, not editing a dozen files.
      over a run that changes everything (the snapshot tests' run), a
      keyframe then deltas leaves the client's world identical to full
      snapshots every tick; a fresh client after a keyframe plays on
-     identically; a delta for an unchanged world is (near) empty.
-     Single player sends nothing (the in-memory link) and is unchanged.
+     identically; a delta for an unchanged world is (near) empty
+     (`tests/test_delta.py`). Single player gets deltas too (as objects,
+     never encoded: the in-memory link), so it runs the same path as
+     multiplayer.
      **Ready for UDP** (13 Dec 2026: internet play may move to UDP,
      below): each delta names the tick it's against (`base`), and the
      code is a pair that doesn't care which base it's given,
@@ -265,14 +285,27 @@ means adding a module and registering it, not editing a dozen files.
      always the tick before; over UDP it would be the last snapshot the
      client says it has (so a lost packet costs nothing: the next delta
      is against what did arrive), with only the choice of base to change.
-  2. **Measure**: the server benchmark's snapshot column (bytes a tick,
-     deltas), the bot load test's Mbit/s at 4, 8, 16. Expected: an idle
-     floor near nothing; most of a tick's bytes the moving players and
-     whatever enemies are moving.
+  2. **Measure** [18 Dec 2026, the cloud VM]. The server benchmark
+     (`python -m ok_doomer.server.bench`, its worst case: two players
+     running and firing, every Drone chasing) now shows the keyframe and
+     the delta each tick sends: 12 Drones 2.0 KB whole, 0.50 KB a delta
+     (p90 0.61); 48 Drones 3.9 KB, 0.98 KB (p90 1.16). The snapshot's
+     share of the tick got cheaper too (48 Drones: 0.64 ms to 0.40;
+     encoding less outweighs working out what changed). An idle ground
+     floor, 4 players standing: a keyframe of 2.6 KB, then 72 bytes a
+     tick (only the message's envelope). In the worst case's 0.53 KB,
+     the moving Drones are ~210 bytes, staples in flight ~115, the
+     players ~63 (their positions' 17 digits: not rounded, above). The
+     bot load test (Mbit/s at 4, 8, 16) was measured by hand and isn't
+     a script: not yet re-run.
   3. **Then, by measurement**: a compressed stream per connection (zlib,
      one `compressobj` kept for the connection, flushed each message:
      JSON's repetition compresses well, and the dictionary carries over
-     from message to message, which compressing each alone loses); a
+     from message to message, which compressing each alone loses;
+     measured on the benchmark's worst case with deltas, 533 bytes a
+     tick to 135, `Z_SYNC_FLUSH` each message. The cost: each client's
+     stream is its own, so the encoded line is shared but compressing
+     it is per client); a
      binary encoding behind `shared/protocol.py` if JSON's digits still
      dominate. Not planned: a lower send rate (remote players are drawn
      between snapshots 3 ticks behind; fewer snapshots means drawing
@@ -2090,7 +2123,8 @@ Noted at the end of a session, to pick up next:
   plans thinking at ~10 Hz), then other Drones bucketed by cell. The
   snapshot grows ~56 bytes a Drone, sent 60 times a second to each
   client: 114 KB/s with 12, 400 KB/s with 96: nothing on a LAN, worth
-  sending only what changed (planned: Networking, "Sending less"). Frame
+  sending only what changed (built 18 Dec 2026: Networking, "Sending
+  less"; now a standing Drone costs nothing, a moving one ~20 bytes). Frame
   time: the client benchmark's `corridor-drones` view, ten Drones down
   the corridor, two flushed from a hit: ~1.2 ms more than the corridor
   without them.

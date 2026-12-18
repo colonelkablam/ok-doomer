@@ -36,7 +36,7 @@ from ok_doomer.shared.protocol import (
     event_to_dict,
 )
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.snapshot import apply, capture
+from ok_doomer.shared.snapshot import Snapshot, apply, capture
 from ok_doomer.shared.spawn import spawn_player
 from ok_doomer.shared.world import World, new_world
 
@@ -129,7 +129,7 @@ def test_a_sent_snapshot_still_plays_on_the_same() -> None:
     server's."""
     world = _world()
     update = decode(encode(Update(0, capture(world))))
-    assert isinstance(update, Update)
+    assert isinstance(update, Update) and isinstance(update.snapshot, Snapshot)
     fresh = new_world(parse_map(OFFICE), "coop")
     apply(fresh, update.snapshot)
     for _ in range(60):
@@ -239,6 +239,7 @@ SCHEMAS = {
     12: "76e4bb20c1e77d74",  # an enemy alerted
     13: "90b7ec9f5d44137b",  # an enemy's swing: its wind-up tick, the attack event
     14: "d7c69c70050cf69a",  # fists; a weapon key held; a hit's shove
+    15: "13658323dc0b285f",  # deltas: an Update's world as changes to the tick before
 }
 
 

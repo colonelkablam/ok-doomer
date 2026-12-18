@@ -9,6 +9,7 @@ from ok_doomer.server.game import GameServer
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.events import LevelComplete, SwitchThrown
 from ok_doomer.shared.mapfile import parse_map
+from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.player import PlayerInput
 from ok_doomer.shared.protocol import (
     PROTOCOL_VERSION,
@@ -24,7 +25,7 @@ from ok_doomer.shared.protocol import (
     encode,
 )
 from ok_doomer.shared.sim import RIDE_SECONDS
-from ok_doomer.shared.snapshot import apply, capture
+from ok_doomer.shared.snapshot import Delta, Snapshot, apply, capture
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.world import new_world
 
@@ -217,19 +218,23 @@ def test_every_client_gets_the_same_snapshot_and_events() -> None:
 
 
 def test_a_client_keeps_its_world_in_step_through_the_wire() -> None:
-    """A client building its world from the Welcome and applying each
-    Update (encoded and decoded, as over TCP) has the server's world."""
+    """A client building its world from the Welcome and taking each Update
+    (encoded and decoded, as over TCP: the first whole, then deltas) has
+    the server's world."""
     server = _server()
     welcome = server.join(Hello(PROTOCOL_VERSION, "ann"))
     assert isinstance(welcome, Welcome)
-    client_world = new_world(parse_map(welcome.map_text), welcome.mode, welcome.config)
+    mirror = WorldMirror.from_welcome(welcome)
+    kinds = []
     for seq in range(1, 90):
         server.receive(1, decode(encode(Input(seq, PlayerInput(forward=1.0, angle=seq * 0.1)))))
         for message in server.tick()[1]:
             received = decode(encode(message))
             assert isinstance(received, Update)
-            apply(client_world, received.snapshot)
-    assert capture(client_world) == capture(server.world)
+            kinds.append(type(received.snapshot))
+            mirror.handle(received)
+            assert capture(mirror.world) == capture(server.world)
+    assert kinds == [Snapshot] + [Delta] * 88
 
 
 def test_the_lift_takes_everyone_to_the_next_floor() -> None:
@@ -254,7 +259,8 @@ def test_the_lift_takes_everyone_to_the_next_floor() -> None:
     assert server.world.players[a].health == 40 and sorted(server.world.players) == [a, b]
     # The input meant for the ground floor is dropped, and acked.
     assert update.ack == 3 and not server.clients[a].inputs
-    # The update is of the new floor: it applies onto a world built from its map.
+    # The update is of the new floor, whole: it applies onto a world built from its map.
+    assert isinstance(update.snapshot, Snapshot)
     apply(new_world(parse_map(new_floor.map_text), "coop"), update.snapshot)
 
 
