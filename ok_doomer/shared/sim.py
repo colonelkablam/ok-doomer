@@ -50,6 +50,7 @@ from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
+from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.switches import POWER, try_switch
 from ok_doomer.shared.things import CUBICLE_WIDTH
@@ -68,17 +69,6 @@ TAU = math.tau
 RIDE_SECONDS = 2.5  # the lift ride up a floor, doors shut
 PICKUP_RETURN_SECONDS = 30.0  # deathmatch: a taken ammo box or coffee is back this long after
 _EPS = 1e-9
-# A player's position, height and vertical speed are rounded to this many
-# decimal places after each move, and the view's angle and pitch as taken
-# from the input (docs/DESIGN.md, Networking, "Sending less"): 0.0001 of a
-# cell, 0.0001 radians (0.006 degrees). On the server and in the client's
-# prediction alike, as both run this code, so prediction stays exact; and
-# a rounded float's repr is short (16.2751, not 16.275108001239055), which
-# is what goes on the wire. Collision counts a box within
-# collision.TOUCH of what it's touching as outside it, so rounding a
-# hair into a Drone can't let anyone walk on through.
-POSITION_DIGITS = 4
-VIEW_DIGITS = 4
 
 
 DEAD_EYE_HEIGHT = 0.08  # walls: the view from the floor
@@ -115,11 +105,11 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
 def _ride(world: World, positions: list[tuple[float, float]]) -> None:
     """The ride up: the occupied cars climb a floor over RIDE_SECONDS (their
     indicators count), then the floor's done."""
-    world.ride += world.config.dt
+    world.ride = kept(world.ride + world.config.dt)
     occupied = {(math.floor(x), math.floor(y)) for x, y in positions}
     for door in world.doors:
         if door.kind == LIFT and door.car in occupied:
-            door.car_floor = door.here + min(1.0, world.ride / RIDE_SECONDS)
+            door.car_floor = kept(door.here + min(1.0, world.ride / RIDE_SECONDS))
     if world.ride >= RIDE_SECONDS:
         world.complete = True
         world.events.append(LevelComplete(world.tick, next_floor(world.map.storey)))
@@ -154,9 +144,10 @@ def predict_move(world: World, player: PlayerState, player_input: PlayerInput) -
 
 
 def _steer(world: World, player: PlayerState, player_input: PlayerInput) -> None:
-    angle = round(player_input.angle % TAU, VIEW_DIGITS)
+    # The view as the simulation keeps it (shared/rounding.py): short on the wire.
+    angle = kept(player_input.angle % TAU)
     player.angle = 0.0 if angle >= TAU else angle  # (6.28319 rounds to 6.2832, past tau)
-    player.pitch = round(player_input.pitch, VIEW_DIGITS)
+    player.pitch = kept(player_input.pitch)
     _update_crouch(world.map, player, player_input.crouch, world.config.movement)
 
 
@@ -229,13 +220,13 @@ def _walk(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         move_player(world, player, vx * distance, vy * distance)
 
     if player_input.jump and player.on_ground:
-        player.z_velocity = move.jump_speed
+        player.z_velocity = move.jump_speed(world.config.dt)
         player.on_ground = False
     _apply_gravity(world.map, player, move, dt, all_obstacles(world))
-    player.x = round(player.x, POSITION_DIGITS)
-    player.y = round(player.y, POSITION_DIGITS)
-    player.z = round(player.z, POSITION_DIGITS)
-    player.z_velocity = round(player.z_velocity, POSITION_DIGITS)
+    # Kept short (shared/rounding.py): here, so the server and a client's
+    # prediction round alike and agree to the last digit.
+    player.x, player.y = kept(player.x), kept(player.y)
+    player.z, player.z_velocity = kept(player.z), kept(player.z_velocity)
 
 
 def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:

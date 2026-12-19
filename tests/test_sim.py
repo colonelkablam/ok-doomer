@@ -7,13 +7,14 @@ from ok_doomer.shared.config import ConfigError, MovementConfig, SimConfig, from
 from ok_doomer.shared.events import PlayerSpawned
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput
-from ok_doomer.shared.sim import POSITION_DIGITS, VIEW_DIGITS, step
+from ok_doomer.shared.rounding import DIGITS
+from ok_doomer.shared.sim import step
 from ok_doomer.shared.spawn import spawn_player
 from ok_doomer.shared.things import THING_TYPES, ThingType, register_thing_type
 from ok_doomer.shared.timestep import FixedTimestep
 from ok_doomer.shared.world import ModeNotSupported, World, drain_events, new_world
 
-NEAR = 10.0**-POSITION_DIGITS  # a move's rounding (sim.POSITION_DIGITS)
+NEAR = 10.0**-DIGITS  # a move's rounding (shared/rounding.py)
 
 ROOM = parse_map(
     """\
@@ -107,7 +108,7 @@ def test_diagonal_is_not_faster() -> None:
 def test_angle_is_taken_from_input_and_normalised() -> None:
     world = world_with_player()
     step(world, {1: PlayerInput(angle=-math.pi / 2)})
-    assert world.players[1].angle == pytest.approx(3 * math.pi / 2, abs=10.0**-VIEW_DIGITS)
+    assert world.players[1].angle == pytest.approx(3 * math.pi / 2, abs=10.0**-DIGITS)
 
 
 def test_deterministic() -> None:

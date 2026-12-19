@@ -15,7 +15,7 @@ from ok_doomer.shared.mapfile import GameMap
 _EPS = 1e-9
 # How far a box can be inside what it's touching and still count as outside
 # it (so it's stopped there, not let walk on out). A player's position is
-# rounded after each move (sim.POSITION_DIGITS: 0.0001 of a cell), which
+# rounded after each move (shared/rounding.py: 0.0001 of a cell), which
 # can leave them up to 0.00005 inside the Drone or rotated screen that
 # stopped them; counted as inside, they could walk on through it. Twice the
 # rounding, for slack. Cells and furniture placed by the map stop a box on

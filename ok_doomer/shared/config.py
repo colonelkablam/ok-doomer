@@ -28,15 +28,22 @@ class MovementConfig:
     crouch_eye_height: float = 0.35
     # Rises up to this are climbed automatically (stairs: 1/8 wall, ~34 cm).
     step_height: float = 0.125
-    # ~3.4 g: a snappy jump rather than a floaty one. Apex 0.32 walls (~0.86 m):
-    # clears a desk (0.25) but not a counter (0.375).
+    # ~3.4 g: a snappy jump rather than a floaty one. Apex 0.30 walls (~0.8 m):
+    # clears a desk (0.25), basins and a tall bin (0.30), not a counter (0.375).
     gravity: float = 9.0  # walls per second squared
-    jump_apex: float = 0.32  # walls
+    # The top of a jump, as played. Chosen 19 Dec 2026: it had been 0.32
+    # configured, as if time were continuous, and 0.30 reached tick by tick
+    # (jump_speed); the user kept the jump as it played and had it said here.
+    jump_apex: float = 0.30  # walls
 
-    @property
-    def jump_speed(self) -> float:
-        """Take-off speed for the jump apex: v = sqrt(2 g h)."""
-        return math.sqrt(2.0 * self.gravity * self.jump_apex)
+    def jump_speed(self, dt: float) -> float:
+        """Take-off speed that reaches `jump_apex`, tick by tick. Each tick
+        speed drops by g dt and then moves you, so the climb falls short of
+        the smooth v**2 / 2g by v dt / 2: solved for v, that's
+        g dt / 2 + sqrt((g dt / 2)**2 + 2 g h) (exact when the climb takes
+        whole ticks: at 60 ticks a second, 2.4 for 0.30, 16 ticks up)."""
+        half = self.gravity * dt / 2.0
+        return half + math.sqrt(half * half + 2.0 * self.gravity * self.jump_apex)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

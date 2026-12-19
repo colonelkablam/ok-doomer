@@ -8,12 +8,13 @@ import pytest
 from ok_doomer.shared.config import MovementConfig
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
-from ok_doomer.shared.sim import POSITION_DIGITS, step
+from ok_doomer.shared.rounding import DIGITS
+from ok_doomer.shared.sim import step
 from ok_doomer.shared.spawn import spawn_player
 from ok_doomer.shared.world import World, new_world
 
 MOVE = MovementConfig()
-NEAR = 10.0**-POSITION_DIGITS  # a move's rounding (sim.POSITION_DIGITS)
+NEAR = 10.0**-DIGITS  # a move's rounding (shared/rounding.py)
 
 # A corridor along x. Desk pair (d, height 2/8) at x = 4; counter (2, height
 # 3/8) at x = 8; open floor between. Start at x = 1.5.
@@ -63,6 +64,12 @@ def run(world: World, ticks: int, **held: float | bool) -> None:
         step(world, {1: PlayerInput(angle=0.0, **held)})  # type: ignore[arg-type]
 
 
+def test_the_jump_is_as_it_played_before_its_apex_was_said_as_played() -> None:
+    """0.32 configured as if time were smooth was 2.4 a second off the
+    ground, reaching 0.30; 0.30 said as played is the same jump."""
+    assert MOVE.jump_speed(1 / 60) == pytest.approx(math.sqrt(2.0 * MOVE.gravity * 0.32))
+
+
 def test_jump_speed_reaches_the_configured_apex() -> None:
     world, p = world_for(FURNITURE)
     run(world, 1, jump=True)
@@ -70,11 +77,7 @@ def test_jump_speed_reaches_the_configured_apex() -> None:
     for _ in range(120):
         run(world, 1)
         peak = max(peak, p.z)
-    # Short of the apex by half a tick's rise: speed drops before each
-    # tick's move (0.30 for 0.32). It always was; it passed `abs=0.02` by a
-    # float's noise until positions were rounded.
-    dt = world.config.dt
-    assert peak == pytest.approx(MOVE.jump_apex - MOVE.jump_speed * dt / 2, abs=NEAR)
+    assert peak == pytest.approx(MOVE.jump_apex, abs=NEAR)  # as played, tick by tick
     assert p.on_ground and p.z == 0.0  # back on the floor
 
 

@@ -12,7 +12,7 @@ from ok_doomer.client.screenshot import render_frame
 from ok_doomer.shared.config import from_dict
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput
-from ok_doomer.shared.sim import POSITION_DIGITS
+from ok_doomer.shared.rounding import DIGITS
 
 ROOM_TEXT = """\
 [walls]
@@ -105,7 +105,7 @@ def test_local_session_steps_at_fixed_rate_and_interpolates() -> None:
     session.update(dt * 2.5, PlayerInput(forward=1.0, angle=0.0))
     assert session.world.tick == 2
     step_len = session.world.config.movement.walk_speed * dt
-    near = 10.0**-POSITION_DIGITS  # each tick's move is rounded to this (sim.POSITION_DIGITS)
+    near = 10.0**-DIGITS  # each tick's move is rounded to this (shared/rounding.py)
     assert session.player.x == pytest.approx(start_x + 2 * step_len, abs=2 * near)
     # Camera sits halfway between tick 1 and tick 2.
     cam = session.camera(0.3)
