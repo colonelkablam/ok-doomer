@@ -68,6 +68,17 @@ TAU = math.tau
 RIDE_SECONDS = 2.5  # the lift ride up a floor, doors shut
 PICKUP_RETURN_SECONDS = 30.0  # deathmatch: a taken ammo box or coffee is back this long after
 _EPS = 1e-9
+# A player's position, height and vertical speed are rounded to this many
+# decimal places after each move, and the view's angle and pitch as taken
+# from the input (docs/DESIGN.md, Networking, "Sending less"): 0.0001 of a
+# cell, 0.0001 radians (0.006 degrees). On the server and in the client's
+# prediction alike, as both run this code, so prediction stays exact; and
+# a rounded float's repr is short (16.2751, not 16.275108001239055), which
+# is what goes on the wire. Collision counts a box within
+# collision.TOUCH of what it's touching as outside it, so rounding a
+# hair into a Drone can't let anyone walk on through.
+POSITION_DIGITS = 4
+VIEW_DIGITS = 4
 
 
 DEAD_EYE_HEIGHT = 0.08  # walls: the view from the floor
@@ -143,8 +154,9 @@ def predict_move(world: World, player: PlayerState, player_input: PlayerInput) -
 
 
 def _steer(world: World, player: PlayerState, player_input: PlayerInput) -> None:
-    player.angle = player_input.angle % TAU
-    player.pitch = player_input.pitch
+    angle = round(player_input.angle % TAU, VIEW_DIGITS)
+    player.angle = 0.0 if angle >= TAU else angle  # (6.28319 rounds to 6.2832, past tau)
+    player.pitch = round(player_input.pitch, VIEW_DIGITS)
     _update_crouch(world.map, player, player_input.crouch, world.config.movement)
 
 
@@ -220,6 +232,10 @@ def _walk(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         player.z_velocity = move.jump_speed
         player.on_ground = False
     _apply_gravity(world.map, player, move, dt, all_obstacles(world))
+    player.x = round(player.x, POSITION_DIGITS)
+    player.y = round(player.y, POSITION_DIGITS)
+    player.z = round(player.z, POSITION_DIGITS)
+    player.z_velocity = round(player.z_velocity, POSITION_DIGITS)
 
 
 def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:

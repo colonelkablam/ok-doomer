@@ -113,7 +113,8 @@ def test_inputs_move_the_player() -> None:
                 mirror.handle(message)
             me = mirror.player
             assert me is not None
-            assert me.x == pytest.approx(2.5 + 3 * 3.5 / 60)  # 3 ticks: 1 (+5 merged), then 2
+            # 3 ticks: 1 (+5 merged), then 2; each move rounded (sim.POSITION_DIGITS)
+            assert me.x == pytest.approx(2.5 + 3 * 3.5 / 60, abs=3e-4)
             writer.close()
 
     _run(test)

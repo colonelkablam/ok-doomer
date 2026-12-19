@@ -238,9 +238,12 @@ means adding a module and registering it, not editing a dozen files.
   each too-tight filter fails it). Encoding was a third of the rest, the
   same snapshot once per client: `protocol.Encoder` encodes a tick's
   shared snapshot and events once and splices on each client's `ack`
-  (byte-identical to `encode`). Not done: rounding floats (would make the
-  client's world differ from the server's by rounding, so prediction would
-  correct every update) or deltas (planned since: "Sending less").
+  (byte-identical to `encode`). Not done then: rounding floats on the
+  wire (would make the client's world differ from the server's by
+  rounding, so prediction would correct every update) or deltas. Both
+  since done the other way ("Sending less"): deltas, and players'
+  positions rounded in the simulation itself, so both sides hold the
+  rounded number.
 - **Sending less** [step 1 built 18 Dec 2026, `claude/netcode`; decided 11 Dec 2026, the user: "I am all for
   cheaper/efficient data use wherever possible"]. Bytes on the wire are
   worth cutting even where a LAN doesn't need it: the same game should
@@ -309,8 +312,42 @@ means adding a module and registering it, not editing a dozen files.
      binary encoding behind `shared/protocol.py` if JSON's digits still
      dominate. Not planned: a lower send rate (remote players are drawn
      between snapshots 3 ticks behind; fewer snapshots means drawing
-     further behind, a gameplay cost) or rounding players' positions
-     (prediction would correct every update: above).
+     further behind, a gameplay cost) or rounding players' positions on
+     the wire alone (prediction would restart from a number the server
+     doesn't hold: a "correction" every update, sub-millimetre and unseen,
+     but it blinds the corrections count, the tests' check that both
+     sides agree; and a hair inside a wall could slide differently).
+  4. **Players' positions rounded in the simulation** [built 19 Dec
+     2026; the user: "Why 17 digits for player location? Seems too
+     accurate?"]. Every float `json` writes is Python's `repr`, the
+     shortest decimal that gives back the same double: after a few ticks'
+     arithmetic, 16 or 17 digits. Now `sim._walk` rounds a player's `x`,
+     `y`, `z` and `z_velocity` to 4 places after each move
+     (`sim.POSITION_DIGITS`, 0.0001 of a cell) and `sim._steer` the
+     view's angle and pitch (`VIEW_DIGITS`, 0.0001 radians, 0.006
+     degrees; an angle that rounds to a full turn is 0). The server's
+     `apply_input` and the client's `predict_move` both run them, so the
+     server holds the short number, the client restarts from exactly it,
+     and prediction stays exact (its tests still demand no corrections).
+     What it costs: each tick's move loses what rounding drops, under
+     0.1% of walking speed (0.2% crouched, by direction: ~2 cm short
+     over 10 s of walking), and a direction within 0.05 degrees of an
+     axis loses its sideways part. And a catch, found by a test before
+     the fix (`tests/test_rounding.py`: walking into Drones and
+     furniture from all round): `move_box` lets a box that's already
+     inside something walk out (for one spawned there), and rounding
+     could leave a player 0.00005 inside the Drone that stopped them
+     (contact on a Drone or a rotated screen has every digit), so they
+     walked on into it. Within `collision.TOUCH` (0.0001) of an
+     obstacle or thin wall now counts as outside it; cells and the
+     map's furniture stop a box on a short decimal, which rounding
+     moves by a float's last digit, so they keep their 1e-9. Measured,
+     4 players wandering on the ground floor: their part of a tick's
+     delta 442 bytes to 210, the whole update 525 to 294 (zlib stream:
+     181 to 93). Enemies were already sent to 3 places
+     (`snapshot.DRAWN_DIGITS`, rounded on the wire: clients only draw
+     them). Staples in flight could go the same way as players (the
+     next biggest part of the benchmark's worst case): not yet.
 - **Password and flood limits** [planned, `claude/netcode`, the user 13
   Dec 2026; were Internet, step 5 (a) and (c), worth having on a LAN
   too]:
@@ -668,7 +705,9 @@ milestone 3b. Choices still open are marked [open].
   is tall). Players have feet height `z`, `z_velocity`, `on_ground`,
   `crouching` and `pitch`.
 - **Vertical movement** (`shared/sim.py`, `MovementConfig`): gravity ~3.4 g;
-  jump apex 0.32 (clears a desk at 0.25, not a counter at 0.375); body 0.67
+  jump apex 0.32 configured, 0.30 reached (speed drops before each tick's
+  move, half a tick's rise short; found 19 Dec 2026, a test had passed by
+  a float's noise; clears a desk at 0.25, not a counter at 0.375); body 0.67
   standing / 0.42 crouched, eye 0.6 / 0.35; steps up to 0.125 climbed
   automatically; crouching halves speed and holds while there's no headroom.
   Collision is height-aware: a cell blocks you if its floor is above your feet
@@ -1097,7 +1136,7 @@ dm_spawn      1.5   3.5   0
   It blocks only a body whose feet are more than a step below that
   (`collision.obstacles_in_the_way`), and you stand on the highest top under
   you that you're up on (`collision.obstacle_support`, with the floor in
-  `sim.standing_height`). So furniture low enough to jump onto (apex 0.32)
+  `sim.standing_height`). So furniture low enough to jump onto (apex 0.30)
   can be stood on, as desks can: a toilet's lid (0.18), a coffee table,
   a sofa, a vanity counter; taller things (a counter, a cabinet, the
   boss's desk at 0.33) still block. Things with only a radius block at

@@ -8,11 +8,12 @@ import pytest
 from ok_doomer.shared.config import MovementConfig
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
-from ok_doomer.shared.sim import step
+from ok_doomer.shared.sim import POSITION_DIGITS, step
 from ok_doomer.shared.spawn import spawn_player
 from ok_doomer.shared.world import World, new_world
 
 MOVE = MovementConfig()
+NEAR = 10.0**-POSITION_DIGITS  # a move's rounding (sim.POSITION_DIGITS)
 
 # A corridor along x. Desk pair (d, height 2/8) at x = 4; counter (2, height
 # 3/8) at x = 8; open floor between. Start at x = 1.5.
@@ -69,7 +70,11 @@ def test_jump_speed_reaches_the_configured_apex() -> None:
     for _ in range(120):
         run(world, 1)
         peak = max(peak, p.z)
-    assert peak == pytest.approx(MOVE.jump_apex, abs=0.02)
+    # Short of the apex by half a tick's rise: speed drops before each
+    # tick's move (0.30 for 0.32). It always was; it passed `abs=0.02` by a
+    # float's noise until positions were rounded.
+    dt = world.config.dt
+    assert peak == pytest.approx(MOVE.jump_apex - MOVE.jump_speed * dt / 2, abs=NEAR)
     assert p.on_ground and p.z == 0.0  # back on the floor
 
 
@@ -133,7 +138,7 @@ def test_crouch_lowers_speed_and_you_cant_stand_under_a_low_ceiling() -> None:
     q.x = 1.5
     q.crouching = False
     step(world2, {1: PlayerInput(forward=1.0)})
-    assert crouch_step == pytest.approx((q.x - 1.5) * MOVE.crouch_speed_factor)
+    assert crouch_step == pytest.approx((q.x - 1.5) * MOVE.crouch_speed_factor, abs=NEAR)
 
 
 def test_head_bumps_the_ceiling_when_jumping_under_a_low_one() -> None:
