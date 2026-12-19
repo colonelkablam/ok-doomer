@@ -240,6 +240,7 @@ SCHEMAS = {
     13: "90b7ec9f5d44137b",  # an enemy's swing: its wind-up tick, the attack event
     14: "d7c69c70050cf69a",  # fists; a weapon key held; a hit's shove
     15: "13658323dc0b285f",  # deltas: an Update's world as changes to the tick before
+    16: "13658323dc0b285f",  # zlib after the handshake (the framing; no message changed)
 }
 
 

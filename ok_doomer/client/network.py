@@ -18,6 +18,7 @@ behind, as the server last said.
 """
 
 import contextlib
+import io
 import logging
 import math
 import queue
@@ -56,7 +57,9 @@ from ok_doomer.shared.protocol import (
     MAX_LINE,
     PROTOCOL_VERSION,
     Bye,
+    Deflater,
     Hello,
+    Inflater,
     Message,
     NewFloor,
     ProtocolError,
@@ -82,6 +85,7 @@ EXTRAPOLATE_SECONDS = 0.2  # staples are carried on at most this far ahead of a 
 HISTORY = 32  # snapshots of positions kept (~0.5 s)
 MAX_SENDS = 2  # inputs sent in one frame, at most
 LOST = "the connection to the server was lost"
+READ_CHUNK = 1 << 16  # bytes read from the server at a time
 OUT_OF_STEP = "out of step with the server"
 
 
@@ -91,10 +95,16 @@ class JoinFailed(Exception):
 
 class Connection:
     """A joined connection to a server: send from the game thread, receive
-    from a queue the reader thread fills (None: the connection's gone)."""
+    from a queue the reader thread fills (None: the connection's gone).
+    Compressed both ways after the Welcome (shared/protocol.py). `stream`
+    is the buffered reader the Welcome came through: whatever it read past
+    the Welcome (the first update, if it came in the same packet) is the
+    start of the compressed stream, so the reader thread goes on with it."""
 
-    def __init__(self, sock: socket.socket, welcome: Welcome) -> None:
-        self.sock, self.welcome = sock, welcome
+    def __init__(self, sock: socket.socket, welcome: Welcome, stream: io.BufferedReader) -> None:
+        self.sock, self.welcome, self._stream = sock, welcome, stream
+        self._deflater = Deflater()
+        self._send_lock = threading.Lock()  # the game thread sends; so does close()
         self.inbox: queue.Queue[Message | None] = queue.Queue()
         self._closed = False
         self._reader = threading.Thread(target=self._read, name="server-reader", daemon=True)
@@ -109,7 +119,8 @@ class Connection:
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             sock.sendall(encode(Hello(PROTOCOL_VERSION, name, load_look())))
-            answer = decode(sock.makefile("rb").readline(MAX_LINE + 1))
+            stream = sock.makefile("rb")
+            answer = decode(stream.readline(MAX_LINE + 1))
         except (OSError, ProtocolError) as e:
             sock.close()
             raise JoinFailed(f"{host}:{port} didn't answer as a server: {e}") from e
@@ -120,13 +131,14 @@ class Connection:
             sock.close()
             raise JoinFailed(f"expected a welcome, got {answer.TYPE}")
         sock.settimeout(None)  # the reader blocks until there's something
-        return cls(sock, answer)
+        return cls(sock, answer, stream)
 
     def _read(self) -> None:
-        stream = self.sock.makefile("rb")
+        inflater = Inflater()
         try:
-            while line := stream.readline(MAX_LINE + 1):
-                self.inbox.put(decode(line))
+            while data := self._stream.read1(READ_CHUNK):
+                for line in inflater.feed(data):
+                    self.inbox.put(decode(line))
         except (OSError, ProtocolError, ValueError) as e:
             if not self._closed:
                 log.warning("connection: %s", e)
@@ -136,7 +148,8 @@ class Connection:
         if self._closed:
             return
         try:
-            self.sock.sendall(encode(message))
+            with self._send_lock:
+                self.sock.sendall(self._deflater.pack(encode(message)))
         except OSError as e:
             log.warning("sending: %s", e)
             self._closed = True
@@ -157,6 +170,8 @@ class Connection:
         with contextlib.suppress(OSError):
             self.sock.shutdown(socket.SHUT_RDWR)
         self.sock.close()
+        with contextlib.suppress(OSError, ValueError):  # (the reader thread may be in it)
+            self._stream.close()
 
 
 @dataclass(frozen=True, slots=True)

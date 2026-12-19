@@ -7,6 +7,7 @@ import asyncio
 import numpy as np
 import pygame
 
+from ok_doomer.bot.client import Link
 from ok_doomer.client.app import Display, play
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, RenderConfig
@@ -19,14 +20,11 @@ from ok_doomer.shared.events import Chat, PlayerJoined
 from ok_doomer.shared.player import PlayerInput
 from ok_doomer.shared.protocol import (
     MAX_CHAT,
-    MAX_LINE,
     PROTOCOL_VERSION,
     Hello,
     Say,
     Update,
     Welcome,
-    decode,
-    encode,
 )
 
 ROOM = """\
@@ -86,15 +84,14 @@ def test_too_fast_and_its_dropped_until_the_window_passes() -> None:
 
 
 def test_over_tcp() -> None:
-    async def join(port: int, name: str) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-        reader, writer = await asyncio.open_connection("127.0.0.1", port, limit=MAX_LINE + 1)
-        writer.write(encode(Hello(PROTOCOL_VERSION, name)))
-        assert isinstance(decode(await reader.readline()), Welcome)
-        return reader, writer
+    async def join(port: int, name: str) -> Link:
+        link = await Link.open("127.0.0.1", port)
+        assert isinstance(await link.hello(Hello(PROTOCOL_VERSION, name)), Welcome)
+        return link
 
-    async def heard(reader: asyncio.StreamReader) -> Chat:
+    async def heard(link: Link) -> Chat:
         while True:
-            message = decode(await reader.readline())
+            message = await link.receive()
             if isinstance(message, Update):
                 for event in message.events:
                     if isinstance(event, Chat):
@@ -104,11 +101,13 @@ def test_over_tcp() -> None:
         server = TcpServer(GameServer(ServerConfig(discovery=False), map_text=ROOM))
         await server.start("127.0.0.1", 0)
         try:
-            (ra, wa), (rb, _) = await join(server.port, "ann"), await join(server.port, "bob")
-            wa.write(encode(Say("hello bob")))
-            for reader in (ra, rb):
-                chat = await heard(reader)
+            ann, bob = await join(server.port, "ann"), await join(server.port, "bob")
+            ann.send(Say("hello bob"))
+            for link in (ann, bob):
+                chat = await heard(link)
                 assert (chat.name, chat.text) == ("ann", "hello bob")
+            await ann.close()
+            await bob.close()
         finally:
             await server.close()
 

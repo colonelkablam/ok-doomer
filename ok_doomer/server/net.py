@@ -8,7 +8,10 @@ Per connection: TCP_NODELAY (send small packets at once, rather than
 Nagle's algorithm holding them back to batch), a Hello within
 HELLO_SECONDS or it's dropped, anything that won't decode ends it (a Bye
 saying why), and a client so far behind that its unsent data passes
-MAX_BUFFERED is dropped rather than buffered without end.
+MAX_BUFFERED is dropped rather than buffered without end. After the
+Welcome, each way is a zlib stream (shared/protocol.py: Deflater,
+Inflater): a tick's messages to a client are packed together, so the
+tick's shared JSON is encoded once and compressed once per client.
 """
 
 import asyncio
@@ -23,9 +26,11 @@ from ok_doomer.shared.protocol import (
     MAX_LINE,
     PROTOCOL_VERSION,
     Bye,
+    Deflater,
     Encoder,
     GameInfo,
     Hello,
+    Inflater,
     Message,
     ProtocolError,
     Reject,
@@ -40,6 +45,7 @@ SHUTTING_DOWN = "the server's shutting down"  # the Bye everyone gets as it stop
 HELLO_SECONDS = 5.0
 MAX_BUFFERED = 1 << 20  # bytes waiting to go to one client
 MAX_BEHIND = 8  # ticks: further behind than this (a stall), skip ahead
+READ_CHUNK = 1 << 16  # bytes read from a connection at a time
 
 
 class TcpServer:
@@ -48,6 +54,7 @@ class TcpServer:
         self.server_id = new_server_id()
         self._discovery: asyncio.DatagramTransport | None = None
         self.writers: dict[int, asyncio.StreamWriter] = {}
+        self.deflaters: dict[int, Deflater] = {}  # each joined client's stream to it
         self._server: asyncio.Server | None = None
         self._ticker: asyncio.Task[None] | None = None
 
@@ -130,14 +137,19 @@ class TcpServer:
                 return
             pid = answer.player_id
             self.writers[pid] = writer
-            while line := await reader.readline():
-                self.game.receive(pid, decode(line))
-                if pid not in self.game.clients:  # they said bye
-                    return
+            self.deflaters[pid] = Deflater()  # from here on, compressed both ways
+            inflater = Inflater()
+            while data := await reader.read(READ_CHUNK):
+                for line in inflater.feed(data):
+                    self.game.receive(pid, decode(line))
+                    if pid not in self.game.clients:  # they said bye
+                        return
         except ProtocolError as e:
             log.warning("%s: %s", peer, e)
+            bye = encode(Bye(f"protocol error: {e}"))
+            deflater = self.deflaters.get(pid) if pid is not None else None
             with contextlib.suppress(ConnectionError):
-                writer.write(encode(Bye(f"protocol error: {e}")))
+                writer.write(deflater.pack(bye) if deflater else bye)
         except (TimeoutError, asyncio.LimitOverrunError, ValueError) as e:
             log.warning("%s: %r", peer, e)  # slow hello, or a line too long
         except ConnectionError:
@@ -151,16 +163,18 @@ class TcpServer:
 
     def _drop(self, pid: int, reason: str) -> None:
         self.game.leave(pid, reason)
+        self.deflaters.pop(pid, None)
         writer = self.writers.pop(pid, None)
         if writer is not None:
             writer.close()
 
     def _send(self, pid: int, messages: list[Message], encoder: Encoder | None = None) -> None:
         writer = self.writers.get(pid)
-        if writer is None or writer.is_closing():
+        deflater = self.deflaters.get(pid)
+        if writer is None or deflater is None or writer.is_closing():
             return
         encoder = encoder or Encoder()
-        writer.write(b"".join(encoder.encode(m) for m in messages))
+        writer.write(deflater.pack(b"".join(encoder.encode(m) for m in messages)))
         if writer.transport.get_write_buffer_size() > MAX_BUFFERED:
             log.warning("player %d can't keep up; dropped", pid)
             self._drop(pid, "too far behind")

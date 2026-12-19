@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from ok_doomer.bot.client import Link
 from ok_doomer.client import menu as menu_mod
 from ok_doomer.client.config import ClientConfig, RenderConfig
 from ok_doomer.client.hud import news_for
@@ -19,14 +20,11 @@ from ok_doomer.server.net import SHUTTING_DOWN, TcpServer
 from ok_doomer.shared.events import PlayerJoined, PlayerLeft
 from ok_doomer.shared.player import PlayerInput
 from ok_doomer.shared.protocol import (
-    MAX_LINE,
     PROTOCOL_VERSION,
     Hello,
     Input,
     Update,
     Welcome,
-    decode,
-    encode,
 )
 from ok_doomer.shared.world import drain_events
 
@@ -136,28 +134,27 @@ def test_back_where_someone_now_stands_and_youre_beside_it() -> None:
 
 
 def test_over_tcp_a_dropped_connection_rejoins() -> None:
-    async def hello(port: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter, int]:
-        reader, writer = await asyncio.open_connection("127.0.0.1", port, limit=MAX_LINE + 1)
-        writer.write(encode(Hello(PROTOCOL_VERSION, "ann")))
-        welcome = decode(await reader.readline())
+    async def hello(port: int) -> tuple[Link, int]:
+        link = await Link.open("127.0.0.1", port)
+        welcome = await link.hello(Hello(PROTOCOL_VERSION, "ann"))
         assert isinstance(welcome, Welcome)
-        return reader, writer, welcome.player_id
+        return link, welcome.player_id
 
     async def test() -> None:
         game = GameServer(ServerConfig(discovery=False), map_text=ROOM)
         server = TcpServer(game)
         await server.start("127.0.0.1", 0)
         try:
-            _, writer, first = await hello(server.port)
+            gone, first = await hello(server.port)
             await asyncio.sleep(0.1)
             game.world.players[first].health = 33
-            writer.transport.abort()  # gone, no goodbye
+            gone.writer.transport.abort()  # gone, no goodbye
             for _ in range(50):
                 if first not in game.clients:
                     break
                 await asyncio.sleep(0.02)
-            reader, _, second = await hello(server.port)
-            while not isinstance(decode(await reader.readline()), Update):
+            link, second = await hello(server.port)
+            while not isinstance(await link.receive(), Update):
                 pass
             assert game.world.players[second].health == 33
         finally:

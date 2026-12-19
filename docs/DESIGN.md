@@ -147,7 +147,8 @@ means adding a module and registering it, not editing a dozen files.
   their hurts and deaths), 12 an enemy alerted, 13 an enemy's swing,
   14 fists, a weapon key held (one press, one switch) and how hard a
   hit shoved an enemy, 15 deltas (an `Update` carries a `Snapshot`
-  whole, as `"snapshot"`, or a `Delta`, as `"delta"`);
+  whole, as `"snapshot"`, or a `Delta`, as `"delta"`), 16 zlib after the
+  handshake (the framing: no message changed, the fingerprint is 15's);
   bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
@@ -208,7 +209,9 @@ means adding a module and registering it, not editing a dozen files.
   algorithm would hold small packets back to batch them); a `Hello`
   within 5 s; anything that won't decode ends the connection with a
   `Bye` saying why; a client whose unsent data passes 1 MB is dropped
-  (it can't keep up). The tick loop ticks by the loop's monotonic clock,
+  (it can't keep up). After the `Welcome`, each way is a zlib stream
+  ("Sending less", 3): a `Deflater` per client (a tick's messages to it
+  packed together) and an `Inflater` per connection. The tick loop ticks by the loop's monotonic clock,
   each tick due `dt` after the last (no drift), skipping ahead after a
   stall of more than 8 ticks. SIGTERM (systemd stopping it) and Ctrl+C
   stop it cleanly, a `Bye` to everyone.
@@ -219,7 +222,9 @@ means adding a module and registering it, not editing a dozen files.
   `NewFloor`, numbering inputs and noting the `ack`) and a brain
   (`bot/brain.py`, `Wanderer`: walk ahead; stuck for 10 ticks, press use
   and turn a random way). The game client's `NetworkSession` uses the
-  same mirror. It keeps the last whole snapshot (`WorldMirror.snapshot`),
+  same mirror. A bot talks through `bot.client.Link` (asyncio: the
+  handshake, then compressed both ways), which the tests that speak to
+  a server by hand use too. The mirror keeps the last whole snapshot (`WorldMirror.snapshot`),
   patches it with each delta and applies the result; a delta that
   doesn't fit (another base, a row that isn't there) is a
   `ProtocolError`, and the game client ends the game with "out of step
@@ -228,7 +233,14 @@ means adding a module and registering it, not editing a dozen files.
   server): 60 ticks/s held at 4, 8 and 16 bots; tick median 0.96 / 1.32 /
   2.37 ms, p99 1.28 / 2.38 / 7.33 ms; sent 2.1 / 5.5 / 16.4 Mbit/s.
   Bandwidth grows with the square of the players (each update carries
-  every player, to every client): fine on a LAN at 8.
+  every player, to every client): fine on a LAN at 8. Again 19 Dec 2026,
+  after "Sending less" (the ground floor in co-op, Wanderer bots, real
+  TCP on localhost, counted at the server's `Deflater`): still 60
+  ticks/s, tick median 0.84 / 1.34 / 2.03 ms; the server sends 0.31 /
+  0.98 / 2.98 Mbit/s before compression and **0.09 / 0.32 / 0.99**
+  after (17-23x less than above); all the bots' inputs in, 0.30 / 0.60
+  / 1.20 to 0.03 / 0.05 / 0.10. Measured by a script in the session,
+  not kept in the repository.
 - **Server CPU, cut ~3x** (profiled, then measured; a tick's work, 8 / 16
   players: 2.02 / 4.56 ms before, 0.69 / 1.46 ms after). Two-thirds of
   the simulation was collision checking every player against every desk
@@ -244,7 +256,7 @@ means adding a module and registering it, not editing a dozen files.
   since done the other way ("Sending less"): deltas, and players'
   positions rounded in the simulation itself, so both sides hold the
   rounded number.
-- **Sending less** [step 1 built 18 Dec 2026, `claude/netcode`; decided 11 Dec 2026, the user: "I am all for
+- **Sending less** [steps 1-4 built 18-19 Dec 2026, `claude/netcode`; decided 11 Dec 2026, the user: "I am all for
   cheaper/efficient data use wherever possible"]. Bytes on the wire are
   worth cutting even where a LAN doesn't need it: the same game should
   play over the internet and on poor Wi-Fi. What prompted it: every
@@ -298,19 +310,32 @@ means adding a module and registering it, not editing a dozen files.
      floor, 4 players standing: a keyframe of 2.6 KB, then 72 bytes a
      tick (only the message's envelope). In the worst case's 0.53 KB,
      the moving Drones are ~210 bytes, staples in flight ~115, the
-     players ~63 (their positions' 17 digits: not rounded, above). The
-     bot load test (Mbit/s at 4, 8, 16) was measured by hand and isn't
-     a script: not yet re-run.
-  3. **Then, by measurement**: a compressed stream per connection (zlib,
-     one `compressobj` kept for the connection, flushed each message:
-     JSON's repetition compresses well, and the dictionary carries over
-     from message to message, which compressing each alone loses;
-     measured on the benchmark's worst case with deltas, 533 bytes a
-     tick to 135, `Z_SYNC_FLUSH` each message. The cost: each client's
-     stream is its own, so the encoded line is shared but compressing
-     it is per client); a
-     binary encoding behind `shared/protocol.py` if JSON's digits still
-     dominate. Not planned: a lower send rate (remote players are drawn
+     players ~63 (their positions' 17 digits then: step 4). The bot
+     load test: re-run after compression (above, "Load, measured").
+  3. **A compressed stream per connection** [built 19 Dec 2026;
+     protocol 16]. zlib, one stream each way for the connection's life
+     (`protocol.Deflater`, `Inflater`), flushed (`Z_SYNC_FLUSH`) after
+     each batch of messages, so each arrives whole: JSON's repetition
+     compresses well, and the dictionary carries over from message to
+     message, which compressing each alone loses. The `Hello` and the
+     `Welcome` or `Reject` stay plain lines, so a client of other code
+     still hears why it can't join; everything after is compressed. The
+     server packs a tick's messages to a client together: the tick's
+     JSON is still encoded once (`Encoder`), compressed once per client.
+     The level, measured (zlib's 1, 6, 9): 6, its default: updates ~3.7x
+     smaller (the benchmark's worst case 444 bytes to 120; 4 players
+     wandering 291 to 92), inputs ~5x (164 to 33), at 12-18 us a message
+     to compress (16 clients: ~0.3 ms of a tick's 16.7) and 1-2 to
+     inflate; 1 left ~20% more bytes, 9 took twice the time for 2% less.
+     A zlib bomb (a few KB that inflate to gigabytes) can't fill memory:
+     `Inflater` inflates 64 KB at a time and refuses a line past
+     `MAX_LINE`. Found on the way: the game client read the `Welcome`
+     through one buffered reader and started a new one for the rest,
+     so an update in the same packet as the `Welcome` could be lost;
+     `Connection` now goes on with the same reader (a test fails the
+     old way). Then, only if a measurement calls for it: a binary
+     encoding behind `shared/protocol.py` (what's left is ~1 Mbit/s
+     from the server at 16 players). Not planned: a lower send rate (remote players are drawn
      between snapshots 3 ticks behind; fewer snapshots means drawing
      further behind, a gameplay cost) or rounding players' positions on
      the wire alone (prediction would restart from a number the server
@@ -404,8 +429,9 @@ means adding a module and registering it, not editing a dozen files.
     forwarded. A relay (players without an open port) only if asked for.
 - **The game client on a server** (`client/network.py`; `python -m
   ok_doomer.client --connect HOST:PORT --name NAME`): a `Connection` (a
-  plain socket, `TCP_NODELAY`; a reader thread blocks on it and queues
-  each message, since the game loop is pygame's, not asyncio's) and a
+  plain socket, `TCP_NODELAY`; a reader thread blocks on it, inflates
+  ("Sending less", 3) and queues each message, since the game loop is
+  pygame's, not asyncio's) and a
   `NetworkSession`, the same `GameSession` interface as `LocalSession`.
   It sends one input per tick (its own `FixedTimestep`), drains the queue
   once a frame onto a `WorldMirror`, and keeps players' poses in a short
@@ -583,7 +609,12 @@ means adding a module and registering it, not editing a dozen files.
 - **TCP and JSON lines** are fine on a LAN. Their weakness, head-of-line
   blocking (a lost packet holds up everything behind it until resent),
   matters on the internet, not here. Framing and encoding stay behind
-  `shared/protocol.py`, so UDP stays possible.
+  `shared/protocol.py`, so UDP stays possible. One thing that won't
+  carry over as it is: the zlib stream ("Sending less", 3) needs every
+  byte, in order, to keep its dictionary, which UDP doesn't promise.
+  Over UDP each packet would be compressed alone (with a preset
+  dictionary of typical messages, `zlib`'s `zdict`, to get some of the
+  gain back): measure then.
 - Join handshake: client sends protocol version and name; server rejects on
   version mismatch, otherwise sends the map file text and the player id.
   (No map hash check: the server is the source of the map.)

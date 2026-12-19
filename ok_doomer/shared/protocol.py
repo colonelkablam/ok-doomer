@@ -5,6 +5,14 @@ line (UTF-8, ending "\\n"), with a "type" key naming it. Nothing else builds
 JSON by hand: `encode` and `decode` are the only way in and out, so the
 framing could change (UDP, a binary format) here alone.
 
+Compressed after the handshake: the Hello and the Welcome (or Reject) go
+as plain lines, so a client of other code still hears why it can't join;
+then each way is one zlib stream (`Deflater`, `Inflater`), flushed after
+each batch of messages so each arrives whole. JSON's repetition
+compresses well, and the stream's dictionary carries over from message
+to message: an update ~3.7x smaller, an input ~5x (docs/DESIGN.md,
+Networking, "Sending less", 3).
+
 A conversation:
 
     client                          server
@@ -30,6 +38,7 @@ import json
 import math
 import sys
 import typing
+import zlib
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
@@ -51,7 +60,7 @@ from ok_doomer.shared.snapshot import BY_ID, POSITIONAL, Delta, Edit, Row, Rows,
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 15
+PROTOCOL_VERSION = 16
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
 
@@ -208,6 +217,50 @@ class Encoder:
             self._shared.append(cached)
         head = f'{{"type":"{Update.TYPE}","ack":{message.ack},'.encode()
         return head + cached[2] + b"\n"
+
+
+# zlib's level: 6 (its default) measured ~3.7x on updates at 12-18 us a
+# message; 1 left ~20% more bytes, 9 took twice the time for 2% less.
+LEVEL = 6
+_INFLATE_CHUNK = 1 << 16  # bytes inflated at a time (so a zlib bomb can't fill memory)
+
+
+class Deflater:
+    """One way of a connection, compressed: what's sent after the handshake
+    goes through `pack`, one stream for the connection's life."""
+
+    def __init__(self) -> None:
+        self._z = zlib.compressobj(LEVEL)
+
+    def pack(self, data: bytes) -> bytes:
+        """`data` (lines of messages) compressed, flushed: the other end can
+        inflate all of it from what's sent so far."""
+        return self._z.compress(data) + self._z.flush(zlib.Z_SYNC_FLUSH)
+
+
+class Inflater:
+    """The other end: bytes as they arrive (any split) in, whole lines out.
+    ProtocolError if they're not zlib, or a line passes MAX_LINE."""
+
+    def __init__(self) -> None:
+        self._z = zlib.decompressobj()
+        self._partial = b""
+
+    def feed(self, data: bytes) -> list[bytes]:
+        lines: list[bytes] = []
+        while data:
+            try:
+                out = self._z.decompress(data, _INFLATE_CHUNK)
+            except zlib.error as e:
+                raise ProtocolError(f"not a zlib stream: {e}") from e
+            data = self._z.unconsumed_tail
+            *done, self._partial = (self._partial + out).split(b"\n")
+            lines += [line + b"\n" for line in done]
+            if len(self._partial) > MAX_LINE:
+                raise ProtocolError(f"line too long (over {MAX_LINE} bytes)")
+            if self._z.eof:
+                raise ProtocolError("the zlib stream ended")
+        return lines
 
 
 def decode(line: bytes) -> Message:

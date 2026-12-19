@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from ok_doomer.bot.brain import Wanderer
-from ok_doomer.bot.client import BotRejected, run_bot
+from ok_doomer.bot.client import BotRejected, Link, run_bot
 from ok_doomer.server import net
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
@@ -22,7 +22,6 @@ from ok_doomer.server.net import TcpServer
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import (
-    MAX_LINE,
     PROTOCOL_VERSION,
     Bye,
     Hello,
@@ -30,7 +29,6 @@ from ok_doomer.shared.protocol import (
     Reject,
     Update,
     Welcome,
-    decode,
     encode,
 )
 
@@ -47,8 +45,6 @@ coop_start 2.5 2.5 0
 exit 10.5 1.5 0
 """
 
-Streams = tuple[asyncio.StreamReader, asyncio.StreamWriter]
-
 
 @asynccontextmanager
 async def _serving(**config: object) -> AsyncIterator[TcpServer]:
@@ -60,21 +56,19 @@ async def _serving(**config: object) -> AsyncIterator[TcpServer]:
         await server.close()
 
 
-async def _connect(server: TcpServer) -> Streams:
-    return await asyncio.open_connection("127.0.0.1", server.port, limit=MAX_LINE + 1)
+async def _connect(server: TcpServer) -> Link:
+    return await Link.open("127.0.0.1", server.port)
 
 
-async def _read(reader: asyncio.StreamReader) -> Message | None:
-    line = await asyncio.wait_for(reader.readline(), 2.0)
-    return decode(line) if line else None
+async def _read(link: Link) -> Message | None:
+    return await asyncio.wait_for(link.receive(), 2.0)
 
 
-async def _join(server: TcpServer, name: str = "ann") -> tuple[Streams, WorldMirror]:
-    reader, writer = await _connect(server)
-    writer.write(encode(Hello(PROTOCOL_VERSION, name)))
-    welcome = await _read(reader)
+async def _join(server: TcpServer, name: str = "ann") -> tuple[Link, WorldMirror]:
+    link = await _connect(server)
+    welcome = await asyncio.wait_for(link.hello(Hello(PROTOCOL_VERSION, name)), 2.0)
     assert isinstance(welcome, Welcome)
-    return (reader, writer), WorldMirror.from_welcome(welcome)
+    return link, WorldMirror.from_welcome(welcome)
 
 
 def _run(test: Callable[[], Awaitable[None]]) -> None:
@@ -84,16 +78,16 @@ def _run(test: Callable[[], Awaitable[None]]) -> None:
 def test_join_and_get_updates_at_the_tick_rate() -> None:
     async def test() -> None:
         async with _serving() as server:
-            (reader, writer), mirror = await _join(server)
+            link, mirror = await _join(server)
             assert mirror.player_id == 1 and mirror.world.map.name == server.game.world.map.name
             loop = asyncio.get_running_loop()
             start = loop.time()
             while loop.time() - start < 0.5:
-                message = await _read(reader)
+                message = await _read(link)
                 assert isinstance(message, Update)
                 mirror.handle(message)
             assert 20 <= mirror.updates <= 40  # ~30 at 60 Hz
-            writer.close()
+            await link.close()
 
     _run(test)
 
@@ -101,21 +95,21 @@ def test_join_and_get_updates_at_the_tick_rate() -> None:
 def test_inputs_move_the_player() -> None:
     async def test() -> None:
         async with _serving() as server:
-            (reader, writer), mirror = await _join(server)
+            link, mirror = await _join(server)
             # A burst of 8 (as from a long frame): the server uses one and merges
             # the excess over its slack of 2 into it, so it doesn't stand as lag.
             for _ in range(8):
-                writer.write(encode(mirror.next_input(PlayerInput(forward=1.0, angle=0.0))))
-            await writer.drain()
+                link.send(mirror.next_input(PlayerInput(forward=1.0, angle=0.0)))
+            await link.writer.drain()
             while mirror.ack < 8:
-                message = await _read(reader)
+                message = await _read(link)
                 assert message is not None
                 mirror.handle(message)
             me = mirror.player
             assert me is not None
             # 3 ticks: 1 (+5 merged), then 2; each move rounded (shared/rounding.py)
             assert me.x == pytest.approx(2.5 + 3 * 3.5 / 60, abs=3e-4)
-            writer.close()
+            await link.close()
 
     _run(test)
 
@@ -123,10 +117,10 @@ def test_inputs_move_the_player() -> None:
 def test_the_server_sets_tcp_nodelay() -> None:
     async def test() -> None:
         async with _serving() as server:
-            (_, writer), mirror = await _join(server)
+            link, mirror = await _join(server)
             sock = server.writers[mirror.player_id].get_extra_info("socket")
             assert sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
-            writer.close()
+            await link.close()
 
     _run(test)
 
@@ -134,12 +128,11 @@ def test_the_server_sets_tcp_nodelay() -> None:
 def test_a_wrong_version_is_rejected_and_hung_up_on() -> None:
     async def test() -> None:
         async with _serving() as server:
-            reader, writer = await _connect(server)
-            writer.write(encode(Hello(PROTOCOL_VERSION + 1, "old")))
-            assert isinstance(await _read(reader), Reject)
-            assert await _read(reader) is None  # hung up
+            link = await _connect(server)
+            assert isinstance(await link.hello(Hello(PROTOCOL_VERSION + 1, "old")), Reject)
+            assert await _read(link) is None  # hung up
             assert not server.game.clients
-            writer.close()
+            await link.close()
 
     _run(test)
 
@@ -150,13 +143,13 @@ def test_a_wrong_version_is_rejected_and_hung_up_on() -> None:
 def test_anything_but_a_hello_first_is_dropped(first: bytes) -> None:
     async def test() -> None:
         async with _serving() as server:
-            reader, writer = await _connect(server)
-            writer.write(first)
-            bye = await _read(reader)
+            link = await _connect(server)
+            link.send_line(first)
+            bye = await _read(link)
             assert isinstance(bye, Bye) and "protocol error" in bye.reason
-            assert await _read(reader) is None
+            assert await _read(link) is None
             assert not server.game.clients
-            writer.close()
+            await link.close()
 
     _run(test)
 
@@ -164,13 +157,13 @@ def test_anything_but_a_hello_first_is_dropped(first: bytes) -> None:
 def test_a_bad_line_after_joining_drops_the_player() -> None:
     async def test() -> None:
         async with _serving() as server:
-            (reader, writer), _ = await _join(server)
-            writer.write(b'{"type": "input", "seq": 1, "angle": NaN}\n')
-            while (message := await _read(reader)) is not None:
+            link, _ = await _join(server)
+            link.send_line(b'{"type": "input", "seq": 1, "angle": NaN}\n')
+            while (message := await _read(link)) is not None:
                 last = message
             assert isinstance(last, Bye) and "protocol error" in last.reason
             assert not server.game.clients and not server.game.world.players
-            writer.close()
+            await link.close()
 
     _run(test)
 
@@ -180,9 +173,9 @@ def test_no_hello_in_time_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def test() -> None:
         async with _serving() as server:
-            reader, writer = await _connect(server)
-            assert await _read(reader) is None  # silence, then hung up on
-            writer.close()
+            link = await _connect(server)
+            assert await _read(link) is None  # silence, then hung up on
+            await link.close()
 
     _run(test)
 
@@ -190,15 +183,15 @@ def test_no_hello_in_time_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_hanging_up_removes_the_player() -> None:
     async def test() -> None:
         async with _serving() as server:
-            (_, writer), _ = await _join(server)
-            (_, other), _ = await _join(server, "bob")
-            writer.close()
+            link, _ = await _join(server)
+            other, _ = await _join(server, "bob")
+            await link.close()
             for _ in range(50):
                 if list(server.game.clients) == [2]:
                     break
                 await asyncio.sleep(0.02)
             assert list(server.game.world.players) == [2]
-            other.close()
+            await other.close()
 
     _run(test)
 
@@ -206,11 +199,11 @@ def test_hanging_up_removes_the_player() -> None:
 def test_closing_the_server_says_goodbye() -> None:
     async def test() -> None:
         async with _serving() as server:
-            (reader, writer), _ = await _join(server)
-        while (message := await _read(reader)) is not None:
+            link, _ = await _join(server)
+        while (message := await _read(link)) is not None:
             last = message
         assert isinstance(last, Bye) and "shutting down" in last.reason
-        writer.close()
+        await link.close()
 
     _run(test)
 
@@ -240,10 +233,10 @@ def test_two_bots_play_and_leave() -> None:
 def test_a_bot_turned_away_says_why() -> None:
     async def test() -> None:
         async with _serving(max_players=1) as server:
-            (_, writer), _ = await _join(server)
+            link, _ = await _join(server)
             with pytest.raises(BotRejected, match="full"):
                 await run_bot("127.0.0.1", server.port, seconds=0.5)
-            writer.close()
+            await link.close()
 
     _run(test)
 
@@ -276,17 +269,18 @@ def test_sigterm_stops_the_server_saying_goodbye(tmp_path: Path) -> None:
     async def test() -> None:
         for _ in range(100):  # until it's listening
             try:
-                reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                link = await Link.open("127.0.0.1", port)
                 break
             except OSError:
                 await asyncio.sleep(0.05)
-        writer.write(encode(Hello(PROTOCOL_VERSION, "ann")))
-        assert isinstance(await _read(reader), Welcome)
+        assert isinstance(
+            await asyncio.wait_for(link.hello(Hello(PROTOCOL_VERSION, "ann")), 2), Welcome
+        )
         proc.send_signal(signal.SIGTERM)
-        while (message := await _read(reader)) is not None:
+        while (message := await _read(link)) is not None:
             last = message
         assert isinstance(last, Bye) and "shutting down" in last.reason
-        writer.close()
+        await link.close()
 
     try:
         _run(test)

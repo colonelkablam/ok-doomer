@@ -16,7 +16,8 @@ import pytest
 from ok_doomer.client import hosting
 from ok_doomer.client.discovery import GameFinder
 from ok_doomer.client.hosting import HostedServer, HostFailed, free_port
-from ok_doomer.shared.protocol import PROTOCOL_VERSION, Bye, Hello, Welcome, decode, encode
+from ok_doomer.client.network import Connection
+from ok_doomer.shared.protocol import Bye
 
 
 @pytest.fixture(autouse=True)
@@ -37,18 +38,10 @@ def test_the_port_is_5029_if_free_else_another() -> None:
     assert free_port(free) == free
 
 
-def _join(port: int, name: str = "bob") -> Any:
-    sock = socket.create_connection(("127.0.0.1", port), 5)
-    stream = sock.makefile("rb")
-    sock.sendall(encode(Hello(PROTOCOL_VERSION, name)))
-    assert isinstance(decode(stream.readline()), Welcome)
-    return sock, stream
-
-
 def test_a_hosted_game_is_joined_found_and_stopped_cleanly() -> None:
     host = HostedServer.start("ann's game", preferred_port=free_port(0))
     try:
-        sock, stream = _join(host.port)
+        connection = Connection.join("127.0.0.1", host.port, "bob")  # the game's own
         assert host.where().endswith(f":{host.port}")
         finder = GameFinder(targets=["127.0.0.1"])
         try:
@@ -64,11 +57,11 @@ def test_a_hosted_game_is_joined_found_and_stopped_cleanly() -> None:
             assert names == ["ann's game"]
         host.stop()
         last = None
-        while line := stream.readline():
-            last = decode(line)
+        while (message := connection.inbox.get(timeout=5)) is not None:
+            last = message
         assert isinstance(last, Bye) and "shutting down" in last.reason
         assert host.process.returncode == 0  # it stopped itself, cleanly
-        sock.close()
+        connection.close()
     finally:
         host.stop()
 
