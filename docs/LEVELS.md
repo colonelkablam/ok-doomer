@@ -269,3 +269,16 @@ final boss. Much more work: the map stops being a fixed object (the renderer,
 collision and pathfinding all assume one), chunks must be generated
 identically on server and clients or streamed, and co-op players far apart
 need different chunks loaded. Possible later, but A first.
+
+## Planned rules [planned, 20 Dec 2026]
+
+From the new roadmap (DESIGN.md, Milestones), for the generator and for
+made floors alike:
+
+- **A boss's room**: every floor has a head of department holding the
+  lift pass (GAME.md, Enemies), so a room for the fight: big enough to
+  move round them, cover in it, reached after most of the floor.
+- **Recharge points**, if the classes' skills bars recharge from the
+  office (GAME.md, "Building the two classes": still being settled):
+  enough terminals and bins on every floor, spread out, so neither class
+  is starved.

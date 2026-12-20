@@ -18,7 +18,12 @@ Game loop).
 **Tone**: deadpan office comedy played straight as a shooter. Nothing is gory:
 enemies break, spark, jam, or storm off.
 
-Suggested floor order:
+The climb (decided 20 Dec 2026): the ground floor, made by hand; floors
+1-10 generated, fresh each run (only 1-2 while in development); floor
+11, the boardroom, made by hand, where the CEO is. Every floor has a
+small boss of its own, a head of department (Enemies). The themes below
+are the generator's, roughly in order up the building (a suggestion: the
+floors they fall on aren't fixed):
 
 | Floor | Theme | New things introduced |
 |---|---|---|
@@ -28,8 +33,8 @@ Suggested floor order:
 | 2 | Accounts (all filing cabinets) | Fax swarms |
 | 3 | IT and the server room | Haywire mainframe terminals |
 | 4 | HR and meeting rooms | HR reps, flip charts |
-| 5 | Executive floor, wood panelling | The Boss (mini-boss) |
-| P | Penthouse boardroom | The CEO (final boss) |
+| 5 | Executive floor, wood panelling | |
+| 11 | Penthouse boardroom (made) | The CEO (final boss) |
 
 Rooms on a floor. Every office floor has the same bones, so the loop and
 the player's bearings carry from floor to floor; the theme fills the rest:
@@ -147,7 +152,11 @@ Planned, roughly in order [planned]:
   alternative exit, a different blocker (a jammed lift, a fire door).
 - **Enemies** on the route (see Enemies), so the passes and breaker are
   fought for, not just collected.
-- **Choosing your class on the first floor** [idea, more thought needed]:
+- **A boss on each floor** [planned, decided 20 Dec 2026]: a head of
+  department who holds the floor's lift pass; beat them to go up
+  (Enemies, The Boss).
+- **Choosing your class on the first floor** [idea, for later: classes
+  are chosen on the menu for now, decided 20 Dec 2026]:
   the first floor as a staging area: go to different parts of the office
   and pick up a class's defining weapon to become it (the IT Guy's
   floppies in the server room, the Caretaker's mop in the plant room,
@@ -184,6 +193,11 @@ health drops.
 
 ## Player characters
 
+Two classes first (decided 20 Dec 2026, milestone 3c): **the Caretaker**
+(the tank) and **the IT Guy** (ranged), chosen on the menu; the Tea
+Trolley later. How they're built is being worked out: "Building the two
+classes" below. The original plan, three classes:
+
 Three classes, each loosely a D&D archetype: a damage dealer, a tank and a
 healer, which suits two-player co-op. Same movement code; they differ in
 health, speed, weapons and one special ability. All are gender-neutral roles;
@@ -204,6 +218,42 @@ base of everything (what that means exactly: to be filled in). It's who
 you are before choosing a class on the start floor, and who a first-time
 player joining a run mid-way plays (otherwise you play your last run's
 class: DESIGN.md, Runs).
+
+### Building the two classes [being discussed, 20 Dec 2026]
+
+The user's ideas so far, to settle before 3c is built:
+
+- **Each class has a melee weapon and a ranged one.** The Caretaker's
+  melee is the mop; the IT Guy's ranged is the floppy disks.
+- **Class weapons are the class's alone**: only the Caretaker can pick
+  up the mop, only the IT Guy the floppies (or something like them).
+- **The staple gun is universal**: anyone can use it, perhaps everyone's
+  ranged weapon at first.
+- **A skills bar that recharges from the office**: the IT Guy's from
+  computers (terminals), the Caretaker's from bins. The bar powers the
+  special (Ctrl-Alt-Del, Overtime).
+
+Open questions (Claude's, 20 Dec 2026):
+
+- The IT Guy's melee and the Caretaker's ranged: the staple gun for the
+  Caretaker's ranged (it's universal) and something of the IT Guy's own
+  for melee (a keyboard swung, say), or Modem Screech as his close-range
+  answer?
+- The fire extinguisher and Modem Screech: kept as each class's second
+  tool, or later?
+- Recharging: what using a terminal or a bin is (E, held for a moment,
+  open to attack while doing it?), whether each one recharges once per
+  player or slowly refills, and whether the bar also refills slowly on
+  its own (so a floor short of bins doesn't leave the Caretaker with
+  nothing). The generator must then place enough terminals and bins
+  (LEVELS.md).
+- A class weapon the other class finds: shown but not taken ("THE
+  CARETAKER'S"), or not drawn for them at all?
+- Ctrl-Alt-Del as written clears the screen: too strong against a floor
+  boss. Heavy damage to everything in view, bosses taking a fraction?
+- What the Newb (no class) keeps for deathmatch: fists, the staple gun
+  and the mop, as now (deathmatch stays classless for now, decided 20
+  Dec 2026).
 
 On the bench, if a fourth slot is ever wanted: **The Temp** (rogue): fast and
 sneaky, staple gun and letter opener (double damage from behind), and
@@ -252,11 +302,11 @@ behaviours (see "NPC design" below).
 | **Possessed Swivel Chair** | Charger | Lines up, then rolls at you fast | Ram (knockback) | Dodges badly; hits walls and spins |
 | **Haywire Photocopier** | Turret | Stationary, turns to face you | Wads of jammed paper (slow projectile) | Tanky; dies in a toner cloud that briefly blinds. Inert copiers are furniture, so you never quite trust one |
 | **Office Drone** [built: shuffles after you, swipes when close] | Grunt (Doom's zombieman) | Shuffles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: the stereotype 1980s pen-pusher (chosen 8 Dec 2026): bald, glasses, a short-sleeved cream shirt, a thin dark tie, a pocket protector with pens, grey trousers; sickly green skin; glowing red eyes behind the glasses (2 x 2 voxels each, lit in the dark). The players' build, hunched; its own poses: a shuffle, not the players' stride |
-| **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | A tougher grunt, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
+| **Middle Manager** [next: `claude/ranged`, decided 20 Dec 2026] | Soldier | Keeps a range, steps aside after a throw (taking cover later), shouts | Thrown memos (fast projectile) | The first ranged enemy, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
 | **HR Rep** | Support | Keeps away from you, buffs nearby enemies | "Performance Review": slows you | Priority target |
-| **The Boss** | Mini-boss | Paces, charges, enrages at half health | Memo volley; desk-slam shockwave | Executive floor |
+| **The Boss** [planned: `claude/floor-boss`] | Mini-boss | Paces, charges, enrages at half health | Memo volley; desk-slam shockwave | One on every floor (decided 20 Dec 2026): a head of department, from one template, named and titled for the floor (floor 1: the Sales Manager); holds the floor's lift pass |
 | **The CEO** | Final boss | Phases: golf putts, then a shredder, then the golden parachute | Varies by phase | Boardroom |
 
 ## Office furniture
