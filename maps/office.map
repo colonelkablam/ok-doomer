@@ -75,7 +75,7 @@ f.......1.jjj...jjj....1...1...4
 [ceiling]
 88888888888888888888888888888888
 8ggggggg888888888888888888888888
-8ggggggg888888888888888888888888
+8ggggggg888888888888888888868888
 8ggggggg888888888888888888888888
 8ggggggg688888888888888688888888
 8ggggggg888888888888888888888888
@@ -339,6 +339,7 @@ poster          24.5  2.5   0     kind=excellence at=w
 ceiling_light   25.5  2.5   0
 dm_spawn        24.6  3.5   0
 door_hinged     27.5  2.5   180   lock=green
+poster          26.5  3.17  0     kind=stationery at=e
 # --- The print room, behind the east office (the stationery pass: green,
 # carried by the Middle Manager in the boss's office): the staple gun on
 # the desk, three boxes of staples, files. (Later: the Haywire Photocopier.)

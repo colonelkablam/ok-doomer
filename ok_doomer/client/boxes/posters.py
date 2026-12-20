@@ -231,6 +231,21 @@ def wash_hands_notice() -> int:
     return _texture(c)
 
 
+def stationery_plate() -> int:
+    """A door plate, wider than it's tall: STATIONERY over PRINT ROOM,
+    black on white in an aluminium edge, as the washrooms' (the user, 20 Dec
+    2026). Drawn tall (scale 3 down, 1 across): the plate's a third of a
+    cell wide and a tenth of a wall tall, so the face squashes it back."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), GREY, 15.0)  # white
+    c.paint(~c.rect(3, 61, 2, 62), STEEL, 11.0)
+    c.paint(c.rect(3, 5, 2, 62) | c.rect(3, 61, 2, 3), STEEL, 7.0)  # the edge's inner shadow
+    c.text("STATIONERY", 10, (64 - c.text_width("STATIONERY")) // 2, GREY, 1.0, scale=3, scale_u=1)
+    c.paint(c.rect(30, 32, 10, 54), GREY, 6.0)  # a rule between
+    c.text("PRINT ROOM", 38, (64 - c.text_width("PRINT ROOM")) // 2, GREY, 1.0, scale=3, scale_u=1)
+    return _texture(c)
+
+
 _POSTER_KINDS: dict[str, tuple[int, float, tuple[float, float]]] = {
     "synergy": (_motivational("SYNERGY", "1 + 1 = 3", _sunset_eagle), 0.15, (0.33, 0.73)),
     "teamwork": (_motivational("TEAMWORK", "ROW AS ONE", _rowing_crew), 0.15, (0.33, 0.73)),
@@ -244,6 +259,7 @@ _POSTER_KINDS: dict[str, tuple[int, float, tuple[float, float]]] = {
     "gents": (washroom_plate(ladies=False), 0.1, (0.46, 0.68)),
     "ladies": (washroom_plate(ladies=True), 0.1, (0.46, 0.68)),
     "wash_hands": (wash_hands_notice(), 0.15, (0.4, 0.7)),
+    "stationery": (stationery_plate(), 0.15, (0.56, 0.66)),
 }
 assert set(_POSTER_KINDS) | {"plan"} == set(POSTER_KINDS), "posters: shared/things.py"
 

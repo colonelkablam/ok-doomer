@@ -165,6 +165,7 @@ POSTER_KINDS = (
     "gents",  # washroom door plates (on the corridor wall beside the door)
     "ladies",
     "wash_hands",  # NOW WASH YOUR HANDS
+    "stationery",  # a door plate: STATIONERY / PRINT ROOM
 )
 # Hung at slots (decided 10 Dec 2026, so a generator dresses a wall by
 # picking a wall cell and a slot): three along each wall cell's face, a
