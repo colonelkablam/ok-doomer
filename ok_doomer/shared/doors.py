@@ -56,6 +56,7 @@ from dataclasses import dataclass
 from ok_doomer.shared.building import floor_index
 from ok_doomer.shared.collision import ThinWall
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.rounding import kept
 
 HINGED, DOUBLE, SLIDING, LIFT = "hinged", "double", "sliding", "lift"
 DOOR_THING_KINDS = {
@@ -294,13 +295,13 @@ def update_doors(
             if door.called and power and not departing:
                 step_ = dt / FLOOR_SECONDS
                 if door.car_floor < door.here:
-                    door.car_floor = min(float(door.here), door.car_floor + step_)
+                    door.car_floor = min(float(door.here), kept(door.car_floor + step_))
                 else:
-                    door.car_floor = max(float(door.here), door.car_floor - step_)
+                    door.car_floor = max(float(door.here), kept(door.car_floor - step_))
                 if door.car_here:
                     door.called, door.opening = False, True
             if door.arrive_in > 0.0:
-                door.arrive_in = max(0.0, door.arrive_in - dt)
+                door.arrive_in = max(0.0, kept(door.arrive_in - dt))
                 if door.arrive_in == 0.0:
                     door.opening = True
             if departing:
@@ -322,4 +323,8 @@ def update_doors(
         ):
             door.opening = True  # don't shut on someone: open again
         step = dt / OPEN_SECONDS[door.kind]
-        door.open = min(1.0, door.open + step) if door.opening else max(0.0, door.open - step)
+        # Kept short, as all the simulation sends (shared/rounding.py).
+        if door.opening:
+            door.open = min(1.0, kept(door.open + step))
+        else:
+            door.open = max(0.0, kept(door.open - step))

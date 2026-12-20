@@ -18,7 +18,9 @@ from ok_doomer.shared.protocol import (
     MAX_LINE,
     MESSAGES,
     PROTOCOL_VERSION,
+    Answer,
     Bye,
+    Challenge,
     GameInfo,
     Hello,
     Input,
@@ -36,7 +38,7 @@ from ok_doomer.shared.protocol import (
     event_to_dict,
 )
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.snapshot import apply, capture
+from ok_doomer.shared.snapshot import Snapshot, apply, capture
 from ok_doomer.shared.spawn import spawn_player
 from ok_doomer.shared.world import World, new_world
 
@@ -83,6 +85,8 @@ def _messages() -> list[Message]:
             3, "coop", SimConfig(tick_rate=30, movement=MovementConfig(walk_speed=4.0)), OFFICE
         ),
         Reject("server full"),
+        Challenge("00ff" * 8, "ab12" * 8),
+        Answer("c0de" * 16),
         Input(12, PlayerInput(0.5, -1.0, 1.25, -0.2, True, False, True)),
         Say("anyone seen the red pass?"),
         Update(
@@ -103,6 +107,7 @@ def _messages() -> list[Message]:
             2,
             8,
             5029,
+            True,
         ),
     ]
 
@@ -129,7 +134,7 @@ def test_a_sent_snapshot_still_plays_on_the_same() -> None:
     server's."""
     world = _world()
     update = decode(encode(Update(0, capture(world))))
-    assert isinstance(update, Update)
+    assert isinstance(update, Update) and isinstance(update.snapshot, Snapshot)
     fresh = new_world(parse_map(OFFICE), "coop")
     apply(fresh, update.snapshot)
     for _ in range(60):
@@ -239,6 +244,9 @@ SCHEMAS = {
     12: "76e4bb20c1e77d74",  # an enemy alerted
     13: "90b7ec9f5d44137b",  # an enemy's swing: its wind-up tick, the attack event
     14: "d7c69c70050cf69a",  # fists; a weapon key held; a hit's shove
+    15: "13658323dc0b285f",  # deltas: an Update's world as changes to the tick before
+    16: "13658323dc0b285f",  # zlib after the handshake (the framing; no message changed)
+    17: "df4c32e1169996d3",  # a password: Challenge and Answer; GameInfo says if one's needed
 }
 
 

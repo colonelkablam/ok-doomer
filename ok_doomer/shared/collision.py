@@ -13,6 +13,14 @@ from typing import NamedTuple
 from ok_doomer.shared.mapfile import GameMap
 
 _EPS = 1e-9
+# How far a box can be inside what it's touching and still count as outside
+# it (so it's stopped there, not let walk on out). A player's position is
+# rounded after each move (shared/rounding.py: 0.0001 of a cell), which
+# can leave them up to 0.00005 inside the Drone or rotated screen that
+# stopped them; counted as inside, they could walk on through it. Twice the
+# rounding, for slack. Cells and furniture placed by the map stop a box on
+# a short decimal, which rounding moves by a float's last digit at most.
+TOUCH = 1e-4
 
 
 class Obstacle(NamedTuple):
@@ -130,11 +138,11 @@ def _clamp_to_obstacles(
         o_pos, o_other = (ob.x, ob.y) if axis == 0 else (ob.y, ob.x)
         half, half_other = (ob.half_x, ob.half_y) if axis == 0 else (ob.half_y, ob.half_x)
         reach = r + half
-        if abs(other - o_other) >= r + half_other - _EPS:
-            continue  # not lined up on the other axis
-        if new > pos and pos <= o_pos - reach + _EPS:
+        if abs(other - o_other) >= r + half_other - TOUCH:
+            continue  # not lined up on the other axis (or by a rounding's hair)
+        if new > pos and pos <= o_pos - reach + TOUCH:
             new = min(new, o_pos - reach)
-        elif new < pos and pos >= o_pos + reach - _EPS:
+        elif new < pos and pos >= o_pos + reach - TOUCH:
             new = max(new, o_pos + reach)
     return new
 
@@ -147,12 +155,12 @@ def _clamp_to_walls(
     for wall in walls:
         if wall.axis != axis:
             continue  # parallel to this movement: can't be run into this way
-        if other + r <= wall.lo + _EPS or other - r >= wall.hi - _EPS:
+        if other + r <= wall.lo + TOUCH or other - r >= wall.hi - TOUCH:
             continue  # beside the wall's end
         reach = r + wall.half
-        if new > pos and pos <= wall.at - reach + _EPS:
+        if new > pos and pos <= wall.at - reach + TOUCH:
             new = min(new, wall.at - reach)
-        elif new < pos and pos >= wall.at + reach - _EPS:
+        elif new < pos and pos >= wall.at + reach - TOUCH:
             new = max(new, wall.at + reach)
     return new
 

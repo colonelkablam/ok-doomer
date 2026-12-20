@@ -122,7 +122,8 @@ means adding a module and registering it, not editing a dozen files.
   With a dozen Drones, 10 Dec 2026: ~2.1 KB, ~4 Mbit/s, their floats sent
   to 0.001 (`snapshot.DRAWN_DIGITS`: clients only draw enemies; full
   digits were ~2.3 KB moving). Deltas still not needed on a LAN.) So full snapshots first;
-  since 11 Dec 2026, deltas are planned anyway (below, "Sending less"). A tick with 4 players took 0.58 ms
+  deltas since 18 Dec 2026 (below, "Sending less": an idle floor's tick is
+  72 bytes, not 2.6 KB). A tick with 4 players took 0.58 ms
   on the cloud VM (budget 16.7 ms); a Pi 5 is perhaps 2-3x slower.
 - **Snapshots** (`shared/snapshot.py`): only what changes in play. The
   client builds its own `World` from the map the server sent, so a
@@ -139,13 +140,16 @@ means adding a module and registering it, not editing a dozen files.
   and enemies go whole too, with ids (from `World.next_id`, never reused
   on a floor: enemies take the first, as the world's built).
   815 bytes of JSON for `office.map` with 4 players, before rounding.
-- **The protocol** (`shared/protocol.py`, version 14: 2 added join events,
+- **The protocol** (`shared/protocol.py`, version 15: 2 added join events,
   3 LAN discovery, 4 chat, 5 combat's player fields, 6 weapons (held, in
   hand, ready; fire and a weapon key), 7 ammo and projectiles, 8 looks,
   9 deathmatch rounds, 10 hit heights by pose, 11 enemies (in snapshots;
   their hurts and deaths), 12 an enemy alerted, 13 an enemy's swing,
   14 fists, a weapon key held (one press, one switch) and how hard a
-  hit shoved an enemy;
+  hit shoved an enemy, 15 deltas (an `Update` carries a `Snapshot`
+  whole, as `"snapshot"`, or a `Delta`, as `"delta"`), 16 zlib after the
+  handshake (the framing: no message changed, the fingerprint is 15's),
+  17 a server password (`Challenge`, `Answer`; `GameInfo.password`);
   bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
@@ -191,7 +195,13 @@ means adding a module and registering it, not editing a dozen files.
   Timeouts count the server's own ticks (`GameServer.ticks`: the world's
   start again on each floor), `timeout_seconds` of silence. The lift
   arriving: `NewFloor` to everyone, then the new floor's first `Update`;
-  inputs queued for the old floor are dropped (and acked). Player ids are
+  inputs queued for the old floor are dropped (and acked). Each tick's
+  world goes as a delta against the last tick's snapshot
+  (`GameServer.last_snapshot`), worked out once for everyone; a client
+  flagged `keyframe` (just joined, or a new floor) gets it whole. A
+  joiner's `update_for` (single player's first, taken between ticks)
+  leaves them flagged: the next tick's delta is against a snapshot from
+  before they were in it. Player ids are
   never reused. Names tidied (spaces collapsed, 16 characters, never
   empty). Settings in `server/config.py` (`ServerConfig`).
 - **The transport** (`server/net.py`, `TcpServer`; run with `python -m
@@ -200,7 +210,9 @@ means adding a module and registering it, not editing a dozen files.
   algorithm would hold small packets back to batch them); a `Hello`
   within 5 s; anything that won't decode ends the connection with a
   `Bye` saying why; a client whose unsent data passes 1 MB is dropped
-  (it can't keep up). The tick loop ticks by the loop's monotonic clock,
+  (it can't keep up). After the `Welcome`, each way is a zlib stream
+  ("Sending less", 3): a `Deflater` per client (a tick's messages to it
+  packed together) and an `Inflater` per connection. The tick loop ticks by the loop's monotonic clock,
   each tick due `dt` after the last (no drift), skipping ahead after a
   stall of more than 8 ticks. SIGTERM (systemd stopping it) and Ctrl+C
   stop it cleanly, a `Bye` to everyone.
@@ -211,12 +223,25 @@ means adding a module and registering it, not editing a dozen files.
   `NewFloor`, numbering inputs and noting the `ack`) and a brain
   (`bot/brain.py`, `Wanderer`: walk ahead; stuck for 10 ticks, press use
   and turn a random way). The game client's `NetworkSession` uses the
-  same mirror.
+  same mirror. A bot talks through `bot.client.Link` (asyncio: the
+  handshake, then compressed both ways), which the tests that speak to
+  a server by hand use too. The mirror keeps the last whole snapshot (`WorldMirror.snapshot`),
+  patches it with each delta and applies the result; a delta that
+  doesn't fit (another base, a row that isn't there) is a
+  `ProtocolError`, and the game client ends the game with "out of step
+  with the server" (every delta after it would fail too).
 - **Load, measured** (the cloud VM, bots in the same process as the
   server): 60 ticks/s held at 4, 8 and 16 bots; tick median 0.96 / 1.32 /
   2.37 ms, p99 1.28 / 2.38 / 7.33 ms; sent 2.1 / 5.5 / 16.4 Mbit/s.
   Bandwidth grows with the square of the players (each update carries
-  every player, to every client): fine on a LAN at 8.
+  every player, to every client): fine on a LAN at 8. Again 19 Dec 2026,
+  after "Sending less" (the ground floor in co-op, Wanderer bots, real
+  TCP on localhost, counted at the server's `Deflater`): still 60
+  ticks/s, tick median 0.84 / 1.34 / 2.03 ms; the server sends 0.31 /
+  0.98 / 2.98 Mbit/s before compression and **0.09 / 0.32 / 0.99**
+  after (17-23x less than above); all the bots' inputs in, 0.30 / 0.60
+  / 1.20 to 0.03 / 0.05 / 0.10. Measured by a script in the session,
+  not kept in the repository.
 - **Server CPU, cut ~3x** (profiled, then measured; a tick's work, 8 / 16
   players: 2.02 / 4.56 ms before, 0.69 / 1.46 ms after). Two-thirds of
   the simulation was collision checking every player against every desk
@@ -226,10 +251,13 @@ means adding a module and registering it, not editing a dozen files.
   each too-tight filter fails it). Encoding was a third of the rest, the
   same snapshot once per client: `protocol.Encoder` encodes a tick's
   shared snapshot and events once and splices on each client's `ack`
-  (byte-identical to `encode`). Not done: rounding floats (would make the
-  client's world differ from the server's by rounding, so prediction would
-  correct every update) or deltas (planned since: "Sending less").
-- **Sending less** [planned, `claude/netcode`, next after enemies; decided 11 Dec 2026, the user: "I am all for
+  (byte-identical to `encode`). Not done then: rounding floats on the
+  wire (would make the client's world differ from the server's by
+  rounding, so prediction would correct every update) or deltas. Both
+  since done the other way ("Sending less"): deltas, and players'
+  positions rounded in the simulation itself, so both sides hold the
+  rounded number.
+- **Sending less** [steps 1-4 built 18-19 Dec 2026, `claude/netcode`; decided 11 Dec 2026, the user: "I am all for
   cheaper/efficient data use wherever possible"]. Bytes on the wire are
   worth cutting even where a LAN doesn't need it: the same game should
   play over the internet and on poor Wi-Fi. What prompted it: every
@@ -237,7 +265,8 @@ means adding a module and registering it, not editing a dozen files.
   changes (~56 bytes a Drone a tick, 60 times a second, to each client:
   40 killed on a floor is ~130 KB/s per client of bodies lying still).
   In order:
-  1. **Deltas: send what changed since the last tick.** The connection
+  1. **Deltas: send what changed since the last tick** [built:
+     `snapshot.delta`, `snapshot.patch`, `Delta`, `Rows`]. The connection
      is TCP: every message arrives, in order, so a client always holds
      the snapshot of the tick before. A delta against it needs no acks
      and no history of what each client has (Quake III over UDP kept
@@ -245,10 +274,15 @@ means adding a module and registering it, not editing a dozen files.
      client, so `protocol.Encoder` still encodes a tick once. A full
      snapshot (a keyframe) only to a client that's just joined and after
      `NewFloor`. Each section as rows: positional ones (doors, pickups,
-     switches, dispensers, cubicle doors) as the indices that changed
-     and their rows; ones by id (players, enemies, projectiles) as rows
-     changed or new, and the ids gone. A corpse, a shut door, a pickup
-     on the floor: nothing. The client (`WorldMirror`) keeps the last
+     switches, dispensers, cubicle doors) as the indices that changed;
+     ones by id (players, enemies, projectiles) as the ids changed, rows
+     new (whole), and ids gone (and their order, only if it isn't the
+     old one less the gone then the new: it never is today, but the
+     patch must be exact). A changed row goes as only its changed
+     fields: `[key, field, value, field, value...]` (a running player
+     is `[1, 2, 16.275108001239055, 3, 9.5]`, not 21 fields). A corpse,
+     a shut door, a pickup on the floor: nothing; nothing at all
+     changed is `{"base":N,"tick":N+1}`. The client (`WorldMirror`) keeps the last
      whole snapshot, patches it with each delta and applies the result
      as now, so `apply`, prediction and reconciling (which compare
      against the latest snapshot's own player, changed or not) stay as
@@ -256,8 +290,10 @@ means adding a module and registering it, not editing a dozen files.
      over a run that changes everything (the snapshot tests' run), a
      keyframe then deltas leaves the client's world identical to full
      snapshots every tick; a fresh client after a keyframe plays on
-     identically; a delta for an unchanged world is (near) empty.
-     Single player sends nothing (the in-memory link) and is unchanged.
+     identically; a delta for an unchanged world is (near) empty
+     (`tests/test_delta.py`). Single player gets deltas too (as objects,
+     never encoded: the in-memory link), so it runs the same path as
+     multiplayer.
      **Ready for UDP** (13 Dec 2026: internet play may move to UDP,
      below): each delta names the tick it's against (`base`), and the
      code is a pair that doesn't care which base it's given,
@@ -265,37 +301,143 @@ means adding a module and registering it, not editing a dozen files.
      always the tick before; over UDP it would be the last snapshot the
      client says it has (so a lost packet costs nothing: the next delta
      is against what did arrive), with only the choice of base to change.
-  2. **Measure**: the server benchmark's snapshot column (bytes a tick,
-     deltas), the bot load test's Mbit/s at 4, 8, 16. Expected: an idle
-     floor near nothing; most of a tick's bytes the moving players and
-     whatever enemies are moving.
-  3. **Then, by measurement**: a compressed stream per connection (zlib,
-     one `compressobj` kept for the connection, flushed each message:
-     JSON's repetition compresses well, and the dictionary carries over
-     from message to message, which compressing each alone loses); a
-     binary encoding behind `shared/protocol.py` if JSON's digits still
-     dominate. Not planned: a lower send rate (remote players are drawn
+  2. **Measure** [18 Dec 2026, the cloud VM]. The server benchmark
+     (`python -m ok_doomer.server.bench`, its worst case: two players
+     running and firing, every Drone chasing) now shows the keyframe and
+     the delta each tick sends: 12 Drones 2.0 KB whole, 0.50 KB a delta
+     (p90 0.61); 48 Drones 3.9 KB, 0.98 KB (p90 1.16). The snapshot's
+     share of the tick got cheaper too (48 Drones: 0.64 ms to 0.40;
+     encoding less outweighs working out what changed). An idle ground
+     floor, 4 players standing: a keyframe of 2.6 KB, then 72 bytes a
+     tick (only the message's envelope). In the worst case's 0.53 KB,
+     the moving Drones are ~210 bytes, staples in flight ~115, the
+     players ~63 (their positions' 17 digits then: step 4). The bot
+     load test: re-run after compression (above, "Load, measured").
+  3. **A compressed stream per connection** [built 19 Dec 2026;
+     protocol 16]. zlib, one stream each way for the connection's life
+     (`protocol.Deflater`, `Inflater`), flushed (`Z_SYNC_FLUSH`) after
+     each batch of messages, so each arrives whole: JSON's repetition
+     compresses well, and the dictionary carries over from message to
+     message, which compressing each alone loses. The `Hello` and the
+     `Welcome` or `Reject` stay plain lines, so a client of other code
+     still hears why it can't join; everything after is compressed. The
+     server packs a tick's messages to a client together: the tick's
+     JSON is still encoded once (`Encoder`), compressed once per client.
+     The level, measured (zlib's 1, 6, 9): 6, its default: updates ~3.7x
+     smaller (the benchmark's worst case 444 bytes to 120; 4 players
+     wandering 291 to 92), inputs ~5x (164 to 33), at 12-18 us a message
+     to compress (16 clients: ~0.3 ms of a tick's 16.7) and 1-2 to
+     inflate; 1 left ~20% more bytes, 9 took twice the time for 2% less.
+     A zlib bomb (a few KB that inflate to gigabytes) can't fill memory:
+     `Inflater` inflates 64 KB at a time and refuses a line past
+     `MAX_LINE`. Found on the way: the game client read the `Welcome`
+     through one buffered reader and started a new one for the rest,
+     so an update in the same packet as the `Welcome` could be lost;
+     `Connection` now goes on with the same reader (a test fails the
+     old way). Then, only if a measurement calls for it: a binary
+     encoding behind `shared/protocol.py` (what's left is ~1 Mbit/s
+     from the server at 16 players). Not planned: a lower send rate (remote players are drawn
      between snapshots 3 ticks behind; fewer snapshots means drawing
-     further behind, a gameplay cost) or rounding players' positions
-     (prediction would correct every update: above).
-- **Password and flood limits** [planned, `claude/netcode`, the user 13
-  Dec 2026; were Internet, step 5 (a) and (c), worth having on a LAN
-  too]:
-  - *A server password* (optional: `--password`, and on the host's
-    menu). Never sent as itself: the server's hello carries a random
-    challenge, the client answers with `hmac(password, challenge)`
-    (stdlib `hmac`, SHA-256), the server compares (`hmac.compare_digest`).
-    Nothing to sniff or replay, no TLS needed for it, and it works the
-    same over UDP. Wrong or missing: refused, with why ("WRONG
-    PASSWORD"); the start screen asks for it when a server says it needs
-    one (LAN discovery says so too). Protocol bump.
-  - *Flood limits*, on the server: a client's line capped at a few KB
-    (only the server sends big ones: maps), longer drops the connection;
-    inputs at most a few ticks' worth ahead (more are dropped, as a
-    client can't play faster than the tick); chat a few lines a second;
-    connections per address and handshakes pending at once capped, and
-    a handshake not finished in a few seconds dropped. Each refusal
-    logged once, not once a message.
+     further behind, a gameplay cost) or rounding players' positions on
+     the wire alone (prediction would restart from a number the server
+     doesn't hold: a "correction" every update, sub-millimetre and unseen,
+     but it blinds the corrections count, the tests' check that both
+     sides agree; and a hair inside a wall could slide differently).
+  4. **What the simulation sends, rounded where it's worked out** [built
+     19 Dec 2026; the user: "Why 17 digits for player location? Seems too
+     accurate?", then "All positional info needs to be rounded"]. Every
+     float `json` writes is Python's `repr`, the shortest decimal that
+     gives back the same double: after a few ticks' arithmetic, 16 or 17
+     digits. Now each is rounded to 4 places (`shared/rounding.py`,
+     `DIGITS`, `kept`) in the code that changes it: a player's `x`, `y`,
+     `z` and `z_velocity` after each move (`sim._walk`) and the view's
+     angle and pitch (`sim._steer`; an angle that rounds to a full turn is
+     0); a staple's start and speed (`projectiles.launch`, which the
+     client's stand-ins share) and its position each tick
+     (`projectiles.flight`); how far each door, cubicle door and lift car
+     has gone (`doors.update_doors`, `cubicles`, `sim._ride`), the lift's
+     `arrive_in` and the ride's clock. The server and the client's
+     prediction run the same code, so the server holds the short number,
+     the snapshot is exactly its state, and prediction stays exact (its
+     tests still demand no corrections). Enemies are the exception, as
+     before: clients only draw them, so they're rounded on the wire
+     (`snapshot.DRAWN_DIGITS`, 3 places) and the server's AI keeps every
+     digit; Drones are the only enemy, and every enemy's row goes that
+     way. `tests/test_rounding.py` checks every float in every snapshot
+     over the run that uses everything, a fight and a lift ride: a new
+     float field not rounded fails it (it fails with the staples' or the
+     doors' rounding taken out). What it costs: each tick's increment
+     loses what rounding drops, under 0.1% of walking speed (0.2%
+     crouched, by direction: ~2 cm short over 10 s), up to 0.2% of a
+     door's or the ride's timing (a tick at most over the 2.5 s ride),
+     and a direction within 0.05 degrees of an axis loses its sideways
+     part. And a catch, found by a test before the fix (walking into
+     Drones and furniture from all round): `move_box` lets a box that's
+     already inside something walk out (for one spawned there), and
+     rounding could leave a player 0.00005 inside the Drone that stopped
+     them (contact on a Drone or a rotated screen has every digit), so
+     they walked on into it. Within `collision.TOUCH` (0.0001) of an
+     obstacle or thin wall now counts as outside it; cells and the map's
+     furniture stop a box on a short decimal, which rounding moves by a
+     float's last digit, so they keep their 1e-9. Measured: 4 players
+     wandering on the ground floor, their part of a tick's delta 442
+     bytes to 210, the whole update 525 to 294 (zlib stream: 181 to 93);
+     the benchmark's worst case (12 Drones chasing, staples flying) 533
+     to 468 (staples 115 to 72, players 63 to 41, doors 38 to 26: the
+     Drones' ~208, already at 3 places, are most of what's left).
+- **Password and flood limits** [built, `claude/netcode`, 20 Dec 2026,
+  protocol 17; asked for by the user 13 Dec 2026; were Internet, step 5
+  (a) and (c), worth having on a LAN too]:
+  - *A server password* (`shared/password.py`; optional: the server's
+    `password` setting, `--password` or the environment's
+    `OK_DOOMER_PASSWORD`, which other users of the machine can't read as
+    they can a command line; HOST GAME's PASSWORD line). Never sent as
+    itself. The server makes a random salt when it starts and stretches
+    the password with scrypt once (2^14 rounds, 16 MB, ~40 ms): the key.
+    To a Hello it answers `Challenge(salt, nonce)`, a nonce fresh for the
+    connection; the client stretches what it was given the same way and
+    answers `Answer(hmac_sha256(key, nonce))`; the server compares
+    (`hmac.compare_digest`, constant time). So nothing to sniff, a
+    recorded answer useless on another connection, and a recorded
+    handshake costs scrypt per password guessed offline (it's what a LAN
+    eavesdropper could try). The server pays one HMAC per join, so
+    joins can't be used to load it. Wrong: `Reject("wrong password")`
+    (`WRONG_PASSWORD`, which the client acts on). The start screen asks
+    for it when a server challenges, or first when LAN discovery says one
+    is needed ("PASSWORD" on its line); a password that worked is kept in
+    memory for REJOIN, never saved (a file of passwords is worth
+    stealing; typing it again after a restart is the cost). Bots take
+    `--password` or the environment too. Not encryption: the game after
+    the handshake is in the clear, and a man in the middle could relay a
+    handshake and take the connection over; for the internet, that's TLS
+    or DTLS (below), and the challenge works inside either.
+  - *Flood limits* (`server/limits.py`, applied by `server/net.py`;
+    numbers in `ServerConfig`): a client's line at most `max_line` (4 KB:
+    an input is ~150 bytes; only the server sends big ones, maps), before
+    joining and after (the Inflater's cap), longer ends the connection; a
+    token bucket per client of `messages_per_second` (120, twice the
+    inputs an honest one sends) and `message_burst` (120, for TCP
+    delivering a stall's backlog at once): past the bucket, messages are
+    dropped quietly, and a second burst past it (sending well over the
+    rate for seconds) disconnects, "flooding". Inputs past the queue and
+    chat past `chat_burst` were already dropped. Connections open from
+    one address `per_address` (4) and handshaking at once `max_pending`
+    (16), refused with a Reject saying which; the Hello and any Answer
+    within `handshake_seconds` (3); `wrong_passwords` (5) from one
+    address in `wrong_password_window_seconds` (60) and it waits until
+    the oldest is out of the window. Each refusal logged once a minute
+    per address and reason, a joined client's odd messages and dropped
+    chat once, not once a message.
+  - *For the internet* (when that milestone comes): the challenge carries
+    over to UDP unchanged, and there also proves the client is at the
+    address it claims (no replies aimed at a spoofed one). Limits by
+    address assume one machine an address, true on a LAN; on the
+    internet many players can share one (carrier-grade NAT, a
+    university), so one guessing passwords would lock out the rest
+    behind it: `per_address` and the lockout want loosening there, or
+    keying on something else once there are accounts or tokens. 4 KB
+    lines are already more than a ~1200-byte UDP packet: the line cap
+    becomes the packet size.
 - **Internet play** [planned, its own milestone (the user, 13 Dec 2026),
   after netcode; its place in the order not yet decided]. Today it works
   over a private network (Tailscale and the like: Internet, step 5) with
@@ -316,15 +458,17 @@ means adding a module and registering it, not editing a dozen files.
   - Packets kept under ~1200 bytes (below the internet's usual MTU, so
     nothing is fragmented): deltas and compression are what make that
     possible, so netcode comes first.
-  - A connection handshake with the challenge above (also stops spoofed
-    addresses being used to aim our replies at someone else).
+  - A connection handshake with the challenge above (built: "Password
+    and flood limits"; also stops spoofed addresses being used to aim our
+    replies at someone else).
   - Then what a public server needs (Internet, step 5): TLS or DTLS if
     anything secret is sent, the server as a sandboxed service, one port
     forwarded. A relay (players without an open port) only if asked for.
 - **The game client on a server** (`client/network.py`; `python -m
   ok_doomer.client --connect HOST:PORT --name NAME`): a `Connection` (a
-  plain socket, `TCP_NODELAY`; a reader thread blocks on it and queues
-  each message, since the game loop is pygame's, not asyncio's) and a
+  plain socket, `TCP_NODELAY`; a reader thread blocks on it, inflates
+  ("Sending less", 3) and queues each message, since the game loop is
+  pygame's, not asyncio's) and a
   `NetworkSession`, the same `GameSession` interface as `LocalSession`.
   It sends one input per tick (its own `FixedTimestep`), drains the queue
   once a frame onto a `WorldMirror`, and keeps players' poses in a short
@@ -502,9 +646,15 @@ means adding a module and registering it, not editing a dozen files.
 - **TCP and JSON lines** are fine on a LAN. Their weakness, head-of-line
   blocking (a lost packet holds up everything behind it until resent),
   matters on the internet, not here. Framing and encoding stay behind
-  `shared/protocol.py`, so UDP stays possible.
+  `shared/protocol.py`, so UDP stays possible. One thing that won't
+  carry over as it is: the zlib stream ("Sending less", 3) needs every
+  byte, in order, to keep its dictionary, which UDP doesn't promise.
+  Over UDP each packet would be compressed alone (with a preset
+  dictionary of typical messages, `zlib`'s `zdict`, to get some of the
+  gain back): measure then.
 - Join handshake: client sends protocol version and name; server rejects on
-  version mismatch, otherwise sends the map file text and the player id.
+  version mismatch, with a password challenges (below, "Password and
+  flood limits"), otherwise sends the map file text and the player id.
   (No map hash check: the server is the source of the map.)
 - Client owns its view angle: turning is instant locally and the angle is sent
   with each input. Movement is server-authoritative.
@@ -635,7 +785,12 @@ milestone 3b. Choices still open are marked [open].
   is tall). Players have feet height `z`, `z_velocity`, `on_ground`,
   `crouching` and `pitch`.
 - **Vertical movement** (`shared/sim.py`, `MovementConfig`): gravity ~3.4 g;
-  jump apex 0.32 (clears a desk at 0.25, not a counter at 0.375); body 0.67
+  jump apex 0.30, as played (clears a desk at 0.25, basins and a tall bin
+  at 0.30, not a counter at 0.375; chosen 19 Dec 2026: it was 0.32
+  configured, as if time were smooth, and reached 0.30, as speed drops
+  before each tick's move; the user kept the jump and had the config say
+  it. `MovementConfig.jump_speed(dt)` solves for the tick-by-tick climb:
+  the same 2.4 a second off the ground); body 0.67
   standing / 0.42 crouched, eye 0.6 / 0.35; steps up to 0.125 climbed
   automatically; crouching halves speed and holds while there's no headroom.
   Collision is height-aware: a cell blocks you if its floor is above your feet
@@ -1064,7 +1219,7 @@ dm_spawn      1.5   3.5   0
   It blocks only a body whose feet are more than a step below that
   (`collision.obstacles_in_the_way`), and you stand on the highest top under
   you that you're up on (`collision.obstacle_support`, with the floor in
-  `sim.standing_height`). So furniture low enough to jump onto (apex 0.32)
+  `sim.standing_height`). So furniture low enough to jump onto (apex 0.30)
   can be stood on, as desks can: a toilet's lid (0.18), a coffee table,
   a sofa, a vanity counter; taller things (a counter, a cabinet, the
   boss's desk at 0.33) still block. Things with only a radius block at
@@ -1852,8 +2007,8 @@ keys), later floor/ceiling heights; place things. Shows mode readiness
 | 3 ✅ | Server: handshake, 60 Hz tick, snapshots, interpolation, bot client | Two clients and a bot move together; protocol tests pass |
 | 3b ✅ | Weapons (the mop, the staple gun), health, death/respawn, bots, DM scoring | A playable deathmatch against bots or on the LAN |
 | 3c | Character classes and their specials (GAME.md, Player characters) | A deathmatch with the three characters |
-| 3d | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat. Done on `claude/audio` (13-18 Dec 2026, ahead of netcode; 0.2.0): footsteps, weapons, E, the Drones (moans, alerts, searching, attacks, cries, deaths), hits, pickups, doors and the lift, dispensers, the servers' hum and bleeps (above, "Sound"); a second pass parked (Sound, "Not yet") | Footsteps you can place by ear; every weapon heard |
-| 4 | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13); step 5, the debug overlay (F4: `automap.draw_enemies`, from `ai.enemy_views`, the session's `enemy_views()`; routes and memories only where the server's world is to hand, single-player) and the server benchmark (Open work, "Enemies: what they cost") | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
+| 3d ✅ | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat. Done on `claude/audio` (13-18 Dec 2026, ahead of netcode; 0.2.0): footsteps, weapons, E, the Drones (moans, alerts, searching, attacks, cries, deaths), hits, pickups, doors and the lift, dispensers, the servers' hum and bleeps (above, "Sound"); a second pass parked (Sound, "Not yet") | Footsteps you can place by ear; every weapon heard |
+| 4 ✅ | Enemies: entities, behaviours, sight, flow-field pathing, projectiles (see GAME.md "NPC design"); a status bar HUD (built 8 Dec 2026). Next, before 3c and 3d (decided 5 Dec 2026: the classes are made for co-op against enemies). First the Office Drone, melee only, a few on the ground floor for testing (GAME.md, NPC design). Built: step 1, the Drone standing and killable (`shared/enemies.py`: `EnemyType` registry, map things, co-op only; staples and the mop hit them; `EnemyHurt`, `EnemyDied`; in snapshots, protocol 11; drawn with glowing eyes; the hit marker); step 2, senses and memory (`shared/ai.py`, run by the server after the hits: sight in a field of view after a reaction, ~10 looks a second staggered; noises carried along the way a sound goes, muffled by shut doors; pain; memory fading after `memory_seconds`, kept server-side in `World.minds`; `EnemyAlerted`, protocol 12; ~0.1 ms a tick on the ground floor); darkness cuts sight (the power off: the type's `dark_sight`, unless you're in an exit sign's glow); step 3, goals and movement (`shared/brains.py`: registered goals scored each tick from memory and the type's weights, the current one sticky; `shared/steering.py`: `routes.Routes` with the enemies' climb (a step) and a bounded cache of flow fields, turning before walking, keeping apart, a sidestep when stuck, opening unlocked doors, never walking off a drop; ~0.25 ms a tick with 4 players firing; `Routes(radius=)` knows the body's width: a straight line counts only if its edges are clear too, and through a doorway, or from the cell before one, only down its middle (within `DOOR_SLACK`), else it heads for a point on the middle line `CENTRE_AHEAD` on: a door's plane is at one end of its cell, so its jambs are met before the doorway cell); step 4, the Drone's swipe (`EnemyAttack` in `shared/enemies.py`, registered by name; the attack goal in `shared/brains.py`, a `Goal` now has a `leave` to cancel a swing when another goal takes over, and recoil scores 2.0 so a stun always does; the strike through `attacks.in_reach`, generalised to an enemy swinging and players only; `combat.hurt(what=)`: no player's doing, so `by` stays 0 (enemies' ids aren't players') and `Died.by_name` is the type's `title`; `Enemy.swing_at`, the tick its wind-up began, sent, from which the client draws the wind-up and strike poses with the attack's timings; `EnemyAttacked` for its sound later; protocol 13); step 5, the debug overlay (F4: `automap.draw_enemies`, from `ai.enemy_views`, the session's `enemy_views()`; routes and memories only where the server's world is to hand, single-player) and the server benchmark (Open work, "Enemies: what they cost") | Co-op on the ground floor against Drones; later a floor with staplers, chairs and a photocopier |
 | 5 | Level editor | Round-trips a map; shows mode readiness |
 | 2b ✅ | Raised floors: low blocks (desk pods, counters) rendered with faces and tops, per-pixel z-buffer, things on blocks | Desks hide what's behind them; terminals sit on desks |
 | 2d ✅ | Lighting: baked light map from the ceiling panels (falloff, wall occlusion, ambient), applied to walls, floors, ceilings, boxes and sprites; dynamic lights later (see Rendering, "Lighting") | Pools of light under the panels, dark corners; no frame over budget |
@@ -2090,7 +2245,8 @@ Noted at the end of a session, to pick up next:
   plans thinking at ~10 Hz), then other Drones bucketed by cell. The
   snapshot grows ~56 bytes a Drone, sent 60 times a second to each
   client: 114 KB/s with 12, 400 KB/s with 96: nothing on a LAN, worth
-  sending only what changed (planned: Networking, "Sending less"). Frame
+  sending only what changed (built 18 Dec 2026: Networking, "Sending
+  less"; now a standing Drone costs nothing, a moving one ~20 bytes). Frame
   time: the client benchmark's `corridor-drones` view, ten Drones down
   the corridor, two flushed from a hit: ~1.2 ms more than the corridor
   without them.

@@ -18,6 +18,7 @@ machine already has 5029); its log goes to host.log in the game's data folder (c
 
 import contextlib
 import logging
+import os
 import socket
 import subprocess
 import sys
@@ -26,6 +27,7 @@ from pathlib import Path
 
 from ok_doomer.client.discovery import local_addresses
 from ok_doomer.client.paths import data_dir, frozen
+from ok_doomer.shared.password import ENVIRONMENT
 
 log = logging.getLogger(__name__)
 
@@ -72,11 +74,17 @@ class HostedServer:
 
     @classmethod
     def start(
-        cls, name: str, preferred_port: int = DEFAULT_PORT, mode: str = "coop", bots: int = 0
+        cls,
+        name: str,
+        preferred_port: int = DEFAULT_PORT,
+        mode: str = "coop",
+        bots: int = 0,
+        password: str = "",
     ) -> "HostedServer":
         """Start a server called `name` (in lists of games found), playing
-        `mode` (deathmatch: the arena, with `bots`); return once it accepts
-        players."""
+        `mode` (deathmatch: the arena, with `bots`), needing `password` to
+        join ("": none); return once it accepts players. The password goes
+        by the environment, not the command line, which others can see."""
         port = free_port(preferred_port)
         path = log_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -98,6 +106,7 @@ class HostedServer:
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
                 cwd=PROJECT,
+                env={**os.environ, ENVIRONMENT: password},
             )
         hosted = cls(process, port)
         end = time.monotonic() + START_SECONDS

@@ -4,12 +4,14 @@ single-player on it (--mode coop|deathmatch), or --connect HOST:PORT."""
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
 from ok_doomer.client.config import ClientConfig
 from ok_doomer.client.discovery import find
 from ok_doomer.shared.config import ConfigError, load_toml
+from ok_doomer.shared.password import ENVIRONMENT
 
 # The rest of the game is imported inside main(), after the window's open:
 # importing it bakes sprites and paints textures (seconds, the first run),
@@ -24,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, help="TOML file overriding client settings")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--connect", metavar="HOST:PORT", help="join a server instead")
+    parser.add_argument(
+        "--password",
+        help="with --connect, the server's password (better in the environment, "
+        f"{ENVIRONMENT}: other users can see a command line)",
+    )
     parser.add_argument("--find", action="store_true", help="list games on the LAN, and stop")
     parser.add_argument(
         "--check",
@@ -83,7 +90,8 @@ def main(argv: list[str] | None = None) -> int:
             host, _, port = args.connect.rpartition(":")
             if not host or not port.isdigit():
                 raise ConfigError("--connect wants HOST:PORT, e.g. 192.168.1.20:5029")
-            session = NetworkSession.join(host, int(port), name, not args.no_predict)
+            password = args.password or os.environ.get(ENVIRONMENT) or None
+            session = NetworkSession.join(host, int(port), name, not args.no_predict, password)
         else:
             map_text = args.map.read_text(encoding="utf-8")
             modes = supported_modes(parse_map(map_text))

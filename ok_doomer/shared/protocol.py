@@ -5,15 +5,27 @@ line (UTF-8, ending "\\n"), with a "type" key naming it. Nothing else builds
 JSON by hand: `encode` and `decode` are the only way in and out, so the
 framing could change (UDP, a binary format) here alone.
 
+Compressed after the handshake: the Hello, any Challenge and Answer, and
+the Welcome (or Reject) go as plain lines, so a client of other code still hears why it can't join;
+then each way is one zlib stream (`Deflater`, `Inflater`), flushed after
+each batch of messages so each arrives whole. JSON's repetition
+compresses well, and the stream's dictionary carries over from message
+to message: an update ~3.7x smaller, an input ~5x (docs/DESIGN.md,
+Networking, "Sending less", 3).
+
 A conversation:
 
     client                          server
     Hello(version, name)   ->
+                           <-       Challenge(salt, nonce): a server with a password
+    Answer(proof)          ->       (shared/password.py), within its handshake time
                            <-       Welcome(player_id, mode, config, map_text)
                                     (or Reject(reason), and the server hangs up)
     Input(seq, ...)        ->       one per client tick, numbered
     Say(text)              ->       chat: everyone gets it as a Chat event
-                           <-       Update(ack, snapshot, events), each server tick
+                           <-       Update(ack, snapshot, events), each server tick:
+                                    the whole snapshot on joining and on each new
+                                    floor, else a Delta against the tick before
                            <-       NewFloor(map_text): the lift's arrived
     Bye(reason)            <->      either side, before hanging up
 
@@ -28,6 +40,7 @@ import json
 import math
 import sys
 import typing
+import zlib
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
@@ -42,16 +55,18 @@ from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.shots import Projectile
-from ok_doomer.shared.snapshot import Row, Snapshot
+from ok_doomer.shared.snapshot import BY_ID, POSITIONAL, Delta, Edit, Row, Rows, Snapshot
 
 # Bump whenever the wire format changes (a message, an event, a field):
 # then a client and server from different code refuse each other at once,
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 14
+PROTOCOL_VERSION = 17
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
+# Reject reasons a client acts on (the rest it just shows).
+WRONG_PASSWORD = "wrong password"
 
 
 class ProtocolError(ValueError):
@@ -90,6 +105,26 @@ class Reject:
 
 
 @dataclass(frozen=True, slots=True)
+class Challenge:
+    """Server -> client, after the Hello, from a server with a password:
+    prove you know it. `salt`: the server's, for the key; `nonce`: this
+    connection's, to answer (shared/password.py). Both hex."""
+
+    TYPE: ClassVar[str] = "challenge"
+    salt: str
+    nonce: str
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """Client -> server: the answer to a Challenge (shared/password.py:
+    `proof`). Then a Welcome, or Reject(WRONG_PASSWORD)."""
+
+    TYPE: ClassVar[str] = "answer"
+    proof: str
+
+
+@dataclass(frozen=True, slots=True)
 class Input:
     """Client -> server: one tick of a player's input, numbered from 1 so
     the server can say which it's applied (`Update.ack`)."""
@@ -112,11 +147,14 @@ class Say:
 @dataclass(frozen=True, slots=True)
 class Update:
     """Server -> client, each tick: the world as it now is, what happened
-    this tick, and the last of this client's inputs applied (0: none yet)."""
+    this tick, and the last of this client's inputs applied (0: none yet).
+    The world goes whole (a Snapshot) to a client that's just joined or
+    gone up a floor, else as what changed since the last (a Delta: on the
+    wire "delta", not "snapshot")."""
 
     TYPE: ClassVar[str] = "update"
     ack: int
-    snapshot: Snapshot
+    snapshot: Snapshot | Delta
     events: tuple[Event, ...] = ()
 
 
@@ -162,14 +200,42 @@ class GameInfo:
     players: int
     max_players: int
     port: int
+    password: bool = False  # joining it needs one
 
 
 DISCOVERY_PORT = 5028  # UDP: Seek and GameInfo; the game itself is TCP (5029)
 MAX_DATAGRAM = 1024  # bytes: a Seek or a GameInfo is far smaller
 
-Message = Hello | Welcome | Reject | Input | Say | Update | NewFloor | Bye | Seek | GameInfo
+Message = (
+    Hello
+    | Challenge
+    | Answer
+    | Welcome
+    | Reject
+    | Input
+    | Say
+    | Update
+    | NewFloor
+    | Bye
+    | Seek
+    | GameInfo
+)
 MESSAGES: dict[str, type[Message]] = {
-    m.TYPE: m for m in (Hello, Welcome, Reject, Input, Say, Update, NewFloor, Bye, Seek, GameInfo)
+    m.TYPE: m
+    for m in (
+        Hello,
+        Challenge,
+        Answer,
+        Welcome,
+        Reject,
+        Input,
+        Say,
+        Update,
+        NewFloor,
+        Bye,
+        Seek,
+        GameInfo,
+    )
 }
 
 
@@ -182,25 +248,73 @@ def encode(message: Message) -> bytes:
 
 class Encoder:
     """`encode`, but each tick's Update encoded once, not once per client:
-    a server sends every client the same snapshot and events, only the
-    `ack` differs. The JSON of the shared part is kept and each client's
-    line is its ack spliced on (the same bytes `encode` makes). Use one
-    per tick."""
+    a server sends every client the same snapshot (or delta) and events,
+    only the `ack` differs. The JSON of the shared part is kept and each
+    client's line is its ack spliced on (the same bytes `encode` makes).
+    Use one per tick: it keeps what it's encoded (a tick has two at most,
+    the delta and a keyframe for someone who's just joined)."""
 
     def __init__(self) -> None:
-        self._shared: tuple[Snapshot, tuple[Event, ...], bytes] | None = None
+        self._shared: list[tuple[Snapshot | Delta, tuple[Event, ...], bytes]] = []
 
     def encode(self, message: Message) -> bytes:
         if not isinstance(message, Update):
             return encode(message)
-        cached = self._shared
-        if cached is None or cached[0] is not message.snapshot or cached[1] is not message.events:
+        found = (c for c in self._shared if c[0] is message.snapshot and c[1] is message.events)
+        cached = next(found, None)
+        if cached is None:
             rest = {k: v for k, v in _message_to_dict(message).items() if k != "ack"}
             text = json.dumps(rest, separators=(",", ":"), allow_nan=False)
             cached = (message.snapshot, message.events, text[1:].encode())  # less its "{"
-            self._shared = cached
+            self._shared.append(cached)
         head = f'{{"type":"{Update.TYPE}","ack":{message.ack},'.encode()
         return head + cached[2] + b"\n"
+
+
+# zlib's level: 6 (its default) measured ~3.7x on updates at 12-18 us a
+# message; 1 left ~20% more bytes, 9 took twice the time for 2% less.
+LEVEL = 6
+_INFLATE_CHUNK = 1 << 16  # bytes inflated at a time (so a zlib bomb can't fill memory)
+
+
+class Deflater:
+    """One way of a connection, compressed: what's sent after the handshake
+    goes through `pack`, one stream for the connection's life."""
+
+    def __init__(self) -> None:
+        self._z = zlib.compressobj(LEVEL)
+
+    def pack(self, data: bytes) -> bytes:
+        """`data` (lines of messages) compressed, flushed: the other end can
+        inflate all of it from what's sent so far."""
+        return self._z.compress(data) + self._z.flush(zlib.Z_SYNC_FLUSH)
+
+
+class Inflater:
+    """The other end: bytes as they arrive (any split) in, whole lines out.
+    ProtocolError if they're not zlib, or a line passes `max_line` (a
+    server takes far shorter lines from a client than it sends)."""
+
+    def __init__(self, max_line: int = MAX_LINE) -> None:
+        self._z = zlib.decompressobj()
+        self._partial = b""
+        self.max_line = max_line
+
+    def feed(self, data: bytes) -> list[bytes]:
+        lines: list[bytes] = []
+        while data:
+            try:
+                out = self._z.decompress(data, _INFLATE_CHUNK)
+            except zlib.error as e:
+                raise ProtocolError(f"not a zlib stream: {e}") from e
+            data = self._z.unconsumed_tail
+            *done, self._partial = (self._partial + out).split(b"\n")
+            lines += [line + b"\n" for line in done]
+            if len(self._partial) > self.max_line or any(len(x) > self.max_line for x in done):
+                raise ProtocolError(f"line too long (over {self.max_line} bytes)")
+            if self._z.eof:
+                raise ProtocolError("the zlib stream ended")
+        return lines
 
 
 def decode(line: bytes) -> Message:
@@ -244,11 +358,12 @@ def _message_to_dict(m: Message) -> dict[str, Any]:
     if isinstance(m, Input):
         return {"seq": m.seq, **dataclasses.asdict(m.input)}
     if isinstance(m, Update):
-        return {
-            "ack": m.ack,
-            "snapshot": dataclasses.asdict(m.snapshot),
-            "events": [event_to_dict(e) for e in m.events],
-        }
+        world: dict[str, Any] = (
+            {"snapshot": dataclasses.asdict(m.snapshot)}
+            if isinstance(m.snapshot, Snapshot)
+            else {"delta": delta_to_dict(m.snapshot)}
+        )
+        return {"ack": m.ack, **world, "events": [event_to_dict(e) for e in m.events]}
     return dataclasses.asdict(m)
 
 
@@ -264,6 +379,10 @@ def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
         return Welcome(
             _int(d["player_id"]), _str(d["mode"]), from_dict(SimConfig, config), _str(d["map_text"])
         )
+    if kind is Challenge:
+        return Challenge(_str(d["salt"]), _str(d["nonce"]))
+    if kind is Answer:
+        return Answer(_str(d["proof"]))
     if kind is Reject:
         return Reject(_str(d["reason"]))
     if kind is Input:
@@ -272,11 +391,12 @@ def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
         evs = d["events"]
         if not isinstance(evs, list):
             raise ProtocolError("events must be a list")
-        return Update(
-            _int(d["ack"]),
-            snapshot_from_dict(d["snapshot"]),
-            tuple(event_from_dict(e) for e in evs),
+        if ("snapshot" in d) == ("delta" in d):
+            raise ProtocolError("an update has a snapshot or a delta")
+        world = (
+            snapshot_from_dict(d["snapshot"]) if "snapshot" in d else delta_from_dict(d["delta"])
         )
+        return Update(_int(d["ack"]), world, tuple(event_from_dict(e) for e in evs))
     if kind is Say:
         return Say(_str(d["text"]))
     if kind is NewFloor:
@@ -296,6 +416,7 @@ def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
             _int(d["players"]),
             _int(d["max_players"]),
             _int(d["port"]),
+            _bool(d.get("password", False)),
         )
     raise ProtocolError(f"no decoder for {kind.TYPE}")  # pragma: no cover
 
@@ -357,6 +478,74 @@ def snapshot_from_dict(d: Any) -> Snapshot:
     values["complete"] = _bool(d["complete"])
     values["over_until"] = _int(d["over_until"])
     return Snapshot(**values)
+
+
+def delta_to_dict(d: Delta) -> dict[str, Any]:
+    """A delta as JSON: only what changed (an unchanged section, or an
+    empty part of one, isn't there at all)."""
+    out: dict[str, Any] = {}
+    for f in dataclasses.fields(Delta):
+        value = getattr(d, f.name)
+        if isinstance(value, Rows):
+            value = {k: v for k, v in dataclasses.asdict(value).items() if v}
+        if value is not None:
+            out[f.name] = value
+    return out
+
+
+_DELTA_FIELDS = {f.name for f in dataclasses.fields(Delta)}
+_ROWS_FIELDS = {f.name for f in dataclasses.fields(Rows)}
+
+
+def delta_from_dict(d: Any) -> Delta:
+    """A delta, checked for shape: whether it fits the snapshot it's against
+    is `snapshot.patch`'s to say."""
+    if not isinstance(d, dict) or not set(d) <= _DELTA_FIELDS:
+        raise ProtocolError("a delta has only the Delta fields")
+    values: dict[str, Any] = {"base": _int(d["base"]), "tick": _int(d["tick"])}
+    for name in (*POSITIONAL, *BY_ID):
+        if name in d:
+            values[name] = _rows_from_dict(name, d[name])
+    for name in ("passes", "flags"):
+        if name in d:
+            items = d[name]
+            if not isinstance(items, list):
+                raise ProtocolError(f"delta {name} must be a list")
+            values[name] = tuple(_str(s) for s in items)
+    if "ride" in d:
+        values["ride"] = _float(d["ride"])
+    if "complete" in d:
+        values["complete"] = _bool(d["complete"])
+    if "over_until" in d:
+        values["over_until"] = _int(d["over_until"])
+    return Delta(**values)
+
+
+def _rows_from_dict(name: str, d: Any) -> Rows:
+    if not isinstance(d, dict) or not set(d) <= _ROWS_FIELDS:
+        raise ProtocolError(f"delta {name} has only the Rows fields")
+    changed, added = d.get("changed", []), d.get("added", [])
+    gone, order = d.get("gone", []), d.get("order")
+    for part in (changed, added, gone, order or []):
+        if not isinstance(part, list):
+            raise ProtocolError(f"delta {name}: expected a list")
+    if not all(isinstance(r, list) for r in changed + added):
+        raise ProtocolError(f"delta {name} rows must be lists")
+    return Rows(
+        tuple(_edit(e) for e in changed),
+        tuple(_row(r) for r in added),
+        tuple(_int(k) for k in gone),
+        None if order is None else tuple(_int(k) for k in order),
+    )
+
+
+def _edit(edit: list[Any]) -> Edit:
+    """A changed row: its key, then (field number, value) pairs."""
+    if len(edit) < 3 or len(edit) % 2 == 0:
+        raise ProtocolError(f"an edit is a key and (field, value) pairs: {edit!r}")
+    for i in (0, *range(1, len(edit), 2)):
+        _int(edit[i])
+    return _row(edit)
 
 
 def _row(row: list[Any]) -> Row:
@@ -467,6 +656,7 @@ def schema_fingerprint() -> str:
     when the format does (so PROTOCOL_VERSION must too)."""
     parts = []
     shapes: list[type] = [*MESSAGES.values(), *EVENT_TYPES.values(), PlayerInput, Snapshot]
+    shapes += [Delta, Rows]  # an Update's snapshot, as changes
     shapes += [PlayerState, Projectile, Enemy]  # snapshots carry these as rows of their fields
     shapes += [SimConfig, MovementConfig, CombatConfig]  # the config the welcome carries
     for cls in sorted(shapes, key=lambda c: c.__name__):

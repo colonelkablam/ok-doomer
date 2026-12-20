@@ -9,12 +9,13 @@ import time
 
 import pytest
 
+from ok_doomer.bot.client import Link
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.network import NetworkSession
 from ok_doomer.server.game import GameServer
 from ok_doomer.server.lagproxy import LOSS_STALL_MS, Impairment, LagProxy
 from ok_doomer.shared.player import PlayerInput
-from ok_doomer.shared.protocol import MAX_LINE, PROTOCOL_VERSION, Hello, Update, decode, encode
+from ok_doomer.shared.protocol import PROTOCOL_VERSION, Hello, Update
 from tests.test_network_session import ROOM, ServerThread
 
 
@@ -71,15 +72,14 @@ def test_jitter_never_reorders() -> None:
     TCP keeps order, and so does the proxy."""
 
     async def test(port: int) -> list[int]:
-        reader, writer = await asyncio.open_connection("127.0.0.1", port, limit=MAX_LINE + 1)
-        writer.write(encode(Hello(PROTOCOL_VERSION, "ann")))
-        await reader.readline()  # welcome
+        link = await Link.open("127.0.0.1", port)
+        await link.hello(Hello(PROTOCOL_VERSION, "ann"))  # welcome
         ticks: list[int] = []
         while len(ticks) < 60:
-            message = decode(await asyncio.wait_for(reader.readline(), 3))
+            message = await asyncio.wait_for(link.receive(), 3)
             if isinstance(message, Update):
                 ticks.append(message.snapshot.tick)
-        writer.close()
+        await link.close()
         return ticks
 
     server = ServerThread(GameServer(map_text=ROOM))

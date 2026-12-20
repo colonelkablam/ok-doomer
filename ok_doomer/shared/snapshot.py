@@ -235,3 +235,180 @@ def _in(current: Any, value: Value) -> Any:
             raise SnapshotMismatch(f"expected (key, value) pairs, got {value!r}")
         return {int(k): int(v) for k, v in value}
     return value
+
+
+# -- deltas -----------------------------------------------------------------
+#
+# What changed from one snapshot to another, for the wire (docs/DESIGN.md,
+# Networking, "Sending less"). `delta(old, new)` and `patch(old, d)` are a
+# pair: patch(old, delta(old, new)) == new, exactly, so a client that patches
+# what it holds ends up with the snapshot the server took, and nothing
+# drifts. A delta names the tick of the snapshot it's against (`base`): over
+# TCP that's always the one before; over UDP it would be whichever the
+# client last said it had, with only the server's choice of base to change.
+
+# A changed row: its key (index in the section, or id), then (field number,
+# new value) pairs, flat: (3, 2, 14.5, 3, 9.25) is "row 3: field 2 is now
+# 14.5, field 3 is 9.25". A moving player's row has a handful of its 21
+# fields changed; the rest (name, look, ammo...) aren't sent again.
+Edit = tuple[Value, ...]
+
+# Rows in a fixed order, fixed by the map: the same count on both sides.
+POSITIONAL = ("doors", "cubicle_doors", "pickups", "switches", "dispensers")
+# Rows that come and go, `id` first.
+BY_ID = ("players", "projectiles", "enemies")
+# The rest: sent whole when changed.
+SCALARS = ("passes", "flags", "ride", "complete", "over_until")
+
+
+@dataclass(frozen=True, slots=True)
+class Rows:
+    """One section's changes. Positional sections only ever have `changed`."""
+
+    changed: tuple[Edit, ...] = ()
+    added: tuple[Row, ...] = ()  # new ids, whole (patched in after the rest)
+    gone: tuple[int, ...] = ()  # ids
+    # The ids in order, only when it isn't the old order (less `gone`) then
+    # `added`'s: it never is today, but the patched snapshot must be exact.
+    order: tuple[int, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Delta:
+    """A snapshot as changes to the one at tick `base`. A section or value
+    that's None didn't change (a corpse, a shut door: nothing)."""
+
+    base: int
+    tick: int
+    players: Rows | None = None
+    doors: Rows | None = None
+    cubicle_doors: Rows | None = None
+    pickups: Rows | None = None
+    switches: Rows | None = None
+    dispensers: Rows | None = None
+    projectiles: Rows | None = None
+    enemies: Rows | None = None
+    passes: tuple[str, ...] | None = None
+    flags: tuple[str, ...] | None = None
+    ride: float | None = None
+    complete: bool | None = None
+    over_until: int | None = None
+
+
+def delta(old: Snapshot, new: Snapshot) -> Delta:
+    """What changed from `old` to `new` (both of the same map)."""
+    changes: dict[str, Any] = {}
+    for name in POSITIONAL:
+        a, b = getattr(old, name), getattr(new, name)
+        if len(a) != len(b):
+            raise SnapshotMismatch(f"{len(a)} {name}, then {len(b)}: not the same map")
+        pairs = enumerate(zip(a, b, strict=True))
+        edits = tuple(_edit(i, ra, rb) for i, (ra, rb) in pairs if ra != rb)
+        if edits:
+            changes[name] = Rows(edits)
+    for name in BY_ID:
+        rows = _by_id(getattr(old, name), getattr(new, name))
+        if rows is not None:
+            changes[name] = rows
+    for name in SCALARS:
+        value = getattr(new, name)
+        if value != getattr(old, name):
+            changes[name] = value
+    return Delta(old.tick, new.tick, **changes)
+
+
+def patch(old: Snapshot, d: Delta) -> Snapshot:
+    """`old` with a delta's changes made: the snapshot the delta was taken
+    from. SnapshotMismatch if it doesn't fit (another base, a row that
+    isn't there)."""
+    if d.base != old.tick:
+        raise SnapshotMismatch(f"a delta against tick {d.base}, but this is tick {old.tick}")
+    values: dict[str, Any] = {"tick": d.tick}
+    for name in POSITIONAL:
+        rows: tuple[Row, ...] = getattr(old, name)
+        change: Rows | None = getattr(d, name)
+        if change is not None:
+            if change.added or change.gone or change.order is not None:
+                raise SnapshotMismatch(f"{name} don't come and go")
+            edited = list(rows)
+            for e in change.changed:
+                i = e[0]
+                if not isinstance(i, int) or not 0 <= i < len(edited):
+                    raise SnapshotMismatch(f"no {name} row {i!r}")
+                edited[i] = _edited(edited[i], e)
+            rows = tuple(edited)
+        values[name] = rows
+    for name in BY_ID:
+        rows = getattr(old, name)
+        change = getattr(d, name)
+        if change is not None:
+            rows = _patch_by_id(name, rows, change)
+        values[name] = rows
+    for name in SCALARS:
+        value = getattr(d, name)
+        values[name] = getattr(old, name) if value is None else value
+    return Snapshot(**values)
+
+
+def _edit(key: int, old: Row, new: Row) -> Edit:
+    if len(old) != len(new):
+        raise SnapshotMismatch(f"row {key} has {len(old)} fields, then {len(new)}")
+    edit: list[Value] = [key]
+    for i, (a, b) in enumerate(zip(old, new, strict=True)):
+        if a != b:
+            edit += (i, b)
+    return tuple(edit)
+
+
+def _edited(row: Row, edit: Edit) -> Row:
+    pairs = edit[1:]
+    if len(pairs) % 2:
+        raise SnapshotMismatch(f"an edit of row {edit[0]!r} has an odd number of values")
+    out = list(row)
+    for i, value in zip(pairs[::2], pairs[1::2], strict=True):
+        if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(out):
+            raise SnapshotMismatch(f"no field {i!r} in a row of {len(out)}")
+        out[i] = value
+    return tuple(out)
+
+
+def _by_id(old: tuple[Row, ...], new: tuple[Row, ...]) -> Rows | None:
+    before = {row[0]: row for row in old}
+    changed: list[Edit] = []
+    added: list[Row] = []
+    for row in new:
+        was = before.get(row[0])
+        if was is None:
+            added.append(row)
+        elif was != row:
+            key = row[0]
+            assert isinstance(key, int)
+            changed.append(_edit(key, was, row))
+    ids = [row[0] for row in new]
+    kept = set(ids)
+    gone = tuple(k for k in before if k not in kept)
+    natural = [k for k in before if k in kept] + [row[0] for row in added]
+    order = None if natural == ids else tuple(ids)
+    if not (changed or added or gone or order):
+        return None
+    return Rows(tuple(changed), tuple(added), gone, order)  # type: ignore[arg-type]
+
+
+def _patch_by_id(name: str, rows: tuple[Row, ...], change: Rows) -> tuple[Row, ...]:
+    by_id = {row[0]: row for row in rows}  # (dicts keep their order)
+    for key in change.gone:
+        if by_id.pop(key, None) is None:
+            raise SnapshotMismatch(f"no {name} {key} to go")
+    for e in change.changed:
+        if e[0] not in by_id:
+            raise SnapshotMismatch(f"no {name} {e[0]!r} to change")
+        by_id[e[0]] = _edited(by_id[e[0]], e)
+    for row in change.added:
+        if not row or row[0] in by_id:
+            raise SnapshotMismatch(f"{name} {row[:1]!r} added twice")
+        by_id[row[0]] = row
+    if change.order is None:
+        return tuple(by_id.values())
+    if len(change.order) != len(by_id) or set(change.order) != set(by_id):
+        raise SnapshotMismatch(f"{name}' order isn't of the ids there")
+    return tuple(by_id[k] for k in change.order)

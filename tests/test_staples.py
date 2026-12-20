@@ -9,10 +9,13 @@ from ok_doomer.shared.events import Event, Fired, Hurt, Refreshed, WeaponPickedU
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import PROTOCOL_VERSION, Update, decode, encode
+from ok_doomer.shared.rounding import DIGITS
 from ok_doomer.shared.sim import PICKUP_RETURN_SECONDS, step
 from ok_doomer.shared.snapshot import capture
 from ok_doomer.shared.weapons import AMMO_MAX, STAPLE_GUN
 from ok_doomer.shared.world import World, drain_events, new_world
+
+NEAR = 10.0**-DIGITS  # what the simulation keeps (shared/rounding.py)
 
 # A long room; a desk pod (cells 6-7, row 2, two units high) across the
 # middle of the bottom row; a pillar at (10, 1).
@@ -79,7 +82,7 @@ def test_looking_up_it_climbs() -> None:
     _gunned(world, 1)
     _tick(world, {1: _fire(pitch=0.3)})
     (shot,) = world.projectiles
-    assert math.isclose(shot.vz, STAPLE_GUN.speed * math.sin(0.3))
+    assert math.isclose(shot.vz, STAPLE_GUN.speed * math.sin(0.3), abs_tol=NEAR)
 
 
 def test_a_staple_hurts_who_it_hits_not_who_fired_it() -> None:
@@ -243,10 +246,12 @@ def test_looking_up_or_down_it_starts_on_the_line_you_look_along() -> None:
 
     for pitch in (-0.3, 0.0, 0.25):
         x, y, z, vx, vy, vz = launch(2.0, 1.5, 0.6, 0.4, pitch, 20.0, 0.25)
-        # The start, and the velocity, are both along the look's direction.
+        # The start, and the velocity, are both along the look's direction
+        # (each to 4 places, shared/rounding.py: the start's 0.3 cells out,
+        # so its slope is good to ~0.0003).
         dx, dy, dz = x - 2.0, y - 1.5, z - 0.6
-        assert math.isclose(dz / math.hypot(dx, dy), math.tan(pitch), abs_tol=1e-12)
-        assert math.isclose(vz / math.hypot(vx, vy), math.tan(pitch), abs_tol=1e-12)
+        assert math.isclose(dz / math.hypot(dx, dy), math.tan(pitch), abs_tol=1e-3)
+        assert math.isclose(vz / math.hypot(vx, vy), math.tan(pitch), abs_tol=1e-4)
 
 
 def test_in_deathmatch_coffee_comes_back_too() -> None:

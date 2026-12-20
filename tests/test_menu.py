@@ -15,7 +15,7 @@ from ok_doomer.client.app import Display
 from ok_doomer.client.config import ClientConfig, RenderConfig
 from ok_doomer.client.discovery import FoundGame
 from ok_doomer.client.hud import NAME_COLOUR
-from ok_doomer.client.menu import JoinGame, Menu, Quit, SinglePlayer, parse_address
+from ok_doomer.client.menu import HostGame, JoinGame, Menu, Quit, SinglePlayer, parse_address
 from ok_doomer.shared.protocol import PROTOCOL_VERSION, GameInfo
 
 
@@ -66,7 +66,7 @@ def test_campaign_or_deathmatch() -> None:
     _keys(menu, pygame.K_DOWN, pygame.K_RETURN)  # HOST GAME
     assert menu.screen == "host" and menu.title() == "HOST A GAME"
     items = menu.items()
-    assert [i.label for i in items] == ["CAMPAIGN", "DEATHMATCH", "BACK"]
+    assert [i.label for i in items] == ["CAMPAIGN", "DEATHMATCH", "PASSWORD: NONE", "BACK"]
     assert all(i.enabled for i in items)
     assert menu.activate(1) is None  # deathmatch: how many bots, first
     assert menu.screen == "bots" and menu.title() == "HOW MANY BOTS?"
@@ -127,6 +127,55 @@ def test_joining_by_address() -> None:
     assert _keys(menu, "pi:5030", pygame.K_RETURN) == JoinGame("pi", 5030)
     _keys(menu, *[pygame.K_BACKSPACE] * 20, "host:port", pygame.K_RETURN)
     assert "not an address" in menu.message and menu.screen == "address"  # a bad port
+
+
+def test_hosting_with_a_password(_home: Path) -> None:
+    menu = Menu("ann")
+    menu.go("host")
+    menu.selected = [i.action for i in menu.items()].index("host_password")
+    _keys(menu, pygame.K_RETURN)
+    assert menu.screen == "host_password"
+    _keys(menu, "Sw0rd fish!")  # W and S typed, and any printable ASCII
+    assert menu.items()[0].label == "PASSWORD: ***********_"  # hidden
+    _keys(menu, pygame.K_RETURN)
+    assert menu.screen == "host" and menu.items()[menu.selected].label == "PASSWORD: SET"
+    menu.selected = 0  # CAMPAIGN
+    choice = _keys(menu, pygame.K_RETURN)
+    assert choice == HostGame("coop", 0, "Sw0rd fish!")
+    assert "Sw0rd" not in repr(choice)  # never in a log
+    saved = _home / "settings.json"
+    assert not saved.exists() or "Sw0rd" not in saved.read_text()  # nor saved
+
+
+def test_joining_a_game_that_needs_a_password() -> None:
+    menu = Menu("ann")
+    menu.go("join")
+    locked = _game("pi", "192.168.1.30")
+    assert locked.info is not None
+    locked = replace(locked, info=replace(locked.info, password=True))
+    menu.set_games([locked])
+    assert menu.items()[1].label.endswith("PASSWORD")
+    menu.selected = 1
+    assert _keys(menu, pygame.K_RETURN) is None  # it'll want one: asked first
+    assert menu.screen == "password" and menu.title() == "PASSWORD FOR 192.168.1.30:5029"
+    assert _keys(menu, "pw", pygame.K_RETURN) == JoinGame("192.168.1.30", 5029, "pw")
+    # It was wrong: asked again, saying so; Escape goes back to the list.
+    menu.ask_password(JoinGame("192.168.1.30", 5029, "pw"), wrong=True)
+    assert menu.screen == "password" and "WRONG PASSWORD" in menu.message
+    assert menu.items()[0].label == "PASSWORD: _"
+    _keys(menu, pygame.K_ESCAPE)
+    assert menu.screen == "join"
+
+
+def test_a_password_that_worked_is_kept_for_rejoining_only_in_memory() -> None:
+    menu = Menu("ann")
+    game = JoinGame("pi", 5029)
+    assert menu.password_for(game) is None
+    menu.passwords["pi", 5029] = "pw"
+    assert menu.password_for(game) == "pw"
+    assert menu.password_for(JoinGame("pi", 5029, "typed")) == "typed"
+    menu.ask_password(game, wrong=True)  # it stopped working: forgotten
+    assert menu.password_for(game) is None
 
 
 def test_parse_address() -> None:

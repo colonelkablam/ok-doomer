@@ -24,6 +24,7 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.collision import Obstacle, ThinWall
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.things import (
     CUBICLE_DEPTH,
     CUBICLE_RUNS,
@@ -180,6 +181,6 @@ def update_cubicle_doors(
                 for px, py in positions
             ):
                 continue
-            door.open = max(target, door.open - step)
+            door.open = max(target, kept(door.open - step))  # (shared/rounding.py)
         else:
-            door.open = min(target, door.open + step)
+            door.open = min(target, kept(door.open + step))

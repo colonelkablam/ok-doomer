@@ -12,6 +12,12 @@ left waiting are merged (presses kept): a backlog would otherwise stand,
 lag for good. A client with nothing queued
 has their last input repeated for `hold_ticks` (late packets don't make
 them stutter), then stands still (one who's dropped off doesn't walk on).
+
+Each tick's Update carries the world as a Delta against the tick before
+(the same for everyone: what changed), and whole, a keyframe, only to a
+client that's just joined or arrived on a new floor (docs/DESIGN.md,
+Networking, "Sending less"). The transport is TCP, so a client always
+has the tick before: no acks of snapshots, no history kept per client.
 """
 
 import dataclasses
@@ -31,11 +37,15 @@ from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.looks import random_look
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.modes import DEATHMATCH
+from ok_doomer.shared.password import check, derive, new_nonce, new_salt
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import (
     MAX_CHAT,
     PROTOCOL_VERSION,
+    WRONG_PASSWORD,
+    Answer,
     Bye,
+    Challenge,
     Hello,
     Input,
     Message,
@@ -46,7 +56,7 @@ from ok_doomer.shared.protocol import (
     Welcome,
 )
 from ok_doomer.shared.sim import idle_input, step
-from ok_doomer.shared.snapshot import capture
+from ok_doomer.shared.snapshot import Delta, Snapshot, capture, delta
 from ok_doomer.shared.spawn import arrive_on_floor, return_player, spawn_player
 from ok_doomer.shared.world import World, drain_events, new_world
 
@@ -69,6 +79,11 @@ class Client:
     newest: int = 0  # the newest input queued (older ones arriving are stale)
     last_heard: int = 0  # GameServer.ticks when a message last came from them
     said: deque[int] = field(default_factory=deque)  # GameServer.ticks of recent chat
+    keyframe: bool = True  # their next Update has the world whole (new here, or a new floor)
+    # What's been logged about them once already (a flood logs a line, not
+    # one a message): "chat" while their chat's being dropped, and the
+    # types of message they've sent that have no business here.
+    logged: set[str] = field(default_factory=set)
 
 
 @dataclass(slots=True)
@@ -124,6 +139,10 @@ def merge_inputs(earlier: Input, later: Input) -> Input:
     return Input(later.seq, merged)
 
 
+def _other_version(hello: Hello) -> Reject:
+    return Reject(f"version {hello.version}; this server speaks {PROTOCOL_VERSION}")
+
+
 class GameServer:
     def __init__(
         self, config: ServerConfig | None = None, seed: int = 0, map_text: str | None = None
@@ -149,16 +168,42 @@ class GameServer:
         # Ticks since the server started: the world's tick starts again on
         # each floor, so timeouts count these.
         self.ticks = 0
+        # The last tick's snapshot, sent to everyone: the next delta's base.
+        self.last_snapshot: Snapshot | None = None
+        # The password stretched once, with a salt of this run's: each
+        # join's answer is then checked with one HMAC (shared/password.py).
+        self.salt = new_salt()
+        self._key = derive(self.config.password, self.salt) if self.config.password else None
+
+    @property
+    def has_password(self) -> bool:
+        return self._key is not None
 
     @property
     def timeout_ticks(self) -> int:
         return round(self.config.timeout_seconds * self.config.sim.tick_rate)
 
-    def join(self, hello: Hello) -> Welcome | Reject:
-        """A client's Hello: let them in (a player in the world, spawned at
-        the start), or say why not."""
+    def greet(self, hello: Hello) -> Challenge | Reject | None:
+        """The first answer to a Hello: a Reject (another version), a
+        Challenge (a password: their Answer goes to `join` with it), or
+        None, nothing to ask (call `join`)."""
         if hello.version != PROTOCOL_VERSION:
-            return Reject(f"version {hello.version}; this server speaks {PROTOCOL_VERSION}")
+            return _other_version(hello)
+        return Challenge(self.salt, new_nonce()) if self.has_password else None
+
+    def join(
+        self, hello: Hello, challenge: Challenge | None = None, answer: Answer | None = None
+    ) -> Welcome | Reject:
+        """A client's Hello (and with a password, the Challenge they were
+        given and their Answer): let them in (a player in the world,
+        spawned at the start), or say why not."""
+        if hello.version != PROTOCOL_VERSION:
+            return _other_version(hello)
+        if self._key is not None:
+            if challenge is None or answer is None:
+                return Reject(WRONG_PASSWORD)
+            if not check(self._key, challenge.nonce, answer.proof):
+                return Reject(WRONG_PASSWORD)
         name = " ".join(hello.name.split())[:MAX_NAME] or f"player {self._next_id}"
         self._replace_silent(name)  # (first: their old self mustn't make it full)
         if len(self.clients) >= self.config.max_players:
@@ -232,8 +277,11 @@ class GameServer:
 
     def update_for(self, player_id: int) -> Update:
         """The world as it is, for a client that's just joined (so it's in
-        the world before the next tick)."""
-        return Update(self.clients[player_id].ack, capture(self.world))
+        the world before the next tick). Whole; and their next tick's is
+        whole too, as this isn't the snapshot the next delta is against."""
+        client = self.clients[player_id]
+        client.keyframe = True
+        return Update(client.ack, capture(self.world))
 
     def receive(self, player_id: int, message: Message) -> None:
         """A message from a client that's joined."""
@@ -252,8 +300,9 @@ class GameServer:
             self._say(client, message.text)
         elif isinstance(message, Bye):
             self.leave(player_id, message.reason or "left")
-        else:
-            log.warning("player %d sent a %s; ignored", player_id, message.TYPE)
+        elif message.TYPE not in client.logged:
+            client.logged.add(message.TYPE)
+            log.warning("player %d sent a %s; ignored (and any more)", player_id, message.TYPE)
 
     def _say(self, client: Client, text: str) -> None:
         """Chat, to everyone (as an event, in the next tick's Update)."""
@@ -264,8 +313,11 @@ class GameServer:
         while client.said and self.ticks - client.said[0] >= window:
             client.said.popleft()
         if len(client.said) >= self.config.chat_burst:
-            log.info("%s is chatting too fast: dropped %r", client.name, text)
+            if "chat" not in client.logged:
+                client.logged.add("chat")
+                log.info("%s is chatting too fast: dropping it (from %r)", client.name, text)
             return
+        client.logged.discard("chat")
         client.said.append(self.ticks)
         self.world.events.append(Chat(self.world.tick, client.player_id, client.name, text))
         log.info("%s: %s", client.name, text)
@@ -307,8 +359,15 @@ class GameServer:
         if arrived is not None:
             events += self._new_floor(arrived, out)
         snapshot = capture(self.world)
+        changes: Delta | None = None
+        if self.last_snapshot is not None and not all(c.keyframe for c in self.clients.values()):
+            changes = delta(self.last_snapshot, snapshot)  # once, for everyone
+        shared = tuple(events)
         for pid, client in self.clients.items():
-            out[pid].append(Update(client.ack, snapshot, tuple(events)))
+            sent = snapshot if client.keyframe or changes is None else changes
+            client.keyframe = False
+            out[pid].append(Update(client.ack, sent, shared))
+        self.last_snapshot = snapshot
         self.ticks += 1
         return out
 
@@ -333,8 +392,10 @@ class GameServer:
         self.map_text = floor_map_text(storey)
         self.world = arrive_on_floor(self.world, self.map_text)
         self.departed.clear()  # where they were is on the floor below
+        self.last_snapshot = None  # the old floor's: nothing to send a change from
         for pid, client in self.clients.items():
             out[pid].append(NewFloor(self.map_text))
+            client.keyframe = True
             # Inputs meant for the old floor don't play out on this one.
             client.inputs.clear()
             client.ack = client.newest

@@ -43,7 +43,7 @@ Different storeys of the building are separate maps.
 |---|---|---|
 | Fit through a gap | Collision box 0.5 x 0.5 | Any 1-cell gap fits |
 | Walk up a step | Rises up to 1 unit (0.125) | Steps of 1 unit, or stairs (`h`) |
-| Jump onto something | Apex 0.32 walls | 2 units (desk) yes; 3 units (counter) no. Furniture whose top is at most 0.32 (a toilet, a sofa, a coffee table, a vanity counter) can be jumped onto and stood on |
+| Jump onto something | Apex 0.30 walls | 2 units (desk) yes; 3 units (counter) no. Furniture whose top is at most 0.30 (a toilet, a sofa, a coffee table, a vanity counter, basins, a tall bin) can be jumped onto and stood on |
 | Walk upright | Body 0.67 | Needs ceiling - floor >= 6 units |
 | Crouch | Body 0.42 | 4-5 units of headroom: crouch-only (crawlways, low bulkheads) |
 | Stand on a desk | Desk top 2 + body 0.67 | Needs ceiling >= 8 over a desk (the default is fine) |

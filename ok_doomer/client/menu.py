@@ -18,7 +18,7 @@ import contextlib
 import logging
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pygame
 
@@ -30,7 +30,7 @@ from ok_doomer.client.hosting import HostedServer, HostFailed
 from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_text, text_width, wrap
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.looks import FigurePreview
-from ok_doomer.client.network import JoinFailed, NetworkSession
+from ok_doomer.client.network import JoinFailed, NetworkSession, PasswordNeeded, WrongPassword
 from ok_doomer.client.palette import BLUE, GREY, U8Array, colour_index
 from ok_doomer.client.paths import frozen
 from ok_doomer.client.pixelart import FONT_5X7
@@ -70,6 +70,9 @@ def _value(name: str, value: str) -> str:
 
 
 NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -'.")
+MAX_PASSWORD = 32  # characters: any printable ASCII, shown as stars
+# Typing boxes: what each is for, on its item's line.
+TYPING = {"address": "ADDRESS", "name": "NAME", "password": "PASSWORD", "host_password": "PASSWORD"}
 REJOIN_SECONDS = ServerConfig().rejoin_seconds  # as long as a server keeps you
 INDENT = 12  # REJOIN, under its heading
 
@@ -84,12 +87,16 @@ class SinglePlayer:
 class HostGame:
     mode: str = "coop"
     bots: int = 0
+    password: str = field(default="", repr=False)  # "": none (never in a log)
 
 
 @dataclass(frozen=True, slots=True)
 class JoinGame:
     host: str
     port: int
+    # Typed for this join (None: the one that last worked here, if any).
+    # Only ever in memory: not saved anywhere.
+    password: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +139,8 @@ def game_line(game: FoundGame) -> str:
         return f"{game.name}  (needs updating)"
     i = game.info
     where = i.floor if i.mode == "coop" else i.map_name
-    return f"{i.name}  {where}  {i.players}/{i.max_players}  {game.ping_ms:.0f} MS"
+    locked = "  PASSWORD" if i.password else ""
+    return f"{i.name}  {where}  {i.players}/{i.max_players}  {game.ping_ms:.0f} MS{locked}"
 
 
 def game_heading(game: FoundGame) -> str:
@@ -164,7 +172,9 @@ def game_items(games: list[FoundGame]) -> list["Item"]:
 class Menu:
     def __init__(self, name: str, look: Look = DEFAULT_LOOK) -> None:
         self.look = look  # how you look (the LOOK page; saved as it changes)
-        self.screen = "main"  # main, single, host (which mode), bots, join, address, name, you
+        # main, single, host (which mode), bots, join, address, name, you,
+        # password (to join `asking`), host_password
+        self.screen = "main"
         self.choosing = "single"  # the bots screen: for single player or hosting
         self.selected = 0
         self.name = name
@@ -180,6 +190,12 @@ class Menu:
         self.rejoin_until = 0.0
         self._rejoin_message = ""
         self.now = 0.0  # as of the last expire(): for REJOIN's countdown
+        # Passwords: kept in memory for this run only, never saved (a file
+        # of them would be worth stealing). What you'll host with, and the
+        # ones that worked, by (host, port), for rejoining.
+        self.host_password = ""
+        self.passwords: dict[tuple[str, int], str] = {}
+        self.asking: JoinGame | None = None  # the game the password screen's for
 
     def offer_rejoin(self, game: JoinGame, dropped: str | None, now: float) -> None:
         """You've just left `game`: REJOIN GAME, at the top, for a while.
@@ -217,6 +233,8 @@ class Menu:
                 Item("QUIT", "quit"),
             ]
         if self.screen in ("single", "host"):
+            password = f"PASSWORD: {'SET' if self.host_password else 'NONE'}"
+            hosting = [Item(password, "host_password")] if self.screen == "host" else []
             return [
                 *(
                     Item(
@@ -226,6 +244,7 @@ class Menu:
                     )  # fmt: skip
                     for mode, name in MODE_NAMES.items()
                 ),
+                *hosting,
                 Item("BACK", "back"),
             ]
         if self.screen == "about":  # the page is its lines (draw), then what to do
@@ -250,8 +269,8 @@ class Menu:
             if not found:
                 found = [Item("LOOKING FOR GAMES...", "none", enabled=False)]
             return [*found, Item("ENTER AN ADDRESS...", "address"), Item("BACK", "back")]
-        label = "ADDRESS" if self.screen == "address" else "NAME"
-        return [Item(f"{label}: {self.typing}_", "done"), Item("BACK", "back")]
+        shown = "*" * len(self.typing) if "password" in self.screen else self.typing
+        return [Item(f"{TYPING[self.screen]}: {shown}_", "done"), Item("BACK", "back")]
 
     def last_game(self) -> str:
         """REJOIN's heading: where, and how long the server keeps you."""
@@ -270,7 +289,26 @@ class Menu:
             "join": "GAMES ON THIS NETWORK",
             "address": "JOIN BY ADDRESS (HOST:PORT)",
             "name": "YOUR NAME",
+            "password": f"PASSWORD FOR {self._asking_where()}",
+            "host_password": "A PASSWORD TO JOIN (BLANK: NONE)",
         }[self.screen]
+
+    def _asking_where(self) -> str:
+        return f"{self.asking.host}:{self.asking.port}" if self.asking else ""
+
+    def ask_password(self, game: JoinGame, wrong: bool) -> None:
+        """`game` wants a password: the box for it (`wrong`: the one tried was)."""
+        self.passwords.pop((game.host, game.port), None)
+        self.asking = game
+        self.go("password")
+        self.message = "WRONG PASSWORD: TRY AGAIN" if wrong else ""
+
+    def password_for(self, game: JoinGame) -> str | None:
+        """The password to join `game` with: typed for it, or the last that
+        worked there."""
+        if game.password is not None:
+            return game.password
+        return self.passwords.get((game.host, game.port))
 
     def go(self, screen: str, typing: str = "") -> None:
         self.screen, self.typing, self.selected = screen, typing, 0
@@ -313,12 +351,17 @@ class Menu:
                 self.choosing = self.screen
                 self.go("bots")
                 return None
-            return SinglePlayer(mode) if self.screen == "single" else HostGame(mode)
+            if self.screen == "single":
+                return SinglePlayer(mode)
+            return HostGame(mode, password=self.host_password)
         if action.startswith("bots "):
             bots = int(action.split()[1])
             if self.choosing == "single":
                 return SinglePlayer("deathmatch", bots)
-            return HostGame("deathmatch", bots)
+            return HostGame("deathmatch", bots, self.host_password)
+        if action == "host_password":
+            self.go("host_password", self.host_password)
+            return None
         if action == "quit":
             return Quit()
         if action == "rejoin":
@@ -348,12 +391,23 @@ class Menu:
         elif action.startswith("game "):
             game = self.games[int(action.split()[1])]
             assert game.info is not None
-            return JoinGame(game.address, game.info.port)
+            chosen = JoinGame(game.address, game.info.port)
+            if game.info.password and self.password_for(chosen) is None:
+                self.ask_password(chosen, wrong=False)  # it'll want one: ask first
+                return None
+            return chosen
         elif action == "done":
             return self._done_typing()
         return None
 
     def _done_typing(self) -> Choice | None:
+        if self.screen == "password" and self.asking is not None:
+            return JoinGame(self.asking.host, self.asking.port, self.typing)
+        if self.screen == "host_password":
+            self.host_password = self.typing
+            self.go("host")
+            self.selected = [i.action for i in self.items()].index("host_password")
+            return None
         if self.screen == "name":
             self.name = " ".join(self.typing.split())[:MAX_NAME] or self.name
             save_name(self.name)
@@ -381,7 +435,8 @@ class Menu:
             self.selected = list(MODE_NAMES).index("deathmatch")
             return None
         # A typing box goes back to the page it's part of.
-        self.go({"address": "join", "name": "you"}.get(self.screen, "main"))
+        parent = {"address": "join", "name": "you", "password": "join", "host_password": "host"}
+        self.go(parent.get(self.screen, "main"))
         if self.screen == "main":  # back on what you'd chosen
             actions = [i.action for i in self.items()]
             if came_from in actions:
@@ -407,16 +462,17 @@ class Menu:
             action = self.items()[self.selected].action
             if action.startswith("look "):
                 self.change_look(action.split()[1], -1 if key in (pygame.K_LEFT, pygame.K_a) else 1)
-        elif self.screen in ("address", "name"):
+        elif self.screen in TYPING:
+            longest = {"name": MAX_NAME, "address": 40}.get(self.screen, MAX_PASSWORD)
             if key == pygame.K_BACKSPACE:
                 self.typing = self.typing[:-1]
-            elif text and len(self.typing) < (MAX_NAME if self.screen == "name" else 40):
+            elif text and len(self.typing) < longest:
                 self.typing += text if _typeable(self.screen, text) else ""
         return None
 
     def _typing_letters(self, text: str) -> bool:
         """W and S are letters while typing, not up and down."""
-        return self.screen in ("address", "name") and bool(text)
+        return self.screen in TYPING and bool(text)
 
     def item_at(self, row: float) -> int | None:
         for i, (top, bottom) in enumerate(self.rows):
@@ -509,9 +565,12 @@ class Menu:
 
 def _typeable(screen: str, text: str) -> bool:
     """Can `text` be typed into this screen's box? A name: what the font
-    has. An address: letters, digits, dots, colons, hyphens."""
+    has. An address: letters, digits, dots, colons, hyphens. A password:
+    printable ASCII (the same on every keyboard layout and machine)."""
     if screen == "name":
         return text.upper() in NAME_CHARS
+    if "password" in screen:
+        return len(text) == 1 and " " <= text <= "~"
     return text.isalnum() or text in ".:-"
 
 
@@ -627,16 +686,28 @@ def start(
                 elif isinstance(choice, HostGame):
                     _connecting(display, config, "STARTING YOUR GAME...")
                     name = f"{menu.name}'s game"
-                    host = HostedServer.start(name, mode=choice.mode, bots=choice.bots)
-                    session = NetworkSession.join("127.0.0.1", host.port, menu.name, predict)
+                    host = HostedServer.start(
+                        name, mode=choice.mode, bots=choice.bots, password=choice.password
+                    )
+                    session = NetworkSession.join(
+                        "127.0.0.1", host.port, menu.name, predict, choice.password or None
+                    )
                     greeting = f"Hosting: others can join at {host.where()}"
                 else:
                     _connecting(display, config, f"JOINING {choice.host}:{choice.port}...")
-                    joined = NetworkSession.join(choice.host, choice.port, menu.name, predict)
+                    password = menu.password_for(choice)
+                    joined = NetworkSession.join(
+                        choice.host, choice.port, menu.name, predict, password
+                    )
+                    if password is not None:  # for rejoining
+                        menu.passwords[choice.host, choice.port] = password
                     if (name := joined.renamed()) is not None:
                         greeting = f"There's a {menu.name} here already: you're {name}"
                     session = joined
             except (HostFailed, JoinFailed) as e:
+                if isinstance(e, (PasswordNeeded, WrongPassword)) and isinstance(choice, JoinGame):
+                    menu.ask_password(choice, wrong=isinstance(e, WrongPassword))
+                    continue
                 if host is not None:
                     host.stop()
                 menu.message = str(e)

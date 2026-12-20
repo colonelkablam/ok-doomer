@@ -31,6 +31,7 @@ import math
 from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.sim import door_panels, eye_height, hit_span, obstacles_near
 from ok_doomer.shared.world import World
@@ -46,16 +47,17 @@ def launch(
     """Where a shot from an eye at (x, y, eye) starts (just beyond the body,
     `radius`), and its velocity, the way it faces and looks: (x, y, z, vx,
     vy, vz). The server's shots and a client's stand-ins (client/standin.py)
-    start alike."""
+    start alike. Each kept short, as all the simulation sends
+    (shared/rounding.py)."""
     cos_p = math.cos(pitch)
     out = radius + MUZZLE  # along the line you look along: on it, so on the crosshair
     return (
-        x + math.cos(angle) * cos_p * out,
-        y + math.sin(angle) * cos_p * out,
-        eye + math.sin(pitch) * out,
-        math.cos(angle) * cos_p * speed,
-        math.sin(angle) * cos_p * speed,
-        math.sin(pitch) * speed,
+        kept(x + math.cos(angle) * cos_p * out),
+        kept(y + math.sin(angle) * cos_p * out),
+        kept(eye + math.sin(pitch) * out),
+        kept(math.cos(angle) * cos_p * speed),
+        kept(math.sin(angle) * cos_p * speed),
+        kept(math.sin(pitch) * speed),
     )
 
 
@@ -98,6 +100,7 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy]]:
                 stopped = True
                 break
         if not stopped:
+            shot.x, shot.y, shot.z = kept(shot.x), kept(shot.y), kept(shot.z)  # (rounding.py)
             flying.append(shot)
     world.projectiles = flying
     return hits

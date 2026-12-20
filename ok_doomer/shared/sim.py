@@ -50,6 +50,7 @@ from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
+from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.switches import POWER, try_switch
 from ok_doomer.shared.things import CUBICLE_WIDTH
@@ -104,11 +105,11 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
 def _ride(world: World, positions: list[tuple[float, float]]) -> None:
     """The ride up: the occupied cars climb a floor over RIDE_SECONDS (their
     indicators count), then the floor's done."""
-    world.ride += world.config.dt
+    world.ride = kept(world.ride + world.config.dt)
     occupied = {(math.floor(x), math.floor(y)) for x, y in positions}
     for door in world.doors:
         if door.kind == LIFT and door.car in occupied:
-            door.car_floor = door.here + min(1.0, world.ride / RIDE_SECONDS)
+            door.car_floor = kept(door.here + min(1.0, world.ride / RIDE_SECONDS))
     if world.ride >= RIDE_SECONDS:
         world.complete = True
         world.events.append(LevelComplete(world.tick, next_floor(world.map.storey)))
@@ -143,8 +144,10 @@ def predict_move(world: World, player: PlayerState, player_input: PlayerInput) -
 
 
 def _steer(world: World, player: PlayerState, player_input: PlayerInput) -> None:
-    player.angle = player_input.angle % TAU
-    player.pitch = player_input.pitch
+    # The view as the simulation keeps it (shared/rounding.py): short on the wire.
+    angle = kept(player_input.angle % TAU)
+    player.angle = 0.0 if angle >= TAU else angle  # (6.28319 rounds to 6.2832, past tau)
+    player.pitch = kept(player_input.pitch)
     _update_crouch(world.map, player, player_input.crouch, world.config.movement)
 
 
@@ -217,9 +220,13 @@ def _walk(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         move_player(world, player, vx * distance, vy * distance)
 
     if player_input.jump and player.on_ground:
-        player.z_velocity = move.jump_speed
+        player.z_velocity = move.jump_speed(world.config.dt)
         player.on_ground = False
     _apply_gravity(world.map, player, move, dt, all_obstacles(world))
+    # Kept short (shared/rounding.py): here, so the server and a client's
+    # prediction round alike and agree to the last digit.
+    player.x, player.y = kept(player.x), kept(player.y)
+    player.z, player.z_velocity = kept(player.z), kept(player.z_velocity)
 
 
 def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:

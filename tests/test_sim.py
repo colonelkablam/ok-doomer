@@ -7,11 +7,14 @@ from ok_doomer.shared.config import ConfigError, MovementConfig, SimConfig, from
 from ok_doomer.shared.events import PlayerSpawned
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput
+from ok_doomer.shared.rounding import DIGITS
 from ok_doomer.shared.sim import step
 from ok_doomer.shared.spawn import spawn_player
 from ok_doomer.shared.things import THING_TYPES, ThingType, register_thing_type
 from ok_doomer.shared.timestep import FixedTimestep
 from ok_doomer.shared.world import ModeNotSupported, World, drain_events, new_world
+
+NEAR = 10.0**-DIGITS  # a move's rounding (shared/rounding.py)
 
 ROOM = parse_map(
     """\
@@ -82,7 +85,7 @@ def test_forward_moves_along_facing_angle() -> None:
     step(world, {1: PlayerInput(forward=1.0, angle=math.pi / 2)})  # 90 deg = south
     p = world.players[1]
     d = world.config.movement.walk_speed * world.config.dt
-    assert (p.x, p.y) == pytest.approx((2.5, 2.5 + d))
+    assert (p.x, p.y) == pytest.approx((2.5, 2.5 + d), abs=NEAR)
     assert world.tick == 1
 
 
@@ -99,13 +102,13 @@ def test_diagonal_is_not_faster() -> None:
     step(world, {1: PlayerInput(forward=1.0, strafe=1.0, angle=0.0)})
     p = world.players[1]
     d = world.config.movement.walk_speed * world.config.dt
-    assert math.hypot(p.x - 2.5, p.y - 2.5) == pytest.approx(d)
+    assert math.hypot(p.x - 2.5, p.y - 2.5) == pytest.approx(d, abs=2 * NEAR)
 
 
 def test_angle_is_taken_from_input_and_normalised() -> None:
     world = world_with_player()
     step(world, {1: PlayerInput(angle=-math.pi / 2)})
-    assert world.players[1].angle == pytest.approx(3 * math.pi / 2)
+    assert world.players[1].angle == pytest.approx(3 * math.pi / 2, abs=10.0**-DIGITS)
 
 
 def test_deterministic() -> None:

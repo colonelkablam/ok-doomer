@@ -24,6 +24,8 @@ jobs:
           - os: ubuntu-latest
             python: "3.15"
     runs-on: ${{ matrix.os }}
+    # A whole run takes ~4 minutes: a hang is stopped long before GitHub's 6 hours.
+    timeout-minutes: 20
     env:
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy

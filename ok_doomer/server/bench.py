@@ -12,8 +12,11 @@ the count holds. Past the map's own Drones, more stand in open cells chosen
 at random (seeded: the same each run).
 
 Each tick is GameServer.tick's (server/game.py): the simulation (moving,
-hits), the enemies thinking (shared/ai.py), and the snapshot (captured and
-encoded once for everyone, as server/net.py does). A tick has 1/60 s, 16.7
+hits), the enemies thinking (shared/ai.py), and the snapshot (captured,
+made a delta against the tick before, and encoded once for everyone, as
+server/game.py and server/net.py do). Sizes: a keyframe (the world whole,
+sent on joining and each new floor) and the median and p90 delta, what
+every client gets each tick. A tick has 1/60 s, 16.7
 ms; the server runs on a Raspberry Pi, a few times slower than a desktop.
 Standard library and ok_doomer.shared only, like the rest of the server.
 """
@@ -39,7 +42,7 @@ from ok_doomer.shared.mapfile import GameMap, parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import Update, encode
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.snapshot import capture
+from ok_doomer.shared.snapshot import Snapshot, capture, delta
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.things import THING_TYPES
 from ok_doomer.shared.world import World, drain_events, new_world
@@ -60,7 +63,8 @@ class Result:
     sim: list[float]
     think: list[float]
     snapshot: list[float]
-    bytes: int  # the last snapshot, encoded
+    bytes: int  # the last snapshot, encoded whole (a keyframe)
+    deltas: list[int]  # each tick's Update, encoded as sent: a delta
 
 
 def with_drones(text: str, count: int, seed: int = 0) -> str:
@@ -129,17 +133,24 @@ def _inputs(world: World) -> dict[int, PlayerInput]:
 
 def run(count: int, ticks: int) -> Result:
     world = _world(count)
+    last = capture(world)
     for _ in range(WARM_UP):
-        _tick(world)
-    parts: list[tuple[float, float, float]] = [_tick(world) for _ in range(ticks)]
+        last, _, _ = _tick(world, last)
+    parts: list[tuple[float, float, float]] = []
+    sizes: list[int] = []
+    for _ in range(ticks):
+        last, times, size = _tick(world, last)
+        parts.append(times)
+        sizes.append(size)
     sim, thinking, snap = (list(p) for p in zip(*parts, strict=True))
     total = [a + b + c for a, b, c in parts]
     size = len(encode(Update(0, capture(world))))
-    return Result(len(world.enemies), total, sim, thinking, snap, size)
+    return Result(len(world.enemies), total, sim, thinking, snap, size, sizes)
 
 
-def _tick(world: World) -> tuple[float, float, float]:
-    """One server tick (GameServer.tick's order); ms for each part."""
+def _tick(world: World, last: Snapshot) -> tuple[Snapshot, tuple[float, float, float], int]:
+    """One server tick (GameServer.tick's order): the snapshot, ms for each
+    part, and the bytes of the Update sent."""
     t0 = time.perf_counter()
     step(world, _inputs(world))
     resolve_attacks(world)
@@ -148,10 +159,11 @@ def _tick(world: World) -> tuple[float, float, float]:
     t1 = time.perf_counter()
     think(world, world.events)
     t2 = time.perf_counter()
-    drain_events(world)
-    encode(Update(0, capture(world)))
+    events = tuple(drain_events(world))
+    snapshot = capture(world)
+    line = encode(Update(0, delta(last, snapshot), events))
     t3 = time.perf_counter()
-    return (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, (t3 - t2) * 1000.0
+    return snapshot, ((t1 - t0) * 1000.0, (t2 - t1) * 1000.0, (t3 - t2) * 1000.0), len(line)
 
 
 def _p90(values: Sequence[float]) -> float:
@@ -177,14 +189,15 @@ def main(argv: list[str] | None = None) -> None:
     print(
         f"{'drones':>6}  {'tick ms':>7} {'p90':>6} {'worst':>6}   {'sim':>5} {'think':>6} ", end=""
     )
-    print(f"{'snap':>5}   {'snapshot':>8}")
+    print(f"{'snap':>5}   {'keyframe':>8}  {'delta':>6} {'p90':>6}")
     for count in args.drones:
         r = run(count, ticks)
         med = statistics.median
         print(
             f"{r.drones:>6}  {med(r.tick):>7.2f} {_p90(r.tick):>6.2f} {max(r.tick):>6.2f}   "
             f"{med(r.sim):>5.2f} {med(r.think):>6.2f} {med(r.snapshot):>5.2f}   "
-            f"{r.bytes / 1024:>6.1f} KB"
+            f"{r.bytes / 1024:>6.1f} KB  {med(r.deltas) / 1024:>4.2f} KB "
+            f"{_p90(r.deltas) / 1024:>3.2f} KB"
         )
 
 

@@ -50,13 +50,19 @@ from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
+from ok_doomer.shared.password import derive, proof
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.prediction import Predictor
 from ok_doomer.shared.protocol import (
     MAX_LINE,
     PROTOCOL_VERSION,
+    WRONG_PASSWORD,
+    Answer,
     Bye,
+    Challenge,
+    Deflater,
     Hello,
+    Inflater,
     Message,
     NewFloor,
     ProtocolError,
@@ -82,25 +88,71 @@ EXTRAPOLATE_SECONDS = 0.2  # staples are carried on at most this far ahead of a 
 HISTORY = 32  # snapshots of positions kept (~0.5 s)
 MAX_SENDS = 2  # inputs sent in one frame, at most
 LOST = "the connection to the server was lost"
+READ_CHUNK = 1 << 16  # bytes read from the server at a time
+OUT_OF_STEP = "out of step with the server"
 
 
 class JoinFailed(Exception):
     """Couldn't join: refused by the server, or no server there."""
 
 
+class PasswordNeeded(JoinFailed):
+    """The server wants a password, and none was given: ask for one."""
+
+
+class WrongPassword(JoinFailed):
+    """The password given was wrong."""
+
+
+class HandshakeLines:
+    """The handshake's lines, read from a socket: whole lines out, and
+    `rest`, what came after the last line taken."""
+
+    def __init__(self, sock: socket.socket) -> None:
+        self.sock = sock
+        self.rest = b""
+
+    def next(self) -> bytes:
+        """The next line; ProtocolError past MAX_LINE, ConnectionError if
+        the server hangs up first."""
+        while (end := self.rest.find(b"\n")) < 0:
+            if len(self.rest) > MAX_LINE:
+                raise ProtocolError(f"line too long (over {MAX_LINE} bytes)")
+            data = self.sock.recv(READ_CHUNK)
+            if not data:
+                raise ConnectionResetError("the server hung up")
+            self.rest += data
+        line, self.rest = self.rest[: end + 1], self.rest[end + 1 :]
+        return line
+
+
 class Connection:
     """A joined connection to a server: send from the game thread, receive
-    from a queue the reader thread fills (None: the connection's gone)."""
+    from a queue the reader thread fills (None: the connection's gone).
+    Compressed both ways after the Welcome (shared/protocol.py). `rest`:
+    what was read past the Welcome (the first update, if it came in the
+    same packet), the start of the compressed stream, so the reader
+    thread starts with it.
 
-    def __init__(self, sock: socket.socket, welcome: Welcome) -> None:
-        self.sock, self.welcome = sock, welcome
+    The socket's read directly, not through `makefile`: a buffered reader
+    holds a lock while it waits in recv, and on Windows neither shutdown
+    nor close wakes that recv (close doesn't even close a socket a
+    makefile still refers to), so closing it from the game thread could
+    wait for ever (seen on CI)."""
+
+    def __init__(self, sock: socket.socket, welcome: Welcome, rest: bytes = b"") -> None:
+        self.sock, self.welcome, self._rest = sock, welcome, rest
+        self._deflater = Deflater()
+        self._send_lock = threading.Lock()  # the game thread sends; so does close()
         self.inbox: queue.Queue[Message | None] = queue.Queue()
         self._closed = False
         self._reader = threading.Thread(target=self._read, name="server-reader", daemon=True)
         self._reader.start()
 
     @classmethod
-    def join(cls, host: str, port: int, name: str) -> "Connection":
+    def join(cls, host: str, port: int, name: str, password: str | None = None) -> "Connection":
+        """Connect and join, answering the server's challenge with
+        `password` if it has one (shared/password.py)."""
         try:
             sock = socket.create_connection((host, port), timeout=CONNECT_SECONDS)
         except OSError as e:
@@ -108,24 +160,39 @@ class Connection:
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             sock.sendall(encode(Hello(PROTOCOL_VERSION, name, load_look())))
-            answer = decode(sock.makefile("rb").readline(MAX_LINE + 1))
-        except (OSError, ProtocolError) as e:
+            lines = HandshakeLines(sock)
+            answer = decode(lines.next())
+            if isinstance(answer, Challenge):
+                if password is None:
+                    sock.close()
+                    raise PasswordNeeded(f"{host}:{port} needs a password")
+                key = derive(password, answer.salt)
+                sock.sendall(encode(Answer(proof(key, answer.nonce))))
+                answer = decode(lines.next())
+        except (OSError, ProtocolError, ValueError) as e:  # (ValueError: a salt not hex)
             sock.close()
             raise JoinFailed(f"{host}:{port} didn't answer as a server: {e}") from e
         if isinstance(answer, Reject):
             sock.close()
+            if answer.reason == WRONG_PASSWORD:
+                raise WrongPassword("wrong password")
             raise JoinFailed(f"the server said no: {answer.reason}")
         if not isinstance(answer, Welcome):
             sock.close()
             raise JoinFailed(f"expected a welcome, got {answer.TYPE}")
         sock.settimeout(None)  # the reader blocks until there's something
-        return cls(sock, answer)
+        return cls(sock, answer, lines.rest)
 
     def _read(self) -> None:
-        stream = self.sock.makefile("rb")
+        inflater = Inflater()
         try:
-            while line := stream.readline(MAX_LINE + 1):
-                self.inbox.put(decode(line))
+            data, self._rest = self._rest, b""
+            while True:
+                for line in inflater.feed(data):
+                    self.inbox.put(decode(line))
+                data = self.sock.recv(READ_CHUNK)
+                if not data:
+                    break
         except (OSError, ProtocolError, ValueError) as e:
             if not self._closed:
                 log.warning("connection: %s", e)
@@ -135,7 +202,8 @@ class Connection:
         if self._closed:
             return
         try:
-            self.sock.sendall(encode(message))
+            with self._send_lock:
+                self.sock.sendall(self._deflater.pack(encode(message)))
         except OSError as e:
             log.warning("sending: %s", e)
             self._closed = True
@@ -155,7 +223,7 @@ class Connection:
             self._closed = True
         with contextlib.suppress(OSError):
             self.sock.shutdown(socket.SHUT_RDWR)
-        self.sock.close()
+        self.sock.close()  # (wakes the reader thread's recv: an error, it stops)
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,10 +331,12 @@ class NetworkSession:
         self._new_floor()
 
     @classmethod
-    def join(cls, host: str, port: int, name: str, predict: bool = True) -> "NetworkSession":
+    def join(
+        cls, host: str, port: int, name: str, predict: bool = True, password: str | None = None
+    ) -> "NetworkSession":
         """Connect, join, and wait for the first update (so you're in the
         world before the first frame)."""
-        session = cls(Connection.join(host, port, name), predict)
+        session = cls(Connection.join(host, port, name, password), predict)
         session.asked_name = name
         with contextlib.suppress(queue.Empty):
             session._take(session.connection.inbox.get(timeout=CONNECT_SECONDS))
@@ -318,6 +388,8 @@ class NetworkSession:
             events = self.mirror.handle(message)
         except ProtocolError as e:
             log.warning("server: %s", e)
+            if isinstance(message, Update):  # a delta that didn't fit: every next one won't
+                self._ended = self._ended or OUT_OF_STEP
             return []
         # Your own joining isn't news to you.
         own = self.mirror.player_id
@@ -325,7 +397,7 @@ class NetworkSession:
         if isinstance(message, NewFloor):
             self._new_floor()
         elif isinstance(message, Update):
-            when = message.snapshot.tick * self.mirror.config.dt
+            when = self.mirror.world.tick * self.mirror.config.dt
             poses = {
                 p.id: Pose(p.x, p.y, p.z, p.angle, p.crouching, not p.on_ground)
                 for p in self.mirror.world.players.values()
@@ -342,7 +414,7 @@ class NetworkSession:
                 own = self.mirror.player_id
                 names = tuple(p.name for p in self.mirror.world.players.values() if p.id != own)
                 if names:
-                    self._news.append(PlayersHere(message.snapshot.tick, names))
+                    self._news.append(PlayersHere(self.mirror.world.tick, names))
             me = self.mirror.player
             if self.predict and me is not None:
                 self.predictor.reconcile(self.mirror.world, me, message.ack)
