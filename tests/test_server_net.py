@@ -15,7 +15,6 @@ import pytest
 
 from ok_doomer.bot.brain import Wanderer
 from ok_doomer.bot.client import BotRejected, Link, run_bot
-from ok_doomer.server import net
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
 from ok_doomer.server.net import TcpServer
@@ -168,11 +167,9 @@ def test_a_bad_line_after_joining_drops_the_player() -> None:
     _run(test)
 
 
-def test_no_hello_in_time_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(net, "HELLO_SECONDS", 0.2)
-
+def test_no_hello_in_time_is_dropped() -> None:
     async def test() -> None:
-        async with _serving() as server:
+        async with _serving(handshake_seconds=0.2) as server:
             link = await _connect(server)
             assert await _read(link) is None  # silence, then hung up on
             await link.close()

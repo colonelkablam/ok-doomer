@@ -12,11 +12,14 @@ from ok_doomer.bot.brain import Wanderer
 from ok_doomer.shared.bots import Fighter
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import DEATHMATCH
+from ok_doomer.shared.password import derive, proof
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import (
     MAX_LINE,
     PROTOCOL_VERSION,
+    Answer,
     Bye,
+    Challenge,
     Deflater,
     Hello,
     Inflater,
@@ -57,14 +60,23 @@ class Link:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         return cls(reader, writer)
 
-    async def hello(self, hello: Hello) -> Message | None:
-        """Send the Hello; the answer (a Welcome, after which it's all
-        compressed, or a Reject), or None if the server hung up."""
+    async def hello(self, hello: Hello, password: str | None = None) -> Message | None:
+        """Send the Hello (and answer a challenge with `password`, if the
+        server has one); the answer (a Welcome, after which it's all
+        compressed, or a Reject; a Challenge, given no password), or None
+        if the server hung up."""
         self.writer.write(encode(hello))
         line = await self.reader.readline()
         if not line:
             return None
         answer = decode(line)
+        if isinstance(answer, Challenge) and password is not None:
+            key = await asyncio.to_thread(derive, password, answer.salt)  # (~50 ms)
+            self.writer.write(encode(Answer(proof(key, answer.nonce))))
+            line = await self.reader.readline()
+            if not line:
+                return None
+            answer = decode(line)
         if isinstance(answer, Welcome):
             self._deflater = Deflater()
         return answer
@@ -95,13 +107,20 @@ class Link:
 
 
 async def run_bot(
-    host: str, port: int, name: str = "bot", seed: int = 0, seconds: float | None = None
+    host: str,
+    port: int,
+    name: str = "bot",
+    seed: int = 0,
+    seconds: float | None = None,
+    password: str | None = None,
 ) -> WorldMirror:
     """Play until `seconds` have passed (None: until the server hangs up);
     the bot's mirror of the world, as it ended."""
     link = await Link.open(host, port)
     try:
-        welcome = await link.hello(Hello(PROTOCOL_VERSION, name))
+        welcome = await link.hello(Hello(PROTOCOL_VERSION, name), password)
+        if isinstance(welcome, Challenge):
+            raise BotRejected("the server needs a password (--password, or OK_DOOMER_PASSWORD)")
         if isinstance(welcome, Reject):
             raise BotRejected(welcome.reason)
         if not isinstance(welcome, Welcome):

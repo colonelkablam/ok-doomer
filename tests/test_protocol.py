@@ -18,7 +18,9 @@ from ok_doomer.shared.protocol import (
     MAX_LINE,
     MESSAGES,
     PROTOCOL_VERSION,
+    Answer,
     Bye,
+    Challenge,
     GameInfo,
     Hello,
     Input,
@@ -83,6 +85,8 @@ def _messages() -> list[Message]:
             3, "coop", SimConfig(tick_rate=30, movement=MovementConfig(walk_speed=4.0)), OFFICE
         ),
         Reject("server full"),
+        Challenge("00ff" * 8, "ab12" * 8),
+        Answer("c0de" * 16),
         Input(12, PlayerInput(0.5, -1.0, 1.25, -0.2, True, False, True)),
         Say("anyone seen the red pass?"),
         Update(
@@ -103,6 +107,7 @@ def _messages() -> list[Message]:
             2,
             8,
             5029,
+            True,
         ),
     ]
 
@@ -241,6 +246,7 @@ SCHEMAS = {
     14: "d7c69c70050cf69a",  # fists; a weapon key held; a hit's shove
     15: "13658323dc0b285f",  # deltas: an Update's world as changes to the tick before
     16: "13658323dc0b285f",  # zlib after the handshake (the framing; no message changed)
+    17: "df4c32e1169996d3",  # a password: Challenge and Answer; GameInfo says if one's needed
 }
 
 

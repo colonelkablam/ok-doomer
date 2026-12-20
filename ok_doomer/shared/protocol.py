@@ -5,8 +5,8 @@ line (UTF-8, ending "\\n"), with a "type" key naming it. Nothing else builds
 JSON by hand: `encode` and `decode` are the only way in and out, so the
 framing could change (UDP, a binary format) here alone.
 
-Compressed after the handshake: the Hello and the Welcome (or Reject) go
-as plain lines, so a client of other code still hears why it can't join;
+Compressed after the handshake: the Hello, any Challenge and Answer, and
+the Welcome (or Reject) go as plain lines, so a client of other code still hears why it can't join;
 then each way is one zlib stream (`Deflater`, `Inflater`), flushed after
 each batch of messages so each arrives whole. JSON's repetition
 compresses well, and the stream's dictionary carries over from message
@@ -17,6 +17,8 @@ A conversation:
 
     client                          server
     Hello(version, name)   ->
+                           <-       Challenge(salt, nonce): a server with a password
+    Answer(proof)          ->       (shared/password.py), within its handshake time
                            <-       Welcome(player_id, mode, config, map_text)
                                     (or Reject(reason), and the server hangs up)
     Input(seq, ...)        ->       one per client tick, numbered
@@ -60,9 +62,11 @@ from ok_doomer.shared.snapshot import BY_ID, POSITIONAL, Delta, Edit, Row, Rows,
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 16
+PROTOCOL_VERSION = 17
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
+# Reject reasons a client acts on (the rest it just shows).
+WRONG_PASSWORD = "wrong password"
 
 
 class ProtocolError(ValueError):
@@ -98,6 +102,26 @@ class Reject:
 
     TYPE: ClassVar[str] = "reject"
     reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class Challenge:
+    """Server -> client, after the Hello, from a server with a password:
+    prove you know it. `salt`: the server's, for the key; `nonce`: this
+    connection's, to answer (shared/password.py). Both hex."""
+
+    TYPE: ClassVar[str] = "challenge"
+    salt: str
+    nonce: str
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """Client -> server: the answer to a Challenge (shared/password.py:
+    `proof`). Then a Welcome, or Reject(WRONG_PASSWORD)."""
+
+    TYPE: ClassVar[str] = "answer"
+    proof: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,14 +200,42 @@ class GameInfo:
     players: int
     max_players: int
     port: int
+    password: bool = False  # joining it needs one
 
 
 DISCOVERY_PORT = 5028  # UDP: Seek and GameInfo; the game itself is TCP (5029)
 MAX_DATAGRAM = 1024  # bytes: a Seek or a GameInfo is far smaller
 
-Message = Hello | Welcome | Reject | Input | Say | Update | NewFloor | Bye | Seek | GameInfo
+Message = (
+    Hello
+    | Challenge
+    | Answer
+    | Welcome
+    | Reject
+    | Input
+    | Say
+    | Update
+    | NewFloor
+    | Bye
+    | Seek
+    | GameInfo
+)
 MESSAGES: dict[str, type[Message]] = {
-    m.TYPE: m for m in (Hello, Welcome, Reject, Input, Say, Update, NewFloor, Bye, Seek, GameInfo)
+    m.TYPE: m
+    for m in (
+        Hello,
+        Challenge,
+        Answer,
+        Welcome,
+        Reject,
+        Input,
+        Say,
+        Update,
+        NewFloor,
+        Bye,
+        Seek,
+        GameInfo,
+    )
 }
 
 
@@ -240,11 +292,13 @@ class Deflater:
 
 class Inflater:
     """The other end: bytes as they arrive (any split) in, whole lines out.
-    ProtocolError if they're not zlib, or a line passes MAX_LINE."""
+    ProtocolError if they're not zlib, or a line passes `max_line` (a
+    server takes far shorter lines from a client than it sends)."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_line: int = MAX_LINE) -> None:
         self._z = zlib.decompressobj()
         self._partial = b""
+        self.max_line = max_line
 
     def feed(self, data: bytes) -> list[bytes]:
         lines: list[bytes] = []
@@ -256,8 +310,8 @@ class Inflater:
             data = self._z.unconsumed_tail
             *done, self._partial = (self._partial + out).split(b"\n")
             lines += [line + b"\n" for line in done]
-            if len(self._partial) > MAX_LINE:
-                raise ProtocolError(f"line too long (over {MAX_LINE} bytes)")
+            if len(self._partial) > self.max_line or any(len(x) > self.max_line for x in done):
+                raise ProtocolError(f"line too long (over {self.max_line} bytes)")
             if self._z.eof:
                 raise ProtocolError("the zlib stream ended")
         return lines
@@ -325,6 +379,10 @@ def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
         return Welcome(
             _int(d["player_id"]), _str(d["mode"]), from_dict(SimConfig, config), _str(d["map_text"])
         )
+    if kind is Challenge:
+        return Challenge(_str(d["salt"]), _str(d["nonce"]))
+    if kind is Answer:
+        return Answer(_str(d["proof"]))
     if kind is Reject:
         return Reject(_str(d["reason"]))
     if kind is Input:
@@ -358,6 +416,7 @@ def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
             _int(d["players"]),
             _int(d["max_players"]),
             _int(d["port"]),
+            _bool(d.get("password", False)),
         )
     raise ProtocolError(f"no decoder for {kind.TYPE}")  # pragma: no cover
 

@@ -154,6 +154,15 @@ map instead, `--config server.toml` reads settings (`ServerConfig` in
 `ok_doomer/server/config.py`). Ctrl+C (or SIGTERM) stops it, telling
 everyone. It needs only Python: no install step on the Pi.
 
+To need a password to join, give it in the environment (a command line's
+`--password` works too, but other users of the machine can see it). The
+game asks for it when you join; bots and `--connect` read the same
+variable:
+
+```bash
+OK_DOOMER_PASSWORD='something' .venv/bin/python -m ok_doomer.server --port 5029
+```
+
 ## Develop
 
 ```bash

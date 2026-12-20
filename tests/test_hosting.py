@@ -116,18 +116,22 @@ if sys.platform != "win32":
 
 
 @pytest.mark.parametrize(
-    ("mode", "map_name"), [("coop", "Ground Floor"), ("deathmatch", "Open Plan")]
+    ("mode", "map_name", "password"),
+    [("coop", "Ground Floor", ""), ("deathmatch", "Open Plan", ""), ("coop", "Ground Floor", "pw")],
 )
-def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch, mode: str, map_name: str) -> None:
-    """HOST GAME: the server starts (deathmatch: in the arena), you join it,
-    the greeting says where; leaving stops the server."""
+def test_hosting_from_the_menu(
+    monkeypatch: pytest.MonkeyPatch, mode: str, map_name: str, password: str
+) -> None:
+    """HOST GAME: the server starts (deathmatch: in the arena; with a
+    password, needing it), you join it, the greeting says where; leaving
+    stops the server."""
     from ok_doomer.client import menu as menu_mod
     from ok_doomer.client.config import ClientConfig, RenderConfig
     from ok_doomer.client.menu import HostGame, Quit
 
     monkeypatch.setattr(hosting, "DEFAULT_PORT", free_port(0))
     bots = 1 if mode == "deathmatch" else 0  # (and a bot in the arena)
-    choices: list[object] = [HostGame(mode, bots), Quit()]
+    choices: list[object] = [HostGame(mode, bots, password), Quit()]
     seen: dict[str, Any] = {}
 
     def fake_play(
@@ -148,9 +152,14 @@ def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch, mode: str, map_n
     real_start = HostedServer.start.__func__  # type: ignore[attr-defined]
 
     def start(
-        cls: type, name: str, preferred_port: int = 0, mode: str = "coop", bots: int = 0
+        cls: type,
+        name: str,
+        preferred_port: int = 0,
+        mode: str = "coop",
+        bots: int = 0,
+        password: str = "",
     ) -> HostedServer:
-        host: HostedServer = real_start(cls, name, free_port(0), mode, bots)
+        host: HostedServer = real_start(cls, name, free_port(0), mode, bots, password)
         started.append(host)
         return host
 
@@ -163,3 +172,6 @@ def test_hosting_from_the_menu(monkeypatch: pytest.MonkeyPatch, mode: str, map_n
     assert seen["map"] == map_name
     assert seen["greeting"] == f"Hosting: others can join at {host.where()}"
     assert host.process.poll() is not None  # stopped on leaving
+    if password:  # it needed one: by the environment, not on its command line
+        assert password not in list(host.process.args)  # type: ignore[arg-type]
+        assert "joining needs a password" in hosting.log_path().read_text()

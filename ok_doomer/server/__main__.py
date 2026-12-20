@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import dataclasses
 import logging
+import os
 import signal
 import sys
 import threading
@@ -21,6 +22,7 @@ from ok_doomer.server.game import GameServer
 from ok_doomer.server.net import TcpServer
 from ok_doomer.shared.config import ConfigError, load_toml
 from ok_doomer.shared.mapfile import MapError, parse_map
+from ok_doomer.shared.password import ENVIRONMENT
 from ok_doomer.shared.world import ModeNotSupported
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -38,6 +40,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--name", help="the game's name in lists of games found")
     parser.add_argument(
+        "--password",
+        help=f"a password to join (better in the environment, {ENVIRONMENT}: "
+        "other users can see a command line)",
+    )
+    parser.add_argument(
         "--exit-with-stdin",
         action="store_true",
         help="stop (cleanly) when standard input closes: run by a game hosting it",
@@ -49,8 +56,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         config = load_toml(ServerConfig, args.config) if args.config else ServerConfig()
-        keys = ("host", "port", "storey", "mode", "name", "bots")
+        keys = ("host", "port", "storey", "mode", "name", "bots", "password")
         overrides = {k: getattr(args, k) for k in keys}
+        overrides["password"] = args.password or os.environ.get(ENVIRONMENT) or None
         config = dataclasses.replace(
             config, **{k: v for k, v in overrides.items() if v is not None}
         )
@@ -58,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         if map_text is not None:
             parse_map(map_text)  # fail here, not on the first join
         game = GameServer(config, args.seed, map_text)
+        if game.has_password:
+            logging.getLogger(__name__).info("joining needs a password")
     except (OSError, MapError, ConfigError, ModeNotSupported, KeyError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

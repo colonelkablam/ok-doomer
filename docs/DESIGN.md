@@ -148,7 +148,8 @@ means adding a module and registering it, not editing a dozen files.
   14 fists, a weapon key held (one press, one switch) and how hard a
   hit shoved an enemy, 15 deltas (an `Update` carries a `Snapshot`
   whole, as `"snapshot"`, or a `Delta`, as `"delta"`), 16 zlib after the
-  handshake (the framing: no message changed, the fingerprint is 15's);
+  handshake (the framing: no message changed, the fingerprint is 15's),
+  17 a server password (`Challenge`, `Answer`; `GameInfo.password`);
   bumped whenever the
   wire format changes, so different code refuses at once with both
   versions rather than half-working: a version 1 server, from before
@@ -384,24 +385,59 @@ means adding a module and registering it, not editing a dozen files.
      the benchmark's worst case (12 Drones chasing, staples flying) 533
      to 468 (staples 115 to 72, players 63 to 41, doors 38 to 26: the
      Drones' ~208, already at 3 places, are most of what's left).
-- **Password and flood limits** [planned, `claude/netcode`, the user 13
-  Dec 2026; were Internet, step 5 (a) and (c), worth having on a LAN
-  too]:
-  - *A server password* (optional: `--password`, and on the host's
-    menu). Never sent as itself: the server's hello carries a random
-    challenge, the client answers with `hmac(password, challenge)`
-    (stdlib `hmac`, SHA-256), the server compares (`hmac.compare_digest`).
-    Nothing to sniff or replay, no TLS needed for it, and it works the
-    same over UDP. Wrong or missing: refused, with why ("WRONG
-    PASSWORD"); the start screen asks for it when a server says it needs
-    one (LAN discovery says so too). Protocol bump.
-  - *Flood limits*, on the server: a client's line capped at a few KB
-    (only the server sends big ones: maps), longer drops the connection;
-    inputs at most a few ticks' worth ahead (more are dropped, as a
-    client can't play faster than the tick); chat a few lines a second;
-    connections per address and handshakes pending at once capped, and
-    a handshake not finished in a few seconds dropped. Each refusal
-    logged once, not once a message.
+- **Password and flood limits** [built, `claude/netcode`, 20 Dec 2026,
+  protocol 17; asked for by the user 13 Dec 2026; were Internet, step 5
+  (a) and (c), worth having on a LAN too]:
+  - *A server password* (`shared/password.py`; optional: the server's
+    `password` setting, `--password` or the environment's
+    `OK_DOOMER_PASSWORD`, which other users of the machine can't read as
+    they can a command line; HOST GAME's PASSWORD line). Never sent as
+    itself. The server makes a random salt when it starts and stretches
+    the password with scrypt once (2^14 rounds, 16 MB, ~40 ms): the key.
+    To a Hello it answers `Challenge(salt, nonce)`, a nonce fresh for the
+    connection; the client stretches what it was given the same way and
+    answers `Answer(hmac_sha256(key, nonce))`; the server compares
+    (`hmac.compare_digest`, constant time). So nothing to sniff, a
+    recorded answer useless on another connection, and a recorded
+    handshake costs scrypt per password guessed offline (it's what a LAN
+    eavesdropper could try). The server pays one HMAC per join, so
+    joins can't be used to load it. Wrong: `Reject("wrong password")`
+    (`WRONG_PASSWORD`, which the client acts on). The start screen asks
+    for it when a server challenges, or first when LAN discovery says one
+    is needed ("PASSWORD" on its line); a password that worked is kept in
+    memory for REJOIN, never saved (a file of passwords is worth
+    stealing; typing it again after a restart is the cost). Bots take
+    `--password` or the environment too. Not encryption: the game after
+    the handshake is in the clear, and a man in the middle could relay a
+    handshake and take the connection over; for the internet, that's TLS
+    or DTLS (below), and the challenge works inside either.
+  - *Flood limits* (`server/limits.py`, applied by `server/net.py`;
+    numbers in `ServerConfig`): a client's line at most `max_line` (4 KB:
+    an input is ~150 bytes; only the server sends big ones, maps), before
+    joining and after (the Inflater's cap), longer ends the connection; a
+    token bucket per client of `messages_per_second` (120, twice the
+    inputs an honest one sends) and `message_burst` (120, for TCP
+    delivering a stall's backlog at once): past the bucket, messages are
+    dropped quietly, and a second burst past it (sending well over the
+    rate for seconds) disconnects, "flooding". Inputs past the queue and
+    chat past `chat_burst` were already dropped. Connections open from
+    one address `per_address` (4) and handshaking at once `max_pending`
+    (16), refused with a Reject saying which; the Hello and any Answer
+    within `handshake_seconds` (3); `wrong_passwords` (5) from one
+    address in `wrong_password_window_seconds` (60) and it waits until
+    the oldest is out of the window. Each refusal logged once a minute
+    per address and reason, a joined client's odd messages and dropped
+    chat once, not once a message.
+  - *For the internet* (when that milestone comes): the challenge carries
+    over to UDP unchanged, and there also proves the client is at the
+    address it claims (no replies aimed at a spoofed one). Limits by
+    address assume one machine an address, true on a LAN; on the
+    internet many players can share one (carrier-grade NAT, a
+    university), so one guessing passwords would lock out the rest
+    behind it: `per_address` and the lockout want loosening there, or
+    keying on something else once there are accounts or tokens. 4 KB
+    lines are already more than a ~1200-byte UDP packet: the line cap
+    becomes the packet size.
 - **Internet play** [planned, its own milestone (the user, 13 Dec 2026),
   after netcode; its place in the order not yet decided]. Today it works
   over a private network (Tailscale and the like: Internet, step 5) with
@@ -422,8 +458,9 @@ means adding a module and registering it, not editing a dozen files.
   - Packets kept under ~1200 bytes (below the internet's usual MTU, so
     nothing is fragmented): deltas and compression are what make that
     possible, so netcode comes first.
-  - A connection handshake with the challenge above (also stops spoofed
-    addresses being used to aim our replies at someone else).
+  - A connection handshake with the challenge above (built: "Password
+    and flood limits"; also stops spoofed addresses being used to aim our
+    replies at someone else).
   - Then what a public server needs (Internet, step 5): TLS or DTLS if
     anything secret is sent, the server as a sandboxed service, one port
     forwarded. A relay (players without an open port) only if asked for.
@@ -616,7 +653,8 @@ means adding a module and registering it, not editing a dozen files.
   dictionary of typical messages, `zlib`'s `zdict`, to get some of the
   gain back): measure then.
 - Join handshake: client sends protocol version and name; server rejects on
-  version mismatch, otherwise sends the map file text and the player id.
+  version mismatch, with a password challenges (below, "Password and
+  flood limits"), otherwise sends the map file text and the player id.
   (No map hash check: the server is the source of the map.)
 - Client owns its view angle: turning is instant locally and the angle is sent
   with each input. Movement is server-authoritative.

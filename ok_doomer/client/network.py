@@ -51,12 +51,16 @@ from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
+from ok_doomer.shared.password import derive, proof
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.prediction import Predictor
 from ok_doomer.shared.protocol import (
     MAX_LINE,
     PROTOCOL_VERSION,
+    WRONG_PASSWORD,
+    Answer,
     Bye,
+    Challenge,
     Deflater,
     Hello,
     Inflater,
@@ -93,6 +97,14 @@ class JoinFailed(Exception):
     """Couldn't join: refused by the server, or no server there."""
 
 
+class PasswordNeeded(JoinFailed):
+    """The server wants a password, and none was given: ask for one."""
+
+
+class WrongPassword(JoinFailed):
+    """The password given was wrong."""
+
+
 class Connection:
     """A joined connection to a server: send from the game thread, receive
     from a queue the reader thread fills (None: the connection's gone).
@@ -111,7 +123,9 @@ class Connection:
         self._reader.start()
 
     @classmethod
-    def join(cls, host: str, port: int, name: str) -> "Connection":
+    def join(cls, host: str, port: int, name: str, password: str | None = None) -> "Connection":
+        """Connect and join, answering the server's challenge with
+        `password` if it has one (shared/password.py)."""
         try:
             sock = socket.create_connection((host, port), timeout=CONNECT_SECONDS)
         except OSError as e:
@@ -121,11 +135,20 @@ class Connection:
             sock.sendall(encode(Hello(PROTOCOL_VERSION, name, load_look())))
             stream = sock.makefile("rb")
             answer = decode(stream.readline(MAX_LINE + 1))
-        except (OSError, ProtocolError) as e:
+            if isinstance(answer, Challenge):
+                if password is None:
+                    sock.close()
+                    raise PasswordNeeded(f"{host}:{port} needs a password")
+                key = derive(password, answer.salt)
+                sock.sendall(encode(Answer(proof(key, answer.nonce))))
+                answer = decode(stream.readline(MAX_LINE + 1))
+        except (OSError, ProtocolError, ValueError) as e:  # (ValueError: a salt not hex)
             sock.close()
             raise JoinFailed(f"{host}:{port} didn't answer as a server: {e}") from e
         if isinstance(answer, Reject):
             sock.close()
+            if answer.reason == WRONG_PASSWORD:
+                raise WrongPassword("wrong password")
             raise JoinFailed(f"the server said no: {answer.reason}")
         if not isinstance(answer, Welcome):
             sock.close()
@@ -279,10 +302,12 @@ class NetworkSession:
         self._new_floor()
 
     @classmethod
-    def join(cls, host: str, port: int, name: str, predict: bool = True) -> "NetworkSession":
+    def join(
+        cls, host: str, port: int, name: str, predict: bool = True, password: str | None = None
+    ) -> "NetworkSession":
         """Connect, join, and wait for the first update (so you're in the
         world before the first frame)."""
-        session = cls(Connection.join(host, port, name), predict)
+        session = cls(Connection.join(host, port, name, password), predict)
         session.asked_name = name
         with contextlib.suppress(queue.Empty):
             session._take(session.connection.inbox.get(timeout=CONNECT_SECONDS))

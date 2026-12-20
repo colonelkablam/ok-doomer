@@ -8,9 +8,11 @@ import argparse
 import asyncio
 import contextlib
 import logging
+import os
 import sys
 
 from ok_doomer.bot.client import BotRejected, run_bot
+from ok_doomer.shared.password import ENVIRONMENT
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
@@ -22,10 +24,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", default="bot")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--seconds", type=float, help="how long to play (default: until stopped)")
+    parser.add_argument(
+        "--password",
+        help=f"the server's password (better in the environment, {ENVIRONMENT}: "
+        "other users can see a command line)",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    password = args.password or os.environ.get(ENVIRONMENT) or None
     host, _, port = args.connect.rpartition(":")
     if not host or not port.isdigit():
         print("error: --connect wants HOST:PORT, e.g. 127.0.0.1:5029", file=sys.stderr)
@@ -36,7 +44,10 @@ def main(argv: list[str] | None = None) -> int:
             [args.name] if args.count == 1 else [f"{args.name} {i + 1}" for i in range(args.count)]
         )
         await asyncio.gather(
-            *(run_bot(host, int(port), n, args.seed + i, args.seconds) for i, n in enumerate(names))
+            *(
+                run_bot(host, int(port), n, args.seed + i, args.seconds, password)
+                for i, n in enumerate(names)
+            )
         )
 
     with contextlib.suppress(KeyboardInterrupt):
