@@ -115,8 +115,9 @@ manager's office north of a corridor, a break room (vending machine,
 cooler, sofa) south. The power's already on. The lifts are an executive
 floor's: locked (gold), so going on up needs the **executive (gold) pass**,
 which is on the manager's desk, behind a door the **facilities (red) pass**
-opens; that's on a sales desk. Ride up and it's "FLOOR 1 COMPLETE" (more
-floors to come).
+opens; that's on a sales desk. Four Middle Managers (co-op): two on the
+sales floor, one at the break room's door, one in the manager's office.
+Ride up and it's "FLOOR 1 COMPLETE" (more floors to come).
 
 Planned, roughly in order [planned]:
 
@@ -302,7 +303,7 @@ behaviours (see "NPC design" below).
 | **Possessed Swivel Chair** | Charger | Lines up, then rolls at you fast | Ram (knockback) | Dodges badly; hits walls and spins |
 | **Haywire Photocopier** | Turret | Stationary, turns to face you | Wads of jammed paper (slow projectile) | Tanky; dies in a toner cloud that briefly blinds. Inert copiers are furniture, so you never quite trust one |
 | **Office Drone** [built: shuffles after you, swipes when close] | Grunt (Doom's zombieman) | Shuffles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: the stereotype 1980s pen-pusher (chosen 8 Dec 2026): bald, glasses, a short-sleeved cream shirt, a thin dark tie, a pocket protector with pens, grey trousers; sickly green skin; glowing red eyes behind the glasses (2 x 2 voxels each, lit in the dark). The players' build, hunched; its own poses: a shuffle, not the players' stride |
-| **Middle Manager** [next: `claude/ranged`, decided 20 Dec 2026] | Soldier | Keeps a range, steps aside after a throw (taking cover later), shouts | Thrown memos (fast projectile) | The first ranged enemy, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
+| **Middle Manager** [built: `claude/ranged`, 20 Dec 2026; tuning by play open] | Soldier | Keeps a range (6 cells), backs off facing you if you're within 2.5 (throws anyway once a wall stops it), steps aside after each throw; taking cover [planned] | Thrown memos: a screwed-up ball of paper, 10 cells a second (half a staple's), 8 damage, aimed at your middle within 3 degrees; harmless to other enemies | The first ranged enemy, after the Drone. A navy suit with shoulder pads, a red tie, slicked-back black hair; the Drone's sickly skin and glowing eyes; upright and brisk. Four on floor 1. Its voice is wordless for now (a muttered "mm-hm", "ah-HAH!", a barked "HAH!"); spoken lines ("Synergy!", "Let's take this offline!") [planned] |
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
 | **HR Rep** | Support | Keeps away from you, buffs nearby enemies | "Performance Review": slows you | Priority target |

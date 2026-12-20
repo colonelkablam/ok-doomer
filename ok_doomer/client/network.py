@@ -32,6 +32,7 @@ from ok_doomer.client.animation import Gait, Stride, enemy_pose, flashing
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
+from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
     ease_eye,
@@ -40,7 +41,14 @@ from ok_doomer.client.session import (
     world_boxes,
 )
 from ok_doomer.client.settings import load_look
-from ok_doomer.client.sprites import HELD_SPRITES, PLAYER_DEAD, PLAYER_PAIN, armed_name
+from ok_doomer.client.sprites import (
+    HELD_SPRITES,
+    MEMO_MIDDLE,
+    MEMO_SPRITE,
+    PLAYER_DEAD,
+    PLAYER_PAIN,
+    armed_name,
+)
 from ok_doomer.client.standin import StandIns, staple_in_flight
 from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.cubicles import CubicleDoor
@@ -515,17 +523,17 @@ class NetworkSession:
         ahead = self._server_now() + half_trip - world.tick * self.mirror.config.dt
         ahead = max(0.0, min(ahead, EXTRAPOLATE_SECONDS))
         now = world.tick * self.mirror.config.dt + ahead
-        return [
-            staple_in_flight(
-                s.x + s.vx * ahead,
-                s.y + s.vy * ahead,
-                s.z + s.vz * ahead,
-                math.atan2(s.vy, s.vx),
-                now - s.born * self.mirror.config.dt,
-            )
-            for s in world.projectiles
-            if s.owner != self.mirror.player_id  # yours: the stand-ins (client/standin.py)
-        ]
+        out = []
+        for s in world.projectiles:
+            if s.owner == self.mirror.player_id:
+                continue  # yours: the stand-ins (client/standin.py)
+            x, y, z = s.x + s.vx * ahead, s.y + s.vy * ahead, s.z + s.vz * ahead
+            heading = math.atan2(s.vy, s.vx)
+            if s.kind == MEMO_SPRITE:  # a Middle Manager's
+                out.append(SpriteInstance(MEMO_SPRITE, x, y, z - MEMO_MIDDLE / ART_SIZE, heading))
+            else:
+                out.append(staple_in_flight(x, y, z, heading, now - s.born * self.mirror.config.dt))
+        return out
 
     def people(self) -> list[tuple[str, float, float]]:
         return list(self._people)

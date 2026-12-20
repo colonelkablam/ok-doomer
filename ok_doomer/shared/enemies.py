@@ -37,10 +37,16 @@ class EnemyAttack:
     (it stands, open). A hit that stuns it (its pain chance) cancels it.
     Each wind-up is its own length, `wind_up` give or take `wind_up_spread`
     (`wind_up_ticks`: from the enemy and when it started, so the client
-    works out the same without being sent it), so you can't learn the beat."""
+    works out the same without being sent it), so you can't learn the beat.
+
+    A throw (`kind` "throw") has the same three parts: the wind-up, the
+    throw (a projectile, the attack's name its kind, at `speed`, aimed at
+    their middle give or take `aim_spread` degrees: shared/projectiles.py,
+    `throw`), the recovery. Started at anyone within `start_within` it can
+    see, in front of it within `arc`; `reach` and `sweep` aren't used."""
 
     name: str
-    kind: str  # "melee" (later "throw": a projectile)
+    kind: str  # "melee" or "throw"
     damage: int
     reach: float  # cells: from its centre to the edge of your body
     arc: float  # degrees either side of the way it faces
@@ -50,6 +56,8 @@ class EnemyAttack:
     recovery: float  # seconds, after the strike
     track: float  # winding up, it turns this share of its type's turn rate
     wind_up_spread: float = 0.0  # seconds either side of `wind_up`, swing to swing
+    speed: float = 0.0  # a throw's: cells a second
+    aim_spread: float = 0.0  # a throw's: degrees off their middle, at most, either way
 
 
 ENEMY_ATTACKS: dict[str, EnemyAttack] = {}
@@ -84,6 +92,29 @@ SWIPE = register_enemy_attack(
 )
 
 
+# The Middle Manager's (decided 20 Dec 2026): a memo, screwed up and thrown
+# overarm. Slow enough to dodge at its range (from 6 cells it takes 0.6 s,
+# and the wind-up shows 0.4-0.6 s before), a little less than a staple's
+# hurt. About 4 health a second from one throwing at you, all hitting.
+MEMO = register_enemy_attack(
+    EnemyAttack(
+        "memo",
+        "throw",
+        damage=8,
+        reach=0.0,
+        arc=15.0,
+        sweep=(0.0, 0.0),
+        start_within=10.0,
+        wind_up=0.5,
+        recovery=0.6,
+        track=0.8,
+        wind_up_spread=0.1,
+        speed=10.0,
+        aim_spread=3.0,
+    )
+)
+
+
 @dataclass(frozen=True, slots=True)
 class EnemyType:
     name: str  # also its map thing's type
@@ -110,6 +141,11 @@ class EnemyType:
     weave: float = 0.0
     pace_spread: float = 0.0
     knock: float = 0.0
+    # One that throws: chasing someone it can see, it stops `keep_range`
+    # cells off (0: it closes in), and nearer than `too_close` it backs off
+    # (shared/brains.py, back_off).
+    keep_range: float = 0.0
+    too_close: float = 0.0
     # Personality, 0..1: how keen to close in, how wary when hurt, how
     # drawn to a noise. The brain's goals read these when they score.
     weights: Mapping[str, float] = field(default_factory=dict)
@@ -152,6 +188,38 @@ DRONE = register_enemy_type(
         pace_spread=0.12,
         knock=0.02,  # a staple shoves it 0.2 cells, the mop 0.5
         weights={"aggression": 0.7, "caution": 0.2, "curiosity": 0.6},
+    )
+)
+
+
+# The first ranged enemy (decided 20 Dec 2026; GAME.md, Enemies): the
+# soldier. Keeps its distance, throws memos, steps aside after each throw,
+# backs off if you close in. Tougher than a Drone, quicker on its feet (a
+# brisk walk, still slower than you).
+MANAGER = register_enemy_type(
+    EnemyType(
+        "manager",
+        "the Middle Manager, who throws memos",
+        title="a Middle Manager",
+        health=50,  # five staples, or two mops and a staple
+        radius=0.25,
+        height=0.7,  # the players' build, upright
+        speed=2.4,
+        sight=14.0,
+        dark_sight=3.0,
+        fov_degrees=120.0,
+        reaction_seconds=0.5,
+        memory_seconds=10.0,
+        turn_degrees=300.0,
+        pain_chance=0.35,
+        attacks=("memo",),
+        brain="soldier",
+        weave=20.0,
+        pace_spread=0.1,
+        knock=0.015,
+        keep_range=6.0,
+        too_close=2.5,
+        weights={"aggression": 0.5, "caution": 0.5, "curiosity": 0.5},
     )
 )
 
@@ -258,6 +326,11 @@ class Mind:
     sidestep_until: int = -1
     # Shoved by a hit (shared/steering.py, `shove`): its slide, cells a second.
     knock: tuple[float, float] = (0.0, 0.0)
+    # After a throw, a step aside (radians off the way it faces) until a
+    # tick; backing off, the tick until which it's given up (a wall behind).
+    dodge: float = 0.0
+    dodge_until: int = -1
+    cornered_until: int = -1
 
     def target(self, now: int) -> tuple[int, Sighting] | None:
         """Who it's after, and what it knows of them: one in sight first,

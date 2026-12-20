@@ -22,6 +22,8 @@ brains.py) say where to go; this gets them there, a tick at a time.
   as they stop a player (`collision.move_box`). Getting nowhere for
   STUCK_SECONDS (something in the way the route doesn't know of: a desk),
   it sidesteps a moment, one way or the other, and tries again.
+- **Stepping**: aside after a throw, or backing off (`strafe`), it moves
+  without turning to the way it goes: it keeps facing you.
 - **Doors**: a shut hinged or double door in front of it, it opens (as a
   player would); a locked one stops it (it has no pass). Sliding doors
   open for it by themselves (shared/sim.py counts enemies by them).
@@ -159,6 +161,18 @@ def walk_to(
         mind.sidestep = math.pi / 2 if world.rng.random() < 0.5 else -math.pi / 2
         mind.sidestep_until = world.tick + round(SIDESTEP_SECONDS * world.config.tick_rate)
     return False
+
+
+def strafe(world: World, enemy: Enemy, mind: Mind, heading: float, share: float = 1.0) -> bool:
+    """Step along `heading` a tick's worth, at `share` of its pace, without
+    turning to it; True if it got most of the way (False: something's in
+    the way, or it's sliding from a shove)."""
+    if sliding(mind):
+        return False
+    want = enemy.pace * share * world.config.dt
+    x0, y0 = enemy.x, enemy.y
+    _move(world, enemy, math.cos(heading) * want, math.sin(heading) * want)
+    return math.hypot(enemy.x - x0, enemy.y - y0) >= STUCK_SHARE * want
 
 
 def _by_a_doorway(ways: Routes, enemy: Enemy) -> bool:

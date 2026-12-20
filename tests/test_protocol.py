@@ -247,6 +247,7 @@ SCHEMAS = {
     15: "13658323dc0b285f",  # deltas: an Update's world as changes to the tick before
     16: "13658323dc0b285f",  # zlib after the handshake (the framing; no message changed)
     17: "df4c32e1169996d3",  # a password: Challenge and Answer; GameInfo says if one's needed
+    18: "df4c32e1169996d3",  # enemy projectiles (memos, owner -enemy id) and the Middle Manager
 }
 
 

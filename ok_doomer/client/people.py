@@ -442,6 +442,81 @@ def _short_sleeves(m: VoxelModel, stance: Stance) -> None:
     m.ramp[sleeve], m.shade[sleeve] = DRONE_OUTFIT.skin
 
 
+# -- the Middle Manager (shared/enemies.py; GAME.md, Enemies) -------------
+#
+# The office worker's figure as a 1980s manager gone wrong: a navy suit
+# with big shoulder pads, white shirt, a red tie, slicked-back black hair,
+# the same sickly skin as the Drone's (paler) and its glowing red eyes.
+# Upright and brisk where the Drone shuffles hunched.
+MANAGER_OUTFIT = Outfit(skin=(MOSS, 12.0), hair=(GREY, 1.5), top=(BLUE, 5.0), legs=(BLUE, 4.0))
+MANAGER_LOOK = Look(body="1", hair="short")
+MANAGER_STAND = Stance(left_arm=4, right_arm=4)
+# Its walk: the players' stride, a little shorter, arms swinging less.
+STRIDE = (
+    Stance(Leg(20, 5), Leg(-16, 10), left_arm=-14, right_arm=14),
+    Stance(Leg(0, 0), Leg(8, 40), left_arm=0, right_arm=0),
+    Stance(Leg(-16, 10), Leg(20, 5), left_arm=14, right_arm=-14),
+    Stance(Leg(8, 40), Leg(0, 0), left_arm=0, right_arm=0),
+)
+# Its throw (shared/enemies.py, MEMO): the wind-up, the memo drawn back over
+# its shoulder, the other arm pointing at you, leaning back (the warning);
+# the throw, the arm come through in front, leaning into it, a foot forward.
+MANAGER_WIND_UP = Stance(Leg(10, 4), Leg(-14, 8), left_arm=80, right_arm=205, lean=-10)
+MANAGER_THROW = Stance(Leg(24, 10), Leg(-18, 6), left_arm=-10, right_arm=75, lean=18)
+
+
+def manager(stance: Stance = MANAGER_STAND, memo: bool = False) -> VoxelModel:
+    """The Middle Manager in `stance` (`memo`: a screwed-up memo in its
+    right hand, ready to throw)."""
+    upper = _upper_body(MANAGER_LOOK, MANAGER_OUTFIT)
+    upper.box((2, 3), (-3, 3), (21, 33), CREAM, 15.0)  # the shirt front, white
+    upper.box((3, 4), (-1, 1), (23, 31), BRICK, 9.0)  # the tie over it, red
+    upper.box((3, 4), (-1, 1), (31, 33), BRICK, 7.0)
+    for y in ((-4, -2), (2, 4)):  # the jacket's lapels, either side of the shirt
+        upper.box((2, 4), y, (24, 33), *_shade(MANAGER_OUTFIT.top, 1.0))
+    upper.box((-2, 3), (-7, -5), (31, 34), *MANAGER_OUTFIT.top)  # shoulder pads
+    upper.box((-2, 3), (5, 7), (31, 34), *MANAGER_OUTFIT.top)
+    for y in ((-3, -1), (1, 3)):  # the eyes, 2 x 2, glowing
+        upper.box((2, 3), y, (38, 40), *DRONE_EYE, glow=True)
+    upper.box((-4, 3), (-3, 3), (42, 44), *MANAGER_OUTFIT.hair)  # slicked back, flat
+    upper.box((-4, -3), (-3, 3), (38, 43), *MANAGER_OUTFIT.hair)
+    m = _figure(stance, upper, MANAGER_LOOK.body, MANAGER_OUTFIT)
+    if memo:
+        hip = stance.hip if stance.hip is not None else _hip_height(stance)
+        sx, sz = _rotated(SHOULDER, hip, stance.lean)
+        a = math.radians(stance.right_arm)
+        hx = sx + (ARM + HAND) * math.sin(a)
+        hz = sz - 0.5 - (ARM + HAND) * math.cos(a)
+        x0, z0 = round(hx) - 2, round(hz) - 2
+        m.box((x0, x0 + 4), (RIGHT_ARM_Y[0] - 1, RIGHT_ARM_Y[1] + 1), (z0, z0 + 4), CREAM, 15.0)
+    return m
+
+
+def manager_lying() -> VoxelModel:
+    """The Manager dead on its back (its eyes still lit)."""
+    return _laid_down(manager())
+
+
+def memo_ball() -> VoxelModel:
+    """A memo screwed up into a ball, in flight (sprites.MEMO_SPRITE): a
+    lumpy white ball MEMO_RADIUS voxels across its middle, grey creases."""
+    m = VoxelModel()
+    r = MEMO_RADIUS
+    rng = np.random.default_rng(7)
+    for x in range(-r, r + 1):
+        for y in range(-r, r + 1):
+            for z in range(-r, r + 1):
+                d = math.sqrt(x * x + y * y + z * z)
+                if d <= r + rng.uniform(-0.7, 0.3):
+                    crease = rng.random() < 0.18
+                    colour = (GREY, 11.0) if crease else (CREAM, 15.0 - rng.uniform(0, 1.5))
+                    m.box((x, x + 1), (y, y + 1), (z + r, z + r + 1), *colour)
+    return m
+
+
+MEMO_RADIUS = 4  # voxels
+
+
 ARMED_ARMS = (40.0, 50.0)  # degrees forward: left, right
 
 

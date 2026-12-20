@@ -290,6 +290,7 @@ UH: Vowel = ((640, 100, 1.0), (1190, 120, 0.5), (2390, 150, 0.12))
 AH: Vowel = ((730, 110, 1.0), (1090, 120, 0.55), (2440, 150, 0.12))
 MM: Vowel = ((250, 80, 1.0), (1000, 150, 0.1), (2300, 200, 0.04))  # lips shut: a hum
 AE: Vowel = ((660, 110, 1.0), (1720, 140, 0.7), (2410, 160, 0.25))  # lips back: teeth bared
+EH: Vowel = ((530, 100, 1.0), (1840, 140, 0.6), (2480, 160, 0.2))
 BRIGHTEST = 4000.0  # Hz: no harmonic above this (a voice's energy is low)
 COARSE = 32  # samples: how often a harmonic's loudness is worked out (< 1 ms)
 
@@ -665,6 +666,119 @@ def _drone_hurt(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
         rate, rng, 0.3, (82.0, 64.0), (MM, UH), 0.0, 0.5,
         breathy=0.1, tilt=1.05, harsh=0.5, snarl=0.4,
     )  # fmt: skip
+
+
+# -- the Middle Manager (shared/enemies.py) ------------------------------
+# A man's voice, higher than the Drone's growl (110-180 Hz): curt, clipped,
+# talking, not snarling; a touch rough, so it's not quite a man any more.
+
+
+@sound("manager_moan", variants=3, loudness=0.5)
+def _manager_moan(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Idle, muttering to itself: 0 "mm-hm" (agreeing with no one), 1 a
+    tut and a sigh ("tsk... hah"), 2 "uh-huh, uh-huh"."""
+    low = rng.uniform(108, 118)
+    if variant == 0:
+        mm = _voice(rate, rng, 0.18, (low * 1.1, low), (MM, MM), 0.0, 0.4, tilt=1.2)
+        hm = _voice(rate, rng, 0.26, (low * 1.25, low * 1.05), (MM, MM), 0.0, 0.3, tilt=1.2)
+        return _then(rate, mm, 0.05, hm)
+    if variant == 1:
+        t = _time(rate, 0.03)
+        tut = _unit(_band(_noise(rng, len(t)), rate, 2000, 6000) * _decay(t, 0.0003, 0.004))
+        sigh = _voice(
+            rate, rng, 0.55, (low * 1.15, low * 0.85), (AH, UH), 0.0, 0.2,
+            breathy=0.35, tilt=1.3,
+        )  # fmt: skip
+        return _then(rate, 0.5 * tut, 0.25, sigh)
+    parts: list[F64Array | float] = []
+    for i in range(2):
+        uh = _voice(rate, rng, 0.11, (low, low), (UH, UH), 0.0, 0.5, tilt=1.15)
+        huh = _voice(rate, rng, 0.17, (low * 1.15, low * 1.25), (UH, MM), 0.0, 0.3, tilt=1.15)
+        parts += [uh, 0.03, huh, 0.18 if i == 0 else 0.0]
+    return _then(rate, *parts)
+
+
+@sound("manager_alert", variants=2, loudness=0.8)
+def _manager_alert(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """It's seen you: 0 "hm? ah-HAH" (caught you); 1 a sharp "HEY!"
+    (shouting across the floor), rising, a little rough."""
+    low = rng.uniform(112, 122)
+    if variant == 0:
+        hm = _voice(rate, rng, 0.22, (low, low * 1.35), (MM, MM), 0.0, 0.7, tilt=1.2)
+        ah = _voice(rate, rng, 0.12, (low * 1.2, low * 1.2), (AH, AH), 0.0, 0.4, harsh=0.2)
+        hah = _voice(
+            rate, rng, 0.3, (low * 1.5, low * 1.2), (AH, AH), 0.0, 0.15,
+            breathy=0.15, tilt=0.85, harsh=0.4, snarl=0.2,
+        )  # fmt: skip
+        return _then(rate, hm, 0.12, ah, 0.03, hah)
+    return _voice(
+        rate, rng, 0.42, (low * 1.4, low * 1.6), (AE, EH), 0.0, 0.2,
+        rise=0.1, breathy=0.1, tilt=0.8, harsh=0.5, snarl=0.25,
+    )  # fmt: skip
+
+
+@sound("manager_search", variants=2, loudness=0.35)
+def _manager_search(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Lost you, looking: 0 a sceptical "hmm..." falling; 1 "where..."
+    (a muttered "weh-uh"), trailing off."""
+    low = rng.uniform(105, 115)
+    if variant == 0:
+        return _voice(rate, rng, 0.7, (low * 1.15, low * 0.9), (MM, MM), 0.0, 0.25, tilt=1.25)
+    return _voice(
+        rate, rng, 0.5, (low * 1.2, low * 0.95), (OO, UH), 0.0, 0.3, breathy=0.12, tilt=1.2
+    )
+
+
+@sound("manager_attack", variants=2, loudness=0.9)
+def _manager_attack(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Its throw's wind-up, the warning: a barked "HAH!" (0) or "HUP!"
+    (1), clipped, loud at once, rough."""
+    start = rng.uniform(140, 155)
+    vowels = (AH, UH) if variant == 0 else (UH, MM)
+    bark = _voice(
+        rate, rng, 0.28, (start, start * 0.8), vowels, 0.0, 0.08,
+        breathy=0.2, tilt=0.75, harsh=0.7, snarl=0.35,
+    )  # fmt: skip
+    t = _time(rate, 0.28)
+    huff = _band(_noise(rng, len(t)), rate, 600, 3000) * _decay(t, 0.003, 0.04)
+    return np.asarray(bark + 0.3 * _unit(huff))
+
+
+@sound("manager_hurt", variants=2, loudness=0.7)
+def _manager_hurt(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A Manager hit: a winded "oof" (0) or an affronted "ow!" (1)."""
+    if variant == 0:
+        return _voice(
+            rate, rng, 0.2, (150.0, 112.0), (OO, UH), 0.0, 0.15,
+            breathy=0.25, tilt=1.0, harsh=0.4,
+        )  # fmt: skip
+    return _voice(rate, rng, 0.24, (175.0, 130.0), (AH, OO), 0.0, 0.2, tilt=0.95, harsh=0.4)
+
+
+@sound("manager_death", loudness=0.8)
+def _manager_death(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Down: a long "nooo..." falling away, wavering (it can't believe
+    it), the voice breaking."""
+    start = rng.uniform(150, 160)
+    return _voice(
+        rate, rng, 1.2, (start, start * 0.55), (MM, OO), 0.05, 0.2,
+        breathy=0.18, tilt=1.2, waver=0.035, harsh=0.3,
+    )  # fmt: skip
+
+
+@sound("hit_memo", variants=2, loudness=0.6)
+def _hit_memo(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A screwed-up memo hitting someone: a light paper slap, then the
+    crinkle of it, bright and brief. Variant 1 crisper."""
+    t = _time(rate, 0.16)
+    top = 900.0 if variant == 0 else 1400.0
+    slap = _body(rate, rng, t, top, 0.01)
+    crinkle = np.zeros(len(t))
+    for _ in range(9):  # little cracks of paper, scattered
+        at = rng.uniform(0.005, 0.09)
+        crack = _band(_noise(rng, len(t)), rate, 2500, 9000) * _decay(t, 0.0002, 0.003, at)
+        crinkle += rng.uniform(0.3, 1.0) * crack * (t >= at)
+    return np.asarray(0.7 * slap + 0.5 * _unit(crinkle))
 
 
 # -- pickups ----------------------------------------------------------------

@@ -8,6 +8,8 @@ shared/spawn.py, which the simulation is a dependency of.
 
 Projectiles (staples): fired from the eye (shared/projectiles.py), they
 fly on each tick, and whoever one hits is hurt by its weapon's damage.
+An enemy's throw (a memo: shared/brains.py) flies the same, and hurts the
+player it hits by its attack's damage (an enemy it hits, not at all).
 
 Melee (the mop): everyone whose body is within reach (cells, from your
 centre to the edge of theirs), inside the arc in front of you (widened by
@@ -23,13 +25,14 @@ import math
 from collections.abc import Callable
 
 from ok_doomer.shared.collision import ThinWall, crosses
-from ok_doomer.shared.combat import strike
-from ok_doomer.shared.enemies import Enemy
+from ok_doomer.shared.combat import hurt, strike
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, ENEMY_TYPES, Enemy
 from ok_doomer.shared.events import Fired
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import fire, flight
 from ok_doomer.shared.raycast import cast_ray
+from ok_doomer.shared.shots import Projectile, thrower
 from ok_doomer.shared.sim import body_height, door_panels, hit_span
 from ok_doomer.shared.weapons import WEAPONS, WeaponType
 from ok_doomer.shared.world import World
@@ -57,8 +60,19 @@ def resolve_attacks(world: World) -> None:
         weapon = WEAPONS[event.weapon]
         ATTACKS[weapon.kind](world, attacker, weapon)
     for shot, victim in flight(world):
+        if thrower(shot) is not None:
+            if isinstance(victim, PlayerState):
+                hurt(world, victim, ENEMY_ATTACKS[shot.kind].damage, what=_title(world, shot))
+            continue
         weapon = WEAPONS[shot.kind]
         strike(world, victim, weapon.damage, by=shot.owner, shove=weapon.shove)
+
+
+def _title(world: World, shot: Projectile) -> str:
+    """Who threw it, as messages say ("a Middle Manager")."""
+    by = thrower(shot)
+    enemy = next((e for e in world.enemies if e.id == by), None)
+    return ENEMY_TYPES[enemy.type].title if enemy is not None else "something thrown"
 
 
 @register_attack("projectile")
