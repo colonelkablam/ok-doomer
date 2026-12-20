@@ -59,7 +59,10 @@ def test_walking_into_drones_and_furniture_never_gets_you_inside() -> None:
         p.x = ob.x + math.cos(side) * (ob.half_x + r + gap) * 1.42
         p.y = ob.y + math.sin(side) * (ob.half_y + r + gap) * 1.42
         p.z, p.z_velocity, p.on_ground = 0.0, 0.0, True
-        if world.map.is_solid(math.floor(p.x), math.floor(p.y)) or _deep_inside(world, p):
+        corners = [(p.x + sx * r, p.y + sy * r) for sx in (-1, 1) for sy in (-1, 1)]
+        if any(world.map.is_solid(math.floor(x), math.floor(y)) for x, y in corners):
+            continue  # (half in a wall: nowhere a player can be)
+        if _deep_inside(world, p):
             continue
         tried += 1
         toward = math.atan2(ob.y - p.y, ob.x - p.x) + rng.uniform(-0.7, 0.7)

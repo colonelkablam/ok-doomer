@@ -140,7 +140,7 @@ def test_empty_it_will_not_fire_and_you_go_to_the_mop() -> None:
     p = _gunned(world, 1, staples=1)
     p.weapons = "mop,staple_gun"
     fired = []
-    for _ in range(TICKS):
+    for _ in range(3 * TICKS):  # the shot, the gun's second's wait, the switch, a swing
         fired += [e for e in _tick(world, {1: _fire()}) if isinstance(e, Fired)]
     assert p.ammo["staples"] == 0
     assert [e.weapon for e in fired][0] == "staple_gun"

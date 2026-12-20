@@ -138,7 +138,7 @@ def test_the_whole_loop_blue_then_red() -> None:
 
 def test_deathmatch_starts_with_every_pass() -> None:
     world, _ = world_at(1.5, 1.5, mode="deathmatch")
-    assert world.passes == {"blue", "red", "gold"}
+    assert world.passes == {"blue", "green", "red", "gold"}
 
 
 def test_card_readers_by_locked_doors_light_once_the_team_can_open_them() -> None:

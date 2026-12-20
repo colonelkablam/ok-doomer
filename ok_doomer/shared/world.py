@@ -8,7 +8,7 @@ from ok_doomer.shared.config import SimConfig
 from ok_doomer.shared.cubicles import CubicleDoor, cubicle_doors_from_map
 from ok_doomer.shared.dispensers import Dispenser, dispensers_from_map
 from ok_doomer.shared.doors import Door, doors_from_map
-from ok_doomer.shared.enemies import Enemy, Mind, enemies_from_map
+from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy, Mind, enemies_from_map
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.furniture import footprint_obstacles
 from ok_doomer.shared.mapfile import GameMap
@@ -73,6 +73,11 @@ class World:
     over_until: int = -1
     # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.
     returns: dict[int, int] = field(default_factory=dict)
+    # What enemies carry (a map's `drops=`): enemy id -> its pickup's id. The
+    # pickup's taken (out of sight) until the enemy dies, then lies where it
+    # fell (combat.hurt_enemy). Where that is isn't sent: each end puts it by
+    # the body (`place_drops`), which is.
+    drops: dict[int, int] = field(default_factory=dict)
 
 
 class ModeNotSupported(ValueError):
@@ -96,6 +101,14 @@ def new_world(
         )
     )
     enemies = enemies_from_map(game_map, first_id=1) if GAME_MODES[mode].enemies else []
+    pickups = pickups_from_map(game_map)
+    drops = {}
+    enemy_things = [t for t in game_map.things if t.type in ENEMY_TYPES] if enemies else []
+    for enemy, thing in zip(enemies, enemy_things, strict=True):
+        carried = thing.prop("drops")
+        if carried is not None:  # with it, out of sight, until it's dropped
+            drops[enemy.id] = len(pickups)
+            pickups.append(Pickup(len(pickups), carried, enemy.x, enemy.y, enemy.z, taken=True))
     return World(
         game_map,
         mode,
@@ -104,7 +117,7 @@ def new_world(
         obstacles=obstacles,
         screens=tuple(desk_screens(game_map)),
         doors=doors_from_map(game_map),
-        pickups=pickups_from_map(game_map),
+        pickups=pickups,
         switches=switches_from_map(game_map),
         dispensers=dispensers_from_map(game_map),
         cubicle_doors=cubicle_doors_from_map(game_map),
@@ -112,7 +125,19 @@ def new_world(
         passes=set(PASS_COLOURS) if GAME_MODES[mode].all_passes else set(),
         enemies=enemies,
         next_id=1 + len(enemies),
+        drops=drops,
     )
+
+
+def place_drops(world: World) -> None:
+    """Each dead enemy's drop where its body lies (alive, it's carried: its
+    pickup's taken, so where it is doesn't matter)."""
+    for enemy in world.enemies:
+        pickup_id = world.drops.get(enemy.id)
+        if pickup_id is not None and enemy.dead:
+            pickup = world.pickups[pickup_id]
+            pickup.x, pickup.y = enemy.x, enemy.y
+            pickup.z = world.map.floor_at(enemy.x, enemy.y)
 
 
 def drain_events(world: World) -> list[Event]:

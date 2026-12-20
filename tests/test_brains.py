@@ -17,6 +17,7 @@ from ok_doomer.shared.enemies import (
     ENEMY_TYPES,
     SWIPE,
     Enemy,
+    Mind,
     Sighting,
     wind_up_ticks,
 )
@@ -203,6 +204,24 @@ def test_a_hit_can_stop_it_a_moment() -> None:
     assert all(b <= a for a, b in zip(xs, xs[1:], strict=False))  # shoved back, never on
     _run(world, 3)
     assert _drone(world).goal == "chase"
+
+
+def test_after_a_stun_hits_dont_stun_it_again_for_a_while() -> None:
+    from ok_doomer.shared.brains import PAIN_IMMUNE_SECONDS, stun
+
+    world = _world()
+    world.rng = _Always()  # every chance comes up
+    d = _drone(world)
+    mind = world.minds.setdefault(d.id, Mind())
+    stun(world, d, mind)
+    first = mind.pain_until
+    assert first == world.tick + round(PAIN_SECONDS * RATE)
+    world.tick += round(PAIN_IMMUNE_SECONDS * RATE) - 1
+    stun(world, d, mind)
+    assert mind.pain_until == first  # held at bay no longer: it comes on in fits
+    world.tick += 1
+    stun(world, d, mind)
+    assert mind.pain_until == world.tick + round(PAIN_SECONDS * RATE)
 
 
 def test_a_hit_shoves_it_away_from_whoever_hit_it() -> None:

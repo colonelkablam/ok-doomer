@@ -90,10 +90,18 @@ start the climb. Its plan:
    of light round it (they mark the way through); the "Boomer Industries"
    sign is dark, the lifts are dead.
 2. The **staff (blue) pass** lies on the reception desk. It opens the sliding
-   glass doors into the open-plan office.
-3. Through the open plan to the corridor. The **facilities (red) pass** is
-   on the boss's desk, through the secretary's office at the corridor's
-   west end. It opens the plant room's door at the east end.
+   glass doors into the open-plan office. You start unarmed (decided 20 Dec
+   2026: a build-up): fists, and the mop's in the gents off the corridor.
+3. Through the open plan (two Drones, apart, so you meet them one at a
+   time) to the corridor. The boss's office, through the secretary's at
+   the corridor's west end: a **Middle Manager**, who carries the
+   **stationery (green) pass** and drops it when it dies; the
+   **facilities (red) pass** is on the boss's desk.
+3a. Back up to the east office off the open plan: its back door (green)
+   opens into the **print room**, with the **staple gun** on the desk and
+   three boxes of staples. From here on it's a shooter.
+3b. The facilities pass opens the plant room's door at the corridor's east
+   end.
 4. Past the dark servers, round into the switch room: throw the **main
    breaker** (use, E; its red lamp blinks until you do, then shows green):
    the power comes back, the servers' lamps start blinking.
@@ -310,6 +318,17 @@ behaviours (see "NPC design" below).
 | **The Boss** [planned: `claude/floor-boss`] | Mini-boss | Paces, charges, enrages at half health | Memo volley; desk-slam shockwave | One on every floor (decided 20 Dec 2026): a head of department, from one template, named and titled for the floor (floor 1: the Sales Manager); holds the floor's lift pass |
 | **The CEO** | Final boss | Phases: golf putts, then a shredder, then the golden parachute | Varies by phase | Boardroom |
 
+**How tough each is** (decided 20 Dec 2026). Enemy health is measured
+against the staple gun, the weapon everyone has (10 a hit, one a second):
+fodder takes about 3 hits (the Drone, 30), a soldier about 5 (the Middle
+Manager, 50), a heavy about 20 (the Photocopier, ~200), a floor boss about
+80 (~800, with staples in its room), the CEO more. The stapler made short
+work of Drones (four a second; and each hit had a half chance to stun, so
+under fire one was stopped ~60% of the time and shoved back faster than it
+walked): now it fires once a second, and a stunned enemy can't be stunned
+again for 0.8 s from the hit (`brains.PAIN_IMMUNE_SECONDS`). Fists (5)
+are meant for one Drone at a time. Tuning by play is open.
+
 ## Office furniture
 
 Passive decoration. **Blocking** things stop movement (and, later, shots).
@@ -348,7 +367,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Coffee table (`coffee_table`): amber glass in a dark frame on four chrome legs, three magazines at one end, upright to someone walking up from the open side: two side by side, one fanned over them, each a masthead band, a picture (a skyline, a chart, a portrait) and cover lines; things rest on it, the fern at the other end. A small fern (`fern`) in a copper bowl, for a table or a desk | yes (the fern: no) | [built] |
 | Coffee cup (`coffee_cup`, a pickup): a chunky white office mug with a blue band, full of coffee, its handle turned to its map angle; on the odd desk beside the keyboard. Walk up to it: +5 coffee (a HUD message, "Coffee +5"); left lying if your coffee's full. Four boxes and a handle: a box whose faces across it have a dark square in them, a square loop (see-through, as a C, looked wrong). ~1.9x real size (16 cm across: bigger than the desk things' 1.6x, to catch the eye) | no | [built] |
 | Kitchen area (kitchenette): a run of counter units with a sink, a kettle, a microwave, a fridge, a few mugs, a "PLEASE WASH YOUR OWN CUPS" sign | yes | planned |
-| Washrooms (loos), box models against the walls: runs of toilet cubicles (`cubicles_two` to `_five`, a run of five across a room's end wall, `kind=gents` or `ladies`), big enough to step into: beige laminate partitions on a gap above the floor under a chrome headrail, a lighter return either side of each, so the door between is narrower than the cubicle; a close-coupled WC in each (the pan one solid block of white porcelain, a black lid down on top, a white cistern with a chrome lever); a loo roll on a chrome arm on the partition beside it (drawn, never in the way); a door each, hinged on the left as you face it, opening outwards on use (E), with a small VACANT/ENGAGED slot and knob by the latch on the right, a thumb-turn inside. The first of a run starts open; the second is ENGAGED for good, with feet under the door: black shoes and trousers round the ankles in the gents, red court shoes and a handbag in the ladies ("Engaged: someone's in there"). Step in, shut the door, jump onto the loo: hidden, your feet off the floor. Square wall-hung urinals (`urinals_two` to `_four`), low on the wall, a blue deodorising block, a chrome flush valve and pipe, screens between and at the ends. Vanity units (`basins_two` to `_four`): brown wood-grain doors with chrome knobs, a dark marbled counter with white basins let in, a chrome pillar tap and spout over each, a mirror (a grey sheen: no reflections) the unit's width. White hand dryers (PRESS), in rows. A yellow CAUTION WET FLOOR A-frame. Door plates (`poster kind=gents`, `ladies`): the standard pictograms, black on a white plate in an aluminium edge, after the user's reference sign (10 Dec 2026; the woman's A-line dress and angled arms, the man's square shoulders, white gaps between arms and body), no words (they'd be a smudge at this resolution); a WASH HANDS card (`kind=wash_hands`) with a tap and cupped hands. The ground floor: Gents (5 cubicles, 5 urinals a cell clear of the cubicles (a sixth by them left a gap a player wedged in), 4 basins, 4 dryers), Ladies (5 cubicles, 4 basins, 4 dryers) | yes (not the dryers, plates or card); the toilets, a sofa or a coffee table can be stood on | [built] |
+| Washrooms (loos), box models against the walls: runs of toilet cubicles (`cubicles_two` to `_five`, a run of five across a room's end wall, `kind=gents` or `ladies`), big enough to step into: beige laminate partitions on a gap above the floor under a chrome headrail, a lighter return either side of each, so the door between is narrower than the cubicle; a close-coupled WC in each (the pan one solid block of white porcelain, a black lid down on top, a white cistern with a chrome lever); a loo roll on a chrome arm on the partition beside it (drawn, never in the way); a door each, hinged on the left as you face it, opening outwards on use (E), with a small VACANT/ENGAGED slot and knob by the latch on the right, a thumb-turn inside. The first of a run starts open; the second is ENGAGED for good, with feet under the door: black shoes and trousers round the ankles in the gents, red court shoes and a handbag in the ladies ("Engaged: someone's in there"). Step in, shut the door, jump onto the loo: hidden, your feet off the floor. Square wall-hung urinals (`urinals_two` to `_four`), low on the wall, a blue deodorising block, a chrome flush valve and pipe, screens between and at the ends. Vanity units (`basins_two` to `_four`): brown wood-grain doors with chrome knobs, a dark marbled counter with white basins let in, a chrome pillar tap and spout over each, a mirror (a grey sheen: no reflections) the unit's width. White hand dryers (PRESS), in rows. A yellow CAUTION WET FLOOR A-frame (solid since 20 Dec 2026: stacked slices narrowing to the ridge, so it's an A from the side, a carrying handle, black feet), and a yellow mop bucket on castors beside the mop (`mop_bucket`: grey water, the wringer, its lever up). Door plates (`poster kind=gents`, `ladies`): the standard pictograms, black on a white plate in an aluminium edge, after the user's reference sign (10 Dec 2026; the woman's A-line dress and angled arms, the man's square shoulders, white gaps between arms and body), no words (they'd be a smudge at this resolution); a WASH HANDS card (`kind=wash_hands`) with a tap and cupped hands. The ground floor: Gents (5 cubicles, 5 urinals a cell clear of the cubicles (a sixth by them left a gap a player wedged in), 4 basins, 4 dryers), Ladies (5 cubicles, 4 basins, 4 dryers) | yes (not the dryers, plates or card); the toilets, a sofa or a coffee table can be stood on | [built] |
 | Office bins (`bin`, and `bin_tall`: ~80 cm, for lounges, corridors, washrooms and plant rooms; box model, one box, `kind=`): a rectangular bin, RUBBISH lettered on its front and back, an open top (a black hole, a screwed-up sheet of paper in it). Charcoal steel with a white stencil (`steel`, the default: offices, plant room), brown wood-effect with cream letters (`wood`: the executive suite), orange moulded plastic (`orange`: lounge, corridor), brushed steel with a swing-flap top (`chrome`: washrooms). At pod ends and by desks, never in an aisle | yes (small; you can hop onto one) | [built] |
 | Photocopier (inert) | yes | planned |
 | Fax machine on stand | yes | planned |
@@ -442,8 +461,11 @@ of the floor, round buttons under it, the top one lit as it rides up.
 
 ## Pickups
 
-- **ID passes** [built]: Boomer Industries ID cards in three colours, staff
-  (blue), facilities (red), executive (gold), for locked doors. Mostly the
+- **ID passes** [built]: Boomer Industries ID cards in four colours, staff
+  (blue), stationery (green, 20 Dec 2026: the print room's), facilities
+  (red), executive (gold), for locked doors. An enemy can carry one
+  (`drops=pass_green` on its map thing): out of sight until it dies, then
+  lying where it fell. Mostly the
   pass's colour, BOOMER on a white strip, a big photo (see People), name
   lines and a barcode, the colour's name on a dark band; a
   magnetic stripe on the back. Oversized (~4.5x) and full-bright, hovering
@@ -486,8 +508,12 @@ of the floor, round buttons under it, the top one lit as it rides up.
   a staple in it, STAPLES across the top, no maker's name.
 - **Weapons as pickups** [built: the mop, picked up, held, swung (25 a
   hit, every 0.6 s, a wide arc, about an arm and a mop's reach); the
-  staple gun, staples at 20 cells a second, 10 a hit, 4 a second, 30
-  with the gun, 20 a box, 100 at most]: the
+  staple gun, staples at 20 cells a second, 10 a hit, one a second (four
+  until 20 Dec 2026), the view kicking up a little with each (recoil: the
+  view only, settled well before the next), 30 with the gun, 20 a box,
+  100 at most; a weapon stays where it lay for the next player, but not
+  for one who has it: it's gone from your view once you've picked it up
+  (20 Dec 2026)]: the
   **staple gun**, a red hand tacker (a flat body, the grip slot through
   it, a straight black rubber-grip lever along the top), held
   like a gun at the bottom right (as a tacker's held to a wall: base
@@ -628,7 +654,7 @@ Built to the code design rules in `DESIGN.md`.
   an angle took 6-9 s, now under 3)]; a staple gun (on the reception desk,
   by the blue pass) and a box of staples just inside the ground floor's
   doors, to try on them (for testing: the floor starts with only fists in
-  the long run);
+  the long run; since 20 Dec 2026 it does, the gun in the print room);
   4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
   (registered, by name, as types are); the attack goal starts one at
   someone it can see in front of it within 0.5 cells (centre to your

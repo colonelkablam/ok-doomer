@@ -33,7 +33,7 @@ from ok_doomer.shared.pickups import Pickup
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.switches import Switch
-from ok_doomer.shared.world import World
+from ok_doomer.shared.world import World, place_drops
 
 # A field's value as sent: JSON-able scalars (a dict, a dispenser's `used`
 # or a player's `ammo`, goes as sorted (key, number) pairs).
@@ -81,6 +81,7 @@ WORLD_NOT_SENT = {
     "minds": "the server's alone: what enemies know (what they do about it is sent)",
     "routes": "the server's alone: where enemies' ways go (worked out from the map)",
     "obstacle_cells": "a lookup made from the map's furniture (by each end itself)",
+    "drops": "fixed by the map (who carries what); where a drop lies, by its body",
 }
 
 
@@ -160,6 +161,7 @@ def apply(world: World, snap: Snapshot) -> None:
     world.projectiles = [projectile_from_row(row) for row in snap.projectiles]
     world.over_until = snap.over_until
     world.enemies = [enemy_from_row(row) for row in snap.enemies]
+    place_drops(world)  # (not sent: by the bodies, which are)
 
 
 def player_from_row(row: Row) -> PlayerState:

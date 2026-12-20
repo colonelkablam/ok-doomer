@@ -32,9 +32,9 @@ def test_every_map_passes_the_checks_for_its_modes(path: Path) -> None:
     assert check_map(load_map(path)) == []
 
 
-def test_the_office_needs_both_passes_and_the_power() -> None:
+def test_the_office_needs_its_passes_and_the_power() -> None:
     report = check_floor(load_map("maps/office.map"))
-    assert report.passes == {"blue", "red"} and report.power
+    assert report.passes == {"blue", "green", "red"} and report.power
 
 
 def test_a_pass_on_the_right_side_of_its_door_is_fine() -> None:

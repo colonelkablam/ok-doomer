@@ -335,6 +335,7 @@ CAST = {
     "founder": Face("fair", "bald", "white", "none", "none", "stern", "charcoal", "red"),
     # The faces on the ID passes.
     "pass_blue": Face("tan", "perm", "black", "none", "none", "grin", "pink", "none", "gold"),
+    "pass_green": Face("fair", "bob", "ginger", "big_glasses", "none", "flat", "brown", "none"),
     "pass_red": Face("dark", "side_part", "black", "none", "beard", "flat", "grey", "blue"),
     "pass_gold": Face("fair", "slicked", "blond", "aviators", "none", "grin", "navy", "gold"),
 }

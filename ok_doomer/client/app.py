@@ -197,6 +197,7 @@ def _play(
                 continue
             if not firing.confirmed():  # the server fired one we didn't guess
                 held.fired(now)
+                feedback.fired(happened.weapon, now)
                 sounds.fired(happened.weapon)
                 shot_from = muzzle(happened.weapon, controls.pitch)
                 if shot_from is not None:  # your staples are drawn as stand-ins only
@@ -211,7 +212,7 @@ def _play(
             sounds.arrive(session.game_map)
             log.info("arrived at %r", session.game_map.name)
 
-        turn, lift = feedback.jolt(now)  # a flinch: the view only, not your aim
+        turn, lift = feedback.jolt(now)  # a flinch, a recoil: the view only, not your aim
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
         you = session.you()
         alive = you is not None and not you.dead
@@ -255,6 +256,7 @@ def _play(
             held.fired(now)  # predicted: the server's Fired confirms it later
             if you is not None:
                 sounds.fired(you.weapon)
+                feedback.fired(you.weapon, now)
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
         if you is not None and not you.dead and you.weapon:

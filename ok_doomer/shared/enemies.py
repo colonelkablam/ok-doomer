@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ok_doomer.shared.things import ThingType, register_thing_type
+from ok_doomer.shared.things import PASS_COLOURS, ThingType, register_thing_type
 
 if TYPE_CHECKING:  # (mapfile imports things, which imports this)
     from ok_doomer.shared.mapfile import GameMap
@@ -161,7 +161,10 @@ def register_enemy_type(enemy: EnemyType) -> EnemyType:
         if attack not in ENEMY_ATTACKS:
             raise ValueError(f"{enemy.name}: no enemy attack {attack!r}")
     ENEMY_TYPES[enemy.name] = enemy
-    register_thing_type(ThingType(enemy.name, f"Enemy (co-op): {enemy.description}"))
+    drops = {"drops": tuple(f"pass_{c}" for c in PASS_COLOURS)}  # what it carries (a pass)
+    register_thing_type(
+        ThingType(enemy.name, f"Enemy (co-op): {enemy.description}", properties=drops)
+    )
     return enemy
 
 

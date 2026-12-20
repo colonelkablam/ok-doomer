@@ -37,6 +37,7 @@ from pathlib import Path
 from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.combat import check_match, respawn_due
+from ok_doomer.shared.enemies import ENEMY_TYPES
 from ok_doomer.shared.furniture import placed_footprints
 from ok_doomer.shared.mapfile import GameMap, parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
@@ -68,10 +69,11 @@ class Result:
 
 
 def with_drones(text: str, count: int, seed: int = 0) -> str:
-    """The map's text with Drones added to make `count` (none taken away):
-    each in an open cell's middle, clear of walls, low blocks and furniture."""
+    """The map's text with Drones added to make `count` enemies (none taken
+    away): each in an open cell's middle, clear of walls, low blocks and
+    furniture."""
     game_map = parse_map(text)
-    have = len(game_map.things_of_type("drone"))
+    have = sum(1 for t in game_map.things if t.type in ENEMY_TYPES)
     open_cells = [cell for cell in _open_cells(game_map)]
     rng = random.Random(seed)
     rng.shuffle(open_cells)

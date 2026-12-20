@@ -508,7 +508,8 @@ class NetworkSession:
         for gone in set(self._gaits) - {e.id for e in world.enemies}:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
-        return self._static + lying_pickups(world) + others + enemies + staples
+        lying = lying_pickups(world, self.mirror.player_id)
+        return self._static + lying + others + enemies + staples
 
     def _staples(self) -> list[SpriteInstance]:
         """Staples in flight, drawn where they are now, not where the last

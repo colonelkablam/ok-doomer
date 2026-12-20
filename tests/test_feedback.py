@@ -61,3 +61,17 @@ def test_a_marker_when_you_hurt_an_enemy() -> None:
     assert not _marked(f, 1.0)  # someone else's hit
     f.handle([EnemyHurt(5, 7, "drone", 10, ME, 20)], ME, now=1.0)
     assert _marked(f, 1.0)
+
+
+def test_firing_the_staple_gun_kicks_the_view_up_then_settles() -> None:
+    from ok_doomer.client.feedback import RECOIL, RECOIL_RISE, RECOIL_SECONDS
+
+    f = Feedback()
+    assert f.jolt(1.0) == (0.0, 0.0)
+    f.fired("staple_gun", 1.0)
+    kick = RECOIL["staple_gun"]
+    assert f.jolt(1.0 + RECOIL_RISE) == (0.0, kick)  # at its top
+    assert 0.0 < f.jolt(1.0 + RECOIL_RISE + RECOIL_SECONDS / 2)[1] < kick
+    assert f.jolt(1.0 + RECOIL_RISE + RECOIL_SECONDS) == (0.0, 0.0)  # back before the next shot
+    f.fired("mop", 3.0)
+    assert f.jolt(3.0 + RECOIL_RISE) == (0.0, 0.0)  # a swing doesn't kick

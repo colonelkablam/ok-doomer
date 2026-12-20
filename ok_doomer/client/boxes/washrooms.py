@@ -394,7 +394,7 @@ def _hand_dryer() -> tuple[Box, ...]:
     return (body, nozzle)
 
 
-def wet_floor_front() -> int:
+def wet_floor_canvas() -> Canvas:
     """CAUTION WET FLOOR: black on yellow, a figure slipping."""
     c = Canvas()
     c.paint(c.rect(0, 64, 0, 64), OCHRE, 12.5)
@@ -408,22 +408,94 @@ def wet_floor_front() -> int:
     c.paint(c.rect(36, 37, 14, 50), GREY, 1.0)  # the floor
     _centred(c, "WET", 42, GREY, 1.0)
     _centred(c, "FLOOR", 50, GREY, 1.0)
-    return _texture(c)
+    return c
 
 
-def wet_floor_side() -> int:
-    """Seen from the side, an A: a yellow triangle, see-through round it."""
-    c = Canvas()
-    c.paint(
-        (np.abs(c.u - 31.5) < 1 + c.v * 0.47) & (np.abs(c.u - 31.5) > c.v * 0.47 - 4), OCHRE, 11.0
-    )
-    return _texture(c)
+def _band(c: Canvas, k: int, n: int) -> int:
+    """Rows k/n to (k+1)/n of `c` (from its top), stretched to a whole face."""
+    rows = len(c.index) // n
+    band = Canvas()
+    band.index[:] = np.repeat(c.index[k * rows : (k + 1) * rows], n, axis=0)
+    band.opaque[:] = np.repeat(c.opaque[k * rows : (k + 1) * rows], n, axis=0)
+    return _texture(band)
+
+
+SIGN_STEPS = 8  # boxes stacked, each set back: the A's slope
+SIGN_HEIGHT = 0.26  # walls (~70 cm)
+SIGN_FOOT, SIGN_RIDGE = 0.075, 0.012  # cells: half the A's depth at the floor, at the top
+SIGN_HALF_WIDTH = 0.08
 
 
 def _wet_floor_sign() -> tuple[Box, ...]:
-    front, side = wet_floor_front(), wet_floor_side()
-    top = Canvas()
-    top.paint(top.rect(0, 64, 28, 36), OCHRE, 12.0)  # just the hinge along the ridge
-    return (
-        Box((-0.05, 0.05), (-0.075, 0.075), (0.0, 0.24), (front, side, front, side, _texture(top))),
+    """The A-frame, solid (the user, 20 Dec 2026: it was a flat card):
+    SIGN_STEPS boxes, each a slice of the sign's face, narrowing up to the
+    ridge, so from the side it's an A; a handle on top; darker feet."""
+    face = wet_floor_canvas()
+    side = _plain_texture(OCHRE, 10.0)
+    top = _plain_texture(OCHRE, 11.5)
+    feet = _plain_texture(GREY, 2.0)
+    boxes = []
+    h, n = SIGN_HEIGHT / SIGN_STEPS, SIGN_STEPS
+    for i in range(n):  # from the bottom up
+        d = SIGN_FOOT - (SIGN_FOOT - SIGN_RIDGE) * (i + 0.5) / n
+        slice_ = _band(face, n - 1 - i, n)
+        y = (-SIGN_HALF_WIDTH, SIGN_HALF_WIDTH)
+        boxes.append(Box((-d, d), y, (i * h, (i + 1) * h), (slice_, side, slice_, side, top)))
+    for x in (SIGN_FOOT - 0.01, -SIGN_FOOT):  # the rubber feet along each leg's bottom
+        boxes.append(
+            Box((x, x + 0.01), (-SIGN_HALF_WIDTH, SIGN_HALF_WIDTH), (0.0, 0.012), (feet,) * 5)
+        )
+    handle = _plain_texture(OCHRE, 8.0)
+    for post in (-0.045, 0.035):  # the carrying handle's two posts and its grip
+        boxes.append(
+            Box(
+                (-0.008, 0.008),
+                (post, post + 0.01),
+                (SIGN_HEIGHT, SIGN_HEIGHT + 0.03),
+                (handle,) * 5,
+            )
+        )
+    boxes.append(
+        Box(
+            (-0.008, 0.008),
+            (-0.045, 0.045),
+            (SIGN_HEIGHT + 0.03, SIGN_HEIGHT + 0.04),
+            (handle,) * 5,
+        )
     )
+    return tuple(boxes)
+
+
+def _mop_bucket() -> tuple[Box, ...]:
+    """A yellow mop bucket on castors, grey water in it, the wringer on its
+    back edge, the wringer's lever standing up."""
+    yellow = _plain_texture(OCHRE, 12.0)
+    dark_yellow = _plain_texture(OCHRE, 9.5)
+    water = Canvas()
+    water.paint(water.rect(0, 64, 0, 64), OCHRE, 11.0)  # the rim
+    water.paint(water.rect(6, 58, 6, 58), STEEL, 5.0)  # murky water
+    water.paint(water.rect(20, 24, 14, 30) | water.rect(38, 41, 30, 44), STEEL, 7.0)  # glints
+    front = Canvas()
+    front.paint(front.rect(0, 64, 0, 64), OCHRE, 12.0)
+    front.paint(front.rect(0, 6, 0, 64), OCHRE, 13.5)  # the lip
+    front.paint(front.rect(26, 30, 0, 64), OCHRE, 9.5)  # a moulded rib
+    _centred(front, "CAUTION", 40, GREY, 2.0)
+    front_t = _texture(front)
+    black = _plain_texture(GREY, 1.5)
+    grey = _plain_texture(GREY, 8.0)
+    chrome = _plain_texture(*_CHROME)
+    body = Box(
+        (-0.11, 0.11),
+        (-0.09, 0.09),
+        (0.018, 0.14),
+        (front_t, yellow, front_t, yellow, _texture(water)),
+    )
+    castors = tuple(
+        Box((x - 0.012, x + 0.012), (y - 0.012, y + 0.012), (0.0, 0.018), (black,) * 5)
+        for x in (-0.09, 0.09)
+        for y in (-0.07, 0.07)
+    )
+    wringer = Box((0.04, 0.11), (-0.08, 0.08), (0.14, 0.2), (grey, grey, grey, grey, dark_yellow))
+    lever = Box((0.095, 0.108), (-0.008, 0.008), (0.2, 0.36), (chrome,) * 5)
+    grip = Box((0.09, 0.112), (-0.012, 0.012), (0.36, 0.38), (black,) * 5)
+    return (body, *castors, wringer, lever, grip)

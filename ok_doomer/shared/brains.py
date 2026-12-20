@@ -14,7 +14,8 @@ The grunt's goals:
 - **idle**: stand where it started, facing the way it did.
 - **return**: walk back there (it's been drawn away and knows of no one).
 - **recoil**: a hit stopped it in its tracks (its type's `pain_chance`):
-  it stands a moment (PAIN_SECONDS).
+  it stands a moment (PAIN_SECONDS), then can't be stopped again for a
+  while (PAIN_IMMUNE_SECONDS from the hit).
 - **chase**: someone it saw or that hit it: after them, to where they
   are while it can see them (swerving: shared/steering.py, `veer`), to
   where it last saw them when it can't. Close enough to swing at, it
@@ -69,6 +70,9 @@ from ok_doomer.shared.world import World
 
 STICK = 0.1  # the goal it has scores this much more
 PAIN_SECONDS = 0.3  # stopped by a hit (when its pain chance comes up)
+# After a stun, hits don't stun it again for this long: under steady fire
+# (four players' staples) it still comes on, in fits, not held at bay.
+PAIN_IMMUNE_SECONDS = 0.8
 SEARCH_SECONDS = 5.0
 SEARCH_RADIUS = 2.5  # cells round where it lost them
 CLOSE = 0.15  # cells between bodies: chasing, it stops this near (in reach of a swing)
@@ -137,9 +141,14 @@ def decide(world: World, enemy: Enemy, mind: Mind) -> None:
 
 
 def stun(world: World, enemy: Enemy, mind: Mind) -> None:
-    """A hit landed: stopped in its tracks, if its pain chance comes up."""
+    """A hit landed: stopped in its tracks, if its pain chance comes up
+    (and it wasn't stunned within PAIN_IMMUNE_SECONDS)."""
+    rate = world.config.tick_rate
+    immune = mind.pain_until - round(PAIN_SECONDS * rate) + round(PAIN_IMMUNE_SECONDS * rate)
+    if mind.pain_until >= 0 and world.tick < immune:
+        return
     if world.rng.random() < enemy.kind.pain_chance:
-        mind.pain_until = world.tick + round(PAIN_SECONDS * world.config.tick_rate)
+        mind.pain_until = world.tick + round(PAIN_SECONDS * rate)
 
 
 def _weight(enemy: Enemy, name: str) -> float:

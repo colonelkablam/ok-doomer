@@ -103,15 +103,16 @@ MOP = register_weapon(
 )
 
 
-# The staple gun (GAME.md): fires staples, fast, in a straight line; ten
-# hits take a full health bar. Comes with 30 staples.
+# The staple gun (GAME.md): fires staples in a straight line, one a second
+# (the user, 20 Dec 2026: four a second made short work of everything);
+# ten hits take a full health bar. Comes with 30 staples.
 STAPLE_GUN = register_weapon(
     WeaponType(
         "staple_gun",
         "projectile",
         slot=2,
         damage=10,
-        cooldown=0.25,
+        cooldown=1.0,
         title="the staple gun",
         ammo="staples",
         given=30,

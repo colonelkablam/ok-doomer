@@ -215,7 +215,7 @@ def test_things_take_properties_and_write_them_back() -> None:
 @pytest.mark.parametrize(
     "line, message",
     [
-        ("door_hinged 2.5 1.5 90 lock=bleu", "expected one of blue, red, gold"),
+        ("door_hinged 2.5 1.5 90 lock=bleu", "expected one of blue, green, red, gold"),
         ("door_hinged 2.5 1.5 90 colour=red", "has no property 'colour'"),
         ("pass_red 1.5 1.5 0 lock=red", "has no property 'lock' (has: none)"),
         ("door_hinged 2.5 1.5 90 red", "expected key=value"),

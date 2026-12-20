@@ -166,3 +166,32 @@ def test_a_thrown_memo_and_its_thrower_cross_the_wire() -> None:
     (memo,) = fresh.projectiles
     assert memo.kind == "memo" and thrower(memo) == m.id
     assert _manager(fresh).type == "manager"
+
+
+def test_one_that_carries_a_pass_drops_it_where_it_falls() -> None:
+    from ok_doomer.shared.combat import hurt_enemy
+    from ok_doomer.shared.snapshot import apply, capture
+
+    text = HALL.replace("manager 20.5 3.5 180", "manager 20.5 3.5 180   drops=pass_green")
+    world = _world(text)
+    m = _manager(world)
+    (carried,) = [p for p in world.pickups if p.type == "pass_green"]
+    assert carried.taken and world.drops == {m.id: carried.id}  # with it: out of sight
+    m.x, m.y = 18.25, 2.75  # it's moved
+    fresh = _world(text)
+    hurt_enemy(world, m, MANAGER.health, by=1)
+    assert not carried.taken and (carried.x, carried.y, carried.z) == (18.25, 2.75, 0.0)
+    apply(fresh, capture(world))  # the client puts it by the body (not sent)
+    (sent,) = [p for p in fresh.pickups if p.type == "pass_green"]
+    assert (sent.x, sent.y, sent.taken) == (18.25, 2.75, False)
+    _player(world, 17.6, 2.75)  # in reach of it
+    _run(world, 2)
+    assert "green" in world.passes and carried.taken
+
+
+def test_nothing_is_carried_where_there_are_no_enemies() -> None:
+    text = HALL.replace("manager 20.5 3.5 180", "manager 20.5 3.5 180   drops=pass_green")
+    spawns = "".join(f"\ndm_spawn {x}.5 1.5 0" for x in range(2, 6))
+    text = text.replace("coop_start 1.5 1.5 0", "coop_start 1.5 1.5 0" + spawns)
+    world = new_world(parse_map(text), "deathmatch")
+    assert not world.drops and not [p for p in world.pickups if p.type == "pass_green"]

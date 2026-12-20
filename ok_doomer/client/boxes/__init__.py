@@ -71,6 +71,7 @@ from ok_doomer.client.boxes.washrooms import (
     _basins,
     _cubicles,
     _hand_dryer,
+    _mop_bucket,
     _urinals,
     _wet_floor_sign,
     cubicle_door_boxes,
@@ -143,6 +144,7 @@ BOX_MODELS: dict[str, tuple[Box, ...]] = {
     **{size: _bin("steel", size) for size in BIN_SIZES},
     **{f"{size}:{kind}": _bin(kind, size) for size in BIN_SIZES for kind in BIN_KINDS},
     "wet_floor_sign": _wet_floor_sign(),
+    "mop_bucket": _mop_bucket(),
 }
 BOX_TEXTURES: U8Array = np.stack(_TEXTURES)  # [texture][u][v]
 BOX_OPAQUE: BoolArray = np.stack(_OPAQUE)  # [texture][u][v]: False = see-through
