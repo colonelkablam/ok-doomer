@@ -8,6 +8,9 @@ requires-python = ">=3.11"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# A test stuck this long: every thread's stack is dumped (it carries on),
+# so a hang on CI says where.
+faulthandler_timeout = 60
 
 [tool.ruff]
 line-length = 100
