@@ -18,7 +18,6 @@ behind, as the server last said.
 """
 
 import contextlib
-import io
 import logging
 import math
 import queue
@@ -105,16 +104,44 @@ class WrongPassword(JoinFailed):
     """The password given was wrong."""
 
 
+class HandshakeLines:
+    """The handshake's lines, read from a socket: whole lines out, and
+    `rest`, what came after the last line taken."""
+
+    def __init__(self, sock: socket.socket) -> None:
+        self.sock = sock
+        self.rest = b""
+
+    def next(self) -> bytes:
+        """The next line; ProtocolError past MAX_LINE, ConnectionError if
+        the server hangs up first."""
+        while (end := self.rest.find(b"\n")) < 0:
+            if len(self.rest) > MAX_LINE:
+                raise ProtocolError(f"line too long (over {MAX_LINE} bytes)")
+            data = self.sock.recv(READ_CHUNK)
+            if not data:
+                raise ConnectionResetError("the server hung up")
+            self.rest += data
+        line, self.rest = self.rest[: end + 1], self.rest[end + 1 :]
+        return line
+
+
 class Connection:
     """A joined connection to a server: send from the game thread, receive
     from a queue the reader thread fills (None: the connection's gone).
-    Compressed both ways after the Welcome (shared/protocol.py). `stream`
-    is the buffered reader the Welcome came through: whatever it read past
-    the Welcome (the first update, if it came in the same packet) is the
-    start of the compressed stream, so the reader thread goes on with it."""
+    Compressed both ways after the Welcome (shared/protocol.py). `rest`:
+    what was read past the Welcome (the first update, if it came in the
+    same packet), the start of the compressed stream, so the reader
+    thread starts with it.
 
-    def __init__(self, sock: socket.socket, welcome: Welcome, stream: io.BufferedReader) -> None:
-        self.sock, self.welcome, self._stream = sock, welcome, stream
+    The socket's read directly, not through `makefile`: a buffered reader
+    holds a lock while it waits in recv, and on Windows neither shutdown
+    nor close wakes that recv (close doesn't even close a socket a
+    makefile still refers to), so closing it from the game thread could
+    wait for ever (seen on CI)."""
+
+    def __init__(self, sock: socket.socket, welcome: Welcome, rest: bytes = b"") -> None:
+        self.sock, self.welcome, self._rest = sock, welcome, rest
         self._deflater = Deflater()
         self._send_lock = threading.Lock()  # the game thread sends; so does close()
         self.inbox: queue.Queue[Message | None] = queue.Queue()
@@ -133,15 +160,15 @@ class Connection:
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             sock.sendall(encode(Hello(PROTOCOL_VERSION, name, load_look())))
-            stream = sock.makefile("rb")
-            answer = decode(stream.readline(MAX_LINE + 1))
+            lines = HandshakeLines(sock)
+            answer = decode(lines.next())
             if isinstance(answer, Challenge):
                 if password is None:
                     sock.close()
                     raise PasswordNeeded(f"{host}:{port} needs a password")
                 key = derive(password, answer.salt)
                 sock.sendall(encode(Answer(proof(key, answer.nonce))))
-                answer = decode(stream.readline(MAX_LINE + 1))
+                answer = decode(lines.next())
         except (OSError, ProtocolError, ValueError) as e:  # (ValueError: a salt not hex)
             sock.close()
             raise JoinFailed(f"{host}:{port} didn't answer as a server: {e}") from e
@@ -154,14 +181,18 @@ class Connection:
             sock.close()
             raise JoinFailed(f"expected a welcome, got {answer.TYPE}")
         sock.settimeout(None)  # the reader blocks until there's something
-        return cls(sock, answer, stream)
+        return cls(sock, answer, lines.rest)
 
     def _read(self) -> None:
         inflater = Inflater()
         try:
-            while data := self._stream.read1(READ_CHUNK):
+            data, self._rest = self._rest, b""
+            while True:
                 for line in inflater.feed(data):
                     self.inbox.put(decode(line))
+                data = self.sock.recv(READ_CHUNK)
+                if not data:
+                    break
         except (OSError, ProtocolError, ValueError) as e:
             if not self._closed:
                 log.warning("connection: %s", e)
@@ -192,9 +223,7 @@ class Connection:
             self._closed = True
         with contextlib.suppress(OSError):
             self.sock.shutdown(socket.SHUT_RDWR)
-        self.sock.close()
-        with contextlib.suppress(OSError, ValueError):  # (the reader thread may be in it)
-            self._stream.close()
+        self.sock.close()  # (wakes the reader thread's recv: an error, it stops)
 
 
 @dataclass(frozen=True, slots=True)

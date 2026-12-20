@@ -3,11 +3,13 @@ lines through zlib arrive whole however the bytes are split, a bomb or
 garbage is refused, and the game client and the server both speak it."""
 
 import socket
+import threading
+import time
 import zlib
 
 import pytest
 
-from ok_doomer.client.network import Connection
+from ok_doomer.client.network import Connection, HandshakeLines
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
 from ok_doomer.shared.protocol import (
@@ -20,6 +22,7 @@ from ok_doomer.shared.protocol import (
     ProtocolError,
     Update,
     Welcome,
+    decode,
     encode,
 )
 from tests.test_snapshot import OFFICE
@@ -90,9 +93,9 @@ def test_updates_compress_several_times_over() -> None:
 
 
 def test_the_first_update_in_the_welcomes_packet_isnt_lost() -> None:
-    """The Welcome and the first compressed update in one packet: the
-    buffered reader that read the Welcome has the update's start, and the
-    connection's reader goes on from it (a new reader would lose it)."""
+    """The Welcome and the first compressed update in one packet: what was
+    read past the Welcome is the update's start, and the connection's
+    reader goes on from it (dropping it would lose the update)."""
     server = GameServer(ServerConfig(mode="coop"), map_text=OFFICE)
     welcome = server.join(Hello(PROTOCOL_VERSION, "ann"))
     assert isinstance(welcome, Welcome)
@@ -100,12 +103,30 @@ def test_the_first_update_in_the_welcomes_packet_isnt_lost() -> None:
     theirs, ours = socket.socketpair()
     try:
         theirs.sendall(encode(welcome) + Deflater().pack(encode(update)))
-        stream = ours.makefile("rb")
-        stream.readline()  # the Welcome, as Connection.join reads it
-        connection = Connection(ours, welcome, stream)
+        lines = HandshakeLines(ours)
+        assert decode(lines.next()) == welcome  # as Connection.join reads it
+        connection = Connection(ours, welcome, lines.rest)
         got = connection.inbox.get(timeout=5)
         assert isinstance(got, Update) and got.snapshot == update.snapshot
         connection.close()
     finally:
         theirs.close()
         ours.close()
+
+
+def test_closing_while_the_reader_waits_is_at_once() -> None:
+    """Nothing coming, the reader thread waiting in recv: close() still
+    returns, and the reader stops (on Windows a buffered reader's lock
+    made this wait for ever)."""
+    theirs, ours = socket.socketpair()
+    try:
+        welcome = Welcome(1, "coop", ServerConfig().sim, OFFICE)
+        connection = Connection(ours, welcome)
+        time.sleep(0.1)  # (the reader's in recv)
+        closing = threading.Thread(target=connection.close)
+        closing.start()
+        closing.join(5)
+        assert not closing.is_alive()
+        assert connection.inbox.get(timeout=5) is None  # the reader's stopped
+    finally:
+        theirs.close()
