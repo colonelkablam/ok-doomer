@@ -24,7 +24,8 @@ the [built]/[planned] markers in GAME.md).
   2026: plant-room darkness, emergency lights, maybe coloured light;
   DESIGN.md, Visual fixes), internet play (likely UDP: DESIGN.md
   Networking, "Internet play"), a second audio pass (DESIGN.md, Sound,
-  "Not yet"). Merged: milestone 3b (combat), packaging (installable
+  "Not yet"; with it spoken lines, a first speech-synth try in
+  `docs/prototypes/speech.py`). Merged: milestone 3b (combat), packaging (installable
   builds, releases: DESIGN.md, Packaging; releasing is parked),
   optimisation (DESIGN.md, "Rendering speed": the benchmark, golden
   frames, what was done and what wasn't), milestone 4 (enemies, 11 Dec
