@@ -241,7 +241,13 @@ What costs:
    1-cell ledge or in a crouch-only space.
 8. **Exit away from start**: path length from `coop_start` to `exit` above a
    minimum (a level shouldn't end in the first room).
-9. **Performance**: estimate changes-of-space per ray over a sample of
+9. **Pickups on furniture in reach from beside it** [built: `out_of_reach`,
+   in both modes' checks; the user, 21 Dec 2026]: anything lying on a desk,
+   table, counter or cabinet top (up to 0.6, what a player reaches from the
+   floor) can be taken standing beside it, not only by jumping up: within
+   0.75 of the centre of where a player stands. Put it near the edge
+   you'd walk up to.
+10. **Performance**: estimate changes-of-space per ray over a sample of
    viewpoints; reject layouts that exceed the budget.
 
 These are worth implementing as `ok_doomer/shared/validate.py` (standard library

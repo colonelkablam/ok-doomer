@@ -95,11 +95,12 @@ start the climb. Its plan:
 3. Through the open plan (two Drones, apart, so you meet them one at a
    time) to the corridor. The boss's office, through the secretary's at
    the corridor's west end: a **Middle Manager**, who carries the
-   **stationery (green) pass** and drops it when it dies; the
-   **facilities (red) pass** is on the boss's desk.
+   **stationery (green) pass** and drops it when it dies.
 3a. Back up to the east office off the open plan: its back door (green)
-   opens into the **print room**, with the **staple gun** on the desk and
-   three boxes of staples. From here on it's a shooter.
+   opens into the **print room**, with the **staple gun** and the
+   **facilities (red) pass** on the desk (moved from the boss's desk 21
+   Dec 2026, so the passes are a chain: each behind the last), and three
+   boxes of staples. From here on it's a shooter.
 3b. The facilities pass opens the plant room's door at the corridor's east
    end.
 4. Past the dark servers, round into the switch room: throw the **main
@@ -326,7 +327,8 @@ Manager, 50), a heavy about 20 (the Photocopier, ~200), a floor boss about
 work of Drones (four a second; and each hit had a half chance to stun, so
 under fire one was stopped ~60% of the time and shoved back faster than it
 walked): now it fires once a second, and a stunned enemy can't be stunned
-again for 0.8 s from the hit (`brains.PAIN_IMMUNE_SECONDS`). Fists (5)
+again for 0.8 s from the hit (`brains.PAIN_IMMUNE_SECONDS`). The mop (15, every 0.6 s:
+25 until 21 Dec 2026) takes two swings to a Drone. Fists (5)
 are meant for one Drone at a time. Tuning by play is open.
 
 ## Office furniture
@@ -506,8 +508,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   [built: +20 staples; in deathmatch it's back 30 s after it's taken]:
   maroon card, a yellow oval with
   a staple in it, STAPLES across the top, no maker's name.
-- **Weapons as pickups** [built: the mop, picked up, held, swung (25 a
-  hit, every 0.6 s, a wide arc, about an arm and a mop's reach); the
+- **Weapons as pickups** [built: the mop, picked up, held, swung (15 a
+  hit, 25 until 21 Dec 2026, every 0.6 s, a wide arc, about an arm and a mop's reach); the
   staple gun, staples at 20 cells a second, 10 a hit, one a second (four
   until 20 Dec 2026), the view kicking up a little with each (recoil: the
   view only, settled well before the next), 30 with the gun, 20 a box,
@@ -644,7 +646,7 @@ Built to the code design rules in `DESIGN.md`.
   dragging steps, little arm swing, hunched, a slow cycle.
 - **Build order**: 1 the Drone, standing and killable (map things, in
   snapshots, its sprites with glowing eyes) [built: 30 health, three
-  staples or a mop and a staple; three on the ground floor's open-plan
+  staples or two swings of the mop; three on the ground floor's open-plan
   office, then twelve over the whole floor for playtesting (10 Dec 2026:
   none in the lobby, so the start is safe; the rest in the open plan, the
   east office, the gents, the corridor and each room off it, two at the

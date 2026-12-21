@@ -47,6 +47,21 @@ def test_a_pass_behind_the_door_it_opens() -> None:
     assert "no way out: no lift car or exit can be reached" in problems
 
 
+def test_a_pickup_on_a_desk_must_be_in_reach_from_beside_it() -> None:
+    # A block of desks (c, 0.25 high), two cells each way, mid-room: a cup
+    # near its edge is in reach from the floor; one in the middle only
+    # from on top (you can jump up, but you shouldn't have to).
+    walls = ["########", "#......#", "#......#", "#..cc..#", "#..cc..#", "#......#", "#......#"]
+    floor = ["00000000", "00000000", "00000000", "00022000", "00022000", "00000000", "00000000"]
+    room = "[walls]\n" + "\n".join([*walls, "########"]) + "\n\n"
+    room += "[floor]\n" + "\n".join([*floor, "00000000"]) + "\n\n"
+    room += "[things]\ncoop_start 1.5 1.5 0\nexit 6.5 6.5 0\n"
+    assert _check("coffee_cup 3.15 4.0 0\n", room) == []
+    assert _check("coffee_cup 4.0 4.0 0\n", room) == [
+        "the coffee_cup at (4, 4) can only be taken from on top"
+    ]
+
+
 def test_a_lock_with_no_pass_for_it() -> None:
     problems = _check("exit 5.5 3.5 0\n")
     assert problems[0] == "the red-locked door at (3.5, 2.5) can't open: no red pass"

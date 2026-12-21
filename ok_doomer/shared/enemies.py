@@ -174,7 +174,7 @@ DRONE = register_enemy_type(
         "drone",
         "the Office Drone, a possessed pen-pusher",
         title="an Office Drone",
-        health=30,  # three staples, or a mop and a staple
+        health=30,  # three staples, or two swings of the mop
         radius=0.25,
         height=0.64,  # the players' build, hunched
         speed=1.6,  # a shuffle: under half a player's walk (3.5)

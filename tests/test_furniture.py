@@ -117,7 +117,7 @@ def test_the_boss_desk_blocks_where_it_is_drawn() -> None:
         ), box
 
 
-def test_the_red_pass_on_the_boss_desk_can_be_reached_from_the_front() -> None:
+def test_the_red_pass_on_the_print_room_desk_can_be_reached_from_the_front() -> None:
     from ok_doomer.shared.mapfile import load_map
     from ok_doomer.shared.player import PlayerInput
     from ok_doomer.shared.sim import step
@@ -126,11 +126,11 @@ def test_the_red_pass_on_the_boss_desk_can_be_reached_from_the_front() -> None:
 
     world = new_world(load_map("maps/office.map"), "coop")
     p = spawn_player(world, 1, "p")
-    p.x, p.y = 5.5, 18.0
+    p.x, p.y = 29.6, 2.85
     red = next(k for k in world.pickups if k.type == "pass_red")
-    for _ in range(120):  # walk west, into the desk's front
-        step(world, {1: PlayerInput(forward=1.0, angle=math.pi)})
-    assert p.x == pytest.approx(3.0 + 0.46 + world.config.movement.radius)  # stopped at it
+    for _ in range(120):  # walk east, into the desk's front
+        step(world, {1: PlayerInput(forward=1.0, angle=0.0)})
+    assert p.x == pytest.approx(30.0 - world.config.movement.radius)  # stopped at it
     assert red.taken
 
 

@@ -100,7 +100,8 @@ def test_the_mop_hits_a_drone_in_reach() -> None:
     events = _tick(world, {1: PlayerInput(angle=0.0, fire=True)})
     events += _tick(world)
     (hurt,) = [e for e in events if isinstance(e, EnemyHurt)]
-    assert hurt.amount == 25 and world.enemies[0].health == 5
+    assert hurt.amount == 15 and world.enemies[0].health == 15  # two swings to a Drone
+    assert hurt.shove == 25.0  # as hard as before 15 (25 points' worth)
 
 
 def test_a_living_drone_is_in_the_way_and_a_dead_one_isnt() -> None:

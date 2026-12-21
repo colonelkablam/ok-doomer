@@ -7,8 +7,9 @@ name: Ground Floor
 # switch room behind). The route (the user, 20 Dec 2026: start unarmed, build
 # up): blue pass (reception) -> open plan (fists; the mop in the gents) ->
 # corridor -> the boss's office: the Middle Manager, who drops the
-# stationery (green) pass, and the red pass on the desk -> the east office
-# -> the print room (the staple gun) -> plant room -> breaker -> lifts.
+# stationery (green) pass -> the east office -> the print room (the staple
+# gun, and the red pass: 21 Dec 2026, a chain, each pass behind the last)
+# -> plant room -> breaker -> lifts.
 # [floor] values on wall cells make low blocks, in eighths of a wall:
 # 2 = desk (0.68 m), 3 = counter (1 m). Wall types: a = table, b = executive desk,
 # c = single steel desk,
@@ -341,9 +342,11 @@ dm_spawn        24.6  3.5   0
 door_hinged     27.5  2.5   180   lock=green
 poster          26.5  3.17  0     kind=stationery at=e
 # --- The print room, behind the east office (the stationery pass: green,
-# carried by the Middle Manager in the boss's office): the staple gun on
-# the desk, three boxes of staples, files. (Later: the Haywire Photocopier.)
+# carried by the Middle Manager in the boss's office): the staple gun and
+# the facilities (red) pass on the desk, three boxes of staples, files.
+# (Later: the Haywire Photocopier.)
 staple_gun      30.35 2.5   200
+pass_red        30.3  2.85  0
 staples         30.45 2.15  0
 chair           29.3  2.5   0
 filing_cabinet  28.32 1.5   0     at=n
@@ -410,8 +413,8 @@ bin             6.12  11.4  0     kind=wood
 bin             2.2   19.78 0     kind=wood
 bin_tall        9.5   16.35 0     kind=orange at=w
 bin_tall        30.5  11.5  180   kind=orange at=ne
-bin_tall        24.5  9.5   0     kind=chrome at=sw
-bin_tall        28.5  9.5   0     kind=chrome at=sw
+bin_tall        24.5  9.05  0     kind=chrome at=w
+bin_tall        28.5  9.05  0     kind=chrome at=w
 # --- The corridor: two cells wide, the length of the floor, the open plan's
 # double doors and an opening on its north side; the secretary's doors at
 # its west end, the lounge, meeting room and plant room off its south side.
@@ -459,11 +462,10 @@ ceiling_light   5.5   12.5  0
 door_double     4.5   14.5  270
 exit_sign       4.5   15.02 90
 # The boss's absurd desk, mid-room, the boss's back to the west windows;
-# the PC on it faces the boss. The facilities (red) pass is on it.
+# the PC on it faces the boss.
 executive_desk  3.0   18.5  0
 pc              3.08  18.95 195
 phone           2.8   17.85 182
-pass_red        3.3   18.0  0
 coffee_cup      2.78  19.28 30
 coffee_table    7.17  19.5  90
 fern            7.17  19.5  0
@@ -530,7 +532,7 @@ poster          22.5  18.5  0     kind=synergy at=e
 ceiling_light   19.5  16.5  0
 ceiling_light   20.5  20.5  0
 dm_spawn        21.5  21.5  180
-# --- The plant room (facilities pass: red, on the boss's desk). In front,
+# --- The plant room (facilities pass: red, in the print room). In front,
 # the servers along the east wall, dark; through the opening at the back,
 # the switch room and the main breaker on its solid west wall: it restores
 # the power.
