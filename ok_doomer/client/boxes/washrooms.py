@@ -42,7 +42,9 @@ _PORCELAIN = (GREY, 14.0)
 _CHROME = (STEEL, 12.0)
 # Partitions and doors raised off the floor: a gap under them to see feet.
 _PARTITION_Z = (0.11, CUBICLE_TOP)
-_DOOR_Z = (0.11, CUBICLE_TOP - 0.04)  # under the headrail
+# The doors higher still (the user, 21 Dec 2026), so the feet under the
+# ENGAGED one show from across the room, not only close up.
+_DOOR_Z = (0.2, CUBICLE_TOP - 0.04)  # under the headrail
 _LEAF = 0.008  # a door's thickness
 
 
@@ -127,9 +129,76 @@ _RETURN = _texture(_laminate(12.0))  # a shade lighter than the doors, so they r
 _PORCELAIN_PLAIN = _plain_texture(*_PORCELAIN)
 _ROLL_END = roll_end()
 _ROLL_SIDE = _plain_texture(GREY, 14.0)
-_FEET = tuple(
-    _plain_texture(*look) for look in ((BRICK, 7.0), (WOOD, 5.0), (GREY, 1.5), (GREY, 6.0))
-)
+# Whoever's in the ENGAGED cubicle (_feet), seen under the door.
+
+
+def _shoe_face(ramp: int, shade: float, sole: int = 50) -> int:
+    """A shoe's side or front: polished, a sheen along the top, the sole
+    dark along the bottom."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
+    c.paint(c.rect(4, 16, 0, 64), ramp, shade + 3.0)  # the sheen
+    c.paint(c.rect(sole, 64, 0, 64), GREY, 1.0)  # the sole (texels from the top)
+    return _texture(c)
+
+
+def _shoe_top(ramp: int, shade: float, laces: bool) -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
+    c.paint(c.rect(0, 64, 20, 44), ramp, shade + 2.5)  # light catching the toe's crown
+    if laces:
+        for v in range(8, 40, 8):
+            c.paint(c.rect(v, v + 3, 22, 42), GREY, 5.0)
+    return _texture(c)
+
+
+def _skin(ramp: int, shade: float, seed: int) -> int:
+    """A shin, bare or in tights: a little uneven, the knee at the top a
+    shade lighter (a face here is a few pixels across: no more detail)."""
+    c = Canvas()
+    rng = np.random.default_rng(seed)
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade - 0.8 * noise(rng, 3))
+    c.paint(c.rect(0, 10, 0, 64), ramp, shade + 0.7)
+    return _texture(c)
+
+
+def _crumpled(ramp: int, shade: float) -> int:
+    """Trousers down round the ankles: folds, light and dark, every way."""
+    c = Canvas()
+    rng = np.random.default_rng(31)
+    folds = np.sin(c.v / 5.0 + 3.0 * noise(rng, 4)) * 1.5 + 2.0 * noise(rng, 8)
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade - 1.0 + folds)
+    return _texture(c)
+
+
+def _handbag_front() -> int:
+    """A brown leather handbag: the flap darker over the top half, a gold
+    clasp at its point."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), WOOD, 7.0)
+    c.paint(c.rect(0, 30, 0, 64), WOOD, 5.5)  # the flap
+    c.paint(c.rect(28, 31, 0, 64), WOOD, 3.5)  # its edge
+    c.paint(c.rect(24, 36, 27, 37), OCHRE, 12.0)  # the clasp
+    c.paint(c.rect(60, 64, 0, 64), WOOD, 4.0)  # the base
+    return _texture(c)
+
+
+def _five(face: int, top: int | None = None) -> tuple[int, int, int, int, int]:
+    return (face, face, face, face, face if top is None else top)
+
+
+_BLACK_SHOE = _five(_shoe_face(GREY, 1.5), _shoe_top(GREY, 1.5, laces=True))
+_RED_SHOE = _five(
+    _shoe_face(BRICK, 10.0, sole=56), _shoe_top(BRICK, 10.0, laces=False)
+)  # bright, off the red tiles
+_SOCK = _five(_plain_texture(BLUE, 3.0))  # navy
+_SHIN = _five(_skin(SAND, 12.0, seed=5))
+_TIGHTS = _five(_skin(SAND, 10.0, seed=6))
+_TROUSERS = _five(_crumpled(GREY, 9.0))  # mid grey: apart from the shoes
+_BELT = _five(_plain_texture(GREY, 2.0))
+_BUCKLE = _five(_plain_texture(OCHRE, 12.0))
+_BAG = (_handbag_front(), *(_plain_texture(WOOD, 6.0),) * 3, _plain_texture(WOOD, 5.0))
+_STRAP = _five(_plain_texture(WOOD, 4.5))
 
 
 def _toilet(cy: float, wall_y: float) -> list[Box]:
@@ -159,22 +228,49 @@ def _toilet(cy: float, wall_y: float) -> list[Box]:
 
 def _feet(kind: str, cy: float) -> list[Box]:
     """Whoever's in the ENGAGED cubicle, sitting on the toilet, as seen under
-    the door. Gents: black shoes, grey trousers round the ankles. Ladies:
-    red court shoes (a heel each) and a handbag on the floor beside them."""
+    the door: shins straight down in front of the pan to feet pointing at
+    the door. Gents: bare shins, black socks, black lace-ups, grey trousers
+    round the ankles, the belt still in them, its buckle in front. Ladies:
+    knees together in tan tights, plain red shoes, a brown handbag on the
+    floor beside them."""
     out = []
-    red, bag, shoe, cloth = _FEET
-    x0 = PAN_X[1]  # the pan's front: their feet in front of it
+    x0 = PAN_X[1] + 0.01  # the pan's front: the backs of their legs
     if kind == "ladies":
-        for dy in (-0.04, 0.04):
-            y = (cy + dy - 0.022, cy + dy + 0.022)
-            out.append(Box((x0 + 0.06, x0 + 0.2), y, (0.0, 0.025), (red,) * 5))  # the shoe
-            out.append(Box((x0 + 0.04, x0 + 0.07), y, (0.0, 0.06), (red,) * 5))  # its heel
-        out.append(Box((x0 + 0.1, x0 + 0.22), (cy + 0.12, cy + 0.2), (0.0, 0.08), (bag,) * 5))
+        for dy in (-0.03, 0.03):  # knees together, feet a little apart
+            y = (cy + dy - 0.018, cy + dy + 0.018)
+            out.append(Box((x0, x0 + 0.035), y, (0.03, 0.22), _TIGHTS))  # the shin, into the shoe
+            # A plain red shoe each, a little wider than the leg so the ankle
+            # goes down into it (a box of tights over the foot, as wide as
+            # the leg, bulged out of the shoe; a heel, vamp and toe stepped
+            # down read as a stack of blocks: the user, 21 Dec 2026).
+            shoe = (y[0] - 0.004, y[1] + 0.004)
+            out.append(Box((x0 - 0.006, x0 + 0.13), shoe, (0.0, 0.034), _RED_SHOE))
+        bag = (cy + 0.1, cy + 0.2)
+        out.append(Box((x0 + 0.04, x0 + 0.11), bag, (0.0, 0.09), _BAG))
+        for post in (bag[0] + 0.015, bag[1] - 0.025):  # the handle
+            out.append(Box((x0 + 0.07, x0 + 0.08), (post, post + 0.01), (0.09, 0.13), _STRAP))
+        out.append(
+            Box((x0 + 0.07, x0 + 0.08), (bag[0] + 0.015, bag[1] - 0.015), (0.12, 0.13), _STRAP)
+        )
     else:
-        for dy in (-0.045, 0.045):
-            y = (cy + dy - 0.025, cy + dy + 0.025)
-            out.append(Box((x0 + 0.06, x0 + 0.22), y, (0.0, 0.04), (shoe,) * 5))
-        out.append(Box((x0, x0 + 0.1), (cy - 0.1, cy + 0.1), (0.0, 0.04), (cloth,) * 5))
+        for dy in (-0.055, 0.055):  # knees apart
+            y = (cy + dy - 0.022, cy + dy + 0.022)
+            out.append(Box((x0, x0 + 0.042), y, (0.06, 0.22), _SHIN))
+            out.append(
+                Box((x0 - 0.002, x0 + 0.044), (y[0] - 0.002, y[1] + 0.002), (0.035, 0.07), _SOCK)
+            )
+            out.append(
+                Box((x0 - 0.01, x0 + 0.15), (y[0] - 0.003, y[1] + 0.003), (0.0, 0.04), _BLACK_SHOE)
+            )
+        # The trousers in a heap round the ankles, over the backs of the shoes.
+        out.append(Box((x0 - 0.03, x0 + 0.06), (cy - 0.1, cy + 0.1), (0.0, 0.062), _TROUSERS))
+        out.append(Box((x0 + 0.06, x0 + 0.08), (cy - 0.03, cy + 0.03), (0.0, 0.02), _TROUSERS))
+        # The belt still through its loops, round the top of the heap, the
+        # buckle on the front.
+        belt = (0.046, 0.052)
+        out.append(Box((x0 - 0.032, x0 + 0.062), (cy - 0.102, cy + 0.102), belt, _BELT))
+        buckle = (x0 + 0.062, x0 + 0.068)
+        out.append(Box(buckle, (cy - 0.016, cy + 0.016), (0.041, 0.057), _BUCKLE))
     return out
 
 
@@ -394,7 +490,7 @@ def _hand_dryer() -> tuple[Box, ...]:
     return (body, nozzle)
 
 
-def wet_floor_front() -> int:
+def wet_floor_canvas() -> Canvas:
     """CAUTION WET FLOOR: black on yellow, a figure slipping."""
     c = Canvas()
     c.paint(c.rect(0, 64, 0, 64), OCHRE, 12.5)
@@ -408,22 +504,94 @@ def wet_floor_front() -> int:
     c.paint(c.rect(36, 37, 14, 50), GREY, 1.0)  # the floor
     _centred(c, "WET", 42, GREY, 1.0)
     _centred(c, "FLOOR", 50, GREY, 1.0)
-    return _texture(c)
+    return c
 
 
-def wet_floor_side() -> int:
-    """Seen from the side, an A: a yellow triangle, see-through round it."""
-    c = Canvas()
-    c.paint(
-        (np.abs(c.u - 31.5) < 1 + c.v * 0.47) & (np.abs(c.u - 31.5) > c.v * 0.47 - 4), OCHRE, 11.0
-    )
-    return _texture(c)
+def _band(c: Canvas, k: int, n: int) -> int:
+    """Rows k/n to (k+1)/n of `c` (from its top), stretched to a whole face."""
+    rows = len(c.index) // n
+    band = Canvas()
+    band.index[:] = np.repeat(c.index[k * rows : (k + 1) * rows], n, axis=0)
+    band.opaque[:] = np.repeat(c.opaque[k * rows : (k + 1) * rows], n, axis=0)
+    return _texture(band)
+
+
+SIGN_STEPS = 8  # boxes stacked, each set back: the A's slope
+SIGN_HEIGHT = 0.26  # walls (~70 cm)
+SIGN_FOOT, SIGN_RIDGE = 0.075, 0.012  # cells: half the A's depth at the floor, at the top
+SIGN_HALF_WIDTH = 0.08
 
 
 def _wet_floor_sign() -> tuple[Box, ...]:
-    front, side = wet_floor_front(), wet_floor_side()
-    top = Canvas()
-    top.paint(top.rect(0, 64, 28, 36), OCHRE, 12.0)  # just the hinge along the ridge
-    return (
-        Box((-0.05, 0.05), (-0.075, 0.075), (0.0, 0.24), (front, side, front, side, _texture(top))),
+    """The A-frame, solid (the user, 20 Dec 2026: it was a flat card):
+    SIGN_STEPS boxes, each a slice of the sign's face, narrowing up to the
+    ridge, so from the side it's an A; a handle on top; darker feet."""
+    face = wet_floor_canvas()
+    side = _plain_texture(OCHRE, 10.0)
+    top = _plain_texture(OCHRE, 11.5)
+    feet = _plain_texture(GREY, 2.0)
+    boxes = []
+    h, n = SIGN_HEIGHT / SIGN_STEPS, SIGN_STEPS
+    for i in range(n):  # from the bottom up
+        d = SIGN_FOOT - (SIGN_FOOT - SIGN_RIDGE) * (i + 0.5) / n
+        slice_ = _band(face, n - 1 - i, n)
+        y = (-SIGN_HALF_WIDTH, SIGN_HALF_WIDTH)
+        boxes.append(Box((-d, d), y, (i * h, (i + 1) * h), (slice_, side, slice_, side, top)))
+    for x in (SIGN_FOOT - 0.01, -SIGN_FOOT):  # the rubber feet along each leg's bottom
+        boxes.append(
+            Box((x, x + 0.01), (-SIGN_HALF_WIDTH, SIGN_HALF_WIDTH), (0.0, 0.012), (feet,) * 5)
+        )
+    handle = _plain_texture(OCHRE, 8.0)
+    for post in (-0.045, 0.035):  # the carrying handle's two posts and its grip
+        boxes.append(
+            Box(
+                (-0.008, 0.008),
+                (post, post + 0.01),
+                (SIGN_HEIGHT, SIGN_HEIGHT + 0.03),
+                (handle,) * 5,
+            )
+        )
+    boxes.append(
+        Box(
+            (-0.008, 0.008),
+            (-0.045, 0.045),
+            (SIGN_HEIGHT + 0.03, SIGN_HEIGHT + 0.04),
+            (handle,) * 5,
+        )
     )
+    return tuple(boxes)
+
+
+def _mop_bucket() -> tuple[Box, ...]:
+    """A yellow mop bucket on castors, grey water in it, the wringer on its
+    back edge, the wringer's lever standing up."""
+    yellow = _plain_texture(OCHRE, 12.0)
+    dark_yellow = _plain_texture(OCHRE, 9.5)
+    water = Canvas()
+    water.paint(water.rect(0, 64, 0, 64), OCHRE, 11.0)  # the rim
+    water.paint(water.rect(6, 58, 6, 58), STEEL, 5.0)  # murky water
+    water.paint(water.rect(20, 24, 14, 30) | water.rect(38, 41, 30, 44), STEEL, 7.0)  # glints
+    front = Canvas()
+    front.paint(front.rect(0, 64, 0, 64), OCHRE, 12.0)
+    front.paint(front.rect(0, 6, 0, 64), OCHRE, 13.5)  # the lip
+    front.paint(front.rect(26, 30, 0, 64), OCHRE, 9.5)  # a moulded rib
+    _centred(front, "CAUTION", 40, GREY, 2.0)
+    front_t = _texture(front)
+    black = _plain_texture(GREY, 1.5)
+    grey = _plain_texture(GREY, 8.0)
+    chrome = _plain_texture(*_CHROME)
+    body = Box(
+        (-0.11, 0.11),
+        (-0.09, 0.09),
+        (0.018, 0.14),
+        (front_t, yellow, front_t, yellow, _texture(water)),
+    )
+    castors = tuple(
+        Box((x - 0.012, x + 0.012), (y - 0.012, y + 0.012), (0.0, 0.018), (black,) * 5)
+        for x in (-0.09, 0.09)
+        for y in (-0.07, 0.07)
+    )
+    wringer = Box((0.04, 0.11), (-0.08, 0.08), (0.14, 0.2), (grey, grey, grey, grey, dark_yellow))
+    lever = Box((0.095, 0.108), (-0.008, 0.008), (0.2, 0.36), (chrome,) * 5)
+    grip = Box((0.09, 0.112), (-0.012, 0.012), (0.36, 0.38), (black,) * 5)
+    return (body, *castors, wringer, lever, grip)

@@ -1,8 +1,10 @@
-"""Projectiles: things fired that fly until they hit something (staples).
+"""Projectiles: things fired that fly until they hit something (staples,
+and memos the Middle Manager throws).
 
 An entity in the World (`World.projectiles`), with an id (they come and go,
-so snapshots carry them whole, as players), its owner's id (a player now;
-milestone 4's enemies fire them too), where it is and its velocity. Fired
+so snapshots carry them whole, as players), its owner's id (a player's, or
+an enemy's as -id: shared/shots.py, `thrower`), where it is and its
+velocity. An enemy's (`throw`) leaves its hand aimed at someone's middle. Fired
 by the server's tick (shared/attacks.py) from the shooter's eye, the way
 they face and look; moved each tick in sub-steps (SUBSTEP: none can pass
 through a wall or a player between ticks), and stopped by:
@@ -17,7 +19,8 @@ through a wall or a player between ticks), and stopped by:
   the air). That one's hit (`flight`
   returns who; shared/attacks.py hurts them);
 - a living enemy: a circle of its type's radius, from its feet to its
-  height. Hit as a player is.
+  height. Hit as a player is; an enemy's throw stops there, harmless
+  (they don't fight each other).
 
 - a shut door or cubicle door (what of it is shut: a door's jambs always,
   its leaf until it's open; `sim.door_panels`), tested as the line it
@@ -29,10 +32,10 @@ One that's flown LIFE_SECONDS is gone.
 import math
 
 from ok_doomer.shared.collision import crosses
-from ok_doomer.shared.enemies import Enemy
+from ok_doomer.shared.enemies import Enemy, EnemyAttack
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.rounding import kept
-from ok_doomer.shared.shots import Projectile
+from ok_doomer.shared.shots import Projectile, enemy_owner
 from ok_doomer.shared.sim import door_panels, eye_height, hit_span, obstacles_near
 from ok_doomer.shared.world import World
 
@@ -67,6 +70,27 @@ def fire(world: World, shooter: PlayerState, kind: str, speed: float) -> Project
     eye = shooter.z + eye_height(shooter, move)
     start = launch(shooter.x, shooter.y, eye, shooter.angle, shooter.pitch, speed, move.radius)
     shot = Projectile(world.next_id, kind, shooter.id, *start, world.tick)
+    world.next_id += 1
+    world.projectiles.append(shot)
+    return shot
+
+
+HAND = 0.8  # of an enemy's height: where a throw leaves its hand
+
+
+def throw(
+    world: World, enemy: Enemy, attack: EnemyAttack, tx: float, ty: float, tz: float
+) -> Projectile:
+    """`enemy` throws `attack`'s projectile at (tx, ty, tz) (someone's
+    middle), off by up to its `aim_spread` either way (the world's random
+    numbers: the server's, sent as the shot)."""
+    z = enemy.z + enemy.kind.height * HAND
+    angle = math.atan2(ty - enemy.y, tx - enemy.x)
+    angle += math.radians(attack.aim_spread) * world.rng.uniform(-1.0, 1.0)
+    pitch = math.atan2(tz - z, max(1e-6, math.hypot(tx - enemy.x, ty - enemy.y)))
+    enemy.angle = angle % math.tau  # it faces where it threw
+    start = launch(enemy.x, enemy.y, z, angle, pitch, attack.speed, enemy.kind.radius)
+    shot = Projectile(world.next_id, attack.name, enemy_owner(enemy.id), *start, world.tick)
     world.next_id += 1
     world.projectiles.append(shot)
     return shot

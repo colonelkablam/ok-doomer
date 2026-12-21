@@ -80,3 +80,27 @@ def test_a_long_frame_catches_up_as_single_player_always_did() -> None:
     session = LocalSession(ROOM, "p")
     session.update(5 * DT + DT / 2, PlayerInput(forward=1.0, angle=0.0))
     assert session.world.tick == 5  # five ticks in one frame, not capped at 2
+
+
+def test_a_weapon_you_have_is_gone_from_where_it_lay_for_you_only() -> None:
+    from ok_doomer.client.session import lying_pickups
+
+    room = """\
+[walls]
+#######
+#.....#
+#.....#
+#######
+
+[things]
+coop_start 1.5 1.5 0
+coop_start 1.5 2.5 0
+exit 5.5 2.5 0
+staple_gun 3.5 1.5 0
+"""
+    world = new_world(parse_map(room), "coop")
+    ann, bob = spawn_player(world, 1, "ann"), spawn_player(world, 2, "bob")
+    assert [s.name for s in lying_pickups(world, ann.id)] == ["staple_gun"]
+    ann.weapons = "staple_gun"
+    assert lying_pickups(world, ann.id) == []
+    assert [s.name for s in lying_pickups(world, bob.id)] == ["staple_gun"]

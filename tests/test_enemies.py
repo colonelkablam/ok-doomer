@@ -68,7 +68,7 @@ def test_staples_hurt_a_drone_and_three_kill_it() -> None:
     ann = world.players[1]
     ann.weapons, ann.weapon, ann.ready_at, ann.ammo = "staple_gun", "staple_gun", 0, {"staples": 9}
     events: list[object] = []
-    for _ in range(90):
+    for _ in range(200):  # one a second: three staples land within ~2.5 s
         events += _tick(world, {1: PlayerInput(angle=0.0, fire=True)})
     hurts = [e for e in events if isinstance(e, EnemyHurt)]
     assert [h.health for h in hurts] == [20, 10, 0]
@@ -100,7 +100,8 @@ def test_the_mop_hits_a_drone_in_reach() -> None:
     events = _tick(world, {1: PlayerInput(angle=0.0, fire=True)})
     events += _tick(world)
     (hurt,) = [e for e in events if isinstance(e, EnemyHurt)]
-    assert hurt.amount == 25 and world.enemies[0].health == 5
+    assert hurt.amount == 15 and world.enemies[0].health == 15  # two swings to a Drone
+    assert hurt.shove == 25.0  # as hard as before 15 (25 points' worth)
 
 
 def test_a_living_drone_is_in_the_way_and_a_dead_one_isnt() -> None:
@@ -131,11 +132,12 @@ def test_snapshots_carry_enemies_whole() -> None:
     assert isinstance(client.enemies[0], Enemy)
 
 
-def test_the_ground_floor_has_drones_in_co_op() -> None:
+def test_the_ground_floor_has_drones_and_a_manager_in_co_op() -> None:
     from ok_doomer.shared.building import floor_map_text
 
     world = new_world(parse_map(floor_map_text("G")), "coop")
-    assert len(world.enemies) >= 3 and all(e.type == "drone" for e in world.enemies)
+    drones = [e for e in world.enemies if e.type == "drone"]
+    assert len(drones) >= 3 and {e.type for e in world.enemies} == {"drone", "manager"}
 
 
 def test_the_client_draws_each_enemy_in_its_pose() -> None:
@@ -143,7 +145,7 @@ def test_the_client_draws_each_enemy_in_its_pose() -> None:
     from ok_doomer.client.sprites import ENEMY_ART, SPRITES
 
     art = ENEMY_ART["drone"]
-    assert all(n in SPRITES for n in (art.stand, *art.move, art.pain, art.dead))
+    assert all(n in SPRITES for n in (art.stand, *art.move, art.pain, *art.fall, art.dead))
     assert "drone" not in SPRITES  # the map thing isn't drawn where it was put
     drone = Enemy(1, "drone", 0.0, 0.0, 0.0, 30)
     assert enemy_pose(drone, 100, 60) == art.stand
@@ -151,7 +153,9 @@ def test_the_client_draws_each_enemy_in_its_pose() -> None:
     assert enemy_pose(drone, 100 + round(ENEMY_PAIN_SECONDS * 60) - 1, 60) == art.pain
     assert enemy_pose(drone, 100 + round(ENEMY_PAIN_SECONDS * 60), 60) == art.stand
     drone.dead_at = 101
-    assert enemy_pose(drone, 101, 60) == art.dead
+    assert enemy_pose(drone, 101, 60) == art.fall[0]  # falling, a frame at a time
+    assert enemy_pose(drone, 101 + 8, 60) == art.fall[1]
+    assert enemy_pose(drone, 101 + 30, 60) == art.dead  # down
 
 
 def test_the_client_draws_its_swing_wind_up_then_strike_then_stands() -> None:
@@ -190,7 +194,8 @@ def test_a_single_player_co_op_game_draws_the_drones() -> None:
     for _ in range(3):
         session.update(1 / 60, PlayerInput())
     names = [s.name for s in session.sprites()]
-    assert names.count(ENEMY_ART["drone"].stand) == len(session.mirror.world.enemies) >= 3
+    drones = [e for e in session.mirror.world.enemies if e.type == "drone"]
+    assert names.count(ENEMY_ART["drone"].stand) == len(drones) >= 3
 
 
 def test_moving_it_steps_through_its_gait_and_stands_when_it_stops() -> None:

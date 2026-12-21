@@ -53,6 +53,7 @@ from ok_doomer.shared.world import World
 THINK_TICKS = 6  # an enemy looks round once in this many ticks (10 a second at 60)
 FEEL = 1.0  # cells: this near, it notices you behind it
 EXIT_GLOW = 2.5  # cells: an exit sign lights you this far, in the dark
+MOVED = 0.02  # cells between sensings: they were going somewhere (Sighting.heading)
 MUFFLE = 6  # cells: what going through a shut door adds to a noise's way
 # How far each noise carries (cells along the way): a weapon's use, by its
 # name; a door opening or shutting.
@@ -189,7 +190,10 @@ def _know(world: World, enemy: Enemy, mind: Mind, pid: int, x: float, y: float, 
     if old is not None:
         ready = min(ready, old.ready_at)
     in_sight = sense == "sight" or (old is not None and old.in_sight)
-    mind.knows[pid] = Sighting(x, y, world.tick, sense, ready, in_sight)
+    heading = old.heading if old is not None else None
+    if old is not None and math.hypot(x - old.x, y - old.y) > MOVED:
+        heading = math.atan2(y - old.y, x - old.x)  # the way they've gone since
+    mind.knows[pid] = Sighting(x, y, world.tick, sense, ready, in_sight, heading=heading)
 
 
 def _forget(world: World, enemy: Enemy, mind: Mind) -> None:

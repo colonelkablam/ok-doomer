@@ -16,6 +16,10 @@ car with the power on (and its pass, if it's locked), or to an exit. A
 floor the team arrives on by lift starts with them in its car, its doors
 open. Each problem comes back as a sentence.
 
+In any mode, a pickup on a desk or table (anything low enough to reach
+from the floor, HEIGHT_REACH) must be reachable from beside it, not only
+by jumping up onto it (the user, 21 Dec 2026): `out_of_reach`.
+
 A deathmatch arena (`check_arena`; every door open to all, the power on):
 every spawn point can be walked to from the first, and no two are closer
 than `MIN_SPAWN_GAP` (spawning on top of someone isn't a fair start).
@@ -84,6 +88,7 @@ def check_floor(game_map: GameMap, config: SimConfig | None = None) -> Report:
             break
         state = _State(state.passes | passes, power)
     problems = _problems(world, state, spots, start.x, start.y)
+    problems += out_of_reach(world.pickups, spots)
     cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
     return Report(tuple(problems), frozenset(state.passes), state.power, cells)
 
@@ -111,6 +116,7 @@ def check_arena(game_map: GameMap, config: SimConfig | None = None) -> Report:
         for b in spawns[i + 1 :]
         if math.hypot(a.x - b.x, a.y - b.y) < MIN_SPAWN_GAP
     ]
+    problems += out_of_reach(world.pickups, spots)
     cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
     return Report(tuple(problems), frozenset(state.passes), True, cells)
 
@@ -159,6 +165,20 @@ def _problems(
             out.append("no way out: the lifts need power, and it can't be restored")
         else:
             out.append("no way out: no lift car or exit can be reached")
+    return out
+
+
+def out_of_reach(pickups: Iterable[Pickup], spots: list[tuple[float, float, float]]) -> list[str]:
+    """Pickups lying on furniture (above the floor, within HEIGHT_REACH of
+    it) that a player can reach only by getting up on it: from no spot
+    lower than the surface it lies on. Out of the way altogether is the
+    route's problem (`_problems`), not this."""
+    out = []
+    for p in pickups:
+        if not 0.0 < p.z <= HEIGHT_REACH or not _within(p, spots):
+            continue
+        if not _within(p, [s for s in spots if s[2] < p.z - _EPS]):
+            out.append(f"the {p.type} at ({p.x:g}, {p.y:g}) can only be taken from on top")
     return out
 
 

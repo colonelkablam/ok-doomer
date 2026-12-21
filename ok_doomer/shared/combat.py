@@ -19,7 +19,7 @@ from ok_doomer.shared.pickups import METER_MAX
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.spawn import place_player
 from ok_doomer.shared.weapons import BARE_HANDS
-from ok_doomer.shared.world import World
+from ok_doomer.shared.world import World, place_drops
 
 NOBODY = 0  # `by` for harm that's nobody's doing (no player has id 0)
 
@@ -53,6 +53,15 @@ def hurt_enemy(
     if victim.health == 0:
         victim.dead_at = world.tick
         world.events.append(EnemyDied(world.tick, victim.id, victim.type, by))
+        _drop(world, victim)
+
+
+def _drop(world: World, victim: Enemy) -> None:
+    """What it carried (a pass), on the floor where it fell."""
+    pickup_id = world.drops.get(victim.id)
+    if pickup_id is not None:
+        place_drops(world)
+        world.pickups[pickup_id].taken = False
 
 
 def strike(

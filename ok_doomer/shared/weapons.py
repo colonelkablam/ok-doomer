@@ -66,7 +66,7 @@ def register_weapon(weapon: WeaponType) -> WeaponType:
 
 # Fists: everyone's, always (BARE_HANDS). A jab, short and narrow, at
 # chest height, that shoves more than it hurts (the user, 11 Dec 2026):
-# 12.5 a second to the mop's 42, six to put down a Drone (30 health), but
+# 12.5 a second to the mop's 25, six to put down a Drone (30 health), but
 # each pushes a Drone back 0.6 cells (the mop 0.5), out of its own reach
 # for a moment. Key 1, under the mop. No pickup (no map places one).
 FISTS = register_weapon(
@@ -86,32 +86,36 @@ FISTS = register_weapon(
 BARE_HANDS = FISTS.name
 
 # The Caretaker's mop (GAME.md): swung in a wide arc in front of you, at
-# body height; four hits take a full health bar (less with coffee).
+# body height. 15 a hit (25 until 21 Dec 2026, the user: too strong next to
+# the staple gun's 10): two put down a Drone, seven a full health bar; it
+# shoves as hard as before (25 points' worth: a Drone half a cell).
 MOP = register_weapon(
     WeaponType(
         "mop",
         "melee",
         slot=1,
-        damage=25,
+        damage=15,
         cooldown=0.6,
         reach=0.85,
         arc=50.0,
         sweep=(0.05, 0.6),
         title="the mop",
+        shove=25 / 15,
         rank=1,  # key 1 takes it before your fists
     )
 )
 
 
-# The staple gun (GAME.md): fires staples, fast, in a straight line; ten
-# hits take a full health bar. Comes with 30 staples.
+# The staple gun (GAME.md): fires staples in a straight line, one a second
+# (the user, 20 Dec 2026: four a second made short work of everything);
+# ten hits take a full health bar. Comes with 30 staples.
 STAPLE_GUN = register_weapon(
     WeaponType(
         "staple_gun",
         "projectile",
         slot=2,
         damage=10,
-        cooldown=0.25,
+        cooldown=1.0,
         title="the staple gun",
         ammo="staples",
         given=30,

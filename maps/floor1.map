@@ -228,6 +228,12 @@ bin_tall        20.5  12.5  180   kind=orange at=ne
 poster          11.5  12.5  0     kind=teamwork at=n
 ceiling_light   12.5  13.5  0
 ceiling_light   17.5  13.5  0
+# Middle Managers (co-op only): two on the sales floor, one watching the
+# corridor from the break room's door, one in the sales manager's office
+manager         7.5   1.8   90
+manager         13.2  6.5   180
+manager         14.5  12.6  270
+manager         19.5  6.2   225
 # Deathmatch
 dm_spawn        2.5   1.5   0
 dm_spawn        13.5  6.5   180

@@ -210,6 +210,30 @@ def _fill_pinholes(
             depth[fill] = np.roll(depth, 1, axis=axis)[fill]
         opaque |= fill
         hole = ~opaque
+    if depth is not None:
+        _fill_see_through(index, depth)
+
+
+SEE_THROUGH = 2.0  # voxels: how much farther a pixel than both neighbours to be a gap
+
+
+def _fill_see_through(index: U8Array, depth: npt.NDArray[np.float32]) -> None:
+    """A leaned surface's staircase can skip a pixel row and show what's
+    behind it, a stripe of the far side (the Manager's back through its
+    shirt, leaning in pain): fill a pixel SEE_THROUGH farther than those
+    above and below it, which are near each other, from the one above."""
+    above = np.roll(depth, 1, axis=1)
+    below = np.roll(depth, -1, axis=1)
+    drawn = np.isfinite(depth) & np.isfinite(above) & np.isfinite(below)
+    with np.errstate(invalid="ignore"):
+        fill = drawn & (
+            (above - depth > SEE_THROUGH)
+            & (below - depth > SEE_THROUGH)
+            & (np.abs(above - below) < SEE_THROUGH)
+        )
+    fill[:, 0] = fill[:, -1] = False
+    index[fill] = np.roll(index, 1, axis=1)[fill]
+    depth[fill] = above[fill]
 
 
 def view_for(angle_to_viewer: float) -> int:

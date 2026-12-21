@@ -138,6 +138,8 @@ PLAYER_CROUCH = f"{PLAYER_SPRITE}_crouch"
 PLAYER_JUMP = f"{PLAYER_SPRITE}_jump"
 PLAYER_PAIN = f"{PLAYER_SPRITE}_pain"  # just hit
 PLAYER_DEAD = f"{PLAYER_SPRITE}_dead"  # lying on the floor
+# Falling to it, in turn (people.FALL_TILTS), just after dying.
+PLAYER_FALL = tuple(f"{PLAYER_SPRITE}_fall_{i + 1}" for i in range(len(people.FALL_TILTS)))
 
 
 # Each pose holding something (`people.armed`: the arms forward): the
@@ -193,6 +195,10 @@ def player_poses(look: Look = DEFAULT_LOOK) -> dict[str, VoxelModel]:
         PLAYER_CROUCH: people.office_worker(people.CROUCH, look),
         PLAYER_JUMP: people.office_worker(people.JUMP, look),
         PLAYER_PAIN: people.office_worker(people.PAIN, look),
+        **{
+            name: people.falling(people.office_worker(people.FALLING, look), tilt)
+            for name, tilt in zip(PLAYER_FALL, people.FALL_TILTS, strict=True)
+        },
         PLAYER_DEAD: people.lying(look),
     }
 
@@ -220,10 +226,12 @@ class EnemyArt:
     dead: str  # lying where it fell
     wind_up: str  # its swing (EnemyAttack), the warning
     strike: str  # its swing landing
+    fall: tuple[str, ...]  # falling dead, in turn, before it lies `dead`
 
     @classmethod
     def named(cls, enemy: str, moves: int) -> "EnemyArt":
         move = tuple(f"{enemy}_move_{i + 1}" for i in range(moves))
+        fall = tuple(f"{enemy}_fall_{i + 1}" for i in range(len(people.FALL_TILTS)))
         return cls(
             f"{enemy}_stand",
             move,
@@ -231,23 +239,47 @@ class EnemyArt:
             f"{enemy}_dead",
             f"{enemy}_wind_up",
             f"{enemy}_strike",
+            fall,
         )
 
 
-ENEMY_ART = {"drone": EnemyArt.named("drone", len(people.SHUFFLE))}
+ENEMY_ART = {
+    "drone": EnemyArt.named("drone", len(people.SHUFFLE)),
+    "manager": EnemyArt.named("manager", len(people.STRIDE)),
+}
 
 
 def enemy_sprites() -> dict[str, Sprite]:
     """Every enemy's poses, baked."""
-    art = ENEMY_ART["drone"]
+    drone, manager = ENEMY_ART["drone"], ENEMY_ART["manager"]
     return {
-        art.stand: _baked(people.drone()),
-        **{n: _baked(people.drone(st)) for n, st in zip(art.move, people.SHUFFLE, strict=True)},
-        art.pain: _baked(people.drone(people.PAIN)),
-        art.dead: _baked(people.drone_lying()),
-        art.wind_up: _baked(people.drone(people.DRONE_WIND_UP)),
-        art.strike: _baked(people.drone(people.DRONE_STRIKE)),
+        drone.stand: _baked(people.drone()),
+        **{n: _baked(people.drone(st)) for n, st in zip(drone.move, people.SHUFFLE, strict=True)},
+        drone.pain: _baked(people.drone(people.PAIN)),
+        drone.dead: _baked(people.drone_lying()),
+        drone.wind_up: _baked(people.drone(people.DRONE_WIND_UP)),
+        drone.strike: _baked(people.drone(people.DRONE_STRIKE)),
+        manager.stand: _baked(people.manager()),
+        **{
+            n: _baked(people.manager(st)) for n, st in zip(manager.move, people.STRIDE, strict=True)
+        },
+        manager.pain: _baked(people.manager(people.PAIN)),
+        manager.dead: _baked(people.manager_lying()),
+        manager.wind_up: _baked(people.manager(people.MANAGER_WIND_UP, memo=True)),
+        manager.strike: _baked(people.manager(people.MANAGER_THROW)),
+        **{
+            name: _baked(people.falling(figure(people.FALLING), tilt))
+            for art, figure in ((drone, people.drone), (manager, people.manager))
+            for name, tilt in zip(art.fall, people.FALL_TILTS, strict=True)
+        },
     }
+
+
+# A memo in flight (an enemy's throw: shared/enemies.py, MEMO): a screwed-up
+# ball of paper, baked from voxels (people.memo_ball); round, so no tumble.
+# Drawn centred on its flight (client/network.py).
+MEMO_SPRITE = "memo"
+MEMO_MIDDLE = people.MEMO_RADIUS  # texels: its centre above the sprite's base
 
 
 # A staple in flight, drawn as pixel lines, not rendered: at its size (a
@@ -311,6 +343,7 @@ def bake_sprites() -> dict[str, Sprite]:
         **held_sprites(),
         **enemy_sprites(),
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
+        MEMO_SPRITE: _baked(people.memo_ball()),
     }
 
 

@@ -24,9 +24,9 @@ class Footprint:
     top: float
 
 
-# ID passes, by colour: staff, facilities, executive (docs/GAME.md). A pass
-# thing is a pickup; a door's `lock` names the pass that opens it.
-PASS_COLOURS = ("blue", "red", "gold")
+# ID passes, by colour: staff, stationery, facilities, executive (docs/GAME.md).
+# A pass thing is a pickup; a door's `lock` names the pass that opens it.
+PASS_COLOURS = ("blue", "green", "red", "gold")
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +165,7 @@ POSTER_KINDS = (
     "gents",  # washroom door plates (on the corridor wall beside the door)
     "ladies",
     "wash_hands",  # NOW WASH YOUR HANDS
+    "stationery",  # a door plate: STATIONERY / PRINT ROOM
 )
 # Hung at slots (decided 10 Dec 2026, so a generator dresses a wall by
 # picking a wall cell and a slot): three along each wall cell's face, a
@@ -395,6 +396,11 @@ for _name, (_hx, _hy, _top) in BIN_SIZES.items():
 HAND_DRYER = register_thing_type(ThingType("hand_dryer", "Hand dryer on a wall"))
 WET_FLOOR_SIGN = register_thing_type(
     ThingType("wet_floor_sign", "A yellow CAUTION WET FLOOR A-frame", blocking=True, radius=0.08)
+)
+MOP_BUCKET = register_thing_type(
+    ThingType(
+        "mop_bucket", "A yellow mop bucket on castors, with its wringer", blocking=True, radius=0.11
+    )
 )
 
 # ID passes (ok_doomer/shared/pickups.py): walk over one to pick it up; the team

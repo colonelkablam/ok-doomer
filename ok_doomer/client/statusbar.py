@@ -31,6 +31,7 @@ from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7, BoolArray, Canvas
 from ok_doomer.client.text import blit, text_mask
 from ok_doomer.shared.looks import parse
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.things import PASS_COLOURS
 from ok_doomer.shared.weapons import WEAPONS
 
 PANEL = colour_index(GREY, 5)
@@ -42,7 +43,7 @@ LOW = colour_index(BRICK, 13)  # health this low or under: red digits
 LOW_HEALTH = 25
 LABEL = colour_index(CREAM, 12)
 GREYED = colour_index(GREY, 4)  # what's not there yet (the special)
-PASS_ORDER = ("blue", "red", "gold")
+PASS_ORDER = PASS_COLOURS  # in the order they come on the ground floor
 
 # Windows: (left, right) columns, at a 320-wide frame. The face's in the
 # middle; vitals to its left, what you carry to its right.
@@ -53,7 +54,7 @@ FACE = (147, 173)
 AMMO = (174, 228)
 PASSES = (230, 318)
 CARD = (10, 15)  # a pass, across and down: the card's own proportions
-CARD_STEP = 22
+CARD_STEP = 20
 
 
 def _bevel(px: U8Array, x0: int, y0: int, x1: int, y1: int, raised: bool) -> None:
@@ -104,7 +105,8 @@ def card(colour: str) -> tuple[U8Array, BoolArray]:
 
 def card_left(i: int) -> int:
     """The column of the left edge of the i-th pass's slot (PASS_ORDER)."""
-    return PASSES[0] + (PASSES[1] - PASSES[0] - 2 * CARD_STEP - CARD[0]) // 2 + i * CARD_STEP
+    spread = (len(PASS_ORDER) - 1) * CARD_STEP + CARD[0]
+    return PASSES[0] + (PASSES[1] - PASSES[0] - spread) // 2 + i * CARD_STEP
 
 
 class StatusBar:

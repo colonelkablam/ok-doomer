@@ -111,7 +111,7 @@ def card_reader(ramp: int, unlocked: bool) -> int:
     return _texture(c)
 
 
-_PASS_RAMPS = {"blue": BLUE, "red": BRICK, "gold": OCHRE}
+_PASS_RAMPS = {"blue": BLUE, "green": GREEN, "red": BRICK, "gold": OCHRE}
 _READERS = {
     (colour, unlocked): card_reader(ramp, unlocked)
     for colour, ramp in _PASS_RAMPS.items()

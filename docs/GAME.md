@@ -18,7 +18,12 @@ Game loop).
 **Tone**: deadpan office comedy played straight as a shooter. Nothing is gory:
 enemies break, spark, jam, or storm off.
 
-Suggested floor order:
+The climb (decided 20 Dec 2026): the ground floor, made by hand; floors
+1-10 generated, fresh each run (only 1-2 while in development); floor
+11, the boardroom, made by hand, where the CEO is. Every floor has a
+small boss of its own, a head of department (Enemies). The themes below
+are the generator's, roughly in order up the building (a suggestion: the
+floors they fall on aren't fixed):
 
 | Floor | Theme | New things introduced |
 |---|---|---|
@@ -28,8 +33,8 @@ Suggested floor order:
 | 2 | Accounts (all filing cabinets) | Fax swarms |
 | 3 | IT and the server room | Haywire mainframe terminals |
 | 4 | HR and meeting rooms | HR reps, flip charts |
-| 5 | Executive floor, wood panelling | The Boss (mini-boss) |
-| P | Penthouse boardroom | The CEO (final boss) |
+| 5 | Executive floor, wood panelling | |
+| 11 | Penthouse boardroom (made) | The CEO (final boss) |
 
 Rooms on a floor. Every office floor has the same bones, so the loop and
 the player's bearings carry from floor to floor; the theme fills the rest:
@@ -85,10 +90,19 @@ start the climb. Its plan:
    of light round it (they mark the way through); the "Boomer Industries"
    sign is dark, the lifts are dead.
 2. The **staff (blue) pass** lies on the reception desk. It opens the sliding
-   glass doors into the open-plan office.
-3. Through the open plan to the corridor. The **facilities (red) pass** is
-   on the boss's desk, through the secretary's office at the corridor's
-   west end. It opens the plant room's door at the east end.
+   glass doors into the open-plan office. You start unarmed (decided 20 Dec
+   2026: a build-up): fists, and the mop's in the gents off the corridor.
+3. Through the open plan (two Drones, apart, so you meet them one at a
+   time) to the corridor. The boss's office, through the secretary's at
+   the corridor's west end: a **Middle Manager**, who carries the
+   **stationery (green) pass** and drops it when it dies.
+3a. Back up to the east office off the open plan: its back door (green)
+   opens into the **print room**, with the **staple gun** and the
+   **facilities (red) pass** on the desk (moved from the boss's desk 21
+   Dec 2026, so the passes are a chain: each behind the last), and three
+   boxes of staples. From here on it's a shooter.
+3b. The facilities pass opens the plant room's door at the corridor's east
+   end.
 4. Past the dark servers, round into the switch room: throw the **main
    breaker** (use, E; its red lamp blinks until you do, then shows green):
    the power comes back, the servers' lamps start blinking.
@@ -110,8 +124,9 @@ manager's office north of a corridor, a break room (vending machine,
 cooler, sofa) south. The power's already on. The lifts are an executive
 floor's: locked (gold), so going on up needs the **executive (gold) pass**,
 which is on the manager's desk, behind a door the **facilities (red) pass**
-opens; that's on a sales desk. Ride up and it's "FLOOR 1 COMPLETE" (more
-floors to come).
+opens; that's on a sales desk. Four Middle Managers (co-op): two on the
+sales floor, one at the break room's door, one in the manager's office.
+Ride up and it's "FLOOR 1 COMPLETE" (more floors to come).
 
 Planned, roughly in order [planned]:
 
@@ -147,7 +162,11 @@ Planned, roughly in order [planned]:
   alternative exit, a different blocker (a jammed lift, a fire door).
 - **Enemies** on the route (see Enemies), so the passes and breaker are
   fought for, not just collected.
-- **Choosing your class on the first floor** [idea, more thought needed]:
+- **A boss on each floor** [planned, decided 20 Dec 2026]: a head of
+  department who holds the floor's lift pass; beat them to go up
+  (Enemies, The Boss).
+- **Choosing your class on the first floor** [idea, for later: classes
+  are chosen on the menu for now, decided 20 Dec 2026]:
   the first floor as a staging area: go to different parts of the office
   and pick up a class's defining weapon to become it (the IT Guy's
   floppies in the server room, the Caretaker's mop in the plant room,
@@ -184,6 +203,11 @@ health drops.
 
 ## Player characters
 
+Two classes first (decided 20 Dec 2026, milestone 3c): **the Caretaker**
+(the tank) and **the IT Guy** (ranged), chosen on the menu; the Tea
+Trolley later. How they're built is being worked out: "Building the two
+classes" below. The original plan, three classes:
+
 Three classes, each loosely a D&D archetype: a damage dealer, a tank and a
 healer, which suits two-player co-op. Same movement code; they differ in
 health, speed, weapons and one special ability. All are gender-neutral roles;
@@ -204,6 +228,42 @@ base of everything (what that means exactly: to be filled in). It's who
 you are before choosing a class on the start floor, and who a first-time
 player joining a run mid-way plays (otherwise you play your last run's
 class: DESIGN.md, Runs).
+
+### Building the two classes [being discussed, 20 Dec 2026]
+
+The user's ideas so far, to settle before 3c is built:
+
+- **Each class has a melee weapon and a ranged one.** The Caretaker's
+  melee is the mop; the IT Guy's ranged is the floppy disks.
+- **Class weapons are the class's alone**: only the Caretaker can pick
+  up the mop, only the IT Guy the floppies (or something like them).
+- **The staple gun is universal**: anyone can use it, perhaps everyone's
+  ranged weapon at first.
+- **A skills bar that recharges from the office**: the IT Guy's from
+  computers (terminals), the Caretaker's from bins. The bar powers the
+  special (Ctrl-Alt-Del, Overtime).
+
+Open questions (Claude's, 20 Dec 2026):
+
+- The IT Guy's melee and the Caretaker's ranged: the staple gun for the
+  Caretaker's ranged (it's universal) and something of the IT Guy's own
+  for melee (a keyboard swung, say), or Modem Screech as his close-range
+  answer?
+- The fire extinguisher and Modem Screech: kept as each class's second
+  tool, or later?
+- Recharging: what using a terminal or a bin is (E, held for a moment,
+  open to attack while doing it?), whether each one recharges once per
+  player or slowly refills, and whether the bar also refills slowly on
+  its own (so a floor short of bins doesn't leave the Caretaker with
+  nothing). The generator must then place enough terminals and bins
+  (LEVELS.md).
+- A class weapon the other class finds: shown but not taken ("THE
+  CARETAKER'S"), or not drawn for them at all?
+- Ctrl-Alt-Del as written clears the screen: too strong against a floor
+  boss. Heavy damage to everything in view, bosses taking a fraction?
+- What the Newb (no class) keeps for deathmatch: fists, the staple gun
+  and the mop, as now (deathmatch stays classless for now, decided 20
+  Dec 2026).
 
 On the bench, if a fourth slot is ever wanted: **The Temp** (rogue): fast and
 sneaky, staple gun and letter opener (double damage from behind), and
@@ -252,12 +312,24 @@ behaviours (see "NPC design" below).
 | **Possessed Swivel Chair** | Charger | Lines up, then rolls at you fast | Ram (knockback) | Dodges badly; hits walls and spins |
 | **Haywire Photocopier** | Turret | Stationary, turns to face you | Wads of jammed paper (slow projectile) | Tanky; dies in a toner cloud that briefly blinds. Inert copiers are furniture, so you never quite trust one |
 | **Office Drone** [built: shuffles after you, swipes when close] | Grunt (Doom's zombieman) | Shuffles at you, swipes when close | Melee only for now; later thrown polystyrene coffee cups (slow, lobbed, a scald) | The first enemy: the stereotype 1980s pen-pusher (chosen 8 Dec 2026): bald, glasses, a short-sleeved cream shirt, a thin dark tie, a pocket protector with pens, grey trousers; sickly green skin; glowing red eyes behind the glasses (2 x 2 voxels each, lit in the dark). The players' build, hunched; its own poses: a shuffle, not the players' stride |
-| **Middle Manager** | Soldier | Walks, takes cover, shouts | Thrown memos (fast projectile) | A tougher grunt, after the Drone. Barks lines: "Synergy!", "Let's take this offline!" |
+| **Middle Manager** [built: `claude/ranged`, 20 Dec 2026; tuning by play open] | Soldier | Keeps a range (6 cells), backs off facing you if you're within 2.5 (throws anyway once a wall stops it), steps aside after each throw; taking cover [planned] | Thrown memos: a screwed-up ball of paper, 10 cells a second (half a staple's), 8 damage, aimed at your middle within 3 degrees; harmless to other enemies | The first ranged enemy, after the Drone. A navy suit with shoulder pads, the jacket open over a white shirt and red tie (stripes across the shirt, leaning in pain, were the sprite baker's: a leaned staircase of voxels skipped a pixel row and showed the back through; it now fills such rows, `models._fill_see_through`), slicked-back black hair; the Drone's sickly skin and glowing eyes; upright and brisk. Four on floor 1. Its voice is wordless for now (a muttered "mm-hm", "ah-HAH!", a barked "HAH!"); spoken lines ("Synergy!", "Let's take this offline!") [planned] |
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
 | **HR Rep** | Support | Keeps away from you, buffs nearby enemies | "Performance Review": slows you | Priority target |
-| **The Boss** | Mini-boss | Paces, charges, enrages at half health | Memo volley; desk-slam shockwave | Executive floor |
+| **The Boss** [planned: `claude/floor-boss`] | Mini-boss | Paces, charges, enrages at half health | Memo volley; desk-slam shockwave | One on every floor (decided 20 Dec 2026): a head of department, from one template, named and titled for the floor (floor 1: the Sales Manager); holds the floor's lift pass |
 | **The CEO** | Final boss | Phases: golf putts, then a shredder, then the golden parachute | Varies by phase | Boardroom |
+
+**How tough each is** (decided 20 Dec 2026). Enemy health is measured
+against the staple gun, the weapon everyone has (10 a hit, one a second):
+fodder takes about 3 hits (the Drone, 30), a soldier about 5 (the Middle
+Manager, 50), a heavy about 20 (the Photocopier, ~200), a floor boss about
+80 (~800, with staples in its room), the CEO more. The stapler made short
+work of Drones (four a second; and each hit had a half chance to stun, so
+under fire one was stopped ~60% of the time and shoved back faster than it
+walked): now it fires once a second, and a stunned enemy can't be stunned
+again for 0.8 s from the hit (`brains.PAIN_IMMUNE_SECONDS`). The mop (15, every 0.6 s:
+25 until 21 Dec 2026) takes two swings to a Drone. Fists (5)
+are meant for one Drone at a time. Tuning by play is open.
 
 ## Office furniture
 
@@ -297,7 +369,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Coffee table (`coffee_table`): amber glass in a dark frame on four chrome legs, three magazines at one end, upright to someone walking up from the open side: two side by side, one fanned over them, each a masthead band, a picture (a skyline, a chart, a portrait) and cover lines; things rest on it, the fern at the other end. A small fern (`fern`) in a copper bowl, for a table or a desk | yes (the fern: no) | [built] |
 | Coffee cup (`coffee_cup`, a pickup): a chunky white office mug with a blue band, full of coffee, its handle turned to its map angle; on the odd desk beside the keyboard. Walk up to it: +5 coffee (a HUD message, "Coffee +5"); left lying if your coffee's full. Four boxes and a handle: a box whose faces across it have a dark square in them, a square loop (see-through, as a C, looked wrong). ~1.9x real size (16 cm across: bigger than the desk things' 1.6x, to catch the eye) | no | [built] |
 | Kitchen area (kitchenette): a run of counter units with a sink, a kettle, a microwave, a fridge, a few mugs, a "PLEASE WASH YOUR OWN CUPS" sign | yes | planned |
-| Washrooms (loos), box models against the walls: runs of toilet cubicles (`cubicles_two` to `_five`, a run of five across a room's end wall, `kind=gents` or `ladies`), big enough to step into: beige laminate partitions on a gap above the floor under a chrome headrail, a lighter return either side of each, so the door between is narrower than the cubicle; a close-coupled WC in each (the pan one solid block of white porcelain, a black lid down on top, a white cistern with a chrome lever); a loo roll on a chrome arm on the partition beside it (drawn, never in the way); a door each, hinged on the left as you face it, opening outwards on use (E), with a small VACANT/ENGAGED slot and knob by the latch on the right, a thumb-turn inside. The first of a run starts open; the second is ENGAGED for good, with feet under the door: black shoes and trousers round the ankles in the gents, red court shoes and a handbag in the ladies ("Engaged: someone's in there"). Step in, shut the door, jump onto the loo: hidden, your feet off the floor. Square wall-hung urinals (`urinals_two` to `_four`), low on the wall, a blue deodorising block, a chrome flush valve and pipe, screens between and at the ends. Vanity units (`basins_two` to `_four`): brown wood-grain doors with chrome knobs, a dark marbled counter with white basins let in, a chrome pillar tap and spout over each, a mirror (a grey sheen: no reflections) the unit's width. White hand dryers (PRESS), in rows. A yellow CAUTION WET FLOOR A-frame. Door plates (`poster kind=gents`, `ladies`): the standard pictograms, black on a white plate in an aluminium edge, after the user's reference sign (10 Dec 2026; the woman's A-line dress and angled arms, the man's square shoulders, white gaps between arms and body), no words (they'd be a smudge at this resolution); a WASH HANDS card (`kind=wash_hands`) with a tap and cupped hands. The ground floor: Gents (5 cubicles, 5 urinals a cell clear of the cubicles (a sixth by them left a gap a player wedged in), 4 basins, 4 dryers), Ladies (5 cubicles, 4 basins, 4 dryers) | yes (not the dryers, plates or card); the toilets, a sofa or a coffee table can be stood on | [built] |
+| Washrooms (loos), box models against the walls: runs of toilet cubicles (`cubicles_two` to `_five`, a run of five across a room's end wall, `kind=gents` or `ladies`), big enough to step into: beige laminate partitions on a gap above the floor (the doors on a bigger one, 0.2, since 21 Dec 2026, so the feet under the ENGAGED one show from across the room) under a chrome headrail, a lighter return either side of each, so the door between is narrower than the cubicle; a close-coupled WC in each (the pan one solid block of white porcelain, a black lid down on top, a white cistern with a chrome lever); a loo roll on a chrome arm on the partition beside it (drawn, never in the way); a door each, hinged on the left as you face it, opening outwards on use (E), with a small VACANT/ENGAGED slot and knob by the latch on the right, a thumb-turn inside. The first of a run starts open; the second is ENGAGED for good, with someone sitting there, seen under the door (redone 21 Dec 2026: before, only shoes, flat blocks): shins straight down in front of the pan to feet pointing at the door; in the gents bare shins, navy socks, black lace-ups, grey trousers in a heap round the ankles, the belt still in them, its brass buckle on the front catching the light; in the ladies knees together in tan tights, plain red shoes and a brown handbag with a gold clasp beside them ("Engaged: someone's in there"). Step in, shut the door, jump onto the loo: hidden, your feet off the floor. Square wall-hung urinals (`urinals_two` to `_four`), low on the wall, a blue deodorising block, a chrome flush valve and pipe, screens between and at the ends. Vanity units (`basins_two` to `_four`): brown wood-grain doors with chrome knobs, a dark marbled counter with white basins let in, a chrome pillar tap and spout over each, a mirror (a grey sheen: no reflections) the unit's width. White hand dryers (PRESS), in rows. A yellow CAUTION WET FLOOR A-frame (solid since 20 Dec 2026: stacked slices narrowing to the ridge, so it's an A from the side, a carrying handle, black feet), and a yellow mop bucket on castors beside the mop (`mop_bucket`: grey water, the wringer, its lever up). Door plates (`poster kind=gents`, `ladies`): the standard pictograms, black on a white plate in an aluminium edge, after the user's reference sign (10 Dec 2026; the woman's A-line dress and angled arms, the man's square shoulders, white gaps between arms and body), no words (they'd be a smudge at this resolution); a WASH HANDS card (`kind=wash_hands`) with a tap and cupped hands. The ground floor: Gents (5 cubicles, 5 urinals a cell clear of the cubicles (a sixth by them left a gap a player wedged in), 4 basins, 4 dryers), Ladies (5 cubicles, 4 basins, 4 dryers) | yes (not the dryers, plates or card); the toilets, a sofa or a coffee table can be stood on | [built] |
 | Office bins (`bin`, and `bin_tall`: ~80 cm, for lounges, corridors, washrooms and plant rooms; box model, one box, `kind=`): a rectangular bin, RUBBISH lettered on its front and back, an open top (a black hole, a screwed-up sheet of paper in it). Charcoal steel with a white stencil (`steel`, the default: offices, plant room), brown wood-effect with cream letters (`wood`: the executive suite), orange moulded plastic (`orange`: lounge, corridor), brushed steel with a swing-flap top (`chrome`: washrooms). At pod ends and by desks, never in an aisle | yes (small; you can hop onto one) | [built] |
 | Photocopier (inert) | yes | planned |
 | Fax machine on stand | yes | planned |
@@ -391,8 +463,11 @@ of the floor, round buttons under it, the top one lit as it rides up.
 
 ## Pickups
 
-- **ID passes** [built]: Boomer Industries ID cards in three colours, staff
-  (blue), facilities (red), executive (gold), for locked doors. Mostly the
+- **ID passes** [built]: Boomer Industries ID cards in four colours, staff
+  (blue), stationery (green, 20 Dec 2026: the print room's), facilities
+  (red), executive (gold), for locked doors. An enemy can carry one
+  (`drops=pass_green` on its map thing): out of sight until it dies, then
+  lying where it fell. Mostly the
   pass's colour, BOOMER on a white strip, a big photo (see People), name
   lines and a barcode, the colour's name on a dark band; a
   magnetic stripe on the back. Oversized (~4.5x) and full-bright, hovering
@@ -401,6 +476,16 @@ of the floor, round buttons under it, the top one lit as it rides up.
   one player picks it up, everyone can use it. A floor's loop: the staff
   pass gets you off the lobby, the facilities pass into the plant room,
   where the power comes on and the lifts wake up (see Game loop).
+  **Colours, not names** (decided 21 Dec 2026): in the game a pass is
+  its colour (the card's band, the HUD, "Picked up the red pass", "Locked:
+  you need the red pass"); the department names above are the ground
+  floor's flavour, in these docs and on door plates (STATIONERY by the
+  print room). Names fixed to colours would tie each colour to a room type
+  on every generated floor. A design option, parked for the generator
+  (LEVELS.md, Planned rules): a map may name its passes
+  (`pass_green name=stationery`), shown on the card and in the messages
+  beside the colour; a generated floor names each after the room its door
+  opens, or leaves it plain.
 - **Health and coffee** [planned]: each player has two meters.
   - **Health** (0-100): you're out at 0.
   - **Coffee** (0-100): armour. While you have any, it soaks a third of each
@@ -433,10 +518,14 @@ of the floor, round buttons under it, the top one lit as it rides up.
   [built: +20 staples; in deathmatch it's back 30 s after it's taken]:
   maroon card, a yellow oval with
   a staple in it, STAPLES across the top, no maker's name.
-- **Weapons as pickups** [built: the mop, picked up, held, swung (25 a
-  hit, every 0.6 s, a wide arc, about an arm and a mop's reach); the
-  staple gun, staples at 20 cells a second, 10 a hit, 4 a second, 30
-  with the gun, 20 a box, 100 at most]: the
+- **Weapons as pickups** [built: the mop, picked up, held, swung (15 a
+  hit, 25 until 21 Dec 2026, every 0.6 s, a wide arc, about an arm and a mop's reach); the
+  staple gun, staples at 20 cells a second, 10 a hit, one a second (four
+  until 20 Dec 2026), the view kicking up a little with each (recoil: the
+  view only, settled well before the next), 30 with the gun, 20 a box,
+  100 at most; a weapon stays where it lay for the next player, but not
+  for one who has it: it's gone from your view once you've picked it up
+  (20 Dec 2026)]: the
   **staple gun**, a red hand tacker (a flat body, the grip slot through
   it, a straight black rubber-grip lever along the top), held
   like a gun at the bottom right (as a tacker's held to a wall: base
@@ -531,7 +620,11 @@ Built to the code design rules in `DESIGN.md`.
      that travels by path distance: round through doorways, not through
      walls); pain (being hurt says by whom).
   3. *Memory*, per enemy: who it knows of, where and when last seen, how
-     sure, fading. It searches where it lost you, then gives up. Later
+     sure, fading, and which way you were going. It searches where it
+     lost you, then gives up [built: it goes on a few cells the way you
+     were going, then wanders round there, at each spot stopping to look
+     one way and then the other, for 8 s (21 Dec 2026: the user asked for
+     more searching; it had only wandered, for 5 s)]. Later
      shared, so one shout alerts a room.
   4. *Decisions: scored goals.* A brain lists goals (idle, wander,
      investigate, chase, attack, recoil, search, return); each tick
@@ -555,11 +648,15 @@ Built to the code design rules in `DESIGN.md`.
   goal, path, sight cone) for tuning, and scripted tests (it chases you
   through a door, loses you, searches, gives up).
 - **Poses per type**: each enemy type has its own (stand, a walk cycle,
-  attack, pain, dead) as data with the type. The Drone shuffles: short
+  attack, pain, dead) as data with the type. Falling dead [built 21 Dec
+  2026, players too]: three frames, 0.12 s each, before the corpse: the
+  knees going and the arms flailing, then that tipped back 35 and 65
+  degrees (`people.falling`), timed from the death (an enemy's `dead_at`;
+  a player's from their respawn time), so nothing new is sent. The Drone shuffles: short
   dragging steps, little arm swing, hunched, a slow cycle.
 - **Build order**: 1 the Drone, standing and killable (map things, in
   snapshots, its sprites with glowing eyes) [built: 30 health, three
-  staples or a mop and a staple; three on the ground floor's open-plan
+  staples or two swings of the mop; three on the ground floor's open-plan
   office, then twelve over the whole floor for playtesting (10 Dec 2026:
   none in the lobby, so the start is safe; the rest in the open plan, the
   east office, the gents, the corridor and each room off it, two at the
@@ -568,7 +665,8 @@ Built to the code design rules in `DESIGN.md`.
   health pickups are built), and sofas in the lobby, the open plan's east
   side, the meeting room)]; 2 senses and memory [built: `shared/ai.py`; in the dark
   (the power off, away from an exit sign's glow) a Drone sees only 3 cells
-  (decided 8 Dec 2026)]; 3 goals and movement [built: `shared/brains.py`
+  (decided 8 Dec 2026); 21 Dec 2026, after play: 9 cells in the light, 2
+  in the dark (were 12 and 3: it spotted you from too far)]; 3 goals and movement [built: `shared/brains.py`
   (idle, return, recoil, chase, investigate, search), `shared/steering.py`
   (routes with a step's climb, turning, keeping apart, sidestepping when
   stuck, opening unlocked doors); its shuffle drawn by distance moved;
@@ -577,7 +675,7 @@ Built to the code design rules in `DESIGN.md`.
   an angle took 6-9 s, now under 3)]; a staple gun (on the reception desk,
   by the blue pass) and a box of staples just inside the ground floor's
   doors, to try on them (for testing: the floor starts with only fists in
-  the long run);
+  the long run; since 20 Dec 2026 it does, the gun in the print room);
   4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
   (registered, by name, as types are); the attack goal starts one at
   someone it can see in front of it within 0.5 cells (centre to your
@@ -610,7 +708,7 @@ Built to the code design rules in `DESIGN.md`.
   floor revealed, and each enemy on it: a dot and a line the way it
   faces, coloured by its goal (idle grey, return steel, investigate teal,
   search purple, chase orange, attack red, recoil pink, keyed at the
-  map's side), its sight cone (dashed; 3 cells in the dark), the route
+  map's side), its sight cone (dashed; 2 cells in the dark), the route
   it's taking (dashed, in its goal's colour: the next 40 steps of
   `Routes.toward`) and where it thinks each player is (a cross). Routes
   and memories are the server's alone: single-player draws them, a

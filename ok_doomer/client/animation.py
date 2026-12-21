@@ -28,6 +28,7 @@ from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, wind_up_ticks
 ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
 HIT_FLASH_SECONDS = 0.1  # and flashes red this long (`flashing`)
 STRIKE_SECONDS = 0.25  # its swing's strike pose shows this long, then it stands
+FALL_FRAME_SECONDS = 0.12  # each frame of falling dead (sprites' `fall`), then lying
 SHUFFLE_CELLS = 0.5  # an enemy's gait cycle: short steps (a Drone's shuffle)
 STRIDE_CELLS = 1.0  # travel for one whole walk cycle (two steps)
 STILL_FRAMES = 4  # frames without moving before standing (one quiet frame isn't a stop)
@@ -95,7 +96,7 @@ def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = Non
     doesn't stun it doesn't stop it, and the warning mustn't hide."""
     art = ENEMY_ART[enemy.type]
     if enemy.dead:
-        return art.dead
+        return falling(art.fall, tick - enemy.dead_at, tick_rate) or art.dead
     if enemy.swing_at >= 0 and enemy.kind.attacks:
         attack = ENEMY_ATTACKS[enemy.kind.attacks[0]]
         t = tick - enemy.swing_at
@@ -109,6 +110,13 @@ def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = Non
     if gait is not None:
         return art.move[int(gait * len(art.move)) % len(art.move)]
     return art.stand
+
+
+def falling(frames: tuple[str, ...], ticks_dead: int, tick_rate: int) -> str | None:
+    """The frame of falling `ticks_dead` ticks after dying (FALL_FRAME_SECONDS
+    each); None once it's down (lying)."""
+    i = int(ticks_dead / (FALL_FRAME_SECONDS * tick_rate))
+    return frames[i] if 0 <= i < len(frames) else None
 
 
 def flashing(enemy: Enemy, tick: int, tick_rate: int) -> bool:

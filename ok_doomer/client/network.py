@@ -28,10 +28,11 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Gait, Stride, enemy_pose, flashing
+from ok_doomer.client.animation import Gait, Stride, enemy_pose, falling, flashing
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
+from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
     ease_eye,
@@ -40,7 +41,15 @@ from ok_doomer.client.session import (
     world_boxes,
 )
 from ok_doomer.client.settings import load_look
-from ok_doomer.client.sprites import HELD_SPRITES, PLAYER_DEAD, PLAYER_PAIN, armed_name
+from ok_doomer.client.sprites import (
+    HELD_SPRITES,
+    MEMO_MIDDLE,
+    MEMO_SPRITE,
+    PLAYER_DEAD,
+    PLAYER_FALL,
+    PLAYER_PAIN,
+    armed_name,
+)
 from ok_doomer.client.standin import StandIns, staple_in_flight
 from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.cubicles import CubicleDoor
@@ -465,15 +474,24 @@ class NetworkSession:
             pose = Pose(start[0], start[1], 0.0, view_angle)
         return Camera(pose.x, pose.y, view_angle, z=pose.z + self._eye, pitch=pitch)
 
+    def _dead_for(self, player: PlayerState) -> int:
+        """Ticks since they died: their respawn's set that long after it
+        (combat._die), so nothing more need be sent."""
+        config = self.mirror.config
+        delay = max(1, round(config.combat.respawn_seconds * config.tick_rate))
+        return self.mirror.world.tick - (player.respawn_at - delay)
+
     def sprites(self) -> list[SpriteInstance]:
+        rate = self.mirror.config.tick_rate
         when = self._server_now() - OTHERS_DELAY_TICKS * self.mirror.config.dt
         others = []
         self._people = []
         for pid, player in self.mirror.world.players.items():
             if pid == self.mirror.player_id:
                 continue
-            if player.dead:  # lying where they fell, in their look
-                dead = self.looks.name(PLAYER_DEAD, player.look)
+            if player.dead:  # falling, then lying where they fell, in their look
+                pose_name = falling(PLAYER_FALL, self._dead_for(player), rate) or PLAYER_DEAD
+                dead = self.looks.name(pose_name, player.look)
                 others.append(SpriteInstance(dead, player.x, player.y, player.z, player.angle))
                 continue
             pose = pose_at(self.history, pid, when)
@@ -500,7 +518,8 @@ class NetworkSession:
         for gone in set(self._gaits) - {e.id for e in world.enemies}:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
-        return self._static + lying_pickups(world) + others + enemies + staples
+        lying = lying_pickups(world, self.mirror.player_id)
+        return self._static + lying + others + enemies + staples
 
     def _staples(self) -> list[SpriteInstance]:
         """Staples in flight, drawn where they are now, not where the last
@@ -515,17 +534,17 @@ class NetworkSession:
         ahead = self._server_now() + half_trip - world.tick * self.mirror.config.dt
         ahead = max(0.0, min(ahead, EXTRAPOLATE_SECONDS))
         now = world.tick * self.mirror.config.dt + ahead
-        return [
-            staple_in_flight(
-                s.x + s.vx * ahead,
-                s.y + s.vy * ahead,
-                s.z + s.vz * ahead,
-                math.atan2(s.vy, s.vx),
-                now - s.born * self.mirror.config.dt,
-            )
-            for s in world.projectiles
-            if s.owner != self.mirror.player_id  # yours: the stand-ins (client/standin.py)
-        ]
+        out = []
+        for s in world.projectiles:
+            if s.owner == self.mirror.player_id:
+                continue  # yours: the stand-ins (client/standin.py)
+            x, y, z = s.x + s.vx * ahead, s.y + s.vy * ahead, s.z + s.vz * ahead
+            heading = math.atan2(s.vy, s.vx)
+            if s.kind == MEMO_SPRITE:  # a Middle Manager's
+                out.append(SpriteInstance(MEMO_SPRITE, x, y, z - MEMO_MIDDLE / ART_SIZE, heading))
+            else:
+                out.append(staple_in_flight(x, y, z, heading, now - s.born * self.mirror.config.dt))
+        return out
 
     def people(self) -> list[tuple[str, float, float]]:
         return list(self._people)

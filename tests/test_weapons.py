@@ -179,13 +179,19 @@ def test_the_mop_hurts_whoever_it_reaches() -> None:
     assert world.players[2].health == 100 - MOP.damage
 
 
-def test_four_swings_and_they_are_down() -> None:
+def test_enough_swings_and_they_are_down() -> None:
     world = _world((1, 2.0, 1.5, 0.0), (2, 2.9, 1.5, math.pi))
     world.pickups.clear()
     _armed(world, 1)
-    for _ in range(4 * round(MOP.cooldown * TICKS)):
-        _tick(world, {1: _fire()})
+    swings = math.ceil(world.players[2].health / MOP.damage)  # seven, at 15
+    hits = 0
+    for _ in range((swings + 1) * round(MOP.cooldown * TICKS)):
+        events = _tick(world, {1: _fire()})
+        hits += sum(1 for e in events if isinstance(e, Hurt) and e.player_id == 2)
+        if world.players[2].dead:
+            break
     assert world.players[2].dead and world.players[1].frags == 1
+    assert hits == swings
 
 
 @pytest.mark.parametrize(

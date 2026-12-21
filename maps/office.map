@@ -4,8 +4,12 @@ name: Ground Floor
 # reception, lifts), the open plan, two offices. A corridor the width of the
 # floor. South: the secretary's office and the boss's through it, the
 # lounge, the meeting room, the plant room (servers; the breaker in the
-# switch room behind). The route: blue pass (reception) -> open plan ->
-# corridor -> red pass (the boss's desk) -> plant room -> breaker -> lifts.
+# switch room behind). The route (the user, 20 Dec 2026: start unarmed, build
+# up): blue pass (reception) -> open plan (fists; the mop in the gents) ->
+# corridor -> the boss's office: the Middle Manager, who drops the
+# stationery (green) pass -> the east office -> the print room (the staple
+# gun, and the red pass: 21 Dec 2026, a chain, each pass behind the last)
+# -> plant room -> breaker -> lifts.
 # [floor] values on wall cells make low blocks, in eighths of a wall:
 # 2 = desk (0.68 m), 3 = counter (1 m). Wall types: a = table, b = executive desk,
 # c = single steel desk,
@@ -19,10 +23,10 @@ name: Ground Floor
 
 [walls]
 1fffffff144444444444444144444441
-fiiiiiii1..............1.......4
-f......h1.jjj...jjj....1...c...4
-g......h1..............1.......4
-g..............................4
+fiiiiiii1..............1.c.1...4
+f......h1.jjj...jjj....1......c4
+g......h1..............1...1...4
+g..........................1...4
 f.......1..............111111111
 f.......1.jjj...jjj....1...1...4
 2k.k.k.k1..............1...1...4
@@ -45,8 +49,8 @@ f.......1.jjj...jjj....1...1...4
 
 [floor]
 00000000000000000000000000000000
-08888888000000000000000000000000
-00000008002220002220000000020000
+08888888000000000000000002000000
+00000008002220002220000000000020
 00000004000000000000000000000000
 00000000000000000000000000000000
 00000000000000000000000000000000
@@ -72,7 +76,7 @@ f.......1.jjj...jjj....1...1...4
 [ceiling]
 88888888888888888888888888888888
 8ggggggg888888888888888888888888
-8ggggggg888888888888888888888888
+8ggggggg888888888888888888868888
 8ggggggg888888888888888888888888
 8ggggggg688888888888888688888888
 8ggggggg888888888888888888888888
@@ -97,8 +101,8 @@ f.......1.jjj...jjj....1...1...4
 
 [facing]
 ................................
-................................
-.......n..nnn...nnn........e....
+.........................s......
+.......n..nnn...nnn...........w.
 .......n........................
 ................................
 ................................
@@ -154,22 +158,19 @@ eeeeeeee................sssssss.
 # Entrance lobby: two storeys, glazed, entrance doors on the west, the
 # reception desk facing them, stairs up to a railed balcony along the north
 coop_start      1.5   3.5   0
-# A staple gun on the reception desk (with the blue pass), and a box of
-# staples by the doors, to try on the Drones (for testing them: in the long
-# run the floor starts unarmed)
-staples         2.6   5.4   0
+# You start unarmed (the user, 20 Dec 2026): fists, and the mop in the gents;
+# the staple gun's in the print room, behind the stationery (green) pass.
 # Glass doors from the lobby into the open plan (staff pass: blue, on the
 # reception desk, in reach over the counter): the way into the rest of the floor
 door_sliding    8.5   4.5   0     lock=blue
 pass_blue       4.58  4.02  0
-staple_gun      4.64  4.25  200
 reception_desk  4.6   4.0   180
 phone           4.68  4.47  6
 # Two receptionists: a second chair behind the desk, their coffee (one
-# cup each: the other's by the Mac), a bin between their chairs
+# cup each: the other's by the Mac), a bin tucked in at the desk's north end
 chair           5.21  4.46  176
 coffee_cup      4.77  4.76  300
-bin             4.98  4.05  0     kind=steel
+bin             5.02  3.24  0     kind=steel
 # On the wall behind reception, above the glass doors (the wall's face is x = 8)
 welcome_sign    7.99  4.5   180
 # The lifts, in the lobby's south wall: each one cell (the car), its doors on
@@ -323,25 +324,40 @@ exit_sign       9.02  4.5   0
 # --- The east office, off the open plan (its door in the open plan's east
 # wall, flush with the office, swinging out into its recess) ---
 door_hinged     23.5  4.5   180
-# A manager at a single desk, facing the door
-mac             27.74 2.45  4
-phone           27.42 2.16  2
-chair           28.31 2.52  188
-chair           26.68 2.22  8
-chair           26.66 2.81  352
-coffee_cup      27.8  2.84  210
-sofa_two        29.5  4.5   0     at=s
-coffee_table    29.5  4.08  0
-fern            29.5  4.08  0
+# A manager's desk against the north wall; the print room's door (the
+# stationery pass: green) in the east wall
+mac             25.45 1.74  90
+phone           25.16 1.42  92
+chair           25.48 2.31  272
+coffee_cup      25.84 1.8   120
 filing_cabinet  25.32 4.5   0     at=s
 filing_cabinet  25.66 4.5   0     at=s
 filing_cabinet  26.0  4.5   0     at=s
 filing_cabinet  26.34 4.5   0     at=s
 ficus           24.5  1.5   0     at=nw
-ficus           30.5  1.5   0     at=ne
+ficus           26.5  1.5   0     at=ne
 poster          24.5  2.5   0     kind=excellence at=w
-ceiling_light   26.5  2.5   0
-dm_spawn        25.5  3.0   0
+ceiling_light   25.5  2.5   0
+dm_spawn        24.6  3.5   0
+door_hinged     27.5  2.5   180   lock=green
+poster          26.5  3.17  0     kind=stationery at=e
+# --- The print room, behind the east office (the stationery pass: green,
+# carried by the Middle Manager in the boss's office): the staple gun and
+# the facilities (red) pass on the desk, three boxes of staples, files.
+# (Later: the Haywire Photocopier.)
+staple_gun      30.35 2.5   200
+pass_red        30.3  2.85  0
+staples         30.45 2.15  0
+chair           29.3  2.5   0
+filing_cabinet  28.32 1.5   0     at=n
+filing_cabinet  28.66 1.5   0     at=n
+filing_cabinet  29.0  1.5   0     at=n
+staples         28.32 1.2   0
+staples         28.66 1.2   0
+filing_cabinet  30.5  3.84  0     at=e
+filing_cabinet  30.5  4.18  0     at=e
+bin             28.3  4.6   0     kind=steel
+ceiling_light   29.5  2.5   0
 # --- The washrooms, off the corridor: avocado tiles, terracotta floor,
 # frosted windows. Doors flush with each, swinging out into their recesses;
 # a plate on the corridor wall beside each.
@@ -365,8 +381,10 @@ hand_dryer      24.61 9.5   0     at=s
 hand_dryer      24.84 9.5   0     at=s
 poster          26.17 9.5   0     kind=wash_hands at=s
 wet_floor_sign  25.6  8.4   20
-# The cleaner's mop, left with the sign (the Caretaker's weapon: take it)
+# The cleaner's mop, left with the sign and the bucket (the Caretaker's
+# weapon: take it)
 mop             25.35 8.85  0
+mop_bucket      24.75 9.0   90
 ceiling_light   25.5  7.5   0
 # Ladies: five cubicles across the north end, four basins, four dryers
 cubicles_five   29.5  6.5   0     kind=ladies at=n
@@ -395,8 +413,8 @@ bin             6.12  11.4  0     kind=wood
 bin             2.2   19.78 0     kind=wood
 bin_tall        9.5   16.35 0     kind=orange at=w
 bin_tall        30.5  11.5  180   kind=orange at=ne
-bin_tall        24.5  9.5   0     kind=chrome at=sw
-bin_tall        28.5  9.5   0     kind=chrome at=sw
+bin_tall        24.5  9.05  0     kind=chrome at=w
+bin_tall        28.5  9.05  0     kind=chrome at=w
 # --- The corridor: two cells wide, the length of the floor, the open plan's
 # double doors and an opening on its north side; the secretary's doors at
 # its west end, the lounge, meeting room and plant room off its south side.
@@ -444,11 +462,10 @@ ceiling_light   5.5   12.5  0
 door_double     4.5   14.5  270
 exit_sign       4.5   15.02 90
 # The boss's absurd desk, mid-room, the boss's back to the west windows;
-# the PC on it faces the boss. The facilities (red) pass is on it.
+# the PC on it faces the boss.
 executive_desk  3.0   18.5  0
 pc              3.08  18.95 195
 phone           2.8   17.85 182
-pass_red        3.3   18.0  0
 coffee_cup      2.78  19.28 30
 coffee_table    7.17  19.5  90
 fern            7.17  19.5  0
@@ -515,7 +532,7 @@ poster          22.5  18.5  0     kind=synergy at=e
 ceiling_light   19.5  16.5  0
 ceiling_light   20.5  20.5  0
 dm_spawn        21.5  21.5  180
-# --- The plant room (facilities pass: red, on the boss's desk). In front,
+# --- The plant room (facilities pass: red, in the print room). In front,
 # the servers along the east wall, dark; through the opening at the back,
 # the switch room and the main breaker on its solid west wall: it restores
 # the power.
@@ -540,31 +557,24 @@ filing_cabinet  28.0  22.5  0     at=s
 filing_cabinet  28.34 22.5  0     at=s
 ceiling_light   26.5  20.5  0
 dm_spawn        28.5  21.5  180
-# More boxes of staples round the floor, for fighting the Drones (20 a box):
-# one in each room past the lobby, one up on the balcony
-staples         6.5   1.5   0
-staples         20.5  2.5   0
-staples         9.8   8.6   0
-staples         22.5  12.5  0
+# Two more boxes of staples, past the print room (20 a box): the lounge, the
+# plant room (the user, 20 Dec 2026: fewer, so staples count)
 staples         10.5  21.5  0
-staples         18.2  21.5  0
 staples         26.5  16.5  0
-staples         28.6  3.8   0
-staples         5.5   17.5  0
-# Enemies (co-op only), for testing them on this floor: in the long run
-# they start on floor 1 (GAME.md, Enemies). None in the lobby: the start is
-# safe. Office Drones in the open-plan aisles, facing the way in; one in
-# each room off the corridor, two at the meeting that never ends, one
-# lurking in the gents, one by the corridor's east end.
+# Enemies (co-op only). None in the lobby: the start is safe. Two Office
+# Drones in the open plan, apart, so you meet them one at a time with your
+# fists; one guarding the print room's door; one in each room off the
+# corridor, two at the meeting that never ends, one lurking in the gents,
+# one by the corridor's east end. A Middle Manager in the boss's office,
+# carrying the stationery pass.
 drone           14.5  2.5   180
 drone           20.5  4.5   180
-drone           13.8  7.3   160
-drone           26.0  3.2   180
+drone           25.8  3.4   180
 drone           23.5  11.5  180
 drone           25.2  9.0   90
 drone           12.2  16.0  270
 drone           20.0  16.5  270
 drone           18.0  20.6  315
 drone           3.5   12.5  0
-drone           4.5   19.6  270
+manager         4.5   20.5  270   drops=pass_green
 drone           25.6  16.2  300

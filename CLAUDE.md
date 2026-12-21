@@ -11,17 +11,20 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: none yet. The roadmap is being re-planned (20 Dec 2026,
-  the user): next a ranged enemy, a small boss per floor and two player
-  classes (a tank and the IT guy), made for co-op; floors 1-10 to be
-  generated (1-2 while in development), the 11th a made boss floor, as
-  the lobby is made; an internet server soon (today: LAN, at home or over
-  Tailscale). The plan goes in DESIGN.md, Milestones; name the next
-  milestone branch here when it starts. Parked: `claude/lighting` (8 Dec
+- Active branch: none (21 Dec 2026: milestone 4b merged). Next, per
+  the roadmap (re-planned with the user 20 Dec 2026; DESIGN.md,
+  Milestones): `claude/classes` (3c: the Caretaker and the IT Guy, how they're built
+  still being discussed: GAME.md, "Building the two classes"), then
+  `claude/floor-boss` (4c: a head of department on each floor, holding
+  the lift pass), then `claude/generator` (7: floors 1-10 generated,
+  1-2 while in development; floor 11 a made boss floor). An internet
+  server is wanted soon, its place not yet set (today: LAN, at home or
+  over Tailscale). Parked: `claude/lighting` (8 Dec
   2026: plant-room darkness, emergency lights, maybe coloured light;
   DESIGN.md, Visual fixes), internet play (likely UDP: DESIGN.md
   Networking, "Internet play"), a second audio pass (DESIGN.md, Sound,
-  "Not yet"). Merged: milestone 3b (combat), packaging (installable
+  "Not yet"; with it spoken lines, a first speech-synth try in
+  `docs/prototypes/speech.py`). Merged: milestone 3b (combat), packaging (installable
   builds, releases: DESIGN.md, Packaging; releasing is parked),
   optimisation (DESIGN.md, "Rendering speed": the benchmark, golden
   frames, what was done and what wasn't), milestone 4 (enemies, 11 Dec
@@ -31,7 +34,10 @@ the [built]/[planned] markers in GAME.md).
   milestone 3d (`claude/audio`, 0.2.0, 18 Dec 2026: sounds made in code;
   DESIGN.md, Sound) and `claude/netcode` (0.3.0, 20 Dec 2026: deltas,
   zlib, rounding in the simulation, a server password and flood limits;
-  DESIGN.md Networking, "Sending less" and "Password and flood limits").
+  DESIGN.md Networking, "Sending less" and "Password and flood limits")
+  and `claude/ranged` (0.4.0, 21 Dec 2026: enemy projectiles, the
+  Middle Manager, the ground floor as a build-up with a chain of passes;
+  DESIGN.md, Milestones, 4b).
   Work and push on the active branch, whatever branch name the session
   was started with. Update this line when a new milestone branch starts.
 - Versions (decided 11 Dec 2026; DESIGN.md, Packaging, "Versions"):

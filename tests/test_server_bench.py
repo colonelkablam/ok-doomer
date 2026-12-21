@@ -37,7 +37,7 @@ def test_the_extra_drones_stand_in_open_cells_the_same_each_time() -> None:
     assert a == b
     game_map = parse_map(a)
     drones = game_map.things_of_type("drone")
-    assert len(drones) == 40
+    assert len(drones) + len(game_map.things_of_type("manager")) == 40  # enemies in all
     for d in drones:
         cx, cy = math.floor(d.x), math.floor(d.y)
         assert not game_map.is_full_wall(cx, cy) and not game_map.is_low_block(cx, cy)

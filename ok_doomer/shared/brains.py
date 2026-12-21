@@ -14,7 +14,8 @@ The grunt's goals:
 - **idle**: stand where it started, facing the way it did.
 - **return**: walk back there (it's been drawn away and knows of no one).
 - **recoil**: a hit stopped it in its tracks (its type's `pain_chance`):
-  it stands a moment (PAIN_SECONDS).
+  it stands a moment (PAIN_SECONDS), then can't be stopped again for a
+  while (PAIN_IMMUNE_SECONDS from the hit).
 - **chase**: someone it saw or that hit it: after them, to where they
   are while it can see them (swerving: shared/steering.py, `veer`), to
   where it last saw them when it can't. Close enough to swing at, it
@@ -25,9 +26,24 @@ The grunt's goals:
   seen through unless a hit stuns it (recoil beats it: the swing's
   cancelled). Then, if they're still there, another.
 - **investigate**: a noise it heard: go and see.
-- **search**: it's been to where they were and they've gone: it wanders
-  round there (SEARCH_RADIUS) for SEARCH_SECONDS, then gives up on them
-  (forgets them), and goes back.
+- **search**: it's been to where they were and they've gone: it goes on
+  a few cells (FOLLOW) the way they were going, if it knows, then wanders
+  round there (SEARCH_RADIUS); at each spot it stops and looks round
+  (LOOK_SECONDS, LOOK_DEGREES one way, then the other). After
+  SEARCH_SECONDS it gives up on them (forgets them), and goes back.
+
+The soldier's (the Middle Manager: one that throws) are the grunt's, and:
+- **chase** stops at its type's `keep_range` from someone it can see, not
+  in reach of a swing;
+- **attack** is a throw (`EnemyAttack`, kind "throw"): from anywhere within
+  the attack's `start_within` it can see them, the wind-up, the throw
+  (shared/projectiles.py, `throw`), then the recovery, stepping aside
+  (DODGE_SECONDS, one way or the other) still facing them; not at someone
+  nearer than `too_close`, unless it's cornered;
+- **back_off**: someone it can see nearer than its type's `too_close`: it
+  steps back from them, facing them (BACK_OFF of its pace), until it's
+  far enough or a wall's behind it (then it's cornered for CORNERED_SECONDS,
+  and throws from where it is).
 
 New behaviour is a goal and its score, registered here; a new enemy that
 behaves differently, a brain listing other goals.
@@ -49,16 +65,29 @@ from ok_doomer.shared.enemies import (
 )
 from ok_doomer.shared.events import EnemyAttacked
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.steering import ARRIVE, face, routes, veer, walk_to
+from ok_doomer.shared.projectiles import throw
+from ok_doomer.shared.sim import body_height
+from ok_doomer.shared.steering import ARRIVE, face, routes, strafe, veer, walk_to
 from ok_doomer.shared.world import World
 
 STICK = 0.1  # the goal it has scores this much more
 PAIN_SECONDS = 0.3  # stopped by a hit (when its pain chance comes up)
-SEARCH_SECONDS = 5.0
+# After a stun, hits don't stun it again for this long: under steady fire
+# (four players' staples) it still comes on, in fits, not held at bay.
+PAIN_IMMUNE_SECONDS = 0.8
+SEARCH_SECONDS = 8.0  # 5 until 21 Dec 2026, when it began stopping to look round
+LOOK_SECONDS = 1.6  # at each spot it searches: standing, looking one way then the other
+LOOK_DEGREES = 75.0  # each way from the way it faced
+FOLLOW = 3.0  # cells: its first spot, the way they were going (if it knows)
 SEARCH_RADIUS = 2.5  # cells round where it lost them
 CLOSE = 0.15  # cells between bodies: chasing, it stops this near (in reach of a swing)
 ATTACK = 1.2  # an attack's score: over any chase (1.1 at most, stuck to), under recoil
 RECOIL = 2.0  # a stun's: over everything, a swing too (+ STICK), so it's cancelled
+BACK_OFF_SCORE = 1.15  # over a chase, under a throw under way (ATTACK)
+BACK_OFF = 0.7  # of its pace: backing away, facing you
+DODGE_SECONDS = 0.5  # after a throw, stepping aside this long (or until it's recovered)
+DODGE_PACE = 0.9  # of its pace
+CORNERED_SECONDS = 1.0  # backing off, a wall behind: it gives up backing this long
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +103,16 @@ class Goal:
 GOALS: dict[str, Goal] = {}
 BRAINS: dict[str, tuple[str, ...]] = {
     "grunt": ("idle", "return", "recoil", "chase", "attack", "investigate", "search"),
+    "soldier": (
+        "idle",
+        "return",
+        "recoil",
+        "chase",
+        "attack",
+        "back_off",
+        "investigate",
+        "search",
+    ),
 }
 
 
@@ -107,9 +146,14 @@ def decide(world: World, enemy: Enemy, mind: Mind) -> None:
 
 
 def stun(world: World, enemy: Enemy, mind: Mind) -> None:
-    """A hit landed: stopped in its tracks, if its pain chance comes up."""
+    """A hit landed: stopped in its tracks, if its pain chance comes up
+    (and it wasn't stunned within PAIN_IMMUNE_SECONDS)."""
+    rate = world.config.tick_rate
+    immune = mind.pain_until - round(PAIN_SECONDS * rate) + round(PAIN_IMMUNE_SECONDS * rate)
+    if mind.pain_until >= 0 and world.tick < immune:
+        return
     if world.rng.random() < enemy.kind.pain_chance:
-        mind.pain_until = world.tick + round(PAIN_SECONDS * world.config.tick_rate)
+        mind.pain_until = world.tick + round(PAIN_SECONDS * rate)
 
 
 def _weight(enemy: Enemy, name: str) -> float:
@@ -121,11 +165,21 @@ def _target(world: World, mind: Mind) -> tuple[int, Sighting] | None:
     return None if after is None or after[1].checked else after
 
 
-def _search_from(world: World, mind: Mind, s: Sighting) -> None:
-    """It's where they were; they're not: search round there."""
+def _search_from(world: World, enemy: Enemy, mind: Mind, s: Sighting) -> None:
+    """It's where they were; they're not: on the way they were going, if
+    it knows it, then round there, looking round at each spot."""
     s.checked = True
     mind.search_until = world.tick + round(SEARCH_SECONDS * world.config.tick_rate)
-    mind.search_at, mind.search_spot = (s.x, s.y), None
+    mind.search_at = (s.x, s.y)
+    mind.search_spot = None if s.heading is None else _spot_ahead(world, s.x, s.y, s.heading)
+    if mind.search_spot is None:  # no idea which way they went: a look round here first
+        _start_look(world, enemy, mind)
+
+
+def _start_look(world: World, enemy: Enemy, mind: Mind) -> None:
+    mind.look_until = world.tick + round(LOOK_SECONDS * world.config.tick_rate)
+    mind.look_from = enemy.angle
+    mind.look_side = 1.0 if world.rng.random() < 0.5 else -1.0
 
 
 # -- idle, return --------------------------------------------------------------
@@ -181,13 +235,14 @@ def _chase(world: World, enemy: Enemy, mind: Mind) -> None:
     player = world.players.get(pid)
     if s.in_sight and player is not None:  # it can see them: where they are now
         close = enemy.kind.radius + world.config.movement.radius + CLOSE
+        close = max(close, enemy.kind.keep_range)  # (one that throws: at its range)
         gap = math.hypot(player.x - enemy.x, player.y - enemy.y) - close + CLOSE
         swerve = veer(world, enemy, gap)
         if walk_to(world, enemy, mind, player.x, player.y, stop=close, swerve=swerve):
             face(world, enemy, math.atan2(player.y - enemy.y, player.x - enemy.x))
         return
     if walk_to(world, enemy, mind, s.x, s.y):  # where it last saw them
-        _search_from(world, mind, s)
+        _search_from(world, enemy, mind, s)
 
 
 def _chasing(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
@@ -209,8 +264,8 @@ def _attack_of(enemy: Enemy) -> EnemyAttack | None:
 
 
 def _in_front(world: World, enemy: Enemy, mind: Mind, attack: EnemyAttack) -> PlayerState | None:
-    """Who it's after, if it can see them, near enough to start a swing,
-    and in front of it (inside the attack's arc)."""
+    """Who it's after, if it can see them, near enough to start a swing
+    (or a throw), and in front of it (inside the attack's arc)."""
     after = _target(world, mind)
     if after is None or not after[1].in_sight:
         return None
@@ -228,8 +283,11 @@ def _attack_score(world: World, enemy: Enemy, mind: Mind) -> float:
     if enemy.swing_at >= 0:  # mid-swing: it sees it through
         return ATTACK
     attack = _attack_of(enemy)
-    if attack is None or _in_front(world, enemy, mind, attack) is None:
+    if attack is None:
         return 0.0
+    player = _in_front(world, enemy, mind, attack)
+    if player is None or (_too_close(enemy, player) and world.tick >= mind.cornered_until):
+        return 0.0  # (one that throws backs off first, unless it can't)
     return ATTACK
 
 
@@ -252,9 +310,17 @@ def _attack(world: World, enemy: Enemy, mind: Mind) -> None:
             angle = math.atan2(player.y - enemy.y, player.x - enemy.x)
             face(world, enemy, angle, attack.track)
     elif t == strike:
-        _strike(world, enemy, attack)
+        if attack.kind == "throw":
+            _throw(world, enemy, mind, attack, player)
+        else:
+            _strike(world, enemy, attack)
     elif t >= strike + max(1, round(attack.recovery * rate)):
         enemy.swing_at = -1  # recovered: another, if they're still there
+    elif world.tick < mind.dodge_until:  # thrown: stepping aside, facing them
+        if player is not None and not player.dead:
+            face(world, enemy, math.atan2(player.y - enemy.y, player.x - enemy.x))
+        if not strafe(world, enemy, mind, enemy.angle + mind.dodge, DODGE_PACE):
+            mind.dodge = -mind.dodge  # (in the way: the other way, next tick)
 
 
 def _strike(world: World, enemy: Enemy, attack: EnemyAttack) -> None:
@@ -265,8 +331,56 @@ def _strike(world: World, enemy: Enemy, attack: EnemyAttack) -> None:
             hurt(world, victim, attack.damage, what=enemy.kind.title)
 
 
+def _throw(
+    world: World, enemy: Enemy, mind: Mind, attack: EnemyAttack, player: PlayerState | None
+) -> None:
+    """The throw: at their middle (if they're still about), then a step
+    aside, one way or the other."""
+    if player is None or player.dead:
+        return
+    middle = player.z + body_height(player, world.config.movement) * 0.5
+    throw(world, enemy, attack, player.x, player.y, middle)
+    mind.dodge = math.pi / 2 if world.rng.random() < 0.5 else -math.pi / 2
+    mind.dodge_until = world.tick + round(DODGE_SECONDS * world.config.tick_rate)
+
+
 def _stop_swinging(world: World, enemy: Enemy, mind: Mind) -> None:
     enemy.swing_at = -1
+    mind.dodge_until = -1
+
+
+# -- back off -----------------------------------------------------------------
+
+
+def _too_close(enemy: Enemy, player: PlayerState) -> bool:
+    return math.hypot(player.x - enemy.x, player.y - enemy.y) < enemy.kind.too_close
+
+
+def _near_one(world: World, enemy: Enemy, mind: Mind) -> PlayerState | None:
+    """Who it's after, if it can see them and they're too close."""
+    after = _target(world, mind)
+    if after is None or not after[1].in_sight or enemy.kind.too_close <= 0.0:
+        return None
+    player = world.players.get(after[0])
+    if player is None or player.dead or not _too_close(enemy, player):
+        return None
+    return player
+
+
+def _back_off_score(world: World, enemy: Enemy, mind: Mind) -> float:
+    if world.tick < mind.cornered_until or _near_one(world, enemy, mind) is None:
+        return 0.0
+    return BACK_OFF_SCORE
+
+
+def _back_off(world: World, enemy: Enemy, mind: Mind) -> None:
+    player = _near_one(world, enemy, mind)
+    if player is None:
+        return
+    towards = math.atan2(player.y - enemy.y, player.x - enemy.x)
+    face(world, enemy, towards)
+    if not strafe(world, enemy, mind, towards + math.pi, BACK_OFF):
+        mind.cornered_until = world.tick + round(CORNERED_SECONDS * world.config.tick_rate)
 
 
 def _investigate_score(world: World, enemy: Enemy, mind: Mind) -> float:
@@ -279,7 +393,7 @@ def _investigate_score(world: World, enemy: Enemy, mind: Mind) -> float:
 def _investigate(world: World, enemy: Enemy, mind: Mind) -> None:
     after = _target(world, mind)
     if after is not None and walk_to(world, enemy, mind, after[1].x, after[1].y):
-        _search_from(world, mind, after[1])
+        _search_from(world, enemy, mind, after[1])
 
 
 def _noise(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
@@ -295,14 +409,38 @@ def _search_score(world: World, enemy: Enemy, mind: Mind) -> float:
 
 
 def _search(world: World, enemy: Enemy, mind: Mind) -> None:
+    if world.tick < mind.look_until:
+        _look_round(world, enemy, mind)
+        return
     if mind.search_spot is None:
         mind.search_spot = _spot_near(world, *mind.search_at)
     if walk_to(world, enemy, mind, *mind.search_spot):
-        mind.search_spot = None  # another, next tick
+        mind.search_spot = None  # another, after a look round
+        _start_look(world, enemy, mind)
+
+
+def _look_round(world: World, enemy: Enemy, mind: Mind) -> None:
+    """Standing, looking LOOK_DEGREES one way for the first half of its
+    look, then as far the other."""
+    left = mind.look_until - world.tick
+    half = round(LOOK_SECONDS * world.config.tick_rate) / 2
+    side = mind.look_side if left > half else -mind.look_side
+    face(world, enemy, mind.look_from + side * math.radians(LOOK_DEGREES))
 
 
 def _searching(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
     return mind.search_spot or mind.search_at
+
+
+def _spot_ahead(world: World, x: float, y: float, heading: float) -> tuple[float, float] | None:
+    """The farthest cell's middle up to FOLLOW along `heading` from (x, y)
+    it can walk to by about that far (None if not a cell on)."""
+    reachable = routes(world).distances((math.floor(x), math.floor(y)))
+    for step in range(math.floor(FOLLOW), 0, -1):
+        cell = (math.floor(x + math.cos(heading) * step), math.floor(y + math.sin(heading) * step))
+        if cell in reachable and reachable[cell] <= step + 2:
+            return cell[0] + 0.5, cell[1] + 0.5
+    return None
 
 
 def _spot_near(world: World, x: float, y: float) -> tuple[float, float]:
@@ -324,6 +462,7 @@ for _goal in (
     Goal("recoil", _recoil_score, _recoil),
     Goal("chase", _chase_score, _chase, where=_chasing),
     Goal("attack", _attack_score, _attack, _stop_swinging),
+    Goal("back_off", _back_off_score, _back_off),
     Goal("investigate", _investigate_score, _investigate, where=_noise),
     Goal("search", _search_score, _search, where=_searching),
 ):

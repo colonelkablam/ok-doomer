@@ -17,6 +17,7 @@ from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.sim import eye_height
+from ok_doomer.shared.weapons import held
 from ok_doomer.shared.world import World
 
 if TYPE_CHECKING:
@@ -155,8 +156,17 @@ def static_sprites(world: World) -> list[SpriteInstance]:
     return [s for s in sprites_from_things(world.map) if s.name not in pickup_types]
 
 
-def lying_pickups(world: World) -> list[SpriteInstance]:
-    return [SpriteInstance(p.type, p.x, p.y, p.z, p.angle) for p in world.pickups if not p.taken]
+def lying_pickups(world: World, me: int) -> list[SpriteInstance]:
+    """Pickups lying about, as player `me` sees them: a weapon stays for
+    the next player (shared/pickups.py), but not for one who has it (the
+    user, 20 Dec 2026): it's back if they lose it (deathmatch's death)."""
+    you = world.players.get(me)
+    have = set(held(you.weapons)) if you is not None else set()
+    return [
+        SpriteInstance(p.type, p.x, p.y, p.z, p.angle)
+        for p in world.pickups
+        if not p.taken and p.weapon not in have
+    ]
 
 
 def world_boxes(world: World) -> list[PlacedBox]:

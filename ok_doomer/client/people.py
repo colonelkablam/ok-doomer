@@ -169,6 +169,48 @@ def lying(look: Look = DEFAULT) -> VoxelModel:
     return _laid_down(office_worker(STAND, look))
 
 
+# Falling dead (the user, 21 Dec 2026: a few frames between standing and
+# lying): the knees going, arms flung up, head back; then that, tipped
+# back FALL_TILTS degrees a frame, before the corpse (`_laid_down`, 90).
+FALLING = Stance(Leg(30, 65), Leg(12, 45), left_arm=75, right_arm=100, lean=-20)
+FALL_TILTS = (0.0, 35.0, 65.0)
+_BODY_HEIGHT = 46  # voxels, feet to the top of the head: what turns about its middle
+
+
+def falling(figure: VoxelModel, degrees: float) -> VoxelModel:
+    """A figure (in FALLING, say) tipped `degrees` back about the middle of
+    its height, then down onto the floor: at 90 it's lying as `_laid_down`
+    lays it (head towards -x, front up), so the frames lead into it."""
+    if degrees == 0.0:
+        return figure
+    a = math.radians(degrees)
+    c = _BODY_HEIGHT / 2
+    xs = np.arange(GRID) - _HALF + 0.5  # target voxel centres, model x
+    zs = np.arange(GRID) + 0.5
+    tx, tz = np.meshgrid(xs, zs - c, indexing="ij")
+    # Back to upright: where each target voxel came from.
+    sx = tx * math.cos(a) + tz * math.sin(a)
+    sz = -tx * math.sin(a) + tz * math.cos(a) + c
+    ix = np.floor(sx + _HALF).astype(np.intp)
+    iz = np.floor(sz).astype(np.intp)
+    ok = (ix >= 0) & (ix < GRID) & (iz >= 0) & (iz < GRID)
+    ix, iz = ix.clip(0, GRID - 1), iz.clip(0, GRID - 1)
+    m = VoxelModel(smooth=2)
+    for y in range(GRID):
+        ramp = figure.ramp[:, y, :][ix, iz]
+        take = ok & (ramp >= 0)
+        m.ramp[:, y, :][take] = ramp[take]
+        m.shade[:, y, :][take] = figure.shade[:, y, :][ix, iz][take]
+        m.glow[:, y, :][take] = figure.glow[:, y, :][ix, iz][take]
+    filled = np.nonzero((m.ramp >= 0).any(axis=(0, 1)))[0]
+    if len(filled) and filled[0] > 0:  # down onto the floor
+        drop = int(filled[0])
+        m.ramp = np.roll(m.ramp, -drop, axis=2)
+        m.shade = np.roll(m.shade, -drop, axis=2)
+        m.glow = np.roll(m.glow, -drop, axis=2)
+    return m
+
+
 def _laid_down(standing: VoxelModel) -> VoxelModel:
     """A standing figure on its back on the floor (see `lying`)."""
     m = VoxelModel(smooth=2)
@@ -440,6 +482,83 @@ def _short_sleeves(m: VoxelModel, stance: Stance) -> None:
         arms[:, _HALF + y0 : _HALF + y1, :elbow] = True
     sleeve = arms & (m.ramp == DRONE_OUTFIT.top[0])
     m.ramp[sleeve], m.shade[sleeve] = DRONE_OUTFIT.skin
+
+
+# -- the Middle Manager (shared/enemies.py; GAME.md, Enemies) -------------
+#
+# The office worker's figure as a 1980s manager gone wrong: a navy suit
+# with big shoulder pads, white shirt, a red tie, slicked-back black hair,
+# the same sickly skin as the Drone's (paler) and its glowing red eyes.
+# Upright and brisk where the Drone shuffles hunched.
+MANAGER_OUTFIT = Outfit(skin=(MOSS, 12.0), hair=(GREY, 1.5), top=(BLUE, 5.0), legs=(BLUE, 4.0))
+MANAGER_LOOK = Look(body="1", hair="short")
+MANAGER_STAND = Stance(left_arm=4, right_arm=4)
+# Its walk: the players' stride, a little shorter, arms swinging less.
+STRIDE = (
+    Stance(Leg(20, 5), Leg(-16, 10), left_arm=-14, right_arm=14),
+    Stance(Leg(0, 0), Leg(8, 40), left_arm=0, right_arm=0),
+    Stance(Leg(-16, 10), Leg(20, 5), left_arm=14, right_arm=-14),
+    Stance(Leg(8, 40), Leg(0, 0), left_arm=0, right_arm=0),
+)
+# Its throw (shared/enemies.py, MEMO): the wind-up, the memo drawn back over
+# its shoulder, the other arm pointing at you, leaning back (the warning);
+# the throw, the arm come through in front, leaning into it, a foot forward.
+MANAGER_WIND_UP = Stance(Leg(10, 4), Leg(-14, 8), left_arm=80, right_arm=205, lean=-10)
+MANAGER_THROW = Stance(Leg(24, 10), Leg(-18, 6), left_arm=-10, right_arm=75, lean=18)
+
+
+def manager(stance: Stance = MANAGER_STAND, memo: bool = False) -> VoxelModel:
+    """The Middle Manager in `stance` (`memo`: a screwed-up memo in its
+    right hand, ready to throw)."""
+    upper = _upper_body(MANAGER_LOOK, MANAGER_OUTFIT)
+    # The jacket open: the white shirt down the front, the red tie over it,
+    # the lapels either side.
+    upper.box((2, 3), (-3, 3), (21, 33), CREAM, 15.0)  # the shirt front
+    upper.box((3, 4), (-1, 1), (23, 31), BRICK, 9.0)  # the tie over it
+    upper.box((3, 4), (-1, 1), (31, 33), BRICK, 7.0)
+    for y in ((-4, -2), (2, 4)):  # the jacket's lapels, either side of the shirt
+        upper.box((2, 4), y, (24, 33), *_shade(MANAGER_OUTFIT.top, 1.0))
+    upper.box((-2, 3), (-7, -5), (31, 34), *MANAGER_OUTFIT.top)  # shoulder pads
+    upper.box((-2, 3), (5, 7), (31, 34), *MANAGER_OUTFIT.top)
+    for y in ((-3, -1), (1, 3)):  # the eyes, 2 x 2, glowing
+        upper.box((2, 3), y, (38, 40), *DRONE_EYE, glow=True)
+    upper.box((-4, 3), (-3, 3), (42, 44), *MANAGER_OUTFIT.hair)  # slicked back, flat
+    upper.box((-4, -3), (-3, 3), (38, 43), *MANAGER_OUTFIT.hair)
+    m = _figure(stance, upper, MANAGER_LOOK.body, MANAGER_OUTFIT)
+    if memo:
+        hip = stance.hip if stance.hip is not None else _hip_height(stance)
+        sx, sz = _rotated(SHOULDER, hip, stance.lean)
+        a = math.radians(stance.right_arm)
+        hx = sx + (ARM + HAND) * math.sin(a)
+        hz = sz - 0.5 - (ARM + HAND) * math.cos(a)
+        x0, z0 = round(hx) - 2, round(hz) - 2
+        m.box((x0, x0 + 4), (RIGHT_ARM_Y[0] - 1, RIGHT_ARM_Y[1] + 1), (z0, z0 + 4), CREAM, 15.0)
+    return m
+
+
+def manager_lying() -> VoxelModel:
+    """The Manager dead on its back (its eyes still lit)."""
+    return _laid_down(manager())
+
+
+def memo_ball() -> VoxelModel:
+    """A memo screwed up into a ball, in flight (sprites.MEMO_SPRITE): a
+    lumpy white ball MEMO_RADIUS voxels across its middle, grey creases."""
+    m = VoxelModel()
+    r = MEMO_RADIUS
+    rng = np.random.default_rng(7)
+    for x in range(-r, r + 1):
+        for y in range(-r, r + 1):
+            for z in range(-r, r + 1):
+                d = math.sqrt(x * x + y * y + z * z)
+                if d <= r + rng.uniform(-0.7, 0.3):
+                    crease = rng.random() < 0.18
+                    colour = (GREY, 11.0) if crease else (CREAM, 15.0 - rng.uniform(0, 1.5))
+                    m.box((x, x + 1), (y, y + 1), (z + r, z + r + 1), *colour)
+    return m
+
+
+MEMO_RADIUS = 4  # voxels
 
 
 ARMED_ARMS = (40.0, 50.0)  # degrees forward: left, right

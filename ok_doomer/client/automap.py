@@ -64,7 +64,7 @@ YOU = (CREAM << 4) | 15
 FACING = (CREAM << 4) | 12
 BORDER = (GREEN << 4) | 5
 SHADOW = 0  # black
-PASS_RAMPS = {"blue": BLUE, "red": BRICK, "gold": OCHRE}
+PASS_RAMPS = {"blue": BLUE, "green": GREEN, "red": BRICK, "gold": OCHRE}
 # The debug overlay: each goal's colour (shared/brains.py), in the key's order.
 GOAL_COLOURS = {
     "idle": (GREY << 4) | 9,

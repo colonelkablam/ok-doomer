@@ -11,6 +11,10 @@ the wire.
   settles over JOLT_SECONDS, both by how hard the hit was (FULL_HIT: a
   mop's is more than a staple's). The jolt moves only the view: your aim,
   and what's sent to the server, are your own.
+- **Recoil**: you fired (the user, 20 Dec 2026: a small kick after a
+  shot). The view jumps up by the weapon's RECOIL within RECOIL_RISE and
+  settles over RECOIL_SECONDS: the view only, like the jolt, and back
+  well before the next shot (the staple gun's one a second).
 """
 
 import math
@@ -30,6 +34,9 @@ PAIN_RED = (200, 20, 10)
 PAIN_ALPHA = 140  # at a full hit, at its start
 JOLT = (0.06, 0.035)  # radians at a full hit: up, to one side
 HIT_GAP, HIT_ARM = 4, 3  # pixels: the marker's ticks, from the middle, and long
+RECOIL = {"staple_gun": 0.03}  # radians up, by weapon (~1.7 degrees; none: no kick)
+RECOIL_RISE = 0.03  # seconds to the top of the kick
+RECOIL_SECONDS = 0.3  # then back down
 
 
 class Feedback:
@@ -38,6 +45,8 @@ class Feedback:
         self.hurt_at = -math.inf  # when you were last hurt
         self.hurt = 0.0  # how hard (0..1)
         self.side = 1.0  # which way the jolt goes
+        self.fired_at = -math.inf  # when you last fired
+        self.kick = 0.0  # its recoil (radians)
         self._rng = random.Random(seed)
 
     def handle(self, events: list[Event], me: int, now: float) -> None:
@@ -52,13 +61,31 @@ class Feedback:
                 self.hurt_at, self.hurt = now, min(1.0, e.amount / FULL_HIT)
                 self.side = self._rng.choice((-1.0, 1.0))
 
+    def fired(self, weapon: str, now: float) -> None:
+        """You fired `weapon` (as it's shown: on the click)."""
+        self.fired_at, self.kick = now, RECOIL.get(weapon, 0.0)
+
     def jolt(self, now: float) -> tuple[float, float]:
-        """(turn, pitch) to add to the view now: a jerk up and aside, settling."""
+        """(turn, pitch) to add to the view now: a jerk up and aside,
+        settling; and the recoil's kick up."""
+        return self._flinch(now)[0], self._flinch(now)[1] + self.recoil(now)
+
+    def _flinch(self, now: float) -> tuple[float, float]:
         t = (now - self.hurt_at) / JOLT_SECONDS
         if not 0.0 <= t < 1.0:
             return 0.0, 0.0
         left = self.hurt * (1.0 - t) ** 2
         return self.side * JOLT[1] * left, JOLT[0] * left
+
+    def recoil(self, now: float) -> float:
+        """The kick up the view has now (radians)."""
+        t = now - self.fired_at
+        if not 0.0 <= t < RECOIL_RISE + RECOIL_SECONDS:
+            return 0.0
+        if t < RECOIL_RISE:
+            return self.kick * t / RECOIL_RISE
+        u = (t - RECOIL_RISE) / RECOIL_SECONDS
+        return self.kick * (1.0 - u * u * (3.0 - 2.0 * u))  # eased back down
 
     def draw_marker(self, pixels: U8Array, now: float) -> None:
         """The hit marker round the crosshair (the frame's middle)."""
