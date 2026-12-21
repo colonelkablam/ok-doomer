@@ -11,10 +11,9 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/ranged` (milestone 4b, 0.4.0.dev0, 20 Dec 2026:
-  enemy projectiles and the Middle Manager). The roadmap after it
-  (re-planned with the user 20 Dec 2026; DESIGN.md, Milestones):
-  `claude/classes` (3c: the Caretaker and the IT Guy, how they're built
+- Active branch: none (21 Dec 2026: milestone 4b merged). Next, per
+  the roadmap (re-planned with the user 20 Dec 2026; DESIGN.md,
+  Milestones): `claude/classes` (3c: the Caretaker and the IT Guy, how they're built
   still being discussed: GAME.md, "Building the two classes"), then
   `claude/floor-boss` (4c: a head of department on each floor, holding
   the lift pass), then `claude/generator` (7: floors 1-10 generated,
@@ -35,7 +34,10 @@ the [built]/[planned] markers in GAME.md).
   milestone 3d (`claude/audio`, 0.2.0, 18 Dec 2026: sounds made in code;
   DESIGN.md, Sound) and `claude/netcode` (0.3.0, 20 Dec 2026: deltas,
   zlib, rounding in the simulation, a server password and flood limits;
-  DESIGN.md Networking, "Sending less" and "Password and flood limits").
+  DESIGN.md Networking, "Sending less" and "Password and flood limits")
+  and `claude/ranged` (0.4.0, 21 Dec 2026: enemy projectiles, the
+  Middle Manager, the ground floor as a build-up with a chain of passes;
+  DESIGN.md, Milestones, 4b).
   Work and push on the active branch, whatever branch name the session
   was started with. Update this line when a new milestone branch starts.
 - Versions (decided 11 Dec 2026; DESIGN.md, Packaging, "Versions"):
