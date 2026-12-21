@@ -144,7 +144,7 @@ def test_the_client_draws_each_enemy_in_its_pose() -> None:
     from ok_doomer.client.sprites import ENEMY_ART, SPRITES
 
     art = ENEMY_ART["drone"]
-    assert all(n in SPRITES for n in (art.stand, *art.move, art.pain, art.dead))
+    assert all(n in SPRITES for n in (art.stand, *art.move, art.pain, *art.fall, art.dead))
     assert "drone" not in SPRITES  # the map thing isn't drawn where it was put
     drone = Enemy(1, "drone", 0.0, 0.0, 0.0, 30)
     assert enemy_pose(drone, 100, 60) == art.stand
@@ -152,7 +152,9 @@ def test_the_client_draws_each_enemy_in_its_pose() -> None:
     assert enemy_pose(drone, 100 + round(ENEMY_PAIN_SECONDS * 60) - 1, 60) == art.pain
     assert enemy_pose(drone, 100 + round(ENEMY_PAIN_SECONDS * 60), 60) == art.stand
     drone.dead_at = 101
-    assert enemy_pose(drone, 101, 60) == art.dead
+    assert enemy_pose(drone, 101, 60) == art.fall[0]  # falling, a frame at a time
+    assert enemy_pose(drone, 101 + 8, 60) == art.fall[1]
+    assert enemy_pose(drone, 101 + 30, 60) == art.dead  # down
 
 
 def test_the_client_draws_its_swing_wind_up_then_strike_then_stands() -> None:

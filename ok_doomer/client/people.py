@@ -169,6 +169,48 @@ def lying(look: Look = DEFAULT) -> VoxelModel:
     return _laid_down(office_worker(STAND, look))
 
 
+# Falling dead (the user, 21 Dec 2026: a few frames between standing and
+# lying): the knees going, arms flung up, head back; then that, tipped
+# back FALL_TILTS degrees a frame, before the corpse (`_laid_down`, 90).
+FALLING = Stance(Leg(30, 65), Leg(12, 45), left_arm=75, right_arm=100, lean=-20)
+FALL_TILTS = (0.0, 35.0, 65.0)
+_BODY_HEIGHT = 46  # voxels, feet to the top of the head: what turns about its middle
+
+
+def falling(figure: VoxelModel, degrees: float) -> VoxelModel:
+    """A figure (in FALLING, say) tipped `degrees` back about the middle of
+    its height, then down onto the floor: at 90 it's lying as `_laid_down`
+    lays it (head towards -x, front up), so the frames lead into it."""
+    if degrees == 0.0:
+        return figure
+    a = math.radians(degrees)
+    c = _BODY_HEIGHT / 2
+    xs = np.arange(GRID) - _HALF + 0.5  # target voxel centres, model x
+    zs = np.arange(GRID) + 0.5
+    tx, tz = np.meshgrid(xs, zs - c, indexing="ij")
+    # Back to upright: where each target voxel came from.
+    sx = tx * math.cos(a) + tz * math.sin(a)
+    sz = -tx * math.sin(a) + tz * math.cos(a) + c
+    ix = np.floor(sx + _HALF).astype(np.intp)
+    iz = np.floor(sz).astype(np.intp)
+    ok = (ix >= 0) & (ix < GRID) & (iz >= 0) & (iz < GRID)
+    ix, iz = ix.clip(0, GRID - 1), iz.clip(0, GRID - 1)
+    m = VoxelModel(smooth=2)
+    for y in range(GRID):
+        ramp = figure.ramp[:, y, :][ix, iz]
+        take = ok & (ramp >= 0)
+        m.ramp[:, y, :][take] = ramp[take]
+        m.shade[:, y, :][take] = figure.shade[:, y, :][ix, iz][take]
+        m.glow[:, y, :][take] = figure.glow[:, y, :][ix, iz][take]
+    filled = np.nonzero((m.ramp >= 0).any(axis=(0, 1)))[0]
+    if len(filled) and filled[0] > 0:  # down onto the floor
+        drop = int(filled[0])
+        m.ramp = np.roll(m.ramp, -drop, axis=2)
+        m.shade = np.roll(m.shade, -drop, axis=2)
+        m.glow = np.roll(m.glow, -drop, axis=2)
+    return m
+
+
 def _laid_down(standing: VoxelModel) -> VoxelModel:
     """A standing figure on its back on the floor (see `lying`)."""
     m = VoxelModel(smooth=2)
@@ -469,11 +511,18 @@ def manager(stance: Stance = MANAGER_STAND, memo: bool = False) -> VoxelModel:
     """The Middle Manager in `stance` (`memo`: a screwed-up memo in its
     right hand, ready to throw)."""
     upper = _upper_body(MANAGER_LOOK, MANAGER_OUTFIT)
-    upper.box((2, 3), (-3, 3), (21, 33), CREAM, 15.0)  # the shirt front, white
-    upper.box((3, 4), (-1, 1), (23, 31), BRICK, 9.0)  # the tie over it, red
-    upper.box((3, 4), (-1, 1), (31, 33), BRICK, 7.0)
-    for y in ((-4, -2), (2, 4)):  # the jacket's lapels, either side of the shirt
-        upper.box((2, 4), y, (24, 33), *_shade(MANAGER_OUTFIT.top, 1.0))
+    # The jacket buttoned: the shirt shows in a V from the collar down to
+    # the chest, the tie down it, lapels along its edges. All flush with
+    # the jacket's front (x = 2), the tie alone standing out: lapels built
+    # out a voxel showed as stripes from the side (the user, 21 Dec 2026).
+    upper.clear((3, 4), (-1, 1), (22, 26))  # the tie below the V: under the jacket
+    lapel = _shade(MANAGER_OUTFIT.top, 1.5)
+    for z in range(26, 33):
+        w = 1 + (z - 26) // 2  # the V's half-width, widening up to the collar
+        upper.box((2, 3), (-w, w), (z, z + 1), CREAM, 15.0)
+        upper.box((2, 3), (-w - 1, -w), (z, z + 1), *lapel)
+        upper.box((2, 3), (w, w + 1), (z, z + 1), *lapel)
+    upper.box((2, 3), (0, 1), (23, 24), GREY, 3.0)  # a button
     upper.box((-2, 3), (-7, -5), (31, 34), *MANAGER_OUTFIT.top)  # shoulder pads
     upper.box((-2, 3), (5, 7), (31, 34), *MANAGER_OUTFIT.top)
     for y in ((-3, -1), (1, 3)):  # the eyes, 2 x 2, glowing

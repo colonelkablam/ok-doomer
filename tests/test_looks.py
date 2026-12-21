@@ -7,7 +7,14 @@ import time
 
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.looks import LookSprites
-from ok_doomer.client.sprites import PLAYER_DEAD, PLAYER_PAIN, PLAYER_SPRITE, SPRITES, look_name
+from ok_doomer.client.sprites import (
+    PLAYER_DEAD,
+    PLAYER_FALL,
+    PLAYER_PAIN,
+    PLAYER_SPRITE,
+    SPRITES,
+    look_name,
+)
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
 from ok_doomer.shared.building import arena_map_text
@@ -81,9 +88,14 @@ def test_the_dead_lie_where_they_fell_the_hurt_are_drawn_in_pain() -> None:
     for _ in range(10):
         session.update(1 / 60, PlayerInput())
     (bot,) = [p for p in session.mirror.world.players.values() if p.id != session.me()]
-    bot.respawn_at = 10_000  # dead (as the client sees it)
+    bot.respawn_at = 10_000  # dead (as the client sees it), long since
     names = [s.name for s in session.sprites()]
     assert any(n.startswith(PLAYER_DEAD) for n in names)
+    config = session.mirror.config
+    delay = round(config.combat.respawn_seconds * config.tick_rate)
+    bot.respawn_at = session.mirror.world.tick + delay  # died this tick: falling
+    names = [s.name for s in session.sprites()]
+    assert any(n.startswith(PLAYER_FALL[0]) for n in names)
     bot.respawn_at = -1
     session._hurt_at[bot.id] = session._clock  # as if a Hurt just came for them
     for _ in range(3):  # (they're drawn from their history: a few updates in)

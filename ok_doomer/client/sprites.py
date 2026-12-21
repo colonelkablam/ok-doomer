@@ -138,6 +138,8 @@ PLAYER_CROUCH = f"{PLAYER_SPRITE}_crouch"
 PLAYER_JUMP = f"{PLAYER_SPRITE}_jump"
 PLAYER_PAIN = f"{PLAYER_SPRITE}_pain"  # just hit
 PLAYER_DEAD = f"{PLAYER_SPRITE}_dead"  # lying on the floor
+# Falling to it, in turn (people.FALL_TILTS), just after dying.
+PLAYER_FALL = tuple(f"{PLAYER_SPRITE}_fall_{i + 1}" for i in range(len(people.FALL_TILTS)))
 
 
 # Each pose holding something (`people.armed`: the arms forward): the
@@ -193,6 +195,10 @@ def player_poses(look: Look = DEFAULT_LOOK) -> dict[str, VoxelModel]:
         PLAYER_CROUCH: people.office_worker(people.CROUCH, look),
         PLAYER_JUMP: people.office_worker(people.JUMP, look),
         PLAYER_PAIN: people.office_worker(people.PAIN, look),
+        **{
+            name: people.falling(people.office_worker(people.FALLING, look), tilt)
+            for name, tilt in zip(PLAYER_FALL, people.FALL_TILTS, strict=True)
+        },
         PLAYER_DEAD: people.lying(look),
     }
 
@@ -220,10 +226,12 @@ class EnemyArt:
     dead: str  # lying where it fell
     wind_up: str  # its swing (EnemyAttack), the warning
     strike: str  # its swing landing
+    fall: tuple[str, ...]  # falling dead, in turn, before it lies `dead`
 
     @classmethod
     def named(cls, enemy: str, moves: int) -> "EnemyArt":
         move = tuple(f"{enemy}_move_{i + 1}" for i in range(moves))
+        fall = tuple(f"{enemy}_fall_{i + 1}" for i in range(len(people.FALL_TILTS)))
         return cls(
             f"{enemy}_stand",
             move,
@@ -231,6 +239,7 @@ class EnemyArt:
             f"{enemy}_dead",
             f"{enemy}_wind_up",
             f"{enemy}_strike",
+            fall,
         )
 
 
@@ -258,6 +267,11 @@ def enemy_sprites() -> dict[str, Sprite]:
         manager.dead: _baked(people.manager_lying()),
         manager.wind_up: _baked(people.manager(people.MANAGER_WIND_UP, memo=True)),
         manager.strike: _baked(people.manager(people.MANAGER_THROW)),
+        **{
+            name: _baked(people.falling(figure(people.FALLING), tilt))
+            for art, figure in ((drone, people.drone), (manager, people.manager))
+            for name, tilt in zip(art.fall, people.FALL_TILTS, strict=True)
+        },
     }
 
 

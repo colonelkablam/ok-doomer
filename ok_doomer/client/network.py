@@ -28,7 +28,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Gait, Stride, enemy_pose, flashing
+from ok_doomer.client.animation import Gait, Stride, enemy_pose, falling, flashing
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
@@ -46,6 +46,7 @@ from ok_doomer.client.sprites import (
     MEMO_MIDDLE,
     MEMO_SPRITE,
     PLAYER_DEAD,
+    PLAYER_FALL,
     PLAYER_PAIN,
     armed_name,
 )
@@ -473,15 +474,24 @@ class NetworkSession:
             pose = Pose(start[0], start[1], 0.0, view_angle)
         return Camera(pose.x, pose.y, view_angle, z=pose.z + self._eye, pitch=pitch)
 
+    def _dead_for(self, player: PlayerState) -> int:
+        """Ticks since they died: their respawn's set that long after it
+        (combat._die), so nothing more need be sent."""
+        config = self.mirror.config
+        delay = max(1, round(config.combat.respawn_seconds * config.tick_rate))
+        return self.mirror.world.tick - (player.respawn_at - delay)
+
     def sprites(self) -> list[SpriteInstance]:
+        rate = self.mirror.config.tick_rate
         when = self._server_now() - OTHERS_DELAY_TICKS * self.mirror.config.dt
         others = []
         self._people = []
         for pid, player in self.mirror.world.players.items():
             if pid == self.mirror.player_id:
                 continue
-            if player.dead:  # lying where they fell, in their look
-                dead = self.looks.name(PLAYER_DEAD, player.look)
+            if player.dead:  # falling, then lying where they fell, in their look
+                pose_name = falling(PLAYER_FALL, self._dead_for(player), rate) or PLAYER_DEAD
+                dead = self.looks.name(pose_name, player.look)
                 others.append(SpriteInstance(dead, player.x, player.y, player.z, player.angle))
                 continue
             pose = pose_at(self.history, pid, when)
