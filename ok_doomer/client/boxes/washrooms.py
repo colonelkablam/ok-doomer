@@ -188,7 +188,9 @@ def _five(face: int, top: int | None = None) -> tuple[int, int, int, int, int]:
 
 
 _BLACK_SHOE = _five(_shoe_face(GREY, 1.5), _shoe_top(GREY, 1.5, laces=True))
-_RED_SHOE = _five(_shoe_face(BRICK, 7.0, sole=60), _shoe_top(BRICK, 7.0, laces=False))
+_RED_SHOE = _five(
+    _shoe_face(BRICK, 10.0, sole=56), _shoe_top(BRICK, 10.0, laces=False)
+)  # bright, off the red tiles
 _SOCK = _five(_plain_texture(BLUE, 3.0))  # navy
 _SHIN = _five(_skin(SAND, 12.0, seed=5))
 _TIGHTS = _five(_skin(SAND, 10.0, seed=6))
@@ -229,21 +231,20 @@ def _feet(kind: str, cy: float) -> list[Box]:
     the door: shins straight down in front of the pan to feet pointing at
     the door. Gents: bare shins, black socks, black lace-ups, grey trousers
     round the ankles, the belt still in them, its buckle in front. Ladies:
-    knees together in tan tights, red court shoes (a toe, the heel cup, a
-    stiletto), a brown handbag on the floor beside them."""
+    knees together in tan tights, plain red shoes, a brown handbag on the
+    floor beside them."""
     out = []
     x0 = PAN_X[1] + 0.01  # the pan's front: the backs of their legs
     if kind == "ladies":
         for dy in (-0.03, 0.03):  # knees together, feet a little apart
             y = (cy + dy - 0.018, cy + dy + 0.018)
-            out.append(Box((x0, x0 + 0.035), y, (0.05, 0.22), _TIGHTS))  # the shin
-            out.append(Box((x0 + 0.03, x0 + 0.1), y, (0.02, 0.045), _TIGHTS))  # the instep
-            out.append(Box((x0 - 0.005, x0 + 0.035), y, (0.035, 0.06), _RED_SHOE))  # heel cup
-            out.append(
-                Box((x0 + 0.005, x0 + 0.015), (y[0] + 0.01, y[1] - 0.01), (0.0, 0.035), _RED_SHOE)
-            )  # stiletto
-            out.append(Box((x0 + 0.08, x0 + 0.15), y, (0.0, 0.028), _RED_SHOE))  # the toe
-            out.append(Box((x0 + 0.035, x0 + 0.08), y, (0.012, 0.03), _RED_SHOE))  # the sole's arch
+            out.append(Box((x0, x0 + 0.035), y, (0.03, 0.22), _TIGHTS))  # the shin, into the shoe
+            # A plain red shoe each, a little wider than the leg so the ankle
+            # goes down into it (a box of tights over the foot, as wide as
+            # the leg, bulged out of the shoe; a heel, vamp and toe stepped
+            # down read as a stack of blocks: the user, 21 Dec 2026).
+            shoe = (y[0] - 0.004, y[1] + 0.004)
+            out.append(Box((x0 - 0.006, x0 + 0.13), shoe, (0.0, 0.034), _RED_SHOE))
         bag = (cy + 0.1, cy + 0.2)
         out.append(Box((x0 + 0.04, x0 + 0.11), bag, (0.0, 0.09), _BAG))
         for post in (bag[0] + 0.015, bag[1] - 0.025):  # the handle
