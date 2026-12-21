@@ -82,14 +82,18 @@ def test_a_cubicle_fits_a_player() -> None:
 
 
 def test_the_engaged_cubicle_shows_whose_feet() -> None:
-    # Under its door: ladies' court shoes have heels, and there's a handbag;
-    # the gents' shoes are flat, his trousers round his ankles.
-    def low(name: str) -> set[tuple[float, float]]:
-        return {b.z for b in BOX_MODELS[name] if b.z[1] <= 0.08}
+    # Under its door: shins down to the feet both; ladies' court shoes on
+    # stilettos, and a handbag; the gents' shoes flat, his trousers round
+    # his ankles.
+    def zs(name: str) -> set[tuple[float, float]]:
+        return {b.z for b in BOX_MODELS[name] if b.z[1] <= 0.25}
 
-    assert (0.0, 0.06) in low("cubicles_four:ladies")  # heels
-    assert (0.0, 0.08) in low("cubicles_four:ladies")  # the handbag
-    assert low("cubicles_four:gents") == {(0.0, 0.04)}  # shoes and trousers
+    ladies, gents = zs("cubicles_four:ladies"), zs("cubicles_four:gents")
+    assert (0.05, 0.22) in ladies and (0.06, 0.22) in gents  # shins
+    assert (0.0, 0.035) in ladies  # stilettos
+    assert (0.0, 0.09) in ladies  # the handbag
+    assert (0.0, 0.04) in gents and (0.0, 0.055) in gents  # flat shoes, trousers down
+    assert (0.0, 0.035) not in gents and (0.0, 0.09) not in gents
     assert BOX_MODELS["cubicles_four"] == BOX_MODELS["cubicles_four:gents"]  # unless told
 
 
