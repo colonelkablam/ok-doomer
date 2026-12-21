@@ -476,6 +476,16 @@ of the floor, round buttons under it, the top one lit as it rides up.
   one player picks it up, everyone can use it. A floor's loop: the staff
   pass gets you off the lobby, the facilities pass into the plant room,
   where the power comes on and the lifts wake up (see Game loop).
+  **Colours, not names** (decided 21 Dec 2026): in the game a pass is
+  its colour (the card's band, the HUD, "Picked up the red pass", "Locked:
+  you need the red pass"); the department names above are the ground
+  floor's flavour, in these docs and on door plates (STATIONERY by the
+  print room). Names fixed to colours would tie each colour to a room type
+  on every generated floor. A design option, parked for the generator
+  (LEVELS.md, Planned rules): a map may name its passes
+  (`pass_green name=stationery`), shown on the card and in the messages
+  beside the colour; a generated floor names each after the room its door
+  opens, or leaves it plain.
 - **Health and coffee** [planned]: each player has two meters.
   - **Health** (0-100): you're out at 0.
   - **Coffee** (0-100): armour. While you have any, it soaks a third of each

@@ -286,6 +286,12 @@ made floors alike:
 - **A boss's room**: every floor has a head of department holding the
   lift pass (GAME.md, Enemies), so a room for the fight: big enough to
   move round them, cover in it, reached after most of the floor.
+- **Pass names** [option, parked 21 Dec 2026; GAME.md, Pickups, "Colours,
+  not names"]: passes are colours only. If wanted, an optional
+  `name=` on a pass thing (the room its door opens: `stationery`,
+  `archive`), on the card and in messages beside the colour; the
+  generator would name each after the room behind its door, or not at
+  all. Colours stay the identity: locks, the HUD, the card readers.
 - **Recharge points**, if the classes' skills bars recharge from the
   office (GAME.md, "Building the two classes": still being settled):
   enough terminals and bins on every floor, spread out, so neither class
