@@ -92,7 +92,7 @@ def test_the_engaged_cubicle_shows_whose_feet() -> None:
     assert (0.05, 0.22) in ladies and (0.06, 0.22) in gents  # shins
     assert (0.0, 0.035) in ladies  # stilettos
     assert (0.0, 0.09) in ladies  # the handbag
-    assert (0.0, 0.04) in gents and (0.0, 0.055) in gents  # flat shoes, trousers down
+    assert (0.0, 0.04) in gents and (0.0, 0.062) in gents  # flat shoes, trousers down
     assert (0.0, 0.035) not in gents and (0.0, 0.09) not in gents
     assert BOX_MODELS["cubicles_four"] == BOX_MODELS["cubicles_four:gents"]  # unless told
 

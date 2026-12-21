@@ -228,7 +228,7 @@ def _feet(kind: str, cy: float) -> list[Box]:
     """Whoever's in the ENGAGED cubicle, sitting on the toilet, as seen under
     the door: shins straight down in front of the pan to feet pointing at
     the door. Gents: bare shins, black socks, black lace-ups, grey trousers
-    round the ankles, the belt trailing on the floor in front. Ladies:
+    round the ankles, the belt still in them, its buckle in front. Ladies:
     knees together in tan tights, red court shoes (a toe, the heel cup, a
     stiletto), a brown handbag on the floor beside them."""
     out = []
@@ -262,12 +262,14 @@ def _feet(kind: str, cy: float) -> list[Box]:
                 Box((x0 - 0.01, x0 + 0.15), (y[0] - 0.003, y[1] + 0.003), (0.0, 0.04), _BLACK_SHOE)
             )
         # The trousers in a heap round the ankles, over the backs of the shoes.
-        out.append(Box((x0 - 0.03, x0 + 0.06), (cy - 0.1, cy + 0.1), (0.0, 0.055), _TROUSERS))
+        out.append(Box((x0 - 0.03, x0 + 0.06), (cy - 0.1, cy + 0.1), (0.0, 0.062), _TROUSERS))
         out.append(Box((x0 + 0.06, x0 + 0.08), (cy - 0.03, cy + 0.03), (0.0, 0.02), _TROUSERS))
-        out.append(
-            Box((x0 + 0.08, x0 + 0.2), (cy - 0.012, cy + 0.012), (0.0, 0.006), _BELT)
-        )  # trailing
-        out.append(Box((x0 + 0.2, x0 + 0.225), (cy - 0.018, cy + 0.018), (0.0, 0.008), _BUCKLE))
+        # The belt still through its loops, round the top of the heap, the
+        # buckle on the front.
+        belt = (0.046, 0.052)
+        out.append(Box((x0 - 0.032, x0 + 0.062), (cy - 0.102, cy + 0.102), belt, _BELT))
+        buckle = (x0 + 0.062, x0 + 0.068)
+        out.append(Box(buckle, (cy - 0.016, cy + 0.016), (0.041, 0.057), _BUCKLE))
     return out
 
 
