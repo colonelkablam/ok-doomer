@@ -511,18 +511,13 @@ def manager(stance: Stance = MANAGER_STAND, memo: bool = False) -> VoxelModel:
     """The Middle Manager in `stance` (`memo`: a screwed-up memo in its
     right hand, ready to throw)."""
     upper = _upper_body(MANAGER_LOOK, MANAGER_OUTFIT)
-    # The jacket buttoned: the shirt shows in a V from the collar down to
-    # the chest, the tie down it, lapels along its edges. All flush with
-    # the jacket's front (x = 2), the tie alone standing out: lapels built
-    # out a voxel showed as stripes from the side (the user, 21 Dec 2026).
-    upper.clear((3, 4), (-1, 1), (22, 26))  # the tie below the V: under the jacket
-    lapel = _shade(MANAGER_OUTFIT.top, 1.5)
-    for z in range(26, 33):
-        w = 1 + (z - 26) // 2  # the V's half-width, widening up to the collar
-        upper.box((2, 3), (-w, w), (z, z + 1), CREAM, 15.0)
-        upper.box((2, 3), (-w - 1, -w), (z, z + 1), *lapel)
-        upper.box((2, 3), (w, w + 1), (z, z + 1), *lapel)
-    upper.box((2, 3), (0, 1), (23, 24), GREY, 3.0)  # a button
+    # The jacket open: the white shirt down the front, the red tie over it,
+    # the lapels either side.
+    upper.box((2, 3), (-3, 3), (21, 33), CREAM, 15.0)  # the shirt front
+    upper.box((3, 4), (-1, 1), (23, 31), BRICK, 9.0)  # the tie over it
+    upper.box((3, 4), (-1, 1), (31, 33), BRICK, 7.0)
+    for y in ((-4, -2), (2, 4)):  # the jacket's lapels, either side of the shirt
+        upper.box((2, 4), y, (24, 33), *_shade(MANAGER_OUTFIT.top, 1.0))
     upper.box((-2, 3), (-7, -5), (31, 34), *MANAGER_OUTFIT.top)  # shoulder pads
     upper.box((-2, 3), (5, 7), (31, 34), *MANAGER_OUTFIT.top)
     for y in ((-3, -1), (1, 3)):  # the eyes, 2 x 2, glowing
