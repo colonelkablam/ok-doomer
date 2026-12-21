@@ -42,7 +42,9 @@ _PORCELAIN = (GREY, 14.0)
 _CHROME = (STEEL, 12.0)
 # Partitions and doors raised off the floor: a gap under them to see feet.
 _PARTITION_Z = (0.11, CUBICLE_TOP)
-_DOOR_Z = (0.11, CUBICLE_TOP - 0.04)  # under the headrail
+# The doors higher still (the user, 21 Dec 2026), so the feet under the
+# ENGAGED one show from across the room, not only close up.
+_DOOR_Z = (0.2, CUBICLE_TOP - 0.04)  # under the headrail
 _LEAF = 0.008  # a door's thickness
 
 

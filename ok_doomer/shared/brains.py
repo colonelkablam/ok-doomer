@@ -26,9 +26,11 @@ The grunt's goals:
   seen through unless a hit stuns it (recoil beats it: the swing's
   cancelled). Then, if they're still there, another.
 - **investigate**: a noise it heard: go and see.
-- **search**: it's been to where they were and they've gone: it wanders
-  round there (SEARCH_RADIUS) for SEARCH_SECONDS, then gives up on them
-  (forgets them), and goes back.
+- **search**: it's been to where they were and they've gone: it goes on
+  a few cells (FOLLOW) the way they were going, if it knows, then wanders
+  round there (SEARCH_RADIUS); at each spot it stops and looks round
+  (LOOK_SECONDS, LOOK_DEGREES one way, then the other). After
+  SEARCH_SECONDS it gives up on them (forgets them), and goes back.
 
 The soldier's (the Middle Manager: one that throws) are the grunt's, and:
 - **chase** stops at its type's `keep_range` from someone it can see, not
@@ -73,7 +75,10 @@ PAIN_SECONDS = 0.3  # stopped by a hit (when its pain chance comes up)
 # After a stun, hits don't stun it again for this long: under steady fire
 # (four players' staples) it still comes on, in fits, not held at bay.
 PAIN_IMMUNE_SECONDS = 0.8
-SEARCH_SECONDS = 5.0
+SEARCH_SECONDS = 8.0  # 5 until 21 Dec 2026, when it began stopping to look round
+LOOK_SECONDS = 1.6  # at each spot it searches: standing, looking one way then the other
+LOOK_DEGREES = 75.0  # each way from the way it faced
+FOLLOW = 3.0  # cells: its first spot, the way they were going (if it knows)
 SEARCH_RADIUS = 2.5  # cells round where it lost them
 CLOSE = 0.15  # cells between bodies: chasing, it stops this near (in reach of a swing)
 ATTACK = 1.2  # an attack's score: over any chase (1.1 at most, stuck to), under recoil
@@ -160,11 +165,21 @@ def _target(world: World, mind: Mind) -> tuple[int, Sighting] | None:
     return None if after is None or after[1].checked else after
 
 
-def _search_from(world: World, mind: Mind, s: Sighting) -> None:
-    """It's where they were; they're not: search round there."""
+def _search_from(world: World, enemy: Enemy, mind: Mind, s: Sighting) -> None:
+    """It's where they were; they're not: on the way they were going, if
+    it knows it, then round there, looking round at each spot."""
     s.checked = True
     mind.search_until = world.tick + round(SEARCH_SECONDS * world.config.tick_rate)
-    mind.search_at, mind.search_spot = (s.x, s.y), None
+    mind.search_at = (s.x, s.y)
+    mind.search_spot = None if s.heading is None else _spot_ahead(world, s.x, s.y, s.heading)
+    if mind.search_spot is None:  # no idea which way they went: a look round here first
+        _start_look(world, enemy, mind)
+
+
+def _start_look(world: World, enemy: Enemy, mind: Mind) -> None:
+    mind.look_until = world.tick + round(LOOK_SECONDS * world.config.tick_rate)
+    mind.look_from = enemy.angle
+    mind.look_side = 1.0 if world.rng.random() < 0.5 else -1.0
 
 
 # -- idle, return --------------------------------------------------------------
@@ -227,7 +242,7 @@ def _chase(world: World, enemy: Enemy, mind: Mind) -> None:
             face(world, enemy, math.atan2(player.y - enemy.y, player.x - enemy.x))
         return
     if walk_to(world, enemy, mind, s.x, s.y):  # where it last saw them
-        _search_from(world, mind, s)
+        _search_from(world, enemy, mind, s)
 
 
 def _chasing(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
@@ -378,7 +393,7 @@ def _investigate_score(world: World, enemy: Enemy, mind: Mind) -> float:
 def _investigate(world: World, enemy: Enemy, mind: Mind) -> None:
     after = _target(world, mind)
     if after is not None and walk_to(world, enemy, mind, after[1].x, after[1].y):
-        _search_from(world, mind, after[1])
+        _search_from(world, enemy, mind, after[1])
 
 
 def _noise(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
@@ -394,14 +409,38 @@ def _search_score(world: World, enemy: Enemy, mind: Mind) -> float:
 
 
 def _search(world: World, enemy: Enemy, mind: Mind) -> None:
+    if world.tick < mind.look_until:
+        _look_round(world, enemy, mind)
+        return
     if mind.search_spot is None:
         mind.search_spot = _spot_near(world, *mind.search_at)
     if walk_to(world, enemy, mind, *mind.search_spot):
-        mind.search_spot = None  # another, next tick
+        mind.search_spot = None  # another, after a look round
+        _start_look(world, enemy, mind)
+
+
+def _look_round(world: World, enemy: Enemy, mind: Mind) -> None:
+    """Standing, looking LOOK_DEGREES one way for the first half of its
+    look, then as far the other."""
+    left = mind.look_until - world.tick
+    half = round(LOOK_SECONDS * world.config.tick_rate) / 2
+    side = mind.look_side if left > half else -mind.look_side
+    face(world, enemy, mind.look_from + side * math.radians(LOOK_DEGREES))
 
 
 def _searching(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | None:
     return mind.search_spot or mind.search_at
+
+
+def _spot_ahead(world: World, x: float, y: float, heading: float) -> tuple[float, float] | None:
+    """The farthest cell's middle up to FOLLOW along `heading` from (x, y)
+    it can walk to by about that far (None if not a cell on)."""
+    reachable = routes(world).distances((math.floor(x), math.floor(y)))
+    for step in range(math.floor(FOLLOW), 0, -1):
+        cell = (math.floor(x + math.cos(heading) * step), math.floor(y + math.sin(heading) * step))
+        if cell in reachable and reachable[cell] <= step + 2:
+            return cell[0] + 0.5, cell[1] + 0.5
+    return None
 
 
 def _spot_near(world: World, x: float, y: float) -> tuple[float, float]:

@@ -9,7 +9,15 @@ import pytest
 
 from ok_doomer.shared.ai import THINK_TICKS, think
 from ok_doomer.shared.attacks import resolve_attacks
-from ok_doomer.shared.brains import BRAINS, GOALS, PAIN_SECONDS, SEARCH_SECONDS
+from ok_doomer.shared.brains import (
+    BRAINS,
+    GOALS,
+    LOOK_DEGREES,
+    LOOK_SECONDS,
+    PAIN_SECONDS,
+    SEARCH_SECONDS,
+    _search_from,
+)
 from ok_doomer.shared.combat import hurt_enemy
 from ok_doomer.shared.enemies import (
     DRONE,
@@ -136,6 +144,50 @@ def test_lost_round_a_corner_it_searches_then_gives_up_and_goes_home() -> None:
     assert goals == ["chase", "search", "return", "idle"]
     d = _drone(world)
     assert math.hypot(d.x - 9.5, d.y - 3.5) <= 0.2 and abs(d.angle) < 0.05
+
+
+def test_it_knows_which_way_you_were_going() -> None:
+    world = _world()
+    p = _player(world, 12.5, 3.5)
+    _run(world, RATE)
+    for _ in range(RATE // 2):  # in its sight, walking north
+        p.y -= 0.03
+        _run(world, 1)
+    heading = world.minds[_drone(world).id].knows[1].heading
+    assert heading is not None and abs(heading + math.pi / 2) < 0.1
+
+
+def test_searching_it_follows_the_way_you_went() -> None:
+    world = _world()
+    _run(world, 1)  # (its mind made)
+    d = _drone(world)
+    mind = world.minds[d.id]
+    s = Sighting(9.5, 3.5, world.tick, "sight", world.tick, heading=math.pi)  # going west
+    mind.knows[1] = s
+    _search_from(world, d, mind, s)
+    assert mind.search_spot == (6.5, 3.5)  # three cells on: the doorway
+    assert mind.look_until < world.tick  # straight there, no stopping to look first
+
+
+def test_searching_it_stops_and_looks_round() -> None:
+    world = _world()
+    _run(world, 1)  # (its mind made)
+    d = _drone(world)
+    mind = world.minds[d.id]
+    s = Sighting(d.x, d.y, world.tick, "sound", world.tick)  # no idea which way
+    mind.knows[1] = s
+    _search_from(world, d, mind, s)
+    start = (d.x, d.y)
+    offs = []
+    for _ in range(round(LOOK_SECONDS * RATE) - 1):
+        _run(world, 1)
+        assert d.goal == "search"
+        offs.append((d.angle - mind.look_from + math.pi) % math.tau - math.pi)
+    assert math.dist(start, (d.x, d.y)) < 0.05  # it stood
+    each_way = math.radians(LOOK_DEGREES) - 0.05
+    assert max(offs) > each_way and min(offs) < -each_way  # one way, then the other
+    _run(world, RATE)
+    assert math.dist(start, (d.x, d.y)) > 0.3  # then on to another spot
 
 
 def test_it_goes_to_see_what_it_heard() -> None:
@@ -273,7 +325,7 @@ def test_drones_come_at_you_swerving_each_their_own_way() -> None:
         "drone 23.5 3.0 180\ndrone 23.5 5.0 180\n"
     )
     world = _world(hall)
-    p = _player(world, 13.5, 4.0)  # in sight (10 cells): it comes 9 or so
+    p = _player(world, 15.0, 4.0)  # in sight (8.5 cells): it comes 8 or so
     offs: dict[int, list[float]] = {e.id: [] for e in world.enemies}
     for _ in range(8 * RATE):
         _run(world, 1)

@@ -178,8 +178,8 @@ DRONE = register_enemy_type(
         radius=0.25,
         height=0.64,  # the players' build, hunched
         speed=1.6,  # a shuffle: under half a player's walk (3.5)
-        sight=12.0,
-        dark_sight=3.0,  # its eyes glow; they don't see much
+        sight=9.0,  # 12 until 21 Dec 2026: it spotted you from too far (the user)
+        dark_sight=2.0,  # its eyes glow; they don't see much (3 until 21 Dec 2026)
         fov_degrees=110.0,
         reaction_seconds=0.6,
         memory_seconds=8.0,
@@ -304,6 +304,9 @@ class Sighting:
     ready_at: int  # the tick it can act on it (seen: after its reaction)
     in_sight: bool = False  # seen at its last look
     checked: bool = False  # it's been to (x, y) and they weren't there
+    # The way they were going when it last sensed them (radians; None if
+    # it doesn't know): searching, it looks that way first.
+    heading: float | None = None
 
 
 @dataclass(slots=True)
@@ -322,6 +325,11 @@ class Mind:
     search_until: int = -1
     search_at: tuple[float, float] = (0.0, 0.0)
     search_spot: tuple[float, float] | None = None
+    # Searching, at each spot it stops and looks round, one way then the
+    # other (look_side: +1 or -1) from the way it faced (look_from), until.
+    look_until: int = -1
+    look_from: float = 0.0
+    look_side: float = 1.0
     # Its movement (shared/steering.py): ticks it's been getting nowhere,
     # and a sidestep it's trying to get round something, until a tick.
     stuck: int = 0
