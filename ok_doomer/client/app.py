@@ -19,7 +19,7 @@ from ok_doomer.client.config import ClientConfig, ControlsConfig
 from ok_doomer.client.console import Console
 from ok_doomer.client.display import Display as Display
 from ok_doomer.client.display import view_rect as view_rect
-from ok_doomer.client.feedback import Feedback
+from ok_doomer.client.feedback import Feedback, draw_boost
 from ok_doomer.client.firing import FirePrediction
 from ok_doomer.client.help import HINT_SECONDS, draw_help, hint
 from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
@@ -271,7 +271,7 @@ def _play(
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
-        hud.draw_status(scene, session.you(), respawn_in, rc.message_scale)
+        hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())
         status_bar.draw(pixels[:, view_rows:], session.you(), session.passes())
         if over_in is not None:
             draw_round_over(scene, session.players(), session.me(), over_in, rc.message_scale)
@@ -294,6 +294,8 @@ def _play(
         # the picture's place in the window (it may have been resized).
         view = display.show(frame)
         feedback.draw_pain(view, now)
+        if you is not None and you.boosting and not you.dead:
+            draw_boost(view, you.role, now)
         console.draw(view, console_font)
         pygame.display.flip()
 

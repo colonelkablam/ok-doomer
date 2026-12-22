@@ -13,7 +13,7 @@ from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import throw
 from ok_doomer.shared.shots import enemy_owner, thrower
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.world import World, drain_events, new_world
+from ok_doomer.shared.world import DROP_ON_BODY, World, drain_events, new_world
 
 # A long hall, 22 cells by 5, a Manager in its east end facing west.
 HALL = """\
@@ -180,7 +180,7 @@ def test_one_that_carries_a_pass_drops_it_where_it_falls() -> None:
     m.x, m.y = 18.25, 2.75  # it's moved
     fresh = _world(text)
     hurt_enemy(world, m, MANAGER.health, by=1)
-    assert not carried.taken and (carried.x, carried.y, carried.z) == (18.25, 2.75, 0.0)
+    assert not carried.taken and (carried.x, carried.y, carried.z) == (18.25, 2.75, DROP_ON_BODY)
     apply(fresh, capture(world))  # the client puts it by the body (not sent)
     (sent,) = [p for p in fresh.pickups if p.type == "pass_green"]
     assert (sent.x, sent.y, sent.taken) == (18.25, 2.75, False)

@@ -97,7 +97,8 @@ class ControlsConfig:
     turn_right: tuple[str, ...] = ("right",)
     jump: tuple[str, ...] = ("space",)
     crouch: tuple[str, ...] = ("left ctrl", "c")
-    use: tuple[str, ...] = ("e",)  # open and close doors
+    use: tuple[str, ...] = ("e",)  # open and close doors; held, charge your special
+    boost: tuple[str, ...] = ("q",)  # go berserk: your class's special
     fire: tuple[str, ...] = ()  # keys that fire, as well as the left mouse button
     # Weapon keys: the first picks the weapon in slot 1 (the mop, or your
     # fists: pressed again, the other), and so on.

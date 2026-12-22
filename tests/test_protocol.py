@@ -249,6 +249,7 @@ SCHEMAS = {
     17: "df4c32e1169996d3",  # a password: Challenge and Answer; GameInfo says if one's needed
     18: "df4c32e1169996d3",  # enemy projectiles (memos, owner -enemy id) and the Middle Manager
     19: "7444b406701d81e9",  # classes: PlayerState.role, WeaponPickedUp.became
+    20: "eb5612db65987a51",  # specials: charge, berserk (PlayerState, PlayerInput.boost)
 }
 
 

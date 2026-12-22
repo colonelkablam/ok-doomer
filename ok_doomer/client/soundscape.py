@@ -79,6 +79,9 @@ from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.doors import DOUBLE, HINGED, LIFT, SLIDING, Door
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import (
+    BoostEnded,
+    BoostRefused,
+    BoostStarted,
     CubicleDoorUsed,
     Died,
     Dispensed,
@@ -92,6 +95,7 @@ from ok_doomer.shared.events import (
     Hurt,
     PassPickedUp,
     Refreshed,
+    RummageStarted,
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
@@ -335,6 +339,15 @@ class Soundscape:
                     self.speaker.here("pickup_role")
             elif isinstance(ev, PassPickedUp):  # the team's: everyone hears it, as theirs
                 self.speaker.here("pickup_pass")
+            elif isinstance(ev, RummageStarted) and ev.player_id in who:
+                p = who[ev.player_id]  # downloading, rummaging: from the source
+                self.speaker.at(f"{ev.dispenser}_rummage", *self._nearest(ev.dispenser, p.x, p.y))
+            elif isinstance(ev, BoostStarted) and ev.player_id in who:
+                self._from(who[ev.player_id], f"boost_{ev.role}", me)
+            elif isinstance(ev, BoostEnded) and ev.player_id in who:
+                self._from(who[ev.player_id], "boost_end", me)
+            elif isinstance(ev, BoostRefused) and ev.player_id == me:
+                self.speaker.here("boost_refuse")
             elif isinstance(ev, Dispensed) and ev.player_id in who:
                 p = who[ev.player_id]
                 x, y = self._nearest(ev.dispenser, p.x, p.y)

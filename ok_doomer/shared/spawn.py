@@ -124,13 +124,14 @@ def arrive_on_floor(world: World, map_text: str) -> World:
     text: `building.floor_map_text`, as the server sends it), with
     every player in it (at its start, in the lift car they arrive in), each
     keeping their health, coffee and class (with its weapon: what else they
-    held isn't kept yet). Passes are a floor's own: the new one starts
-    without."""
+    held isn't kept yet), and their charge (berserk going on). Passes are a
+    floor's own: the new one starts without."""
     seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
     arrived = new_world(parse_map(map_text), world.mode, world.config, seed)
     for before in sorted(world.players.values(), key=lambda p: p.id):
         player = spawn_player(arrived, before.id, before.name)
         player.health, player.coffee, player.role = before.health, before.coffee, before.role
         player.look = before.look
+        player.charge, player.boosting = before.charge, before.boosting  # the special, kept
         equip(player)
     return arrived

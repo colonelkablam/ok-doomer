@@ -129,6 +129,12 @@ def new_world(
     )
 
 
+# A drop lies on the body, not under it: at the floor, the body's sprite
+# (drawn over boxes at the same spot) hid it (the user, 22 Dec 2026).
+# 0.1 rests it on a lying body; within the pickup's reach (HEIGHT_REACH).
+DROP_ON_BODY = 0.1
+
+
 def place_drops(world: World) -> None:
     """Each dead enemy's drop where its body lies (alive, it's carried: its
     pickup's taken, so where it is doesn't matter)."""
@@ -137,7 +143,7 @@ def place_drops(world: World) -> None:
         if pickup_id is not None and enemy.dead:
             pickup = world.pickups[pickup_id]
             pickup.x, pickup.y = enemy.x, enemy.y
-            pickup.z = world.map.floor_at(enemy.x, enemy.y)
+            pickup.z = world.map.floor_at(enemy.x, enemy.y) + DROP_ON_BODY
 
 
 def drain_events(world: World) -> list[Event]:

@@ -23,10 +23,13 @@ from ok_doomer.client import people
 from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.models import VIEWS, VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
+    BLUE,
     CREAM,
     GREEN,
     GREY,
+    OCHRE,
     SAND,
+    STEEL,
     WARM_GREY,
     WOOD,
     U8Array,
@@ -110,6 +113,50 @@ def exit_sign() -> Sprite:
     c.paint(c.rect(8, 9, 13, 51) | c.rect(23, 24, 13, 51), GREEN, 6.0)  # edges
     c.text("EXIT", 11, 17, CREAM, 15.0, scale=2)
     return _finish(c, fullbright=True, on_ceiling=True)
+
+
+# Tags over a class's charge sources (GAME.md, "Specials"): a small icon
+# floating over each one with charge left for you, drawn as it is (lit
+# by nothing: it reads in the dark), at its foot (the sprite's bottom is
+# the height the client sets: client/session.py, charge_tags).
+TAG_SPRITES = {"it_guy": "tag_it_guy", "caretaker": "tag_caretaker"}
+TAG_TOP = 50  # the icon's top row: it's ~14 pixels, ~35 cm, tall
+
+
+def floppy_tag() -> Sprite:
+    """A 3.5-inch floppy: the IT Guy's. Dark blue, a steel shutter at the
+    top, a white label below, a black edge so it reads against anything."""
+    c = Canvas()
+    t, left = TAG_TOP, 25
+    c.paint(c.rect(t - 1, t + 15, left - 1, left + 15), GREY, 0.0)  # the edge
+    c.paint(c.rect(t, t + 14, left, left + 14), BLUE, 8.0)
+    c.paint(c.rect(t, t + 5, left + 3, left + 11), STEEL, 14.0)  # the shutter
+    c.paint(c.rect(t + 1, t + 4, left + 8, left + 10), BLUE, 4.0)  # its window
+    c.paint(c.rect(t + 7, t + 14, left + 2, left + 12), CREAM, 15.0)  # the label
+    c.paint(c.rect(t + 9, t + 10, left + 3, left + 11), BLUE, 10.0)  # written on
+    c.paint(c.rect(t + 11, t + 12, left + 3, left + 9), BLUE, 10.0)
+    c.paint(c.rect(t + 12, t + 14, left, left + 1), GREY, 0.0)  # the cut corner
+    return _finish(c, fullbright=True)
+
+
+def glove_tag() -> Sprite:
+    """A yellow rubber glove, fingers up: the Caretaker's."""
+    c = Canvas()
+    t, mid = TAG_TOP, 32
+    palm = c.rect(t + 5, t + 13, mid - 5, mid + 5)
+    fingers = c.rect(t, t + 6, mid - 5, mid - 3) | c.rect(t - 1, t + 6, mid - 2, mid)
+    fingers |= c.rect(t - 1, t + 6, mid + 1, mid + 3) | c.rect(t + 1, t + 6, mid + 4, mid + 6)
+    thumb = c.rect(t + 6, t + 9, mid - 8, mid - 5) | c.rect(t + 4, t + 7, mid - 9, mid - 7)
+    cuff = c.rect(t + 13, t + 16, mid - 6, mid + 6)
+    glove = palm | fingers | thumb | cuff
+    edge = np.zeros_like(glove)  # the glove grown a pixel each way: a black edge
+    for dv, du in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        edge |= np.roll(np.roll(glove, dv, axis=0), du, axis=1)
+    c.paint(edge, GREY, 0.0)
+    c.paint(glove, OCHRE, 15.0)
+    c.paint(cuff, OCHRE, 12.0)
+    c.paint(c.rect(t + 6, t + 12, mid + 2, mid + 4), OCHRE, 13.0)  # a crease
+    return _finish(c, fullbright=True)
 
 
 def _baked(
@@ -344,6 +391,8 @@ def bake_sprites() -> dict[str, Sprite]:
         **enemy_sprites(),
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
         MEMO_SPRITE: _baked(people.memo_ball()),
+        TAG_SPRITES["it_guy"]: floppy_tag(),
+        TAG_SPRITES["caretaker"]: glove_tag(),
     }
 
 

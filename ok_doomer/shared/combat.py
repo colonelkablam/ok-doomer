@@ -18,6 +18,7 @@ from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import equip, max_health
 from ok_doomer.shared.spawn import place_player
+from ok_doomer.shared.specials import stop
 from ok_doomer.shared.world import World, place_drops
 
 NOBODY = 0  # `by` for harm that's nobody's doing (no player has id 0)
@@ -29,6 +30,7 @@ def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY, what:
     NOBODY, as enemies' ids aren't players')."""
     if victim.dead or amount <= 0:
         return
+    victim.rummaging = -1  # a hit breaks off a download (shared/specials.py)
     soaked = min(victim.coffee, round(amount * world.config.combat.coffee_soaks))
     victim.coffee -= soaked
     victim.health = max(0, victim.health - (amount - soaked))
@@ -83,6 +85,7 @@ def _die(world: World, victim: PlayerState, by: int, what: str = "") -> None:
     victim.respawn_at = world.tick + max(1, delay)
     victim.z_velocity, victim.crouching, victim.use_held = 0.0, False, False
     victim.weapon_held = 0
+    stop(victim)
     by_name = killer.name if killer is not None else what
     world.events.append(Died(world.tick, victim.id, victim.name, by, by_name))
 

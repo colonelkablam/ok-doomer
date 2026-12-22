@@ -43,6 +43,7 @@ def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
         ("FIRE", fire),
         ("WEAPON", weapons),
         ("USE", _keys(c.use)),
+        ("SPECIAL", f"{_keys(c.boost) or '-'}  (CHARGE: HOLD {_keys(c.use) or '-'})"),
         ("JUMP", _keys(c.jump)),
         ("CROUCH", _keys(c.crouch)),
         ("CHAT", _keys(c.chat)),

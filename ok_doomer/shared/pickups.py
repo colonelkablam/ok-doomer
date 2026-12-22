@@ -20,7 +20,9 @@ from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS
 
 PASS_PREFIX = "pass_"
 MAX_COFFEE = 100
-METER_MAX = {"coffee": MAX_COFFEE, "health": 100}  # PlayerState fields and their caps
+MAX_CHARGE = 200  # a class's special (shared/specials.py)
+# PlayerState fields and their caps (health: the class's, sim._cap).
+METER_MAX = {"coffee": MAX_COFFEE, "health": 100, "charge": MAX_CHARGE}
 # What a meter pickup gives, by thing type: {meter: amount}. A player whose
 # meter is full leaves it lying (for whoever needs it).
 PICKUP_EFFECTS: dict[str, dict[str, int]] = {"coffee_cup": {"coffee": 5}}

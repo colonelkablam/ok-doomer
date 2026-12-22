@@ -203,8 +203,9 @@ wheel or `-` and `=`: the whole floor, the area round you, close up.
 Across the bottom of the screen, under the view, as in Doom: a warm-grey
 panel of recessed black windows, green digits, small cream labels. Left to
 right: your vitals (HEALTH, red when it's 25 or under; COFFEE; the
-SPECIAL, an empty greyed gauge until the classes give it something to
-charge), your own face in the middle, then what you carry (the ammo of
+special's gauge, eight cells, named for your class's special, TURBO or
+OVERTIME, amber under 50 charge, green once there's enough to go, orange
+while it's on; greyed SPECIAL for the Newb [built 22 Dec 2026]), your own face in the middle, then what you carry (the ammo of
 the weapon in hand, "--" for the mop; the team's PASSES, three slots, each
 pass held shown as its own card). The face is drawn from the look you
 chose (see People); it greys when you die. Later it could react, as
@@ -277,10 +278,9 @@ Decided with the user (20-22 Dec 2026):
   health to its most (full stays full, half stays half); you come back
   from dying with your class's full health, and the water cooler, the
   vending machine and the like fill you to it.
-- **A skills bar that recharges from the office** (the user's idea, 20
-  Dec 2026, not yet built): the IT Guy's from computers (terminals),
-  the Caretaker's from bins. The bar powers the special (Ctrl-Alt-Del,
-  Overtime).
+- **Specials: charge from the office, spent going berserk** [built 22
+  Dec 2026; the user's design, the numbers to balance in play; code in
+  `shared/specials.py`]. See "Specials" below.
 
 Still open:
 
@@ -291,14 +291,51 @@ Still open:
 - The Newb in the store: walking over the other class's weapon does
   nothing and says nothing. A "That's the IT Guy's" would need an event
   that doesn't repeat every tick you stand there.
-- Recharging: what using a terminal or a bin is (E, held for a moment,
-  open to attack while doing it?), whether each one recharges once per
-  player or slowly refills, and whether the bar also refills slowly on
-  its own (so a floor short of bins doesn't leave the Caretaker with
-  nothing). The generator must then place enough terminals and bins
-  (LEVELS.md).
-- Ctrl-Alt-Del as written clears the screen: too strong against a floor
-  boss. Heavy damage to everything in view, bosses taking a fraction?
+- What berserk does besides double damage, per class (the user: "and
+  perhaps other things later"): OVERTIME taking less damage, TURBO
+  firing faster? Ctrl-Alt-Del (the table above) is dropped for now.
+- The amounts (each source's charge, 50 to start, 200 the most, the
+  drain) and whether the bar carries up the lift whole (a full 200 at a
+  floor's boss may prove too strong: then carry at most 100).
+
+### Specials [built 22 Dec 2026]
+
+Decided with the user (22 Dec 2026). Each class has a **charge** meter
+(0 to 200, its gauge on the status bar) and a berserk mode it powers:
+the IT Guy's **TURBO** (the button on an 80s PC that ran it faster), the
+Caretaker's **OVERTIME**.
+
+- **Charging**: hold **E** at one of your class's sources for a second:
+  "Downloading..." or "Rummaging...", a bar filling under the
+  crosshair. Let go, move, jump, fire or get hit and it's broken off,
+  nothing got (and it takes a new press). Each source gives its charge
+  once per player per floor, all in one go (what doesn't fit in the
+  bar stays for later). No charging while berserk.
+  - The IT Guy: the **boss's PC** (the IBM on the boss's desk; 60; on the
+    emergency circuit, so it works in the dark) and the **servers** (15
+    each, only with the power on). Not the Macs.
+  - The Caretaker: **clinical waste bins** (yellow, a biohazard sign;
+    50 each), in the washrooms and the lounge. Ordinary bins are
+    scenery.
+  - The ground floor: 180 for the IT Guy (the PC and eight servers),
+    150 for the Caretaker (three bins). Each floor should give the two
+    classes about the same (LEVELS.md, "Specials").
+- **Tags**: once you're a class, a small icon floats over each of your
+  sources with charge left for you, within 6 cells (walls hide it): a
+  floppy disk for the IT Guy, a yellow rubber glove for the Caretaker.
+  A server's shows only with the power on. Gone once you've used it.
+  The Newb sees none.
+- **Going berserk**: press **Q** with **50** charge or more (less: "Not
+  enough charge", a buzz). It then **drains at 10 a second** till it's
+  empty (200: 20 s; 50: 5 s): it can't be stopped early. Meanwhile your
+  **class's own weapons do double damage** (the mop, the keyboard; later
+  the nail gun and the floppies), not the staple gun or fists. The view's
+  edges glow in your class's colour (TURBO green, OVERTIME orange),
+  pulsing; a sting as it starts (TURBO a synth sweeping up, OVERTIME a
+  time clock's punch and bell), a slide down as it ends.
+- **Dying** empties the bar and ends berserk. Going up the lift keeps
+  both.
+- **Deathmatch**: none of this (classless).
 
 On the bench, if a fourth slot is ever wanted: **The Temp** (rogue): fast and
 sneaky, staple gun and letter opener (double damage from behind), and

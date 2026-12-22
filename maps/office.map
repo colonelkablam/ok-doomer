@@ -393,6 +393,11 @@ hand_dryer      24.61 9.5   0     at=s
 hand_dryer      24.84 9.5   0     at=s
 poster          26.17 9.5   0     kind=wash_hands at=s
 wet_floor_sign  25.6  8.4   20
+# Clinical waste bins (yellow, a biohazard sign): the Caretaker's charge,
+# 50 each (GAME.md, "Specials"), one in each washroom by the cubicles and
+# one in the lounge: 150 on the floor, against the IT Guy's 180 (the boss's
+# PC 60, the servers 15 each with the power on)
+bin_clinical    26.5  7.5   180   at=e
 # The cleaner's bucket, left with the sign (the mop's in the store cupboard
 # now, 22 Dec 2026: the Caretaker's)
 mop_bucket      24.75 9.0   90
@@ -405,6 +410,7 @@ hand_dryer      30.38 9.5   0     at=s
 hand_dryer      30.61 9.5   0     at=s
 hand_dryer      30.84 9.5   0     at=s
 poster          28.5  9.5   0     kind=wash_hands at=s
+bin_clinical    30.5  7.5   180   at=e
 ceiling_light   29.5  7.5   0
 # Office bins (kind= their style): charcoal steel in the offices and plant
 # room, wood-effect in the executive suite, orange plastic in the lounge
@@ -499,6 +505,7 @@ dm_spawn        5.5   21.5  270
 # back) and water, two tables, an L of sofas in the far corner.
 vending_machine 9.5   15.5  0     at=w
 water_cooler    9.5   17.2  0     at=w
+bin_clinical    9.5   18.2  0     at=w
 chair           11.46 17.69 94
 chair           11.55 19.32 262
 chair           10.69 18.46 6

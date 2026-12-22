@@ -405,6 +405,25 @@ for _name, (_hx, _hy, _top) in BIN_SIZES.items():
             footprints=(Footprint((-_hx, _hx), (-_hy, _hy), _top),),
         )
     )
+# A clinical waste bin (drawn by ok_doomer/client/boxes/): bright yellow,
+# a biohazard sign on its front and back, a pedal lid; washrooms and the
+# lounge. The Caretaker rummages charge out of it (shared/dispensers.py).
+BIN_CLINICAL_HALF_X, BIN_CLINICAL_HALF_Y, BIN_CLINICAL_TOP = 0.09, 0.12, 0.26
+BIN_CLINICAL = register_thing_type(
+    ThingType(
+        "bin_clinical",
+        "A yellow clinical waste bin with a biohazard sign: the Caretaker's charge",
+        blocking=True,
+        radius=BIN_CLINICAL_HALF_Y,
+        footprints=(
+            Footprint(
+                (-BIN_CLINICAL_HALF_X, BIN_CLINICAL_HALF_X),
+                (-BIN_CLINICAL_HALF_Y, BIN_CLINICAL_HALF_Y),
+                BIN_CLINICAL_TOP,
+            ),
+        ),
+    )
+)
 HAND_DRYER = register_thing_type(ThingType("hand_dryer", "Hand dryer on a wall"))
 WET_FLOOR_SIGN = register_thing_type(
     ThingType("wet_floor_sign", "A yellow CAUTION WET FLOOR A-frame", blocking=True, radius=0.08)

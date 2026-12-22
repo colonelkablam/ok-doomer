@@ -874,6 +874,121 @@ def _pickup_role(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(out)
 
 
+def _tone(t: F64Array, pitch: F64Array | float, rate: int) -> F64Array:
+    """A cheap synth's square-ish tone (odd harmonics, falling off), its
+    pitch (Hz) able to glide."""
+    phase = 2 * np.pi * np.cumsum(np.broadcast_to(pitch, t.shape)) / rate
+    return np.asarray(sum(np.sin(k * phase) / k for k in (1, 3, 5, 7)))
+
+
+# -- specials (shared/specials.py) ----------------------------------------
+
+
+@sound("pc_rummage", loudness=0.5)
+def _pc_rummage(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Downloading from the boss's PC (holding E, ~1 s): the hard disk
+    seeking, a chatter of head clicks over its whine, and the PC speaker
+    blipping as the blocks come in."""
+    t = _time(rate, 1.0)
+    whine = np.sin(2 * np.pi * 3600 * t) * 0.05 + _band(_noise(rng, len(t)), rate, 80, 400) * 0.2
+    seeks = np.zeros(len(t))
+    at = 0.02
+    while at < 0.95:
+        seeks += _click(rate, rng, t, at, 2500) * rng.uniform(0.3, 0.8)
+        at += rng.uniform(0.02, 0.07)
+    blips = np.zeros(len(t))
+    for i, at in enumerate((0.25, 0.5, 0.75)):
+        blips += _tone(t, 700.0 + 150 * i, rate) * _decay(t, 0.002, 0.02, at) * (t >= at)
+    return np.asarray(whine + 0.5 * seeks + 0.25 * blips)
+
+
+@sound("server_rummage", loudness=0.5)
+def _server_rummage(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Downloading from a server: the PC's chatter, its tape reels' clunks
+    under it."""
+    t = _time(rate, 1.0)
+    reels = np.zeros(len(t))
+    for at in (0.05, 0.45, 0.8):
+        reels += _thud(rate, rng, t, at, 300, 0.05, 90.0)
+    return np.asarray(_pc_rummage(rate, rng, variant) + 0.3 * _unit(reels))
+
+
+@sound("pc_dispense", loudness=0.55)
+def _pc_dispense(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The download's done: the PC speaker's two bright beeps, up."""
+    t = _time(rate, 0.35)
+    first = _tone(t, 880.0, rate) * _decay(t, 0.002, 0.05) * (t < 0.12)
+    second = _tone(t, 1320.0, rate) * _decay(t, 0.002, 0.09, 0.14) * (t >= 0.14)
+    return np.asarray(first + second)
+
+
+@sound("server_dispense", loudness=0.55)
+def _server_dispense(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    return _pc_dispense(rate, rng, variant)
+
+
+@sound("bin_clinical_rummage", loudness=0.6)
+def _bin_rummage(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Rummaging in a clinical waste bin (holding E, ~1 s): the pedal and
+    the lid flipping up, then plastic bags rustling, in fits."""
+    t = _time(rate, 1.0)
+    lid = _thud(rate, rng, t, 0.0, 900, 0.03, 260.0)
+    rustle = np.zeros(len(t))
+    at = 0.1
+    while at < 0.92:
+        length = rng.uniform(0.04, 0.12)
+        fit = np.clip((t - at) / 0.01, 0, 1) * np.exp(-np.maximum(t - at, 0) / length)
+        rustle += fit * rng.uniform(0.4, 1.0)
+        at += length + rng.uniform(0.0, 0.08)
+    crackle = _band(_noise(rng, len(t)), rate, 1500, 7000) * (rng.random(len(t)) < 0.3)
+    return np.asarray(0.8 * lid + _unit(crackle) * rustle)
+
+
+@sound("bin_clinical_dispense", loudness=0.6)
+def _bin_dispense(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Got it: the lid dropped shut on the bin."""
+    t = _time(rate, 0.3)
+    return _thud(rate, rng, t, 0.0, 700, 0.05, 200.0)
+
+
+@sound("boost_it_guy", loudness=0.65)
+def _boost_it_guy(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """TURBO: the cheap synth sweeping up two octaves in a rising
+    arpeggio, ending on a held high note: a machine clocked up."""
+    t = _time(rate, 0.8)
+    steps = np.floor(np.minimum(t, 0.5) / 0.05)  # a note every 50 ms
+    pitch = 220.0 * 2 ** (steps * 2 / 10) * (1 + 0.5 * (steps % 2))
+    return np.asarray(_tone(t, pitch, rate) * _decay(t, 0.005, 0.5))
+
+
+@sound("boost_caretaker", loudness=0.7)
+def _boost_caretaker(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """OVERTIME: the time clock's ka-chunk as a card's punched, then its
+    bell, ringing."""
+    t = _time(rate, 1.0)
+    chunk = _thud(rate, rng, t, 0.0, 1200, 0.04, 180.0) + _click(rate, rng, t, 0.06, 1500)
+    bell = sum(
+        np.sin(2 * np.pi * f * np.maximum(t - 0.12, 0)) * a for f, a in ((1180, 1.0), (2950, 0.5))
+    )
+    ring = bell * _decay(t, 0.002, 0.35, 0.12) * (1 + 0.6 * (np.sin(2 * np.pi * 24 * t) > 0))
+    return np.asarray(chunk + 0.6 * ring)
+
+
+@sound("boost_end", loudness=0.5)
+def _boost_end(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Berserk's over: the synth sliding down, running out."""
+    t = _time(rate, 0.6)
+    pitch = 600.0 * 2 ** (-3 * t / 0.6)
+    return np.asarray(_tone(t, pitch, rate) * _decay(t, 0.005, 0.3))
+
+
+@sound("boost_refuse", loudness=0.45)
+def _boost_refuse(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Not enough charge: a short, low buzz."""
+    t = _time(rate, 0.22)
+    return np.asarray(_tone(t, 110.0, rate) * _decay(t, 0.005, 0.12))
+
+
 @sound("pickup_staples", loudness=0.55)
 def _pickup_staples(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     """A box of staples picked up: the cardboard knocked, the staples

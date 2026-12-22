@@ -32,6 +32,7 @@ class Role:
     # and how fast it walks, times MovementConfig.walk_speed.
     health: int = NEWB_HEALTH
     speed: float = 1.0
+    special: str = ""  # its berserk's name (shared/specials.py): "TURBO"
 
 
 ROLES: dict[str, Role] = {}
@@ -100,8 +101,12 @@ def equip(player: PlayerState) -> None:
 
 # The tank: tough, close range (GAME.md): half as much health again,
 # slower. Its heavy weapon, the nail gun, later.
-CARETAKER = register_role(Role("caretaker", "the Caretaker", ("mop",), health=150, speed=0.9))
+CARETAKER = register_role(
+    Role("caretaker", "the Caretaker", ("mop",), health=150, speed=0.9, special="OVERTIME")
+)
 # Fragile, strong at range (the floppies, fired from a disk drive, later):
 # less health, and quicker on his feet (until his range is his own, the
 # staple gun being anyone's, speed is what he has over the Caretaker).
-IT_GUY = register_role(Role("it_guy", "the IT Guy", ("keyboard",), health=80, speed=1.1))
+IT_GUY = register_role(
+    Role("it_guy", "the IT Guy", ("keyboard",), health=80, speed=1.1, special="TURBO")
+)

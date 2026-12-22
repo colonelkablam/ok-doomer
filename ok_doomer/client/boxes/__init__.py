@@ -45,6 +45,7 @@ from ok_doomer.client.boxes.doors import door_boxes
 from ok_doomer.client.boxes.executive import _executive_desk
 from ok_doomer.client.boxes.furniture import (
     _bin,
+    _bin_clinical,
     _ficus,
     _filing_cabinet,
     _vending_machine,
@@ -145,6 +146,7 @@ BOX_MODELS: dict[str, tuple[Box, ...]] = {
     **{f"basins_{w}": _basins(n) for n, w in ((2, "two"), (3, "three"), (4, "four"))},
     "hand_dryer": _hand_dryer(),
     **{size: _bin("steel", size) for size in BIN_SIZES},
+    "bin_clinical": _bin_clinical(),
     **{f"{size}:{kind}": _bin(kind, size) for size in BIN_SIZES for kind in BIN_KINDS},
     "wet_floor_sign": _wet_floor_sign(),
     "mop_bucket": _mop_bucket(),

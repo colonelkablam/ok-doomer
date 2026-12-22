@@ -24,13 +24,18 @@ from ok_doomer.client.palette import (
     GREEN,
     GREY,
     LIGHT_LEVELS,
+    OCHRE,
+    ORANGE,
     U8Array,
     colour_index,
 )
 from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7, BoolArray, Canvas
 from ok_doomer.client.text import blit, text_mask
 from ok_doomer.shared.looks import parse
+from ok_doomer.shared.pickups import MAX_CHARGE
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.roles import ROLES
+from ok_doomer.shared.specials import BOOST_MIN
 from ok_doomer.shared.things import PASS_COLOURS
 from ok_doomer.shared.weapons import WEAPONS
 
@@ -42,7 +47,14 @@ DIGITS = colour_index(GREEN, 15)  # as the HUD's text (hud.NAME_COLOUR)
 LOW = colour_index(BRICK, 13)  # health this low or under: red digits
 LOW_HEALTH = 25
 LABEL = colour_index(CREAM, 12)
-GREYED = colour_index(GREY, 4)  # what's not there yet (the special)
+GREYED = colour_index(GREY, 4)  # what's not there (the Newb's special)
+# The special's gauge: eight cells, each a share of MAX_CHARGE; lit amber
+# under BOOST_MIN (not enough to go), green over it, orange berserk. A
+# cell part full is dimmer.
+GAUGE_CELLS = 8
+CHARGING = colour_index(OCHRE, 13)
+READY = colour_index(GREEN, 15)
+BERSERK = colour_index(ORANGE, 15)
 PASS_ORDER = PASS_COLOURS  # in the order they come on the ground floor
 
 # Windows: (left, right) columns, at a 320-wide frame. The face's in the
@@ -83,6 +95,32 @@ def _number(px: U8Array, x: tuple[int, int], value: str, label: str, colour: int
     middle = (x[0] + x[1]) / 2
     _text(px, value, middle, 6, small=False, colour=colour)
     _text(px, label, middle, px.shape[1] - 10, small=True, colour=LABEL)
+
+
+def gauge(charge: int, boosting: bool) -> list[int]:
+    """The special's cells, left to right: each a palette index, or -1
+    (unlit: greyed)."""
+    per = MAX_CHARGE / GAUGE_CELLS
+    lit = BERSERK if boosting else READY if charge >= BOOST_MIN else CHARGING
+    dim = COLORMAP[LIGHT_LEVELS // 3][lit]
+    return [
+        lit if charge >= (i + 1) * per else dim if charge > i * per else -1
+        for i in range(GAUGE_CELLS)
+    ]
+
+
+def _special(px: U8Array, you: PlayerState) -> None:
+    """The class's special, named (TURBO, OVERTIME): its charge as a
+    gauge. The Newb has none: greyed, SPECIAL."""
+    h = px.shape[1]
+    _well(px, *SPECIAL)
+    role = ROLES.get(you.role)
+    cells = gauge(you.charge, you.boosting) if role else [-1] * GAUGE_CELLS
+    for i, colour in enumerate(cells):
+        x = SPECIAL[0] + 4 + i * 3
+        px[x : x + 2, 8:20] = GREYED if colour < 0 else colour
+    name, colour = (role.special, LABEL) if role else ("SPECIAL", GREYED)
+    _text(px, name, sum(SPECIAL) / 2, h - 10, small=True, colour=colour)
 
 
 def portrait(look_code: str) -> U8Array:
@@ -129,12 +167,7 @@ class StatusBar:
         health = DIGITS if you.health > LOW_HEALTH else LOW
         _number(px, HEALTH, f"{you.health}", "HEALTH", health)
         _number(px, COFFEE, f"{you.coffee}", "COFFEE", DIGITS)
-        # The special: an empty gauge of eight cells, greyed (classes: 3c).
-        _well(px, *SPECIAL)
-        for i in range(8):
-            x = SPECIAL[0] + 4 + i * 3
-            px[x : x + 2, 8:20] = GREYED
-        _text(px, "SPECIAL", sum(SPECIAL) / 2, h - 10, small=True, colour=GREYED)
+        _special(px, you)
         # Your face; greyed out, dead.
         _well(px, *FACE)
         face = self.face(you.look)

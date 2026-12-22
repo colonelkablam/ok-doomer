@@ -276,6 +276,8 @@ def test_every_message_can_be_written_in_the_5x7_font() -> None:
                 options.append(["power"])
             elif name == "became":
                 options.append(["", *ROLES])
+            elif name == "role":
+                options.append(list(ROLES))
             else:
                 options.append(samples[hints[name]])
         for combo in itertools.product(*options):

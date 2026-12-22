@@ -28,6 +28,14 @@ class PlayerState:
     ammo: dict[str, int] = field(default_factory=dict)  # by type: {"staples": 30}
     look: str = ""  # how they look (shared/looks.py: a code; "": the default)
     role: str = ""  # their class (shared/roles.py; "": the Newb, none yet)
+    # Their class's special (shared/specials.py): charge, 0..MAX_CHARGE;
+    # berserk (boosting) while it drains; the charge source they're holding
+    # E at (a dispenser's id; -1 none) and the tick they started.
+    charge: int = 0
+    boosting: bool = False
+    boost_held: bool = False  # last tick's boost key: one press, one go
+    rummaging: int = -1
+    rummage_at: int = 0
 
     @property
     def dead(self) -> bool:
@@ -53,3 +61,4 @@ class PlayerInput:
     use: bool = False  # open/close a door in front of you
     fire: bool = False  # use the weapon in hand, as often as it allows
     weapon: int = 0  # switch to the weapon in this slot
+    boost: bool = False  # go berserk (Q), held: a press counts
