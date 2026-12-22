@@ -50,7 +50,8 @@ from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
-from ok_doomer.shared.roles import NEWB, may_take, role_of
+from ok_doomer.shared.roles import NEWB, become, max_health, may_take, role_of
+from ok_doomer.shared.roles import speed as class_speed
 from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.switches import POWER, try_switch
@@ -165,7 +166,7 @@ def _use(world: World, player: PlayerState, player_input: PlayerInput) -> None:
             meter = tap.kind.meter
             before = _meter(player, meter)
             dead = tap.kind.needs_power and not power
-            amount = 0 if dead else dispense(tap, player.id, before, METER_MAX[meter])
+            amount = 0 if dead else dispense(tap, player.id, before, _cap(player, meter))
             setattr(player, meter, before + amount)
             left = tap.left_for(player.id)
             reason = "no power" if dead else "" if amount else "empty" if left == 0 else "full"
@@ -217,6 +218,7 @@ def _walk(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         vx = forward * cos_a - strafe * sin_a
         vy = forward * sin_a + strafe * cos_a
         speed = move.walk_speed * (move.crouch_speed_factor if player.crouching else 1.0)
+        speed *= class_speed(player.role)  # the Caretaker slower, the IT Guy quicker
         distance = speed * dt
         move_player(world, player, vx * distance, vy * distance)
 
@@ -281,7 +283,7 @@ def _pick_up(world: World, player: PlayerState) -> None:
         if pickup.type in AMMO_PICKUPS:
             ammo = AMMO_PICKUPS[pickup.type][0]
             return player.ammo.get(ammo, 0) < AMMO_MAX[ammo]
-        return all(_meter(player, m) < METER_MAX[m] for m in pickup.effects)
+        return all(_meter(player, m) < _cap(player, m) for m in pickup.effects)
 
     for pickup in take_pickups(world.pickups, player.x, player.y, player.z, wants):
         if pickup.weapon is not None:
@@ -293,7 +295,8 @@ def _pick_up(world: World, player: PlayerState) -> None:
             became = ""
             owner = role_of(pickup.weapon)
             if classes and owner is not None and player.role == NEWB:
-                player.role = became = owner  # the mop: you're the Caretaker now
+                become(player, owner)  # the mop: you're the Caretaker now
+                became = owner
             world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon, became))
             continue
         if pickup.type in AMMO_PICKUPS:
@@ -310,7 +313,7 @@ def _pick_up(world: World, player: PlayerState) -> None:
             _comes_back(world, pickup)
         for meter, amount in pickup.effects.items():
             before = _meter(player, meter)
-            after = min(METER_MAX[meter], before + amount)
+            after = min(_cap(player, meter), before + amount)
             setattr(player, meter, after)
             world.events.append(
                 Refreshed(world.tick, player.id, pickup.type, meter, after - before)
@@ -398,6 +401,12 @@ _NEAR_MARGIN = 0.01  # cells: slack on "within reach", so the filter is never th
 
 def _near(point: tuple[float, float], x: float, y: float, within: float) -> bool:
     return abs(point[0] - x) <= within and abs(point[1] - y) <= within
+
+
+def _cap(player: PlayerState, meter: str) -> int:
+    """The most of a meter a player can have: their class's health
+    (shared/roles.py), the same coffee for all."""
+    return max_health(player.role) if meter == "health" else METER_MAX[meter]
 
 
 def _meter(player: PlayerState, meter: str) -> int:

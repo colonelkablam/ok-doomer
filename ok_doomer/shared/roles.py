@@ -20,6 +20,7 @@ from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.weapons import BARE_HANDS, WEAPONS, holding
 
 NEWB = ""  # no class yet
+NEWB_HEALTH = 100  # the Newb's most health, and the measure of the rest
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +28,10 @@ class Role:
     name: str  # PlayerState.role
     title: str  # in messages: "the Caretaker"
     weapons: tuple[str, ...]  # its own: picking one up makes you this class
+    # Its stats (decided 22 Dec 2026, to tune in play): its most health,
+    # and how fast it walks, times MovementConfig.walk_speed.
+    health: int = NEWB_HEALTH
+    speed: float = 1.0
 
 
 ROLES: dict[str, Role] = {}
@@ -62,6 +67,25 @@ def kit(role: str) -> tuple[str, ...]:
     return ROLES[role].weapons if role in ROLES else ()
 
 
+def max_health(role: str) -> int:
+    """A class's most health (the Newb's, NEWB_HEALTH)."""
+    return ROLES[role].health if role in ROLES else NEWB_HEALTH
+
+
+def speed(role: str) -> float:
+    """How fast a class walks, times MovementConfig.walk_speed."""
+    return ROLES[role].speed if role in ROLES else 1.0
+
+
+def become(player: PlayerState, role: str) -> None:
+    """Make a player that class: their health scales to its most (full
+    stays full: 100 of 100 becomes 150 of 150 for the Caretaker, 80 of 80
+    for the IT Guy; half stays half), rounded, at least 1."""
+    before = max_health(player.role)
+    player.role = role
+    player.health = max(1, round(player.health * max_health(role) / before))
+
+
 def equip(player: PlayerState) -> None:
     """Fresh weapons for a player starting over (back from dying, a new
     round, a new floor): their fists and their class's kit, the kit's best
@@ -74,8 +98,10 @@ def equip(player: PlayerState) -> None:
     player.ready_at, player.ammo = 0, {}
 
 
-# The tank: tough, close range (GAME.md). Its heavy weapon, the nail gun,
-# later.
-CARETAKER = register_role(Role("caretaker", "the Caretaker", ("mop",)))
-# Fragile, strong at range. The floppies (fired from a disk drive) later.
-IT_GUY = register_role(Role("it_guy", "the IT Guy", ("keyboard",)))
+# The tank: tough, close range (GAME.md): half as much health again,
+# slower. Its heavy weapon, the nail gun, later.
+CARETAKER = register_role(Role("caretaker", "the Caretaker", ("mop",), health=150, speed=0.9))
+# Fragile, strong at range (the floppies, fired from a disk drive, later):
+# less health, and quicker on his feet (until his range is his own, the
+# staple gun being anyone's, speed is what he has over the Caretaker).
+IT_GUY = register_role(Role("it_guy", "the IT Guy", ("keyboard",), health=80, speed=1.1))

@@ -126,3 +126,45 @@ def test_class_look_and_weapon_go_up_the_lift_and_come_back_on_rejoining() -> No
     assert (there.role, there.look, there.weapon) == ("it_guy", "abc", "keyboard")
     back = return_player(upstairs, 7, there)
     assert (back.role, back.weapons, back.weapon) == ("it_guy", "keyboard,fists", "keyboard")
+
+
+def test_a_class_has_its_own_health_and_speed() -> None:
+    from ok_doomer.shared.roles import NEWB_HEALTH, max_health, speed
+
+    assert max_health(NEWB) == NEWB_HEALTH and speed(NEWB) == 1.0
+    assert max_health("caretaker") > NEWB_HEALTH > max_health("it_guy")
+    assert speed("caretaker") < 1.0 < speed("it_guy")
+
+
+def test_becoming_a_class_scales_your_health_to_its_most() -> None:
+    world = _world()
+    _walk_to(world, 4.0)  # the mop: the Caretaker
+    assert world.players[1].health == 150  # full stays full
+    world = _world()
+    world.players[1].health = 50
+    world.players[1].x = 4.6
+    _walk_to(world, 6.0)  # the keyboard: the IT Guy
+    assert world.players[1].health == 40  # half stays half
+
+
+def test_dying_you_come_back_with_your_class_health() -> None:
+    world = _world()
+    ann = world.players[1]
+    ann.role = "caretaker"
+    hurt(world, ann, 500)
+    world.tick = ann.respawn_at
+    respawn_due(world)
+    assert ann.health == 150
+
+
+def test_the_caretaker_walks_slower_than_the_it_guy() -> None:
+    def walked(role: str) -> float:
+        world = _world("deathmatch")  # classless: nothing picked up changes it
+        world.pickups.clear()
+        world.players[1].role = role
+        for _ in range(30):
+            step(world, {1: PlayerInput(forward=1.0)})
+        return world.players[1].x - 1.5
+
+    assert walked("caretaker") < walked(NEWB) < walked("it_guy")
+    assert walked("it_guy") / walked(NEWB) == pytest.approx(1.1, rel=0.02)

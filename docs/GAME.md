@@ -268,6 +268,15 @@ Decided with the user (20-22 Dec 2026):
   staples and the red pass are in there too, so nobody passes it by.
 - **Deathmatch stays classless**: the mop is anyone's there, as now.
 - **Joining mid-run**: the class of your last run (DESIGN.md, Runs).
+- **Health and speed** [built 22 Dec 2026, to tune in play; data in
+  `shared/roles.py`]: the Newb 100 health at the plain walk (3.5 cells a
+  second); the **Caretaker 150**, at 0.9 of it; the **IT Guy 80**, at 1.1
+  (the table above had him at medium speed: Claude's call, since until
+  the floppies his range is only the staple gun everyone has, so speed
+  is what he has over the Caretaker). Becoming a class scales your
+  health to its most (full stays full, half stays half); you come back
+  from dying with your class's full health, and the water cooler, the
+  vending machine and the like fill you to it.
 - **A skills bar that recharges from the office** (the user's idea, 20
   Dec 2026, not yet built): the IT Guy's from computers (terminals),
   the Caretaker's from bins. The bar powers the special (Ctrl-Alt-Del,
@@ -275,8 +284,6 @@ Decided with the user (20-22 Dec 2026):
 
 Still open:
 
-- What a class changes besides its weapons: health and speed (the
-  table above: the Caretaker tough and slow, the IT Guy fragile)?
 - Co-op: both players can be the same class (built that way: weapons
   stay where they lie for the next player; Claude's pick, as making them
   take one of each decides the second player's for them). Revisit after

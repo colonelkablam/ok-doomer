@@ -15,9 +15,8 @@ at none they die and stay dead, lying where they fell.
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Died, EnemyDied, EnemyHurt, Hurt, MatchStarted, MatchWon
 from ok_doomer.shared.modes import DEATHMATCH
-from ok_doomer.shared.pickups import METER_MAX
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.roles import equip
+from ok_doomer.shared.roles import equip, max_health
 from ok_doomer.shared.spawn import place_player
 from ok_doomer.shared.world import World, place_drops
 
@@ -115,7 +114,7 @@ def check_match(world: World) -> None:
         dispenser.used.clear()
     for player in sorted(world.players.values(), key=lambda p: p.id):
         player.frags, player.respawn_at = 0, -1
-        player.health, player.coffee = METER_MAX["health"], 0
+        player.health, player.coffee = max_health(player.role), 0
         equip(player)
         place_player(world, player)
     world.events.append(MatchStarted(world.tick))
@@ -129,7 +128,7 @@ def respawn_due(world: World) -> None:
     for player in sorted(world.players.values(), key=lambda p: p.id):
         if player.dead and world.tick >= player.respawn_at:
             player.respawn_at = -1
-            player.health, player.coffee = METER_MAX["health"], 0
+            player.health, player.coffee = max_health(player.role), 0
             equip(player)
             if world.mode == DEATHMATCH.name:
                 for dispenser in world.dispensers:
