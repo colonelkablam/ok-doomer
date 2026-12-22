@@ -314,6 +314,7 @@ class _Baker:
         self.centre = ROOM / 2
         self.camera = Camera(self.centre, self.centre, 0.0, z=EYE)
         self.empty = self.renderer.render_indices(self.map, self.camera).copy()
+        self.empty_depth = self.renderer.zbuffer.copy()
 
     def shot(
         self, model: tuple[Box, ...], forward: float, right: float, below: float, turn: float
@@ -324,7 +325,11 @@ class _Baker:
         x, y = self.centre + forward, self.centre + right
         placed = [PlacedBox(x, y, EYE - below, turn, b) for b in model]
         frame = self.renderer.render_indices(self.map, self.camera, (), placed).copy()
-        return frame, frame != self.empty
+        # Where the model is: nearer than the room behind (not "a colour
+        # other than the room's": the room's dithered walls share colours
+        # with the model, and those pixels came out see-through, a checker;
+        # the user saw it on the staple gun, 22 Dec 2026).
+        return frame, self.renderer.zbuffer < self.empty_depth - 1e-6
 
 
 def _cropped(index: U8Array, where: BoolArray, dx: int = 0, dy: int = 0) -> HeldFrame:

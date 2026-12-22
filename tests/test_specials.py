@@ -174,22 +174,27 @@ def test_the_ground_floor_gives_each_class_about_the_same_charge() -> None:
 def test_your_class_sees_tags_over_its_sources_with_charge_left_for_you() -> None:
     from ok_doomer.client.session import charge_tags, rummage
 
-    names = {"it_guy": "tag_it", "caretaker": "tag_care"}
+    def names(role: str, pose: int) -> str:
+        return f"{role}_{pose}"
+
+    def tags(world: World, now: float = 0.0) -> list[tuple[str, float]]:
+        return [(t.name, t.x) for t in charge_tags(world, 1, names, 4, now)]
+
     world = _world("caretaker")
-    tags = charge_tags(world, 1, names)
-    assert [(t.name, t.x) for t in tags] == [("tag_care", 2.5)]  # the bin, not the PC
+    assert tags(world) == [("caretaker_0", 2.6)]  # the bin (brought out 0.1), not the PC
+    assert tags(world, 1.0) == [("caretaker_2", 2.6)]  # spinning: half a turn a second
     world.players[1].role = ""
-    assert charge_tags(world, 1, names) == []  # the Newb: none
+    assert tags(world) == []  # the Newb: none
     world.players[1].role = "caretaker"
     _hold(world, 30)
     progress = rummage(world, 1)
     assert progress is not None and progress[0] == "Rummaging" and 0.4 < progress[1] < 0.6
     _hold(world, 31)
     assert rummage(world, 1) is None
-    assert charge_tags(world, 1, names) == []  # used: gone
+    assert tags(world) == []  # used: gone
     world = _world("it_guy")
     world.flags.discard(POWER)
-    assert [t.x for t in charge_tags(world, 1, names)] == [5.5]  # the server: no power
+    assert [x for _, x in tags(world)] == [5.5]  # the PC; the server: no power
 
 
 def test_the_gauge_shows_charge_and_whether_its_enough() -> None:

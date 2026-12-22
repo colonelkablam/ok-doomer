@@ -7,7 +7,7 @@ interface.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from ok_doomer.client.boxes import PlacedBox, cubicle_door_boxes, door_boxes, switch_boxes
@@ -19,6 +19,7 @@ from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerInput, PlayerState
+from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.sim import eye_height
 from ok_doomer.shared.specials import hold_ticks
 from ok_doomer.shared.switches import POWER
@@ -187,18 +188,25 @@ def lying_pickups(world: World, me: int) -> list[SpriteInstance]:
 # Tags over charge sources (GAME.md, "Specials"): seen within TAG_RANGE
 # cells (walls hide them: they're sprites), floating TAG_HEIGHT walls over
 # the floor (over the PC on its desk, a server's top, a bin's lid).
-TAG_RANGE = 6.0
-TAG_HEIGHT = {"pc": 0.58, "server": 0.8, "bin_clinical": 0.3}
+# Brought out in front of its source by TAG_OUT cells (a server's against
+# a wall: a tag over its middle was half in the wall), and spun by the
+# clock, a turn each TAG_TURN seconds (the user, 22 Dec 2026).
+TAG_RANGE = 10.0
+TAG_HEIGHT = {"pc": 0.68, "server": 0.9, "bin_clinical": 0.4}
+TAG_OUT = {"server": 0.3, "bin_clinical": 0.1}
+TAG_TURN = 2.0
 
 
-def charge_tags(world: World, me: int, sprites: Mapping[str, str]) -> list[SpriteInstance]:
+def charge_tags(
+    world: World, me: int, sprites: Callable[[str, int], str], poses: int, now: float
+) -> list[SpriteInstance]:
     """A tag over each of your class's charge sources that has charge left
     for you and is working (a server: with the power on), near you: the
-    sprite named for your class in `sprites` (client/sprites.py,
-    TAG_SPRITES). The Newb sees none (nor anyone where classes aren't
-    played: no role)."""
+    sprite `sprites(role, pose)` names (client/sprites.py, tag_name), its
+    pose (one of `poses`) turning with the clock (`now`, seconds). The
+    Newb sees none (nor anyone where classes aren't played: no role)."""
     you = world.players.get(me)
-    if you is None or you.dead or you.role not in sprites:
+    if you is None or you.dead or you.role not in ROLES:
         return []
     power = POWER in world.flags
     out = []
@@ -210,7 +218,10 @@ def charge_tags(world: World, me: int, sprites: Mapping[str, str]) -> list[Sprit
             continue
         floor = world.map.floor_at(d.x, d.y)
         z = floor + TAG_HEIGHT.get(d.type, 0.5)
-        out.append(SpriteInstance(sprites[you.role], d.x, d.y, z))
+        out_by = TAG_OUT.get(d.type, 0.0)
+        x, y = d.x + out_by * math.cos(d.angle), d.y + out_by * math.sin(d.angle)
+        pose = int(now / TAG_TURN * poses) % poses
+        out.append(SpriteInstance(sprites(you.role, pose), x, y, z))
     return out
 
 

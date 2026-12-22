@@ -50,8 +50,9 @@ from ok_doomer.client.sprites import (
     PLAYER_DEAD,
     PLAYER_FALL,
     PLAYER_PAIN,
-    TAG_SPRITES,
+    TAG_POSES,
     armed_name,
+    tag_name,
 )
 from ok_doomer.client.standin import StandIns, staple_in_flight
 from ok_doomer.shared.ai import EnemyView, enemy_views
@@ -523,7 +524,7 @@ class NetworkSession:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
         lying = lying_pickups(world, self.mirror.player_id)
-        tags = charge_tags(world, self.mirror.player_id, TAG_SPRITES)
+        tags = charge_tags(world, self.mirror.player_id, tag_name, TAG_POSES, self._clock)
         return self._static + lying + others + enemies + staples + tags
 
     def _staples(self) -> list[SpriteInstance]:

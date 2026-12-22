@@ -120,7 +120,33 @@ def exit_sign() -> Sprite:
 # by nothing: it reads in the dark), at its foot (the sprite's bottom is
 # the height the client sets: client/session.py, charge_tags).
 TAG_SPRITES = {"it_guy": "tag_it_guy", "caretaker": "tag_caretaker"}
-TAG_TOP = 50  # the icon's top row: it's ~14 pixels, ~35 cm, tall
+TAG_TOP = 50  # the icon's top row, as drawn: ~14 pixels tall
+# Shown smaller (the user, 22 Dec 2026): TAG_SCALE of that, ~10 pixels,
+# ~25 cm; and spinning, as a coin on edge does, one of TAG_POSES poses a
+# turn (client/session.py picks one by the clock).
+TAG_SCALE = 0.7
+TAG_POSES = 12
+
+
+def tag_name(role: str, k: int) -> str:
+    return f"{TAG_SPRITES[role]}_{k % TAG_POSES}"
+
+
+def _spun(icon: Sprite, k: int) -> Sprite:
+    """An icon (drawn at its foot, middle column 32) shrunk by TAG_SCALE
+    and turned k / TAG_POSES of a turn about its upright middle: squashed
+    across by the turn's cosine (its back, mirrored)."""
+    turn = math.cos(k * math.tau / TAG_POSES)
+    across = max(abs(turn), 0.12) * TAG_SCALE * (1 if turn >= 0 else -1)
+    u = np.arange(ART_SIZE)
+    src_u = np.round(ART_SIZE / 2 - 0.5 + (u - ART_SIZE / 2 + 0.5) / across).astype(np.intp)
+    src_v = np.round(ART_SIZE - 1 - (ART_SIZE - 1 - u) / TAG_SCALE).astype(np.intp)
+    inside_u, inside_v = (src_u >= 0) & (src_u < ART_SIZE), src_v >= 0
+    su, sv = src_u.clip(0, ART_SIZE - 1), src_v.clip(0, ART_SIZE - 1)
+    # Sprite arrays are [view][column][row]
+    index = icon.index[0][su[:, None], sv[None, :]]
+    opaque = icon.opaque[0][su[:, None], sv[None, :]] & inside_u[:, None] & inside_v[None, :]
+    return Sprite(index[None].copy(), opaque[None].copy(), fullbright=True)
 
 
 def floppy_tag() -> Sprite:
@@ -391,8 +417,11 @@ def bake_sprites() -> dict[str, Sprite]:
         **enemy_sprites(),
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
         MEMO_SPRITE: _baked(people.memo_ball()),
-        TAG_SPRITES["it_guy"]: floppy_tag(),
-        TAG_SPRITES["caretaker"]: glove_tag(),
+        **{
+            tag_name(role, k): _spun(icon, k)
+            for role, icon in (("it_guy", floppy_tag()), ("caretaker", glove_tag()))
+            for k in range(TAG_POSES)
+        },
     }
 
 

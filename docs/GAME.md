@@ -320,9 +320,12 @@ Caretaker's **OVERTIME**.
   - The ground floor: 180 for the IT Guy (the PC and eight servers),
     150 for the Caretaker (three bins). Each floor should give the two
     classes about the same (LEVELS.md, "Specials").
-- **Tags**: once you're a class, a small icon floats over each of your
-  sources with charge left for you, within 6 cells (walls hide it): a
-  floppy disk for the IT Guy, a yellow rubber glove for the Caretaker.
+- **Tags**: once you're a class, a small icon (~25 cm) floats over each
+  of your sources with charge left for you, within 10 cells (walls hide
+  it), spinning slowly like a coin on edge, a little out from the wall:
+  a floppy disk for the IT Guy, a yellow rubber glove for the Caretaker
+  (made smaller, higher, seen further and spinning at the user's ask, 22
+  Dec 2026).
   A server's shows only with the power on. Gone once you've used it.
   The Newb sees none.
 - **Going berserk**: press **Q** with **50** charge or more (less: "Not

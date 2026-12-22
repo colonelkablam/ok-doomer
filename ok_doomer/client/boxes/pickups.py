@@ -232,14 +232,18 @@ def gun_block_side(nose_at_right: bool) -> int:
     return _texture(c)
 
 
-def gun_frame_side(nose_at_right: bool) -> int:
+def gun_frame_side(nose_at_right: bool, filled: bool = False) -> int:
     """The frame's side: red, the grip slot through it (see-through), its
-    moulded lip in shadow."""
+    moulded lip in shadow. `filled`: the slot dark, not a hole (held: seen
+    from your eye almost edge-on, a hole sampled to a see-through checker
+    of red and what's behind; the user, 22 Dec 2026)."""
     c = Canvas()
     slot = c.rect(24, 46, 14, 50) | c.ellipse(35, 14, 11, 8) | c.ellipse(35, 50, 11, 8)
     if nose_at_right:
         slot = slot[:, ::-1]
     _red(c, ~slot)
+    if filled:
+        c.paint(slot, BRICK, 2.0)  # the slot's inside, in shadow
     rim = ~slot & (np.roll(slot, 2, axis=0) | np.roll(slot, -2, axis=0))
     c.paint(rim, BRICK, 5.0)  # the slot's lip, in shadow
     return _texture(c)
@@ -271,7 +275,9 @@ def gun_grip(across: bool) -> int:
     return _texture(c)
 
 
-def _staple_gun(pressed: bool = False) -> tuple[Box, ...]:
+def _staple_gun(pressed: bool = False, held: bool = False) -> tuple[Box, ...]:
+    """`held`: in your hands (client/viewmodel.py), its grip slot filled in
+    (gun_frame_side)."""
     chrome = gun_front()  # (red now: the front and back of the body)
     lever_top, track = gun_lever_top(), _plain_texture(STEEL, 8.0)
     block_x, block_top = _GUN_BLOCK
@@ -286,7 +292,7 @@ def _staple_gun(pressed: bool = False) -> tuple[Box, ...]:
         (_GUN_BACK + 0.008, block_x),
         (-GUN_HALF * 0.85, GUN_HALF * 0.85),
         (_GUN_TRACK, _GUN_FRAME_TOP),
-        (chrome, gun_frame_side(True), chrome, gun_frame_side(False), lever_top),
+        (chrome, gun_frame_side(True, held), chrome, gun_frame_side(False, held), lever_top),
     )
     base = Box(
         (_GUN_BACK, _GUN_NOSE), (-GUN_HALF * 0.9, GUN_HALF * 0.9), (0.0, _GUN_TRACK), (track,) * 5
@@ -434,15 +440,15 @@ def _pickup(boxes: tuple[Box, ...], scale: float, hover: float = WEAPON_HOVER) -
 
 
 # In your hands, as they are; lying about to be picked up, bigger, hovering.
-STAPLE_GUN = _staple_gun()
+STAPLE_GUN = _staple_gun(held=True)
 MOP = _mop()
 KEYBOARD = _keyboard()
 WEAPON_MODELS: dict[str, tuple[Box, ...]] = {
-    "staple_gun": _pickup(STAPLE_GUN, 1.7),
+    "staple_gun": _pickup(_staple_gun(), 1.7),  # its grip slot a hole
     "mop": _pickup(MOP, 1.3),
     "keyboard": _pickup(_keyboard_on_show(), 1.3, hover=0.22),
     "staples": _pickup(_staples(), 1.6, hover=0.0),
 }
 # In your hands (client/viewmodel.py): the staple gun firing, lever down.
-STAPLE_GUN_PRESSED = _staple_gun(pressed=True)
+STAPLE_GUN_PRESSED = _staple_gun(pressed=True, held=True)
 SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop", "keyboard")})

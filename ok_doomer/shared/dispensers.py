@@ -67,6 +67,7 @@ class Dispenser:
     x: float
     y: float
     used: dict[int, int] = field(default_factory=dict)  # player id -> given so far
+    angle: float = 0.0  # the way it faces (radians; its front, out of a wall)
 
     @property
     def kind(self) -> DispenserType:
@@ -80,7 +81,7 @@ def dispensers_from_map(game_map: GameMap) -> list[Dispenser]:
     out: list[Dispenser] = []
     for t in game_map.things:
         if t.type in DISPENSERS:
-            out.append(Dispenser(len(out), t.type, t.x, t.y))
+            out.append(Dispenser(len(out), t.type, t.x, t.y, angle=t.angle))
     return out
 
 
