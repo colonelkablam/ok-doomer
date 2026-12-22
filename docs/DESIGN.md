@@ -1945,7 +1945,9 @@ parked for a second audio pass ("Not yet", below).
   the blow by what dealt it, `hit_<weapon>` for the hitter's weapon in
   hand (a staple's tick and dull thud, the wet mop's slap and flying
   drops, a punch's thump and knuckles' slap; the keyboard's hollow
-  plastic bonk, its note dropping, and keycaps skittering off after it,
+  plastic bonk, its note dropping, and keycaps clattering off after it
+  for half a second (the user picked the brighter of two, then asked
+  for more clatter, a bit softer: 22 Dec 2026),
   the sound starting 0.13 s in, `KEYBOARD_STRIKE`, so it lands as the
   smash does on screen: the hit's worked out at the swing's start) or `hit_<attack>` for an
   enemy's (the Drone's swipe: heavier than a punch; an enemy's hit

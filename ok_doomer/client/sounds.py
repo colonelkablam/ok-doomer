@@ -597,11 +597,12 @@ def _hit_mop(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
 # heard, at the swing's start: its sound waits that long, to land with it.
 KEYBOARD_STRIKE = 0.13
 # The keyboard landing: (the case's bonk, Hz, falling to; keycaps flying
-# off it): a dull heavy one, and a brighter one that sheds more keys.
-KEYBOARD_HITS = ((210.0, 150.0, 7), (280.0, 190.0, 11))
+# off it). Both the brighter kind (the user's pick of two, 22 Dec 2026),
+# a little apart, with plenty of keys clattering.
+KEYBOARD_HITS = ((280.0, 190.0, 18), (300.0, 205.0, 20))
 
 
-@sound("hit_keyboard", variants=len(KEYBOARD_HITS), loudness=0.9)
+@sound("hit_keyboard", variants=len(KEYBOARD_HITS), loudness=0.75)
 def _hit_keyboard(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     """A keyboard brought down on someone's head: a hollow plastic BONK
     (the case, its note dropping as it gives), a crack on top, a thump
@@ -615,21 +616,22 @@ def _hit_keyboard(rate: int, rng: np.random.Generator, variant: int) -> F64Array
     pitch = end + (start - end) * np.exp(-s / 0.04)  # Hz, falling
     phase = 2 * np.pi * np.cumsum(pitch) / rate
     bonk = (np.sin(phase) + 0.35 * np.sin(2.7 * phase)) * _decay(t, 0.001, 0.06, at)
-    crack = _unit(_band(_noise(rng, len(t)), rate, 900, 7000) * _decay(t, 0.0003, 0.007, at))
+    crack = _unit(_band(_noise(rng, len(t)), rate, 900, 6000) * _decay(t, 0.0005, 0.006, at))
     wait = int(at * rate)  # the body's thump starts at 0: moved to the strike
     thump = np.concatenate([np.zeros(wait), _body(rate, rng, t, 400, 0.04)[: len(t) - wait]])
     keys = np.zeros(len(t))
     for _ in range(loose):
         when, loud, gap = (
-            at + rng.uniform(0.02, 0.12),
+            at + rng.uniform(0.01, 0.2),
             rng.uniform(0.4, 1.0),
-            rng.uniform(0.07, 0.13),
+            rng.uniform(0.06, 0.12),
         )
-        low = rng.uniform(2200, 3500)  # each key its own tick
-        while when < len(t) / rate - 0.02 and loud > 0.1:
+        low = rng.uniform(2200, 3800)  # each key its own tick
+        while when < len(t) / rate - 0.02 and loud > 0.08:
             keys += loud * _click(rate, rng, t, when, low)
-            when, loud, gap = when + gap, loud * 0.55, gap * 0.6
-    return np.asarray(1.0 * bonk + 0.6 * crack + 0.6 * thump + 0.9 * _unit(keys))
+            when, loud, gap = when + gap, loud * 0.65, gap * 0.7
+    # Softer on the blow (the user, 22 Dec 2026), more of the clatter.
+    return np.asarray(0.8 * bonk + 0.35 * crack + 0.5 * thump + 1.1 * _unit(keys))
 
 
 # A punch landing: (the thump, Hz; when it comes, s; how long it lasts,
