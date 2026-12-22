@@ -597,9 +597,10 @@ def _hit_mop(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
 # heard, at the swing's start: its sound waits that long, to land with it.
 KEYBOARD_STRIKE = 0.13
 # The keyboard landing: (the case's bonk, Hz, falling to; keycaps flying
-# off it). Both the brighter kind (the user's pick of two, 22 Dec 2026),
-# a little apart, with plenty of keys clattering.
-KEYBOARD_HITS = ((280.0, 190.0, 18), (300.0, 205.0, 20))
+# off it). The user's pick of two, then of two more (22 Dec 2026): the
+# brighter, with plenty of keys clattering. Twice, so the keys fall
+# differently each time (each variant its own dice).
+KEYBOARD_HITS = ((300.0, 205.0, 20), (300.0, 205.0, 20))
 
 
 @sound("hit_keyboard", variants=len(KEYBOARD_HITS), loudness=0.75)
