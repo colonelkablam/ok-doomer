@@ -333,7 +333,9 @@ Caretaker's **OVERTIME**.
   The Newb sees none.
 - **Going berserk**: press **Q** with **50** charge or more (less: "Not
   enough charge", a buzz). It then **drains at 10 a second** till it's
-  empty (200: 20 s; 50: 5 s): it can't be stopped early. Meanwhile your
+  empty (200: 20 s; 50: 5 s): it can't be stopped early (decided with
+  the user 22 Dec 2026: going berserk is a commitment, so when to spend
+  it is the choice). Meanwhile your
   **class's own weapons do double damage** (the mop, the keyboard; later
   the nail gun and the floppies), not the staple gun or fists. The view's
   edges glow in your class's colour (TURBO green, OVERTIME orange),
