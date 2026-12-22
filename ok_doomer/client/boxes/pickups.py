@@ -363,7 +363,8 @@ def _mop() -> tuple[Box, ...]:
 
 # The IT Guy's keyboard: the boss's PC's long, heavy keyboard (its key
 # top, its case), pulled off a desk, a stub of its coiled cable trailing
-# from the back. Lying flat, keys up; model +x is the typist's side.
+# from the back. Lying flat, keys up; model +x is the typist's side. As a
+# pickup it stands on its edge, keys out, to be seen (KEYBOARD_ON_SHOW).
 def _keyboard() -> tuple[Box, ...]:
     kd, kw, kh = PC_KEYS
     side = pc_side(vents=False)
@@ -372,6 +373,16 @@ def _keyboard() -> tuple[Box, ...]:
         (-kd / 2 - 0.07, -kd / 2), (-0.005, 0.005), (0.008, 0.018), (_plain_texture(GREY, 3.0),) * 5
     )
     return (case, cable)
+
+
+def _keyboard_on_show() -> tuple[Box, ...]:
+    """Upright on its long edge, keys facing +x, as an exhibit stands: the
+    key top on its front face, the case's sides round it."""
+    kd, kw, kh = PC_KEYS
+    side = pc_side(vents=False)
+    return (
+        Box((-kh / 2, kh / 2), (-kw / 2, kw / 2), (0.0, kd), (pc_keyboard_top(),) + (side,) * 4),
+    )
 
 
 # A box of staples (ammo): a maroon card box, a yellow oval with a staple
@@ -429,7 +440,7 @@ KEYBOARD = _keyboard()
 WEAPON_MODELS: dict[str, tuple[Box, ...]] = {
     "staple_gun": _pickup(STAPLE_GUN, 1.7),
     "mop": _pickup(MOP, 1.3),
-    "keyboard": _pickup(KEYBOARD, 1.2),
+    "keyboard": _pickup(_keyboard_on_show(), 1.3, hover=0.22),
     "staples": _pickup(_staples(), 1.6, hover=0.0),
 }
 # In your hands (client/viewmodel.py): the staple gun firing, lever down.

@@ -122,6 +122,7 @@ VIEWS: tuple[View, ...] = (
     ),
     View("executive", "office.map", 1.8, 11.5, 0),
     View("gents", "office.map", 25.5, 8.5, 270),
+    View("store", "office.map", 28.2, 2.5, 0, power=False),  # the class exhibits, spotlit
     View("arena", "arena.map", 2.5, 4.5, 0),
     View("arena-far", "arena.map", 21.5, 14.5, 180),
 )

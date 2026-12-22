@@ -61,6 +61,11 @@ class LightingConfig:
     unpowered_ambient: float = 0.1
     panel_intensity: float = 1.0  # one ceiling panel, at distance 0
     exit_sign_intensity: float = 0.7  # an exit sign's glow, as a fraction of a panel's
+    # A display spotlight (a `spotlight` thing): a pool straight down, as
+    # bright as a panel's at its middle and falling away fast (a Gaussian,
+    # `spotlight_pool` cells to 1/e), lit without power: an exhibit in the dark.
+    spotlight_intensity: float = 1.6
+    spotlight_pool: float = 0.35
     # Light is raised to this power (1 = as baked): below 1 lifts the dim
     # end, where the palette's 16 shades are far apart (shade 2 -> 3 is a
     # third brighter), so dark rooms are less blotchy. Bright light hardly

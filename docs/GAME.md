@@ -91,16 +91,24 @@ start the climb. Its plan:
    sign is dark, the lifts are dead.
 2. The **staff (blue) pass** lies on the reception desk. It opens the sliding
    glass doors into the open-plan office. You start unarmed (decided 20 Dec
-   2026: a build-up): fists, and the mop's in the gents off the corridor.
+   2026: a build-up), as the Newb: fists.
 3. Through the open plan (two Drones, apart, so you meet them one at a
-   time) to the corridor. The boss's office, through the secretary's at
-   the corridor's west end: a **Middle Manager**, who carries the
-   **stationery (green) pass** and drops it when it dies.
-3a. Back up to the east office off the open plan: its back door (green)
-   opens into the **print room**, with the **staple gun** and the
-   **facilities (red) pass** on the desk (moved from the boss's desk 21
-   Dec 2026, so the passes are a chain: each behind the last), and three
-   boxes of staples. From here on it's a shooter.
+   time) to the corridor. The secretary's office at the corridor's west
+   end: the **staple gun** on her desk (22 Dec 2026: before, it was
+   behind the green pass, and the mop in the gents; the mop's a class's
+   now, and fists alone against the Manager are ten punches). Through it
+   the boss's office: a **Middle Manager**, who carries the **stationery
+   (green) pass** and drops it when it dies.
+3a. Back up to the east office off the open plan: its back door (green,
+   a STORE plate) opens into the **store cupboard** [built 22 Dec 2026],
+   where you **choose your class**: on its back wall, each in its own
+   spotlight (on a battery, so lit in the dark), the **mop** under a
+   CARETAKER label and the **keyboard** under IT GUY, either side of the
+   way in. Take one and you're that class for the run ("You're the
+   Caretaker now", a little fanfare); the other's then not yours. Three
+   boxes of staples on the filing cabinets, and the **facilities (red)
+   pass** on the south wall's (moved from the boss's desk 21 Dec 2026,
+   so the passes are a chain: each behind the last).
 3b. The facilities pass opens the plant room's door at the corridor's east
    end.
 4. Past the dark servers, round into the switch room: throw the **main
@@ -232,7 +240,7 @@ you are before choosing a class on the start floor, and who a first-time
 player joining a run mid-way plays (otherwise you play your last run's
 class: DESIGN.md, Runs).
 
-### Building the two classes [being built, claude/classes]
+### Building the two classes [being built, claude/classes: the choosing and the keyboard built 22 Dec 2026]
 
 Decided with the user (20-22 Dec 2026):
 
@@ -250,7 +258,7 @@ Decided with the user (20-22 Dec 2026):
 - **Class weapons are the class's alone** (only the Caretaker takes the
   mop, only the IT Guy the keyboard; later the same for the nail gun and
   the floppies).
-- **Choosing your class: in the store cupboard** (22 Dec 2026, replacing
+- **Choosing your class: in the store cupboard** [built] (22 Dec 2026, replacing
   the menu choice of 20 Dec): the ground floor's print room is now the
   store cupboard, behind the green pass. The mop and the keyboard hang
   on its back wall, CARETAKER written over the mop, IT GUY over the
@@ -269,8 +277,13 @@ Still open:
 
 - What a class changes besides its weapons: health and speed (the
   table above: the Caretaker tough and slow, the IT Guy fragile)?
-- Co-op: can both players take the same class? (Claude: yes; making
-  them take one of each decides the second player's for them.)
+- Co-op: both players can be the same class (built that way: weapons
+  stay where they lie for the next player; Claude's pick, as making them
+  take one of each decides the second player's for them). Revisit after
+  playing.
+- The Newb in the store: walking over the other class's weapon does
+  nothing and says nothing. A "That's the IT Guy's" would need an event
+  that doesn't repeat every tick you stand there.
 - Recharging: what using a terminal or a bin is (E, held for a moment,
   open to attack while doing it?), whether each one recharges once per
   player or slowly refills, and whether the bar also refills slowly on
@@ -479,7 +492,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
 ## Pickups
 
 - **ID passes** [built]: Boomer Industries ID cards in four colours, staff
-  (blue), stationery (green, 20 Dec 2026: the print room's), facilities
+  (blue), stationery (green, 20 Dec 2026: the store cupboard's, then the
+  print room), facilities
   (red), executive (gold), for locked doors. An enemy can carry one
   (`drops=pass_green` on its map thing): out of sight until it dies, then
   lying where it fell. Mostly the
@@ -495,7 +509,7 @@ of the floor, round buttons under it, the top one lit as it rides up.
   its colour (the card's band, the HUD, "Picked up the red pass", "Locked:
   you need the red pass"); the department names above are the ground
   floor's flavour, in these docs and on door plates (STATIONERY by the
-  print room). Names fixed to colours would tie each colour to a room type
+  store cupboard: STORE since 22 Dec 2026). Names fixed to colours would tie each colour to a room type
   on every generated floor. A design option, parked for the generator
   (LEVELS.md, Planned rules): a map may name its passes
   (`pass_green name=stationery`), shown on the card and in the messages
@@ -528,8 +542,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   - Amounts are data (in the thing registry), so tuning is editing numbers.
 - **Armour**: coffee is the armour (above); shoulder pads, if ever, would be
   a rare big coffee-like boost.
-- **Ammo** [planned]: box of floppies (IT Guy), tea bags (Tea Trolley), fire
-  extinguisher refill (Caretaker). A **box of staples** for the staple gun
+- **Ammo** [planned]: nails (the Caretaker's nail gun), boxes of floppies
+  (the IT Guy's disk drive); tea bags if the Tea Trolley comes. A **box of staples** for the staple gun
   [built: +20 staples; in deathmatch it's back 30 s after it's taken]:
   maroon card, a yellow oval with
   a staple in it, STAPLES across the top, no maker's name.
@@ -554,7 +568,15 @@ of the floor, round buttons under it, the top one lit as it rides up.
   the middle, at body height, as its hit does, out low on the left).
   Lying about they spin slowly and hover, bigger than in your hands so
   they read across a room. In deathmatch they stay (anyone without one
-  can take it); ammo is taken, and comes back.
+  can take it); ammo is taken, and comes back. The **keyboard** [built 22
+  Dec 2026], the IT Guy's: the boss's PC's long, heavy keyboard (beige,
+  a stub of coiled cable), brought down two-handed in an overhead smash:
+  20 a hit every 0.8 s (the mop's damage a second), narrow (25 degrees
+  either side to the mop's 50), an arm and a bit's reach, so it's for the
+  one in front of you where the mop's for a crowd. In your hands: held up
+  by its lower corners, keys towards you, low in the view; raised
+  overhead and brought down into the middle. Lying about, it stands on
+  its edge, keys out. Others see it held up by one end like a club.
 - **Fists** [built 11 Dec 2026, the user: "a default punch fist"]:
   everyone's, from the start and after dying, never dropped. Jabs: one
   fist, your right, low and right of the middle, punching out and up
@@ -690,7 +712,8 @@ Built to the code design rules in `DESIGN.md`.
   an angle took 6-9 s, now under 3)]; a staple gun (on the reception desk,
   by the blue pass) and a box of staples just inside the ground floor's
   doors, to try on them (for testing: the floor starts with only fists in
-  the long run; since 20 Dec 2026 it does, the gun in the print room);
+  the long run; since 20 Dec 2026 it does, the gun behind the green pass,
+  since 22 Dec on the secretary's desk);
   4 the melee attack [built 10 Dec 2026: the swipe, an `EnemyAttack`
   (registered, by name, as types are); the attack goal starts one at
   someone it can see in front of it within 0.5 cells (centre to your

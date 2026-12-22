@@ -168,7 +168,10 @@ POSTER_KINDS = (
     "gents",  # washroom door plates (on the corridor wall beside the door)
     "ladies",
     "wash_hands",  # NOW WASH YOUR HANDS
-    "stationery",  # a door plate: STATIONERY / PRINT ROOM
+    "stationery",  # a door plate: STATIONERY / PRINT ROOM (until 22 Dec 2026)
+    "store",  # a door plate: STORE / STAFF ONLY
+    "caretaker",  # the store cupboard's exhibit labels: CARETAKER, over the mop,
+    "it_guy",  # and IT GUY, over the keyboard
 )
 # Hung at slots (decided 10 Dec 2026, so a generator dresses a wall by
 # picking a wall cell and a slot): three along each wall cell's face, a
@@ -178,7 +181,7 @@ POSTER_KINDS = (
 # The map parser holds every poster to this (shared/mapfile.py).
 POSTER_SLOTS = (1 / 6, 1 / 2, 5 / 6)
 POSTER_SLOT_WIDTH = 1 / 3
-WIDE_POSTERS = frozenset({"founder"})
+WIDE_POSTERS = frozenset({"founder", "caretaker", "it_guy"})
 POSTER = register_thing_type(
     ThingType("poster", "A poster or picture on a wall", properties={"kind": POSTER_KINDS})
 )
@@ -226,6 +229,12 @@ CEILING_LIGHT = register_thing_type(
         properties={"circuit": ("main", "emergency")},
     )
 )
+
+# A display spotlight (22 Dec 2026: the store cupboard's exhibits, the mop
+# and the keyboard): a small black lamp on the ceiling over (x, y), on its
+# own battery, so lit in a power cut, throwing a tight, bright pool of
+# light straight down (client/lighting.py). Scenery: it doesn't block.
+SPOTLIGHT = register_thing_type(ThingType("spotlight", "A display spotlight on the ceiling"))
 
 # The plant room's breaker: use it to restore power (ok_doomer/shared/switches.py).
 # Stand it just in front of a wall's face, angle out of the wall.
