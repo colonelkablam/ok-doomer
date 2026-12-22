@@ -323,11 +323,12 @@ Caretaker's **OVERTIME**.
 - **Tags**: once you're a class, a small icon (~25 cm) floats over each
   of your sources with charge left for you, within 10 cells (walls hide
   it), spinning slowly like a coin on edge, a little out from the wall:
-  a floppy disk for the IT Guy, a yellow hazard diamond with the
-  biohazard mark (the clinical bin's) for the Caretaker; each drawn pixel
-  by pixel at the size it shows (made smaller, higher, seen further and
-  spinning at the user's ask, 22 Dec 2026; the diamond replaced a rubber
-  glove, a mess at that size).
+  a floppy disk for the IT Guy (after a real one: blue, the silver
+  shutter, a ruled white label), a yellow warning triangle with a "!"
+  for the Caretaker; each drawn pixel by pixel at the size it shows
+  (made smaller, higher, seen further and spinning at the user's ask, 22
+  Dec 2026; the triangle replaced a rubber glove, a mess at that size,
+  and the biohazard mark, which only reads at ~30 pixels across).
   A server's shows only with the power on. Gone once you've used it.
   The Newb sees none.
 - **Going berserk**: press **Q** with **50** charge or more (less: "Not

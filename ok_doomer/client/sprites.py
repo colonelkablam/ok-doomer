@@ -162,48 +162,54 @@ def _pixels(rows: tuple[str, ...], colours: dict[str, tuple[int, float]]) -> Spr
 # The tags drawn at the size they show (the user found the glove, drawn
 # bigger and shrunk, a mess, 22 Dec 2026), each with a black edge so it
 # reads against anything.
-FLOPPY_TAG = (
-    "kkkkkkkkkk",
-    "kbbsssssbk",
-    "kbbsswssbk",
-    "kbbsswssbk",
-    "kbbsssssbk",
-    "kbbbbbbbbk",
-    "kbLLLLLLbk",
-    "kbLwwwLLbk",
-    "kbLLLLLLbk",
-    "kkkkkkkkkk",
+FLOPPY_TAG = (  # after a real 3.5-inch disk (the user's picture, 22 Dec 2026)
+    "kkkkkkkkkkkk",
+    "kbbssssswsbk",
+    "kbbssssswsbk",
+    "kbbssssswsbk",
+    "kbbsssssssbk",
+    "kbbbbbbbbbbk",
+    "kbWWWWWWWWbk",
+    "kbWllllllWbk",
+    "kbWWWWWWWWbk",
+    "kbWllllllWbk",
+    "kkWWWWWWWWbk",
+    "kkkkkkkkkkkk",
 )
+# A warning triangle with a bold "!" (the user's pick, 22 Dec 2026: the
+# biohazard mark itself only reads at ~30 pixels across; it's on the
+# clinical bin, big)
 HAZARD_TAG = (
-    "......k......",
-    ".....kyk.....",
-    "....kyKyk....",
-    "...kyKKKyk...",
-    "..kyyyKyyyk..",
-    ".kyyyykyyyyk.",
-    "kyyKKkykKKyyk",
-    ".kyKKyyyKKyk.",
-    "..kyyyyyyyk..",
-    "...kyyyyyk...",
-    "....kyyyk....",
-    ".....kyk.....",
-    "......k......",
+    ".......kk.......",
+    "......kkkk......",
+    "......kyyk......",
+    ".....kyyyyk.....",
+    ".....kyKKyk.....",
+    "....kyyKKyyk....",
+    "....kyyKKyyk....",
+    "...kyyyKKyyyk...",
+    "...kyyyKKyyyk...",
+    "..kyyyyyyyyyyk..",
+    "..kyyyyKKyyyyk..",
+    ".kyyyyyKKyyyyyk.",
+    ".kyyyyyyyyyyyyk.",
+    "kkkkkkkkkkkkkkkk",
 )
 
 
 def floppy_tag() -> Sprite:
-    """A 3.5-inch floppy: the IT Guy's. Dark blue, a steel shutter with its
-    window at the top, a white label written on."""
+    """A 3.5-inch floppy: the IT Guy's. Blue, a silver shutter at the top
+    with its slot to the right, a white label ruled with lines, the
+    write-protect notch bottom left."""
     return _pixels(
         FLOPPY_TAG,
-        {"k": (GREY, 0.0), "b": (BLUE, 8.0), "s": (STEEL, 14.0), "w": (BLUE, 4.0),
-         "L": (CREAM, 15.0)},
+        {"k": (GREY, 0.0), "b": (BLUE, 9.0), "s": (STEEL, 14.0), "w": (GREY, 2.0),
+         "W": (CREAM, 15.0), "l": (GREY, 6.0)},
     )  # fmt: skip
 
 
 def hazard_tag() -> Sprite:
-    """A hazard diamond, the clinical waste bin's biohazard mark on it in
-    black: the Caretaker's."""
+    """A yellow warning triangle, a black "!" on it: the Caretaker's."""
     return _pixels(HAZARD_TAG, {"k": (GREY, 0.0), "y": (OCHRE, 15.0), "K": (GREY, 0.0)})
 
 
