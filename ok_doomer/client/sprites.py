@@ -120,11 +120,9 @@ def exit_sign() -> Sprite:
 # by nothing: it reads in the dark), at its foot (the sprite's bottom is
 # the height the client sets: client/session.py, charge_tags).
 TAG_SPRITES = {"it_guy": "tag_it_guy", "caretaker": "tag_caretaker"}
-TAG_TOP = 50  # the icon's top row, as drawn: ~14 pixels tall
-# Shown smaller (the user, 22 Dec 2026): TAG_SCALE of that, ~10 pixels,
-# ~25 cm; and spinning, as a coin on edge does, one of TAG_POSES poses a
-# turn (client/session.py picks one by the clock).
-TAG_SCALE = 0.7
+# ~10-13 pixels, ~25-30 cm, spinning, as a coin on edge does, one of
+# TAG_POSES poses a turn (client/session.py picks one by the clock).
+TAG_SCALE = 1.0
 TAG_POSES = 12
 
 
@@ -149,40 +147,64 @@ def _spun(icon: Sprite, k: int) -> Sprite:
     return Sprite(index[None].copy(), opaque[None].copy(), fullbright=True)
 
 
+def _pixels(rows: tuple[str, ...], colours: dict[str, tuple[int, float]]) -> Sprite:
+    """An icon drawn pixel by pixel at its foot, in the middle: a row of
+    letters each, a letter a colour (ramp, shade); "." clear."""
+    c = Canvas()
+    top, left = ART_SIZE - len(rows), (ART_SIZE - len(rows[0])) // 2
+    for v, row in enumerate(rows):
+        for u, letter in enumerate(row):
+            if letter in colours:
+                c.paint(c.rect(top + v, top + v + 1, left + u, left + u + 1), *colours[letter])
+    return _finish(c, fullbright=True)
+
+
+# The tags drawn at the size they show (the user found the glove, drawn
+# bigger and shrunk, a mess, 22 Dec 2026), each with a black edge so it
+# reads against anything.
+FLOPPY_TAG = (
+    "kkkkkkkkkk",
+    "kbbsssssbk",
+    "kbbsswssbk",
+    "kbbsswssbk",
+    "kbbsssssbk",
+    "kbbbbbbbbk",
+    "kbLLLLLLbk",
+    "kbLwwwLLbk",
+    "kbLLLLLLbk",
+    "kkkkkkkkkk",
+)
+HAZARD_TAG = (
+    "......k......",
+    ".....kyk.....",
+    "....kyKyk....",
+    "...kyKKKyk...",
+    "..kyyyKyyyk..",
+    ".kyyyykyyyyk.",
+    "kyyKKkykKKyyk",
+    ".kyKKyyyKKyk.",
+    "..kyyyyyyyk..",
+    "...kyyyyyk...",
+    "....kyyyk....",
+    ".....kyk.....",
+    "......k......",
+)
+
+
 def floppy_tag() -> Sprite:
-    """A 3.5-inch floppy: the IT Guy's. Dark blue, a steel shutter at the
-    top, a white label below, a black edge so it reads against anything."""
-    c = Canvas()
-    t, left = TAG_TOP, 25
-    c.paint(c.rect(t - 1, t + 15, left - 1, left + 15), GREY, 0.0)  # the edge
-    c.paint(c.rect(t, t + 14, left, left + 14), BLUE, 8.0)
-    c.paint(c.rect(t, t + 5, left + 3, left + 11), STEEL, 14.0)  # the shutter
-    c.paint(c.rect(t + 1, t + 4, left + 8, left + 10), BLUE, 4.0)  # its window
-    c.paint(c.rect(t + 7, t + 14, left + 2, left + 12), CREAM, 15.0)  # the label
-    c.paint(c.rect(t + 9, t + 10, left + 3, left + 11), BLUE, 10.0)  # written on
-    c.paint(c.rect(t + 11, t + 12, left + 3, left + 9), BLUE, 10.0)
-    c.paint(c.rect(t + 12, t + 14, left, left + 1), GREY, 0.0)  # the cut corner
-    return _finish(c, fullbright=True)
+    """A 3.5-inch floppy: the IT Guy's. Dark blue, a steel shutter with its
+    window at the top, a white label written on."""
+    return _pixels(
+        FLOPPY_TAG,
+        {"k": (GREY, 0.0), "b": (BLUE, 8.0), "s": (STEEL, 14.0), "w": (BLUE, 4.0),
+         "L": (CREAM, 15.0)},
+    )  # fmt: skip
 
 
-def glove_tag() -> Sprite:
-    """A yellow rubber glove, fingers up: the Caretaker's."""
-    c = Canvas()
-    t, mid = TAG_TOP, 32
-    palm = c.rect(t + 5, t + 13, mid - 5, mid + 5)
-    fingers = c.rect(t, t + 6, mid - 5, mid - 3) | c.rect(t - 1, t + 6, mid - 2, mid)
-    fingers |= c.rect(t - 1, t + 6, mid + 1, mid + 3) | c.rect(t + 1, t + 6, mid + 4, mid + 6)
-    thumb = c.rect(t + 6, t + 9, mid - 8, mid - 5) | c.rect(t + 4, t + 7, mid - 9, mid - 7)
-    cuff = c.rect(t + 13, t + 16, mid - 6, mid + 6)
-    glove = palm | fingers | thumb | cuff
-    edge = np.zeros_like(glove)  # the glove grown a pixel each way: a black edge
-    for dv, du in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        edge |= np.roll(np.roll(glove, dv, axis=0), du, axis=1)
-    c.paint(edge, GREY, 0.0)
-    c.paint(glove, OCHRE, 15.0)
-    c.paint(cuff, OCHRE, 12.0)
-    c.paint(c.rect(t + 6, t + 12, mid + 2, mid + 4), OCHRE, 13.0)  # a crease
-    return _finish(c, fullbright=True)
+def hazard_tag() -> Sprite:
+    """A hazard diamond, the clinical waste bin's biohazard mark on it in
+    black: the Caretaker's."""
+    return _pixels(HAZARD_TAG, {"k": (GREY, 0.0), "y": (OCHRE, 15.0), "K": (GREY, 0.0)})
 
 
 def _baked(
@@ -419,7 +441,7 @@ def bake_sprites() -> dict[str, Sprite]:
         MEMO_SPRITE: _baked(people.memo_ball()),
         **{
             tag_name(role, k): _spun(icon, k)
-            for role, icon in (("it_guy", floppy_tag()), ("caretaker", glove_tag()))
+            for role, icon in (("it_guy", floppy_tag()), ("caretaker", hazard_tag()))
             for k in range(TAG_POSES)
         },
     }
