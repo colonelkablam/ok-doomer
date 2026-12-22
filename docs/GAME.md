@@ -341,6 +341,14 @@ Caretaker's **OVERTIME**.
   edges glow in your class's colour (TURBO green, OVERTIME orange),
   pulsing; a sting as it starts (TURBO a synth sweeping up, OVERTIME a
   time clock's punch and bell), a slide down as it ends.
+- **Tips** (client/tips.py; the user, 22 Dec 2026), in the message
+  stack, the campaign's only: "THE POWER'S OFF: TURN IT ON TO TAKE THE
+  LIFT UP" on arriving on a floor without power (each floor); "PICK A
+  CLASS: TAKE THE MOP OR THE KEYBOARD" a Newb within 3 cells of the
+  class weapons (the store cupboard), and "CHARGED: PRESS Q FOR TURBO"
+  (your binding, your class's special) on first reaching 50 charge, each
+  once a game. The help (F1) has SPECIAL "Q (WITH 50 CHARGE)" and
+  CHARGE "HOLD E AT A TAGGED THING".
 - **Dying** empties the bar and ends berserk. Going up the lift keeps
   both.
 - **Deathmatch**: none of this (classless).
@@ -400,7 +408,7 @@ behaviours (see "NPC design" below).
 | **The CEO** | Final boss | Phases: golf putts, then a shredder, then the golden parachute | Varies by phase | Boardroom |
 
 **How tough each is** (decided 20 Dec 2026). Enemy health is measured
-against the staple gun, the weapon everyone has (10 a hit, one a second):
+against the staple gun, the weapon everyone has (10 a hit, one every 0.87 s):
 fodder takes about 3 hits (the Drone, 30), a soldier about 5 (the Middle
 Manager, 50), a heavy about 20 (the Photocopier, ~200), a floor boss about
 80 (~800, with staples in its room), the CEO more. The stapler made short
@@ -601,7 +609,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   a staple in it, STAPLES across the top, no maker's name.
 - **Weapons as pickups** [built: the mop, picked up, held, swung (15 a
   hit, 25 until 21 Dec 2026, every 0.6 s, a wide arc, about an arm and a mop's reach); the
-  staple gun, staples at 20 cells a second, 10 a hit, one a second (four
+  staple gun, staples at 20 cells a second, 10 a hit, one every 0.87 s (15% quicker
+  than one a second at the user's ask, 22 Dec 2026; four
   until 20 Dec 2026), the view kicking up a little with each (recoil: the
   view only, settled well before the next), 30 with the gun, 20 a box,
   100 at most; a weapon stays where it lay for the next player, but not

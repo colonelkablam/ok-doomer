@@ -127,8 +127,9 @@ KEYBOARD = register_weapon(
 )
 
 
-# The staple gun (GAME.md): fires staples in a straight line, one a second
-# (the user, 20 Dec 2026: four a second made short work of everything);
+# The staple gun (GAME.md): fires staples in a straight line, one every
+# 0.87 s (the user, 20 Dec 2026: four a second made short work of
+# everything, so one a second; 22 Dec 2026: 15% quicker than that);
 # ten hits take a full health bar. Comes with 30 staples.
 STAPLE_GUN = register_weapon(
     WeaponType(
@@ -136,7 +137,7 @@ STAPLE_GUN = register_weapon(
         "projectile",
         slot=2,
         damage=10,
-        cooldown=1.0,
+        cooldown=0.87,
         title="the staple gun",
         ammo="staples",
         given=30,
