@@ -254,6 +254,21 @@ def _mop(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return _swish(rate, rng, *MOP_SWINGS[variant % len(MOP_SWINGS)])
 
 
+# The keyboard brought down: (seconds, low Hz, high Hz, peak), heavier and
+# slower than the mop's, the swish peaking late as it comes down.
+KEYBOARD_SWINGS = ((0.3, 120.0, 1500.0, 0.6), (0.26, 150.0, 1900.0, 0.55))
+
+
+@sound("fire_keyboard", variants=len(KEYBOARD_SWINGS), loudness=0.6)
+def _keyboard(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A heavy keyboard swung down: a low swish, and its loose keys
+    rattling in the case as it goes."""
+    seconds = KEYBOARD_SWINGS[variant][0]
+    swish = _unit(_swish(rate, rng, *KEYBOARD_SWINGS[variant]))
+    keys = _rattle(rate, rng, _time(rate, seconds), 0.02, seconds * 0.8, 60)
+    return np.asarray(swish + 0.25 * _unit(keys))
+
+
 @sound("fire_fists", variants=len(PUNCHES), loudness=0.45)
 def _fists(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return _swish(rate, rng, *PUNCHES[variant % len(PUNCHES)])
@@ -576,6 +591,19 @@ def _hit_mop(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(slap + 0.7 * thump + (0.15 if variant == 0 else 0.3) * drops)
 
 
+@sound("hit_keyboard", variants=2, loudness=0.8)
+def _hit_keyboard(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A keyboard brought down on someone: the case's hollow plastic crack,
+    a thump into them, and keycaps clattering after. Variant 1 brighter,
+    more keys loose."""
+    t = _time(rate, 0.3)
+    crack = _unit(_band(_noise(rng, len(t)), rate, 700, 6000) * _decay(t, 0.0003, 0.006))
+    hollow = np.sin(2 * np.pi * (240.0 if variant == 0 else 310.0) * t) * _decay(t, 0.001, 0.02)
+    thump = _body(rate, rng, t, 450, 0.03)
+    keys = _rattle(rate, rng, t, 0.01, 0.22, 120 if variant == 0 else 220)
+    return np.asarray(crack + 0.5 * hollow + 0.7 * thump + 0.3 * _unit(keys))
+
+
 # A punch landing: (the thump, Hz; when it comes, s; how long it lasts,
 # s; the slap's lowest, Hz; the slap's decay, s): an even one, a snappy
 # one (the knuckles' slap, then the thump), a heavy, slow one.
@@ -797,6 +825,21 @@ def _pickup_weapon(rate: int, rng: np.random.Generator, variant: int) -> F64Arra
         clack = _band(_noise(rng, len(t)), rate, 1500, 7000) * _decay(t, 0.0003, 0.004, at)
         ring = np.sin(2 * np.pi * 900 * np.maximum(t - at, 0.0)) * _decay(t, 0.0005, 0.02, at)
         out = out + amp * (_unit(clack) + 0.3 * ring * (t >= at))
+    return np.asarray(out)
+
+
+@sound("pickup_role", loudness=0.55)
+def _pickup_role(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Becoming a class (taking the mop or the keyboard in the store
+    cupboard): a little fanfare on a cheap office synth, three notes up a
+    major chord (C5, E5, G5) and the top one held."""
+    t = _time(rate, 0.9)
+    out = np.zeros(len(t))
+    for at, pitch, tau in ((0.0, 523.3, 0.12), (0.1, 659.3, 0.12), (0.2, 784.0, 0.45)):
+        s = np.maximum(t - at, 0.0)
+        # A square-ish tone: odd harmonics, falling off.
+        tone = sum(np.sin(2 * np.pi * pitch * k * s) / k for k in (1, 3, 5, 7))
+        out += tone * _decay(t, 0.004, tau, at)
     return np.asarray(out)
 
 

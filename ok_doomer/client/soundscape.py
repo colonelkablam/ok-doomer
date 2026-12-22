@@ -331,6 +331,8 @@ class Soundscape:
                 self._from(who[ev.player_id], f"pickup_{ev.pickup}", me)
             elif isinstance(ev, WeaponPickedUp) and ev.player_id in who:
                 self._from(who[ev.player_id], "pickup_weapon", me)
+                if ev.became and ev.player_id == me:  # a class: yours alone hears it
+                    self.speaker.here("pickup_role")
             elif isinstance(ev, PassPickedUp):  # the team's: everyone hears it, as theirs
                 self.speaker.here("pickup_pass")
             elif isinstance(ev, Dispensed) and ev.player_id in who:

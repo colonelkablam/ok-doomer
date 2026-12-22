@@ -245,6 +245,7 @@ def test_every_message_can_be_written_in_the_5x7_font() -> None:
     from ok_doomer.client.pixelart import FONT_5X7
     from ok_doomer.shared.dispensers import DISPENSERS
     from ok_doomer.shared.protocol import EVENT_TYPES
+    from ok_doomer.shared.roles import ROLES
     from ok_doomer.shared.weapons import WEAPONS
 
     samples: dict[object, list[object]] = {
@@ -273,6 +274,8 @@ def test_every_message_can_be_written_in_the_5x7_font() -> None:
                 options.append(["blue", "red", "gold"])
             elif name == "flag":
                 options.append(["power"])
+            elif name == "became":
+                options.append(["", *ROLES])
             else:
                 options.append(samples[hints[name]])
         for combo in itertools.product(*options):

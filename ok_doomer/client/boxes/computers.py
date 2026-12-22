@@ -219,7 +219,7 @@ PC_BEIGE = CREAM
 _PC_UNIT = (0.28, 0.33, 0.085)  # depth (x), width (y), height (walls)
 _PC_BEZEL = (0.1, 0.25, 0.22)
 _PC_TUBE = (0.14, 0.18, 0.17)
-_PC_KEYS = (0.13, 0.33, 0.03)
+PC_KEYS = (0.13, 0.33, 0.03)
 _PC_SCREEN = (0.19, 0.15)  # the glass: width, height, centred on the bezel
 
 
@@ -326,7 +326,7 @@ def _pc() -> tuple[Box, ...]:
     ud, uw, uh = _PC_UNIT
     bd, bw, bh = _PC_BEZEL
     td, tw, th = _PC_TUBE
-    kd, kw, kh = _PC_KEYS
+    kd, kw, kh = PC_KEYS
     x0 = ud / 2  # the unit's front
     bx = (x0 - bd - 0.01, x0 - 0.01)  # the monitor, set back a touch on the unit
     sw, sh = _PC_SCREEN

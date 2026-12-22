@@ -50,6 +50,7 @@ from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
+from ok_doomer.shared.roles import NEWB, may_take, role_of
 from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.switches import POWER, try_switch
@@ -270,8 +271,12 @@ def _take_in_hand(world: World, player: PlayerState, name: str) -> None:
 
 
 def _pick_up(world: World, player: PlayerState) -> None:
+    classes = GAME_MODES[world.mode].classes
+
     def wants(pickup: Pickup) -> bool:
         if pickup.weapon is not None:
+            if classes and not may_take(player.role, pickup.weapon):
+                return False  # another class's: it stays where it lies, for you
             return pickup.weapon not in held(player.weapons)
         if pickup.type in AMMO_PICKUPS:
             ammo = AMMO_PICKUPS[pickup.type][0]
@@ -285,7 +290,11 @@ def _pick_up(world: World, player: PlayerState) -> None:
             weapon = WEAPONS[pickup.weapon]
             if weapon.ammo:
                 _add_ammo(player, weapon.ammo, weapon.given)
-            world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon))
+            became = ""
+            owner = role_of(pickup.weapon)
+            if classes and owner is not None and player.role == NEWB:
+                player.role = became = owner  # the mop: you're the Caretaker now
+            world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon, became))
             continue
         if pickup.type in AMMO_PICKUPS:
             ammo, amount = AMMO_PICKUPS[pickup.type]

@@ -191,10 +191,12 @@ class EnemyDied(Event):
 
 @dataclass(frozen=True, slots=True)
 class WeaponPickedUp(Event):
-    """A player picked up a weapon they hadn't got (it stays for others)."""
+    """A player picked up a weapon they hadn't got (it stays for others).
+    `became`: the class it made them (shared/roles.py), if it did."""
 
     player_id: int
     weapon: str
+    became: str = ""
 
 
 @dataclass(frozen=True, slots=True)

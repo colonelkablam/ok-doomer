@@ -43,6 +43,7 @@ from ok_doomer.shared.events import (
 )
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.weapons import WEAPONS
 
 MESSAGE_SECONDS = 3.0
@@ -144,6 +145,8 @@ def message_for(event: Event) -> str | None:
     if isinstance(event, PassPickedUp):
         return f"Picked up the {event.colour} pass"
     if isinstance(event, WeaponPickedUp):
+        if event.became:
+            return f"You're {ROLES[event.became].title} now"
         return f"Picked up {WEAPONS[event.weapon].title}"
     if isinstance(event, DoorLocked):
         return f"Locked: you need the {event.lock} pass"

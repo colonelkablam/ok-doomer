@@ -106,6 +106,27 @@ MOP = register_weapon(
 )
 
 
+# The IT Guy's keyboard (22 Dec 2026): a long, heavy 1980s keyboard,
+# brought down two-handed on whoever's in front of you. The mop's opposite:
+# narrow and hard where the mop is wide (crowds are the Caretaker's), the
+# same damage a second (20 every 0.8 s to the mop's 15 every 0.6). Two put
+# down a Drone, as the mop's do; it shoves a little less (20 points' worth).
+KEYBOARD = register_weapon(
+    WeaponType(
+        "keyboard",
+        "melee",
+        slot=1,
+        damage=20,
+        cooldown=0.8,
+        reach=0.8,
+        arc=25.0,
+        sweep=(0.2, 0.7),
+        title="the keyboard",
+        rank=2,  # key 1 takes it before your fists (nobody holds it and the mop)
+    )
+)
+
+
 # The staple gun (GAME.md): fires staples in a straight line, one a second
 # (the user, 20 Dec 2026: four a second made short work of everything);
 # ten hits take a full health bar. Comes with 30 staples.

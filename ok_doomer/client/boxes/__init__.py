@@ -52,6 +52,7 @@ from ok_doomer.client.boxes.furniture import (
 )
 from ok_doomer.client.boxes.lobby import _reception_desk, _welcome_sign
 from ok_doomer.client.boxes.pickups import (
+    KEYBOARD,
     MOP,
     MOP_TOP,
     PASS_MODELS,
@@ -88,6 +89,7 @@ __all__ = [
     "BOX_TEXTURES",
     "Box",
     "FRONT",
+    "KEYBOARD",
     "MOP",
     "MOP_TOP",
     "PlacedBox",

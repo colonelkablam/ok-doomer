@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from ok_doomer.client.boxes.computers import PC_KEYS, pc_keyboard_top, pc_side
 from ok_doomer.client.boxes.core import (
     Box,
     _centred,
@@ -360,6 +361,19 @@ def _mop() -> tuple[Box, ...]:
     return (*strands, clamp, handle)
 
 
+# The IT Guy's keyboard: the boss's PC's long, heavy keyboard (its key
+# top, its case), pulled off a desk, a stub of its coiled cable trailing
+# from the back. Lying flat, keys up; model +x is the typist's side.
+def _keyboard() -> tuple[Box, ...]:
+    kd, kw, kh = PC_KEYS
+    side = pc_side(vents=False)
+    case = Box((-kd / 2, kd / 2), (-kw / 2, kw / 2), (0.0, kh), (side,) * 4 + (pc_keyboard_top(),))
+    cable = Box(
+        (-kd / 2 - 0.07, -kd / 2), (-0.005, 0.005), (0.008, 0.018), (_plain_texture(GREY, 3.0),) * 5
+    )
+    return (case, cable)
+
+
 # A box of staples (ammo): a maroon card box, a yellow oval with a staple
 # drawn in it, STAPLES across the top; no maker's name. ~3x real size,
 # lying flat; it doesn't spin (it's not a weapon).
@@ -411,11 +425,13 @@ def _pickup(boxes: tuple[Box, ...], scale: float, hover: float = WEAPON_HOVER) -
 # In your hands, as they are; lying about to be picked up, bigger, hovering.
 STAPLE_GUN = _staple_gun()
 MOP = _mop()
+KEYBOARD = _keyboard()
 WEAPON_MODELS: dict[str, tuple[Box, ...]] = {
     "staple_gun": _pickup(STAPLE_GUN, 1.7),
     "mop": _pickup(MOP, 1.3),
+    "keyboard": _pickup(KEYBOARD, 1.2),
     "staples": _pickup(_staples(), 1.6, hover=0.0),
 }
 # In your hands (client/viewmodel.py): the staple gun firing, lever down.
 STAPLE_GUN_PRESSED = _staple_gun(pressed=True)
-SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop")})
+SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop", "keyboard")})

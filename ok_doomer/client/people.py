@@ -636,4 +636,24 @@ def held_mop() -> VoxelModel:
     return m
 
 
-HELD_MODELS = {"staple_gun": held_staple_gun, "mop": held_mop}
+KEYBOARD_LONG, KEYBOARD_WIDE = 12, 5  # voxels: ~49 x 21 cm
+
+
+def held_keyboard() -> VoxelModel:
+    """The heavy PC keyboard held up by one end like a club, ready to bring
+    down: its length standing up from the hand, keys facing ahead, its
+    coiled cable hanging from the bottom."""
+    m = VoxelModel()
+    z = GRIP_Z
+    y = (-2, KEYBOARD_WIDE - 2)
+    m.box((-1, 0), y, (z - 1, z + KEYBOARD_LONG), CREAM, 11.0)  # the case
+    for k in range(KEYBOARD_LONG // 2):  # rows of keys up its face
+        kz = z + 1 + 2 * k
+        m.box((0, 1), (y[0], y[1]), (kz, kz + 1), GREY, 8.5)
+    m.box((0, 1), (y[0] + 1, y[1] - 1), (z + KEYBOARD_LONG - 3, z + KEYBOARD_LONG - 1), GREY, 7.0)
+    for k in range(4):  # the cable, coiling down from the bottom
+        m.box((-1 + k % 2, k % 2), (0, 1), (z - 2 - k, z - 1 - k), GREY, 3.0)
+    return m
+
+
+HELD_MODELS = {"staple_gun": held_staple_gun, "mop": held_mop, "keyboard": held_keyboard}

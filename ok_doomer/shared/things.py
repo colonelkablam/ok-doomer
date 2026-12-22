@@ -144,7 +144,10 @@ COFFEE_CUP = register_thing_type(ThingType("coffee_cup", "A cup of coffee: +5 co
 # Weapons and ammo (GAME.md, Weapons; drawn by client/boxes/): picked up
 # by walking over them (from milestone 3b's step 4; until then, scenery).
 STAPLE_GUN = register_thing_type(ThingType("staple_gun", "Staple gun (a hand tacker)"))
-MOP = register_thing_type(ThingType("mop", "Caretaker's string mop"))
+MOP = register_thing_type(ThingType("mop", "Caretaker's string mop: makes you the Caretaker"))
+KEYBOARD = register_thing_type(
+    ThingType("keyboard", "A heavy PC keyboard, swung: makes you the IT Guy")
+)
 STAPLES = register_thing_type(ThingType("staples", "Box of staples: staple gun ammo"))
 FERN = register_thing_type(ThingType("fern", "A small fern in a copper bowl"))
 
