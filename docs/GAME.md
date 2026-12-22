@@ -165,8 +165,10 @@ Planned, roughly in order [planned]:
 - **A boss on each floor** [planned, decided 20 Dec 2026]: a head of
   department who holds the floor's lift pass; beat them to go up
   (Enemies, The Boss).
-- **Choosing your class on the first floor** [idea, for later: classes
-  are chosen on the menu for now, decided 20 Dec 2026]:
+- **Choosing your class on the first floor** [being built, 22 Dec 2026:
+  in the store cupboard, by taking the mop or the keyboard (Player
+  characters, "Building the two classes"); the rest of this is the older
+  idea]:
   the first floor as a staging area: go to different parts of the office
   and pick up a class's defining weapon to become it (the IT Guy's
   floppies in the server room, the Caretaker's mop in the plant room,
@@ -204,7 +206,8 @@ health drops.
 ## Player characters
 
 Two classes first (decided 20 Dec 2026, milestone 3c): **the Caretaker**
-(the tank) and **the IT Guy** (ranged), chosen on the menu; the Tea
+(the tank) and **the IT Guy** (ranged), chosen in the ground floor's
+store cupboard (22 Dec 2026); the Tea
 Trolley later. How they're built is being worked out: "Building the two
 classes" below. The original plan, three classes:
 
@@ -229,41 +232,53 @@ you are before choosing a class on the start floor, and who a first-time
 player joining a run mid-way plays (otherwise you play your last run's
 class: DESIGN.md, Runs).
 
-### Building the two classes [being discussed, 20 Dec 2026]
+### Building the two classes [being built, claude/classes]
 
-The user's ideas so far, to settle before 3c is built:
+Decided with the user (20-22 Dec 2026):
 
-- **Each class has a melee weapon and a ranged one.** The Caretaker's
-  melee is the mop; the IT Guy's ranged is the floppy disks.
-- **Class weapons are the class's alone**: only the Caretaker can pick
-  up the mop, only the IT Guy the floppies (or something like them).
-- **The staple gun is universal**: anyone can use it, perhaps everyone's
-  ranged weapon at first.
-- **A skills bar that recharges from the office**: the IT Guy's from
-  computers (terminals), the Caretaker's from bins. The bar powers the
-  special (Ctrl-Alt-Del, Overtime).
+- **Weapons, Doom's slots**: 1 melee, the class's own (the Caretaker's
+  **mop**, the IT Guy's **keyboard**, swung); 2 the **staple gun**,
+  universal and basic (Doom's pistol); then a heavy weapon, the class's
+  own, later [planned, not in the first pass]: the Caretaker's **nail
+  gun** (automatic: the chaingun's role) and the IT Guy's **floppies**,
+  fired from a disk drive (explosive, with splash: the rocket
+  launcher's). **No shotgun** for now (a universal hole punch firing
+  steel chads is the idea, if play shows a gap).
+- **No class cones**: Modem Screech is dropped, and the fire
+  extinguisher and the Tea Trolley's teapot are parked for a later
+  class, so the two classes don't play alike up close.
+- **Class weapons are the class's alone** (only the Caretaker takes the
+  mop, only the IT Guy the keyboard; later the same for the nail gun and
+  the floppies).
+- **Choosing your class: in the store cupboard** (22 Dec 2026, replacing
+  the menu choice of 20 Dec): the ground floor's print room is now the
+  store cupboard, behind the green pass. The mop and the keyboard hang
+  on its back wall, CARETAKER written over the mop, IT GUY over the
+  keyboard, each lit like an exhibit. Take one and you're that class
+  for the run; the other is then not yours to take. You play the lobby
+  and the boss's office as the Newb (fists only). The staple gun, the
+  staples and the red pass are in there too, so nobody passes it by.
+- **Deathmatch stays classless**: the mop is anyone's there, as now.
+- **Joining mid-run**: the class of your last run (DESIGN.md, Runs).
+- **A skills bar that recharges from the office** (the user's idea, 20
+  Dec 2026, not yet built): the IT Guy's from computers (terminals),
+  the Caretaker's from bins. The bar powers the special (Ctrl-Alt-Del,
+  Overtime).
 
-Open questions (Claude's, 20 Dec 2026):
+Still open:
 
-- The IT Guy's melee and the Caretaker's ranged: the staple gun for the
-  Caretaker's ranged (it's universal) and something of the IT Guy's own
-  for melee (a keyboard swung, say), or Modem Screech as his close-range
-  answer?
-- The fire extinguisher and Modem Screech: kept as each class's second
-  tool, or later?
+- What a class changes besides its weapons: health and speed (the
+  table above: the Caretaker tough and slow, the IT Guy fragile)?
+- Co-op: can both players take the same class? (Claude: yes; making
+  them take one of each decides the second player's for them.)
 - Recharging: what using a terminal or a bin is (E, held for a moment,
   open to attack while doing it?), whether each one recharges once per
   player or slowly refills, and whether the bar also refills slowly on
   its own (so a floor short of bins doesn't leave the Caretaker with
   nothing). The generator must then place enough terminals and bins
   (LEVELS.md).
-- A class weapon the other class finds: shown but not taken ("THE
-  CARETAKER'S"), or not drawn for them at all?
 - Ctrl-Alt-Del as written clears the screen: too strong against a floor
   boss. Heavy damage to everything in view, bosses taking a fraction?
-- What the Newb (no class) keeps for deathmatch: fists, the staple gun
-  and the mop, as now (deathmatch stays classless for now, decided 20
-  Dec 2026).
 
 On the bench, if a fourth slot is ever wanted: **The Temp** (rogue): fast and
 sneaky, staple gun and letter opener (double damage from behind), and

@@ -11,13 +11,14 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: none (21 Dec 2026: milestone 4b merged). Next, per
-  the roadmap (re-planned with the user 20 Dec 2026; DESIGN.md,
-  Milestones): `claude/classes` (3c: the Caretaker and the IT Guy, how they're built
-  still being discussed: GAME.md, "Building the two classes"), then
-  `claude/floor-boss` (4c: a head of department on each floor, holding
-  the lift pass), then `claude/generator` (7: floors 1-10 generated,
-  1-2 while in development; floor 11 a made boss floor). An internet
+- Active branch: `claude/classes` (3c, started 22 Dec 2026: the
+  Caretaker and the IT Guy, chosen by taking the mop or the keyboard in
+  the ground floor's store cupboard; GAME.md, "Building the two
+  classes"). Then, per the roadmap (re-planned with the user 20 Dec
+  2026; DESIGN.md, Milestones): `claude/floor-boss` (4c: a head of
+  department on each floor, holding the lift pass), then
+  `claude/generator` (7: floors 1-10 generated, 1-2 while in
+  development; floor 11 a made boss floor). An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
   over Tailscale). Parked: `claude/lighting` (8 Dec
   2026: plant-room darkness, emergency lights, maybe coloured light;
