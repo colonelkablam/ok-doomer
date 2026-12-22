@@ -191,10 +191,12 @@ class EnemyDied(Event):
 
 @dataclass(frozen=True, slots=True)
 class WeaponPickedUp(Event):
-    """A player picked up a weapon they hadn't got (it stays for others)."""
+    """A player picked up a weapon they hadn't got (it stays for others).
+    `became`: the class it made them (shared/roles.py), if it did."""
 
     player_id: int
     weapon: str
+    became: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,3 +260,37 @@ class PlayersHere(Event):
     the first update: for the HUD)."""
 
     names: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class BoostStarted(Event):
+    """A player went berserk (shared/specials.py): their class's special."""
+
+    player_id: int
+    role: str
+
+
+@dataclass(frozen=True, slots=True)
+class BoostEnded(Event):
+    """Their charge ran out: berserk's over."""
+
+    player_id: int
+    role: str
+
+
+@dataclass(frozen=True, slots=True)
+class BoostRefused(Event):
+    """The boost key pressed without enough charge (specials.BOOST_MIN)."""
+
+    player_id: int
+    charge: int
+
+
+@dataclass(frozen=True, slots=True)
+class RummageStarted(Event):
+    """A player started holding E at a charge source (a dispenser whose
+    type has a `hold`): downloading, rummaging. Its end: a `Dispensed`, or
+    the player's `rummaging` back to -1 (let go, moved, fired, hurt)."""
+
+    player_id: int
+    dispenser: str  # its thing type

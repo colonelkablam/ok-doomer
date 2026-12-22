@@ -23,10 +23,13 @@ from ok_doomer.client import people
 from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.models import VIEWS, VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
+    BLUE,
     CREAM,
     GREEN,
     GREY,
+    OCHRE,
     SAND,
+    STEEL,
     WARM_GREY,
     WOOD,
     U8Array,
@@ -110,6 +113,104 @@ def exit_sign() -> Sprite:
     c.paint(c.rect(8, 9, 13, 51) | c.rect(23, 24, 13, 51), GREEN, 6.0)  # edges
     c.text("EXIT", 11, 17, CREAM, 15.0, scale=2)
     return _finish(c, fullbright=True, on_ceiling=True)
+
+
+# Tags over a class's charge sources (GAME.md, "Specials"): a small icon
+# floating over each one with charge left for you, drawn as it is (lit
+# by nothing: it reads in the dark), at its foot (the sprite's bottom is
+# the height the client sets: client/session.py, charge_tags).
+TAG_SPRITES = {"it_guy": "tag_it_guy", "caretaker": "tag_caretaker"}
+# ~10-13 pixels, ~25-30 cm, spinning, as a coin on edge does, one of
+# TAG_POSES poses a turn (client/session.py picks one by the clock).
+TAG_SCALE = 1.0
+TAG_POSES = 12
+
+
+def tag_name(role: str, k: int) -> str:
+    return f"{TAG_SPRITES[role]}_{k % TAG_POSES}"
+
+
+def _spun(icon: Sprite, k: int) -> Sprite:
+    """An icon (drawn at its foot, middle column 32) shrunk by TAG_SCALE
+    and turned k / TAG_POSES of a turn about its upright middle: squashed
+    across by the turn's cosine (its back, mirrored)."""
+    turn = math.cos(k * math.tau / TAG_POSES)
+    across = max(abs(turn), 0.12) * TAG_SCALE * (1 if turn >= 0 else -1)
+    u = np.arange(ART_SIZE)
+    src_u = np.round(ART_SIZE / 2 - 0.5 + (u - ART_SIZE / 2 + 0.5) / across).astype(np.intp)
+    src_v = np.round(ART_SIZE - 1 - (ART_SIZE - 1 - u) / TAG_SCALE).astype(np.intp)
+    inside_u, inside_v = (src_u >= 0) & (src_u < ART_SIZE), src_v >= 0
+    su, sv = src_u.clip(0, ART_SIZE - 1), src_v.clip(0, ART_SIZE - 1)
+    # Sprite arrays are [view][column][row]
+    index = icon.index[0][su[:, None], sv[None, :]]
+    opaque = icon.opaque[0][su[:, None], sv[None, :]] & inside_u[:, None] & inside_v[None, :]
+    return Sprite(index[None].copy(), opaque[None].copy(), fullbright=True)
+
+
+def _pixels(rows: tuple[str, ...], colours: dict[str, tuple[int, float]]) -> Sprite:
+    """An icon drawn pixel by pixel at its foot, in the middle: a row of
+    letters each, a letter a colour (ramp, shade); "." clear."""
+    c = Canvas()
+    top, left = ART_SIZE - len(rows), (ART_SIZE - len(rows[0])) // 2
+    for v, row in enumerate(rows):
+        for u, letter in enumerate(row):
+            if letter in colours:
+                c.paint(c.rect(top + v, top + v + 1, left + u, left + u + 1), *colours[letter])
+    return _finish(c, fullbright=True)
+
+
+# The tags drawn at the size they show (the user found the glove, drawn
+# bigger and shrunk, a mess, 22 Dec 2026), each with a black edge so it
+# reads against anything.
+FLOPPY_TAG = (  # after a real 3.5-inch disk (the user's picture, 22 Dec 2026)
+    "kkkkkkkkkkkk",
+    "kbbssssswsbk",
+    "kbbssssswsbk",
+    "kbbssssswsbk",
+    "kbbsssssssbk",
+    "kbbbbbbbbbbk",
+    "kbWWWWWWWWbk",
+    "kbWllllllWbk",
+    "kbWWWWWWWWbk",
+    "kbWllllllWbk",
+    "kkWWWWWWWWbk",
+    "kkkkkkkkkkkk",
+)
+# A warning triangle with a bold "!" (the user's pick, 22 Dec 2026: the
+# biohazard mark itself only reads at ~30 pixels across; it's on the
+# clinical bin, big)
+HAZARD_TAG = (
+    ".......kk.......",
+    "......kkkk......",
+    "......kyyk......",
+    ".....kyyyyk.....",
+    ".....kyKKyk.....",
+    "....kyyKKyyk....",
+    "....kyyKKyyk....",
+    "...kyyyKKyyyk...",
+    "...kyyyKKyyyk...",
+    "..kyyyyyyyyyyk..",
+    "..kyyyyKKyyyyk..",
+    ".kyyyyyKKyyyyyk.",
+    ".kyyyyyyyyyyyyk.",
+    "kkkkkkkkkkkkkkkk",
+)
+
+
+def floppy_tag() -> Sprite:
+    """A 3.5-inch floppy: the IT Guy's. Blue, a silver shutter at the top
+    with its slot to the right, a white label ruled with lines, the
+    write-protect notch bottom left."""
+    return _pixels(
+        FLOPPY_TAG,
+        {"k": (GREY, 0.0), "b": (BLUE, 9.0), "s": (STEEL, 14.0), "w": (GREY, 2.0),
+         "W": (CREAM, 15.0), "l": (GREY, 6.0)},
+    )  # fmt: skip
+
+
+def hazard_tag() -> Sprite:
+    """A yellow warning triangle, a black "!" on it: the Caretaker's."""
+    return _pixels(HAZARD_TAG, {"k": (GREY, 0.0), "y": (OCHRE, 15.0), "K": (GREY, 0.0)})
 
 
 def _baked(
@@ -344,6 +445,11 @@ def bake_sprites() -> dict[str, Sprite]:
         **enemy_sprites(),
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
         MEMO_SPRITE: _baked(people.memo_ball()),
+        **{
+            tag_name(role, k): _spun(icon, k)
+            for role, icon in (("it_guy", floppy_tag()), ("caretaker", hazard_tag()))
+            for k in range(TAG_POSES)
+        },
     }
 
 

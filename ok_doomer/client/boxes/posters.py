@@ -24,7 +24,7 @@ from ok_doomer.client.palette import (
     STEEL,
     WOOD,
 )
-from ok_doomer.client.pixelart import BoolArray, Canvas
+from ok_doomer.client.pixelart import FONT_5X7, BoolArray, Canvas
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.things import POSTER_KINDS
 
@@ -246,6 +246,43 @@ def stationery_plate() -> int:
     return _texture(c)
 
 
+def store_plate() -> int:
+    """The store cupboard's door plate (22 Dec 2026; was STATIONERY): STORE
+    over STAFF ONLY, as the stationery plate was drawn."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), GREY, 15.0)  # white
+    c.paint(~c.rect(3, 61, 2, 62), STEEL, 11.0)
+    c.paint(c.rect(3, 5, 2, 62) | c.rect(3, 61, 2, 3), STEEL, 7.0)
+    c.text("STORE", 10, (64 - c.text_width("STORE", 2)) // 2, GREY, 1.0, scale=3, scale_u=2)
+    c.paint(c.rect(30, 32, 10, 54), GREY, 6.0)
+    c.text("STAFF ONLY", 38, (64 - c.text_width("STAFF ONLY")) // 2, BRICK, 6.0, scale=3, scale_u=1)
+    return _texture(c)
+
+
+def exhibit_label(name: str) -> int:
+    """A label over one of the store cupboard's exhibits (the mop, the
+    keyboard), as over a museum's: gold capitals on a black board in a brass
+    edge. Wide and low (a wall cell's width, a seventh of a wall), so drawn
+    tall (7 texels down to 1 across): the letters fill the board, to
+    read from the doorway."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), OCHRE, 9.0)  # the brass edge
+    c.paint(c.rect(0, 2, 0, 64), OCHRE, 12.0)  # its top catching the light
+    c.paint(c.rect(4, 60, 2, 62), GREY, 1.5)  # the board
+    # The 5x7 font (the HUD's: the tiny one's letters break up at this
+    # size), each of its pixels a texel across and 7 down.
+    left = (64 - (6 * len(name) - 1)) // 2
+    for i, ch in enumerate(name):
+        for gy, row in enumerate(FONT_5X7[ch]):
+            for gx, bit in enumerate(row):
+                if bit == "#":
+                    u0, v0 = left + 6 * i + gx, 8 + 7 * gy
+                    c.paint(c.rect(v0, v0 + 7, u0, u0 + 1), OCHRE, 13.5)
+    return _texture(c)
+
+
+EXHIBIT_LABEL_Z = (0.83, 0.98)  # walls: over the mop's head, under the ceiling
+
 _POSTER_KINDS: dict[str, tuple[int, float, tuple[float, float]]] = {
     "synergy": (_motivational("SYNERGY", "1 + 1 = 3", _sunset_eagle), 0.15, (0.33, 0.73)),
     "teamwork": (_motivational("TEAMWORK", "ROW AS ONE", _rowing_crew), 0.15, (0.33, 0.73)),
@@ -260,6 +297,9 @@ _POSTER_KINDS: dict[str, tuple[int, float, tuple[float, float]]] = {
     "ladies": (washroom_plate(ladies=True), 0.1, (0.46, 0.68)),
     "wash_hands": (wash_hands_notice(), 0.15, (0.4, 0.7)),
     "stationery": (stationery_plate(), 0.15, (0.56, 0.66)),
+    "store": (store_plate(), 0.15, (0.56, 0.66)),
+    "caretaker": (exhibit_label("CARETAKER"), 0.4, EXHIBIT_LABEL_Z),
+    "it_guy": (exhibit_label("IT GUY"), 0.4, EXHIBIT_LABEL_Z),
 }
 assert set(_POSTER_KINDS) | {"plan"} == set(POSTER_KINDS), "posters: shared/things.py"
 

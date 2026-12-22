@@ -20,6 +20,7 @@ the wire.
 import math
 import random
 
+import numpy as np
 import pygame
 
 from ok_doomer.client.hud import NAME_COLOUR
@@ -34,6 +35,13 @@ PAIN_RED = (200, 20, 10)
 PAIN_ALPHA = 140  # at a full hit, at its start
 JOLT = (0.06, 0.035)  # radians at a full hit: up, to one side
 HIT_GAP, HIT_ARM = 4, 3  # pixels: the marker's ticks, from the middle, and long
+# Berserk (shared/specials.py): the view's edges glow in the class's
+# colour, pulsing: TURBO a screen's green, OVERTIME a hazard orange.
+BOOST_COLOUR = {"it_guy": (40, 230, 70), "caretaker": (255, 140, 0)}
+BOOST_EDGE = 0.12  # of the view's height: how far in the glow comes
+BOOST_ALPHA = (70, 130)  # its least and most, as it pulses
+BOOST_PULSE = 1.5  # pulses a second
+
 RECOIL = {"staple_gun": 0.03}  # radians up, by weapon (~1.7 degrees; none: no kick)
 RECOIL_RISE = 0.03  # seconds to the top of the kick
 RECOIL_SECONDS = 0.3  # then back down
@@ -108,3 +116,34 @@ class Feedback:
             wash.fill(PAIN_RED)
             wash.set_alpha(alpha)
             view.blit(wash, (0, 0))
+
+
+_GLOWS: dict[tuple[tuple[int, int], str], pygame.Surface] = {}
+
+
+def boost_glow(size: tuple[int, int], role: str) -> pygame.Surface:
+    """The berserk glow for a view of `size`: the class's colour, opaque at
+    the edges and fading to nothing BOOST_EDGE in (kept: made once a size)."""
+    key = (size, role)
+    if key not in _GLOWS:
+        w, h = size
+        edge = max(1.0, BOOST_EDGE * h)
+        x = np.minimum(np.arange(w), np.arange(w)[::-1])[:, None]
+        y = np.minimum(np.arange(h), np.arange(h)[::-1])[None, :]
+        fade = np.clip(1.0 - np.minimum(x, y) / edge, 0.0, 1.0) ** 2
+        glow = pygame.Surface(size, pygame.SRCALPHA)
+        glow.fill(BOOST_COLOUR.get(role, (255, 255, 255)))
+        alpha = pygame.surfarray.pixels_alpha(glow)
+        alpha[:] = (fade * 255).astype(np.uint8)
+        del alpha
+        _GLOWS[key] = glow
+    return _GLOWS[key]
+
+
+def draw_boost(view: pygame.Surface, role: str, now: float) -> None:
+    """Berserk: the class's glow round the view's edges, pulsing."""
+    low, high = BOOST_ALPHA
+    pulse = 0.5 + 0.5 * math.sin(now * math.tau * BOOST_PULSE)
+    glow = boost_glow(view.get_size(), role)
+    glow.set_alpha(round(low + (high - low) * pulse))
+    view.blit(glow, (0, 0))

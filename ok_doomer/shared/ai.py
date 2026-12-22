@@ -57,7 +57,7 @@ MOVED = 0.02  # cells between sensings: they were going somewhere (Sighting.head
 MUFFLE = 6  # cells: what going through a shut door adds to a noise's way
 # How far each noise carries (cells along the way): a weapon's use, by its
 # name; a door opening or shutting.
-NOISES: dict[str, int] = {"staple_gun": 14, "mop": 6, "fists": 4, "door": 8}
+NOISES: dict[str, int] = {"staple_gun": 14, "mop": 6, "keyboard": 7, "fists": 4, "door": 8}
 
 
 def think(world: World, events: Iterable[Event]) -> None:

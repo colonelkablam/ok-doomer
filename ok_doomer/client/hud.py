@@ -24,6 +24,9 @@ from ok_doomer.client.text import text_width as text_width
 from ok_doomer.shared.building import floor_name
 from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.events import (
+    BoostEnded,
+    BoostRefused,
+    BoostStarted,
     Chat,
     CubicleDoorUsed,
     Died,
@@ -43,6 +46,8 @@ from ok_doomer.shared.events import (
 )
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.roles import ROLES
+from ok_doomer.shared.specials import BOOST_MIN
 from ok_doomer.shared.weapons import WEAPONS
 
 MESSAGE_SECONDS = 3.0
@@ -54,6 +59,9 @@ TITLE_SECONDS = 3.0  # a floor's name, as you arrive on it
 PERSONAL = (
     Dispensed,
     Refreshed,
+    BoostStarted,
+    BoostEnded,
+    BoostRefused,
     DoorLocked,
     CubicleDoorUsed,
     LiftNoPower,
@@ -139,11 +147,19 @@ def message_for(event: Event) -> str | None:
         if event.reason == "empty":
             return f"{name} has nothing left for you"
         return f"{event.meter.capitalize()}'s full"
+    if isinstance(event, BoostStarted):
+        return f"{ROLES[event.role].special}! Double damage"
+    if isinstance(event, BoostEnded):
+        return f"{ROLES[event.role].special} is over"
+    if isinstance(event, BoostRefused):
+        return f"Not enough charge: {event.charge} of {BOOST_MIN}"
     if isinstance(event, Refreshed):  # a meter, or ammo (staples)
         return f"{event.meter.capitalize()} +{event.amount}" if event.amount else None
     if isinstance(event, PassPickedUp):
         return f"Picked up the {event.colour} pass"
     if isinstance(event, WeaponPickedUp):
+        if event.became:
+            return f"You're {ROLES[event.became].title} now"
         return f"Picked up {WEAPONS[event.weapon].title}"
     if isinstance(event, DoorLocked):
         return f"Locked: you need the {event.lock} pass"
@@ -424,6 +440,7 @@ class Hud:
         you: PlayerState | None,
         respawn_in: float | None,
         scale: int = 1,
+        rummaging: tuple[str, float] | None = None,
     ) -> None:
         """Over the 3D view (`pixels`): alive, a crosshair; dead, who
         killed you and the countdown to coming back, across the middle.
@@ -434,6 +451,14 @@ class Hud:
         line = 7 * scale
         if respawn_in is None:
             draw_crosshair(pixels)
+        if respawn_in is None and rummaging is not None:  # holding E: how far it's got
+            doing, done = rummaging
+            top = h // 2 + 12 * scale
+            TextStack(pixels).text(f"{doing}...", w / 2, top, scale)
+            width, row = 40 * scale, top + line // 2 + 3
+            left = w // 2 - width // 2
+            pixels[left - 1 : left + width + 1, row - 1 : row + 2 * scale + 1] = NAME_BACK
+            pixels[left : left + round(width * done), row : row + 2 * scale] = NAME_COLOUR
         if respawn_in is not None:
             mid = h // 2
             title = f"KILLED BY {self.killed_by}" if self.killed_by else "YOU DIED"

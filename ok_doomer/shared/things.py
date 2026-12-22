@@ -144,7 +144,10 @@ COFFEE_CUP = register_thing_type(ThingType("coffee_cup", "A cup of coffee: +5 co
 # Weapons and ammo (GAME.md, Weapons; drawn by client/boxes/): picked up
 # by walking over them (from milestone 3b's step 4; until then, scenery).
 STAPLE_GUN = register_thing_type(ThingType("staple_gun", "Staple gun (a hand tacker)"))
-MOP = register_thing_type(ThingType("mop", "Caretaker's string mop"))
+MOP = register_thing_type(ThingType("mop", "Caretaker's string mop: makes you the Caretaker"))
+KEYBOARD = register_thing_type(
+    ThingType("keyboard", "A heavy PC keyboard, swung: makes you the IT Guy")
+)
 STAPLES = register_thing_type(ThingType("staples", "Box of staples: staple gun ammo"))
 FERN = register_thing_type(ThingType("fern", "A small fern in a copper bowl"))
 
@@ -165,7 +168,10 @@ POSTER_KINDS = (
     "gents",  # washroom door plates (on the corridor wall beside the door)
     "ladies",
     "wash_hands",  # NOW WASH YOUR HANDS
-    "stationery",  # a door plate: STATIONERY / PRINT ROOM
+    "stationery",  # a door plate: STATIONERY / PRINT ROOM (until 22 Dec 2026)
+    "store",  # a door plate: STORE / STAFF ONLY
+    "caretaker",  # the store cupboard's exhibit labels: CARETAKER, over the mop,
+    "it_guy",  # and IT GUY, over the keyboard
 )
 # Hung at slots (decided 10 Dec 2026, so a generator dresses a wall by
 # picking a wall cell and a slot): three along each wall cell's face, a
@@ -175,7 +181,7 @@ POSTER_KINDS = (
 # The map parser holds every poster to this (shared/mapfile.py).
 POSTER_SLOTS = (1 / 6, 1 / 2, 5 / 6)
 POSTER_SLOT_WIDTH = 1 / 3
-WIDE_POSTERS = frozenset({"founder"})
+WIDE_POSTERS = frozenset({"founder", "caretaker", "it_guy"})
 POSTER = register_thing_type(
     ThingType("poster", "A poster or picture on a wall", properties={"kind": POSTER_KINDS})
 )
@@ -223,6 +229,12 @@ CEILING_LIGHT = register_thing_type(
         properties={"circuit": ("main", "emergency")},
     )
 )
+
+# A display spotlight (22 Dec 2026: the store cupboard's exhibits, the mop
+# and the keyboard): a small black lamp on the ceiling over (x, y), on its
+# own battery, so lit in a power cut, throwing a tight, bright pool of
+# light straight down (client/lighting.py). Scenery: it doesn't block.
+SPOTLIGHT = register_thing_type(ThingType("spotlight", "A display spotlight on the ceiling"))
 
 # The plant room's breaker: use it to restore power (ok_doomer/shared/switches.py).
 # Stand it just in front of a wall's face, angle out of the wall.
@@ -393,6 +405,25 @@ for _name, (_hx, _hy, _top) in BIN_SIZES.items():
             footprints=(Footprint((-_hx, _hx), (-_hy, _hy), _top),),
         )
     )
+# A clinical waste bin (drawn by ok_doomer/client/boxes/): bright yellow,
+# a biohazard sign on its front and back, a pedal lid; washrooms and the
+# lounge. The Caretaker rummages charge out of it (shared/dispensers.py).
+BIN_CLINICAL_HALF_X, BIN_CLINICAL_HALF_Y, BIN_CLINICAL_TOP = 0.09, 0.12, 0.26
+BIN_CLINICAL = register_thing_type(
+    ThingType(
+        "bin_clinical",
+        "A yellow clinical waste bin with a biohazard sign: the Caretaker's charge",
+        blocking=True,
+        radius=BIN_CLINICAL_HALF_Y,
+        footprints=(
+            Footprint(
+                (-BIN_CLINICAL_HALF_X, BIN_CLINICAL_HALF_X),
+                (-BIN_CLINICAL_HALF_Y, BIN_CLINICAL_HALF_Y),
+                BIN_CLINICAL_TOP,
+            ),
+        ),
+    )
+)
 HAND_DRYER = register_thing_type(ThingType("hand_dryer", "Hand dryer on a wall"))
 WET_FLOOR_SIGN = register_thing_type(
     ThingType("wet_floor_sign", "A yellow CAUTION WET FLOOR A-frame", blocking=True, radius=0.08)

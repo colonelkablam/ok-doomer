@@ -1,10 +1,11 @@
-"""Exit signs: green, always lit (the emergency lights), over the doors.
+"""Exit signs: green, always lit (the emergency lights), over the doors;
+and display spotlights (the store cupboard's).
 
 Part of the box models (ok_doomer/client/boxes/__init__.py says how
 they work)."""
 
 from ok_doomer.client.boxes.core import Box, _texture
-from ok_doomer.client.palette import GREEN, GREY
+from ok_doomer.client.palette import CREAM, GREEN, GREY
 from ok_doomer.client.pixelart import FONT_3X5, Canvas
 
 # --- Exit signs: the emergency lights ---------------------------------------------
@@ -50,3 +51,30 @@ def _exit_sign(middle: float) -> tuple[Box, ...]:
 
 
 _EXIT_FACE, _EXIT_SIDE = exit_sign_face(), exit_sign_side()
+
+
+# --- A display spotlight: a small black can on the ceiling ------------------------
+# Its light is the light map's (client/lighting.py, Panel.pool); this is the
+# lamp, a black can hanging just under the ceiling, its lens a glowing rim
+# round its bottom (a box has no underside to light). The thing stands
+# under it, on the floor: the can is drawn at the ceiling's height.
+SPOT_HALF = 0.035  # cells: the can's half-width
+SPOT_DROP = 0.08  # walls: how far it hangs below the ceiling
+
+
+def _spotlight(ceiling: float) -> tuple[Box, ...]:
+    can = _plain(GREY, 1.5)
+    lens = _plain(CREAM, 15.0)
+    h = (-SPOT_HALF, SPOT_HALF)
+    rim = (-SPOT_HALF - 0.004, SPOT_HALF + 0.004)
+    bottom = ceiling - SPOT_DROP
+    return (
+        Box(h, h, (bottom + 0.012, ceiling), (can,) * 5),
+        Box(rim, rim, (bottom, bottom + 0.012), (lens,) * 5, glow=True),
+    )
+
+
+def _plain(ramp: int, shade: float) -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), ramp, shade)
+    return _texture(c)

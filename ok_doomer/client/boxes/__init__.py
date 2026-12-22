@@ -45,6 +45,7 @@ from ok_doomer.client.boxes.doors import door_boxes
 from ok_doomer.client.boxes.executive import _executive_desk
 from ok_doomer.client.boxes.furniture import (
     _bin,
+    _bin_clinical,
     _ficus,
     _filing_cabinet,
     _vending_machine,
@@ -52,6 +53,7 @@ from ok_doomer.client.boxes.furniture import (
 )
 from ok_doomer.client.boxes.lobby import _reception_desk, _welcome_sign
 from ok_doomer.client.boxes.pickups import (
+    KEYBOARD,
     MOP,
     MOP_TOP,
     PASS_MODELS,
@@ -65,7 +67,7 @@ from ok_doomer.client.boxes.plant_room import SERVER_MODELS, switch_boxes
 from ok_doomer.client.boxes.posters import _POSTER_KINDS, _poster, plan_texture, poster_plans
 from ok_doomer.client.boxes.screens import desk_screens
 from ok_doomer.client.boxes.seating import _chair, _coffee_table, _fern, _sofa, _sofa_unit
-from ok_doomer.client.boxes.signs import _exit_sign
+from ok_doomer.client.boxes.signs import _exit_sign, _spotlight
 from ok_doomer.client.boxes.stairs import stair_boxes
 from ok_doomer.client.boxes.washrooms import (
     _basins,
@@ -88,6 +90,7 @@ __all__ = [
     "BOX_TEXTURES",
     "Box",
     "FRONT",
+    "KEYBOARD",
     "MOP",
     "MOP_TOP",
     "PlacedBox",
@@ -132,6 +135,7 @@ BOX_MODELS: dict[str, tuple[Box, ...]] = {
     "welcome_sign": _welcome_sign(),
     "exit_sign": _exit_sign(EXIT_SIGN_HEIGHTS["door"]),
     **{f"exit_sign:{k}": _exit_sign(z) for k, z in EXIT_SIGN_HEIGHTS.items()},
+    "spotlight": _spotlight(1.0),  # under a storey's ceiling (the only kind placed)
     "executive_desk": _executive_desk(),
     **{
         f"{name}{suffix}": _cubicles(n, kind)
@@ -142,6 +146,7 @@ BOX_MODELS: dict[str, tuple[Box, ...]] = {
     **{f"basins_{w}": _basins(n) for n, w in ((2, "two"), (3, "three"), (4, "four"))},
     "hand_dryer": _hand_dryer(),
     **{size: _bin("steel", size) for size in BIN_SIZES},
+    "bin_clinical": _bin_clinical(),
     **{f"{size}:{kind}": _bin(kind, size) for size in BIN_SIZES for kind in BIN_KINDS},
     "wet_floor_sign": _wet_floor_sign(),
     "mop_bucket": _mop_bucket(),

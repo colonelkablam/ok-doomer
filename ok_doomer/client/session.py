@@ -6,17 +6,23 @@ a server in the game's own process. The game loop sees only this
 interface.
 """
 
+import math
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from ok_doomer.client.boxes import PlacedBox, cubicle_door_boxes, door_boxes, switch_boxes
 from ok_doomer.client.render import Camera, SpriteInstance, sprites_from_things
 from ok_doomer.shared.cubicles import CubicleDoor
+from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerInput, PlayerState
+from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.sim import eye_height
+from ok_doomer.shared.specials import hold_ticks
+from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.weapons import held
 from ok_doomer.shared.world import World
 
@@ -71,6 +77,16 @@ class GameSession(Protocol):
 
     def cubicle_doors(self) -> list[CubicleDoor]:
         """This floor's cubicle doors as they are now (for their sounds)."""
+        ...
+
+    def dispensers(self) -> list[Dispenser]:
+        """This floor's dispensers, and what each has given whom (the
+        charge sources' tags; how far a download's got)."""
+        ...
+
+    def rummaging(self) -> tuple[str, float] | None:
+        """Holding E at a charge source: what you're doing ("Downloading")
+        and how far it's got (0..1); None, not (`rummage`)."""
         ...
 
     def enemies(self) -> list[Enemy]:
@@ -167,6 +183,61 @@ def lying_pickups(world: World, me: int) -> list[SpriteInstance]:
         for p in world.pickups
         if not p.taken and p.weapon not in have
     ]
+
+
+# Tags over charge sources (GAME.md, "Specials"): seen within TAG_RANGE
+# cells (walls hide them: they're sprites), floating TAG_HEIGHT walls over
+# the floor (over the PC on its desk, a server's top, a bin's lid).
+# Brought out in front of its source by TAG_OUT cells (a server's against
+# a wall: a tag over its middle was half in the wall), and spun by the
+# clock, a turn each TAG_TURN seconds (the user, 22 Dec 2026).
+TAG_RANGE = 10.0
+TAG_HEIGHT = {"pc": 0.68, "server": 0.77, "bin_clinical": 0.4}
+TAG_TALL = 0.25  # walls: the tallest tag (16 of the sprite's 64 rows), and a gap
+# (a server's at 0.9 went into the plant room's ceiling: the user, 22 Dec
+# 2026; now just over the cabinet, and never above a ceiling less TAG_TALL)
+TAG_OUT = {"server": 0.3, "bin_clinical": 0.1}
+TAG_TURN = 2.0
+
+
+def charge_tags(
+    world: World, me: int, sprites: Callable[[str, int], str], poses: int, now: float
+) -> list[SpriteInstance]:
+    """A tag over each of your class's charge sources that has charge left
+    for you and is working (a server: with the power on), near you: the
+    sprite `sprites(role, pose)` names (client/sprites.py, tag_name), its
+    pose (one of `poses`) turning with the clock (`now`, seconds). The
+    Newb sees none (nor anyone where classes aren't played: no role)."""
+    you = world.players.get(me)
+    if you is None or you.dead or you.role not in ROLES:
+        return []
+    power = POWER in world.flags
+    out = []
+    for d in world.dispensers:
+        kind = d.kind
+        if kind.role != you.role or d.left_for(me) <= 0 or (kind.needs_power and not power):
+            continue
+        if math.hypot(d.x - you.x, d.y - you.y) > TAG_RANGE:
+            continue
+        floor = world.map.floor_at(d.x, d.y)
+        ceiling = world.map.ceiling_height(math.floor(d.x), math.floor(d.y))
+        z = min(floor + TAG_HEIGHT.get(d.type, 0.5), ceiling - TAG_TALL)
+        out_by = TAG_OUT.get(d.type, 0.0)
+        x, y = d.x + out_by * math.cos(d.angle), d.y + out_by * math.sin(d.angle)
+        pose = int(now / TAG_TURN * poses) % poses
+        out.append(SpriteInstance(sprites(you.role, pose), x, y, z))
+    return out
+
+
+def rummage(world: World, me: int) -> tuple[str, float] | None:
+    """Holding E at a charge source: what you're doing ("Downloading") and
+    how far it's got (0..1); None, not."""
+    you = world.players.get(me)
+    if you is None or you.rummaging < 0 or you.rummaging >= len(world.dispensers):
+        return None
+    kind = world.dispensers[you.rummaging].kind
+    done = (world.tick - you.rummage_at) / hold_ticks(world, kind.hold)
+    return kind.doing, max(0.0, min(1.0, done))
 
 
 def world_boxes(world: World) -> list[PlacedBox]:

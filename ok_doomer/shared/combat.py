@@ -15,10 +15,10 @@ at none they die and stay dead, lying where they fell.
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Died, EnemyDied, EnemyHurt, Hurt, MatchStarted, MatchWon
 from ok_doomer.shared.modes import DEATHMATCH
-from ok_doomer.shared.pickups import METER_MAX
 from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.roles import equip, max_health
 from ok_doomer.shared.spawn import place_player
-from ok_doomer.shared.weapons import BARE_HANDS
+from ok_doomer.shared.specials import stop
 from ok_doomer.shared.world import World, place_drops
 
 NOBODY = 0  # `by` for harm that's nobody's doing (no player has id 0)
@@ -30,6 +30,7 @@ def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY, what:
     NOBODY, as enemies' ids aren't players')."""
     if victim.dead or amount <= 0:
         return
+    victim.rummaging = -1  # a hit breaks off a download (shared/specials.py)
     soaked = min(victim.coffee, round(amount * world.config.combat.coffee_soaks))
     victim.coffee -= soaked
     victim.health = max(0, victim.health - (amount - soaked))
@@ -84,6 +85,7 @@ def _die(world: World, victim: PlayerState, by: int, what: str = "") -> None:
     victim.respawn_at = world.tick + max(1, delay)
     victim.z_velocity, victim.crouching, victim.use_held = 0.0, False, False
     victim.weapon_held = 0
+    stop(victim)
     by_name = killer.name if killer is not None else what
     world.events.append(Died(world.tick, victim.id, victim.name, by, by_name))
 
@@ -115,24 +117,22 @@ def check_match(world: World) -> None:
         dispenser.used.clear()
     for player in sorted(world.players.values(), key=lambda p: p.id):
         player.frags, player.respawn_at = 0, -1
-        player.health, player.coffee = METER_MAX["health"], 0
-        player.weapons = player.weapon = BARE_HANDS
-        player.ready_at, player.ammo = 0, {}
+        player.health, player.coffee = max_health(player.role), 0
+        equip(player)
         place_player(world, player)
     world.events.append(MatchStarted(world.tick))
 
 
 def respawn_due(world: World) -> None:
     """Bring back the dead whose time's up (the server, each tick): full
-    health, no coffee, their fists (what else they held is lost); in deathmatch
+    health, no coffee, their fists and their class's weapon (what else they
+    held is lost: shared/roles.py, `equip`); in deathmatch
     the dispensers' allowance for them starts again (GAME.md, Pickups)."""
     for player in sorted(world.players.values(), key=lambda p: p.id):
         if player.dead and world.tick >= player.respawn_at:
             player.respawn_at = -1
-            player.health, player.coffee = METER_MAX["health"], 0
-            player.weapons = player.weapon = BARE_HANDS
-            player.ready_at = 0
-            player.ammo = {}
+            player.health, player.coffee = max_health(player.role), 0
+            equip(player)
             if world.mode == DEATHMATCH.name:
                 for dispenser in world.dispensers:
                     dispenser.used.pop(player.id, None)

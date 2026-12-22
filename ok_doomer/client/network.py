@@ -35,8 +35,10 @@ from ok_doomer.client.looks import look_sprites
 from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
+    charge_tags,
     ease_eye,
     lying_pickups,
+    rummage,
     static_sprites,
     world_boxes,
 )
@@ -48,11 +50,14 @@ from ok_doomer.client.sprites import (
     PLAYER_DEAD,
     PLAYER_FALL,
     PLAYER_PAIN,
+    TAG_POSES,
     armed_name,
+    tag_name,
 )
 from ok_doomer.client.standin import StandIns, staple_in_flight
 from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.cubicles import CubicleDoor
+from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
@@ -519,7 +524,8 @@ class NetworkSession:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
         lying = lying_pickups(world, self.mirror.player_id)
-        return self._static + lying + others + enemies + staples
+        tags = charge_tags(world, self.mirror.player_id, tag_name, TAG_POSES, self._clock)
+        return self._static + lying + others + enemies + staples + tags
 
     def _staples(self) -> list[SpriteInstance]:
         """Staples in flight, drawn where they are now, not where the last
@@ -624,6 +630,12 @@ class NetworkSession:
 
     def cubicle_doors(self) -> list[CubicleDoor]:
         return list(self.mirror.world.cubicle_doors)
+
+    def dispensers(self) -> list[Dispenser]:
+        return list(self.mirror.world.dispensers)
+
+    def rummaging(self) -> tuple[str, float] | None:
+        return rummage(self.mirror.world, self.mirror.player_id)
 
     def enemies(self) -> list[Enemy]:
         return list(self.mirror.world.enemies)

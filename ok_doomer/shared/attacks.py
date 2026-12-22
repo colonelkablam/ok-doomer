@@ -34,6 +34,7 @@ from ok_doomer.shared.projectiles import fire, flight
 from ok_doomer.shared.raycast import cast_ray
 from ok_doomer.shared.shots import Projectile, thrower
 from ok_doomer.shared.sim import body_height, door_panels, hit_span
+from ok_doomer.shared.specials import damage
 from ok_doomer.shared.weapons import WEAPONS, WeaponType
 from ok_doomer.shared.world import World
 
@@ -65,7 +66,8 @@ def resolve_attacks(world: World) -> None:
                 hurt(world, victim, ENEMY_ATTACKS[shot.kind].damage, what=_title(world, shot))
             continue
         weapon = WEAPONS[shot.kind]
-        strike(world, victim, weapon.damage, by=shot.owner, shove=weapon.shove)
+        owner = world.players.get(shot.owner)
+        strike(world, victim, damage(owner, weapon), by=shot.owner, shove=weapon.shove)
 
 
 def _title(world: World, shot: Projectile) -> str:
@@ -86,7 +88,7 @@ def melee(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
     top = min(weapon.sweep[1], body_height(attacker, move) * 0.95)
     low, high = attacker.z + weapon.sweep[0], attacker.z + top
     for target in in_reach(world, attacker, weapon.reach, weapon.arc, (low, high)):
-        strike(world, target, weapon.damage, by=attacker.id, shove=weapon.shove)
+        strike(world, target, damage(attacker, weapon), by=attacker.id, shove=weapon.shove)
 
 
 def in_reach(

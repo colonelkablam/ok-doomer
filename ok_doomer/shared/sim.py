@@ -43,6 +43,7 @@ from ok_doomer.shared.events import (
     LiftNoPower,
     PassPickedUp,
     Refreshed,
+    RummageStarted,
     SwitchThrown,
     WeaponPickedUp,
 )
@@ -50,8 +51,11 @@ from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
+from ok_doomer.shared.roles import NEWB, become, max_health, may_take, role_of
+from ok_doomer.shared.roles import speed as class_speed
 from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
+from ok_doomer.shared.specials import boost, hold_ticks
 from ok_doomer.shared.switches import POWER, try_switch
 from ok_doomer.shared.things import CUBICLE_WIDTH
 from ok_doomer.shared.weapons import (
@@ -128,6 +132,7 @@ def apply_input(world: World, player: PlayerState, player_input: PlayerInput) ->
     _use(world, player, player_input)
     _walk(world, player, player_input)
     _pick_up(world, player)
+    boost(world, player, player_input)
     _arm(world, player, player_input)
 
 
@@ -152,25 +157,27 @@ def _steer(world: World, player: PlayerState, player_input: PlayerInput) -> None
 
 
 def _use(world: World, player: PlayerState, player_input: PlayerInput) -> None:
+    _rummage(world, player, player_input)
     if player_input.use and not player.use_held:  # a press, not a hold
         thrown = try_switch(world.switches, player.x, player.y, player.angle)
         power = POWER in world.flags
+        role = player.role if GAME_MODES[world.mode].classes else None
         tap = (
             None
             if thrown
-            else dispenser_in_reach(world.dispensers, player.x, player.y, player.angle)
+            else dispenser_in_reach(world.dispensers, player.x, player.y, player.angle, role)
         )
         if tap is not None:
             meter = tap.kind.meter
             before = _meter(player, meter)
             dead = tap.kind.needs_power and not power
-            amount = 0 if dead else dispense(tap, player.id, before, METER_MAX[meter])
-            setattr(player, meter, before + amount)
-            left = tap.left_for(player.id)
-            reason = "no power" if dead else "" if amount else "empty" if left == 0 else "full"
-            world.events.append(
-                Dispensed(world.tick, player.id, tap.type, meter, amount, left, reason)
-            )
+            full = before >= _cap(player, meter)
+            if tap.kind.hold and not dead and not full and tap.left_for(player.id) > 0:
+                if not player.boosting:  # no charging while it drains
+                    player.rummaging, player.rummage_at = tap.id, world.tick
+                    world.events.append(RummageStarted(world.tick, player.id, tap.type))
+            else:
+                _dispense(world, player, tap.id, dead)
         cubicle = (
             None
             if thrown or tap
@@ -216,6 +223,7 @@ def _walk(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         vx = forward * cos_a - strafe * sin_a
         vy = forward * sin_a + strafe * cos_a
         speed = move.walk_speed * (move.crouch_speed_factor if player.crouching else 1.0)
+        speed *= class_speed(player.role)  # the Caretaker slower, the IT Guy quicker
         distance = speed * dt
         move_player(world, player, vx * distance, vy * distance)
 
@@ -270,13 +278,17 @@ def _take_in_hand(world: World, player: PlayerState, name: str) -> None:
 
 
 def _pick_up(world: World, player: PlayerState) -> None:
+    classes = GAME_MODES[world.mode].classes
+
     def wants(pickup: Pickup) -> bool:
         if pickup.weapon is not None:
+            if classes and not may_take(player.role, pickup.weapon):
+                return False  # another class's: it stays where it lies, for you
             return pickup.weapon not in held(player.weapons)
         if pickup.type in AMMO_PICKUPS:
             ammo = AMMO_PICKUPS[pickup.type][0]
             return player.ammo.get(ammo, 0) < AMMO_MAX[ammo]
-        return all(_meter(player, m) < METER_MAX[m] for m in pickup.effects)
+        return all(_meter(player, m) < _cap(player, m) for m in pickup.effects)
 
     for pickup in take_pickups(world.pickups, player.x, player.y, player.z, wants):
         if pickup.weapon is not None:
@@ -285,7 +297,12 @@ def _pick_up(world: World, player: PlayerState) -> None:
             weapon = WEAPONS[pickup.weapon]
             if weapon.ammo:
                 _add_ammo(player, weapon.ammo, weapon.given)
-            world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon))
+            became = ""
+            owner = role_of(pickup.weapon)
+            if classes and owner is not None and player.role == NEWB:
+                become(player, owner)  # the mop: you're the Caretaker now
+                became = owner
+            world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon, became))
             continue
         if pickup.type in AMMO_PICKUPS:
             ammo, amount = AMMO_PICKUPS[pickup.type]
@@ -301,7 +318,7 @@ def _pick_up(world: World, player: PlayerState) -> None:
             _comes_back(world, pickup)
         for meter, amount in pickup.effects.items():
             before = _meter(player, meter)
-            after = min(METER_MAX[meter], before + amount)
+            after = min(_cap(player, meter), before + amount)
             setattr(player, meter, after)
             world.events.append(
                 Refreshed(world.tick, player.id, pickup.type, meter, after - before)
@@ -389,6 +406,43 @@ _NEAR_MARGIN = 0.01  # cells: slack on "within reach", so the filter is never th
 
 def _near(point: tuple[float, float], x: float, y: float, within: float) -> bool:
     return abs(point[0] - x) <= within and abs(point[1] - y) <= within
+
+
+def _dispense(world: World, player: PlayerState, tap_id: int, dead: bool = False) -> None:
+    """Use a dispenser: what it gives (if anything: `dead`, no power), and
+    the Dispensed event that tells the player."""
+    tap = world.dispensers[tap_id]
+    meter = tap.kind.meter
+    before = _meter(player, meter)
+    amount = 0 if dead else dispense(tap, player.id, before, _cap(player, meter))
+    setattr(player, meter, before + amount)
+    left = tap.left_for(player.id)
+    reason = "no power" if dead else "" if amount else "empty" if left == 0 else "full"
+    world.events.append(Dispensed(world.tick, player.id, tap.type, meter, amount, left, reason))
+
+
+def _rummage(world: World, player: PlayerState, player_input: PlayerInput) -> None:
+    """Holding E at a charge source (shared/specials.py): done after its
+    `hold`; broken off, nothing got, by letting go, moving, jumping or
+    firing (or being hurt: shared/combat.py), or by the source being out
+    of reach or out of power."""
+    if player.rummaging < 0:
+        return
+    tap = world.dispensers[player.rummaging]
+    in_reach = dispenser_in_reach([tap], player.x, player.y, player.angle, player.role)
+    moved = player_input.forward or player_input.strafe or player_input.jump
+    dead = tap.kind.needs_power and POWER not in world.flags
+    if not player_input.use or moved or player_input.fire or in_reach is None or dead:
+        player.rummaging = -1
+    elif world.tick - player.rummage_at >= hold_ticks(world, tap.kind.hold):
+        player.rummaging = -1
+        _dispense(world, player, tap.id)
+
+
+def _cap(player: PlayerState, meter: str) -> int:
+    """The most of a meter a player can have: their class's health
+    (shared/roles.py), the same coffee for all."""
+    return max_health(player.role) if meter == "health" else METER_MAX[meter]
 
 
 def _meter(player: PlayerState, meter: str) -> int:

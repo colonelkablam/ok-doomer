@@ -26,6 +26,7 @@ import numpy as np
 
 from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.boxes import (
+    KEYBOARD,
     MOP,
     MOP_TOP,
     STAPLE_GUN,
@@ -218,6 +219,32 @@ def mop_in_hands(dress: Dress = Dress()) -> tuple[Box, ...]:
     return (*MOP, lower, upper)
 
 
+# The keyboard (22 Dec 2026): held up in front of you by its two lower
+# corners, keys towards you, to be brought down on whoever's ahead (an
+# overhead smash). Rendered once, upright (`_pitched`: its keys, which
+# faced up, now face you), and moved and turned in 2D for each frame, as
+# the mop is. Pitched-model units: x forward, y right, z up.
+_KEYBOARD_UP = _pitched(KEYBOARD)
+
+
+def keyboard_in_hands(dress: Dress = Dress()) -> tuple[Box, ...]:
+    """The keyboard upright, keys to you, a hand round each of its lower
+    corners (thumbs on the keys' side: plain skin), your sleeves running
+    down out of the bottom of the picture."""
+    kit = _kit(dress)
+    case = _KEYBOARD_UP[0]
+    (x0, x1), (y0, y1), (z0, _) = case.x, case.y, case.z
+    skin = (kit.skin, kit.skin_side, kit.skin, kit.skin_side, kit.skin_top)
+    hands, sleeves = [], []
+    for ya, yb in ((y0 - 0.012, y0 + 0.035), (y1 - 0.035, y1 + 0.012)):
+        hands.append(Box((x0 - 0.012, x1 + 0.012), (ya, yb), (z0 - 0.015, z0 + 0.03), skin))
+        mid, half = (ya + yb) / 2, (yb - ya) * 0.4
+        sleeves.append(
+            _arm(kit, (x0 - 0.01, x1 + 0.005), (mid - half, mid + half), (z0 - 0.9, z0 - 0.015))
+        )
+    return (case, *hands, *sleeves)
+
+
 # Fists (12 Dec 2026, after a few tries with the user): a skin cube on
 # the end of your shirt sleeve, the sleeve a little smaller across (the
 # user: "a cube of skin, on the end of a rectangle of shirt"). From your
@@ -287,6 +314,7 @@ class _Baker:
         self.centre = ROOM / 2
         self.camera = Camera(self.centre, self.centre, 0.0, z=EYE)
         self.empty = self.renderer.render_indices(self.map, self.camera).copy()
+        self.empty_depth = self.renderer.zbuffer.copy()
 
     def shot(
         self, model: tuple[Box, ...], forward: float, right: float, below: float, turn: float
@@ -297,7 +325,11 @@ class _Baker:
         x, y = self.centre + forward, self.centre + right
         placed = [PlacedBox(x, y, EYE - below, turn, b) for b in model]
         frame = self.renderer.render_indices(self.map, self.camera, (), placed).copy()
-        return frame, frame != self.empty
+        # Where the model is: nearer than the room behind (not "a colour
+        # other than the room's": the room's dithered walls share colours
+        # with the model, and those pixels came out see-through, a checker;
+        # the user saw it on the staple gun, 22 Dec 2026).
+        return frame, self.renderer.zbuffer < self.empty_depth - 1e-6
 
 
 def _cropped(index: U8Array, where: BoolArray, dx: int = 0, dy: int = 0) -> HeldFrame:
@@ -408,6 +440,23 @@ def mop_poses() -> list[Pose]:
     return poses
 
 
+# Its poses, as the mop's: (degrees anticlockwise, the keyboard's middle as
+# fractions of the frame's width and height, its size times KEYBOARD_SCALE).
+KEYBOARD_SCALE = 2.0  # baked from 1.2 cells off: whole, sleeves and all
+KEYBOARD_REST: Pose = (4.0, (0.58, 0.86), 1.05)  # low, its top half showing, tipped a touch
+KEYBOARD_RAISED: Pose = (-6.0, (0.52, 0.18), 1.3)  # lifted overhead (bigger: nearer)
+KEYBOARD_STRUCK: Pose = (2.0, (0.5, 0.66), 0.85)  # brought down into them (smaller: out there)
+
+
+def keyboard_poses() -> list[Pose]:
+    """At rest, then a smash: up overhead (two frames), down hard (two),
+    a frame held where it struck, back to rest (two)."""
+    up = [_between(KEYBOARD_REST, KEYBOARD_RAISED, t) for t in (0.6, 1.0)]
+    down = [_between(KEYBOARD_RAISED, KEYBOARD_STRUCK, t) for t in (0.5, 1.0)]
+    back = [_between(KEYBOARD_STRUCK, KEYBOARD_REST, t) for t in (0.4, 0.75)]
+    return [KEYBOARD_REST, *up, *down, KEYBOARD_STRUCK, *back]
+
+
 def bake_held(
     config: RenderConfig | None = None, dress: Dress = Dress()
 ) -> dict[str, tuple[HeldFrame, ...]]:
@@ -441,11 +490,25 @@ def bake_held(
         return _cropped(turned, shown)
 
     mop = tuple(mop_pose(*pose) for pose in mop_poses())
+    # The keyboard: from in front, its middle at eye height, far enough off
+    # to be all in view; then placed and turned on screen.
+    k_index, k_where = baker.shot(keyboard_in_hands(dress), 1.2, 0.0, 0.0, 0.0)
+    _, case_where = baker.shot((_KEYBOARD_UP[0],), 1.2, 0.0, 0.0, 0.0)  # the case alone
+    cols, rows = np.nonzero(case_where.any(axis=1))[0], np.nonzero(case_where.any(axis=0))[0]
+    k_mid = ((cols[0] + cols[-1]) / 2, (rows[0] + rows[-1]) / 2)
+
+    def keyboard_pose(angle: float, to: tuple[float, float], size: float) -> HeldFrame:
+        turned, shown = _turned(
+            k_index, k_where, angle, k_mid, (to[0] * w, to[1] * h), KEYBOARD_SCALE * size
+        )
+        return _cropped(turned, shown)
+
+    keyboard = tuple(keyboard_pose(*pose) for pose in keyboard_poses())
     fists = tuple(
         _cropped(*baker.shot(_fist(forward, dress), forward, right, below, FIST_TURN))
         for forward, right, below in fist_poses()
     )
-    return {"staple_gun": (rest, fired), "mop": mop, "fists": fists}
+    return {"staple_gun": (rest, fired), "mop": mop, "fists": fists, "keyboard": keyboard}
 
 
 def draw_held(
@@ -470,7 +533,7 @@ def draw_held(
 # --- in the game ------------------------------------------------------------------------
 
 # How long each frame of using a weapon shows (seconds), after its rest frame.
-USE_FRAME_SECONDS = {"mop": 0.035, "staple_gun": 0.1, "fists": 0.05}
+USE_FRAME_SECONDS = {"mop": 0.035, "staple_gun": 0.1, "fists": 0.05, "keyboard": 0.045}
 
 
 def frames_to_arrays(held: dict[str, tuple[HeldFrame, ...]]) -> Arrays:

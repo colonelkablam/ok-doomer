@@ -98,7 +98,7 @@ def test_office_bakes_quickly_enough_to_do_at_load() -> None:
     start = time.perf_counter()
     m = bake_light_map(office, CONFIG)
     assert time.perf_counter() - start < 2.0  # ~0.2 s here; generous for CI
-    lights = sum(t.type in ("ceiling_light", "exit_sign") for t in office.things)
+    lights = sum(t.type in ("ceiling_light", "exit_sign", "spotlight") for t in office.things)
     assert len(m.patches) == lights
 
 

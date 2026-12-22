@@ -1,0 +1,63 @@
+"""Tips: what the game tells a new player once, at the moment it matters
+(the user, 22 Dec 2026), in the message stack:
+
+- the power's off (on arriving): turn it on to take the lift up; once a
+  floor;
+- a Newb near the class weapons (the store cupboard): pick a class;
+  once a game, as the next is;
+- a class with enough charge to go berserk: press Q (your binding).
+
+`Tips.update` is a pure decision on what's known each frame, so it's
+tested without a display; the game loop says what it returns.
+"""
+
+import math
+from dataclasses import dataclass, field
+
+from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.player import PlayerState
+from ok_doomer.shared.roles import NEWB, ROLES, role_of
+from ok_doomer.shared.specials import BOOST_MIN
+
+TIP_SECONDS = 6.0
+CHOOSE_RANGE = 3.0  # cells from a class weapon's place: in the store cupboard
+
+
+@dataclass(slots=True)
+class Tips:
+    special_keys: str  # "Q": how the help names the special's binding
+    said: set[str] = field(default_factory=set)  # by kind
+
+    def arrive(self) -> None:
+        """A new floor: its power tip may be said again."""
+        self.said.discard("power")
+
+    def update(self, game_map: GameMap, you: PlayerState | None, power: bool) -> list[str]:
+        """The tips to say now, each once (see above). The campaign's:
+        the game loop asks only in a mode with classes."""
+        out: list[str] = []
+
+        def say(kind: str, text: str) -> None:
+            if kind not in self.said:
+                self.said.add(kind)
+                out.append(text)
+
+        if not power:
+            say("power", "THE POWER'S OFF: TURN IT ON TO TAKE THE LIFT UP")
+        if you is None or you.dead:
+            return out
+        if you.role == NEWB and _near_class_weapon(game_map, you):
+            weapons = (w for role in ROLES.values() for w in role.weapons[:1])
+            names = " OR THE ".join(w.upper() for w in weapons)  # the signs name the classes
+            say("class", f"PICK A CLASS: TAKE THE {names}")
+        if you.role in ROLES and you.charge >= BOOST_MIN and not you.boosting:
+            special = ROLES[you.role].special or "BERSERK"
+            say("special", f"CHARGED: PRESS {self.special_keys} FOR {special}")
+        return out
+
+
+def _near_class_weapon(game_map: GameMap, you: PlayerState) -> bool:
+    return any(
+        role_of(t.type) is not None and math.hypot(t.x - you.x, t.y - you.y) < CHOOSE_RANGE
+        for t in game_map.things
+    )

@@ -25,7 +25,13 @@ from ok_doomer.client.palette import (
     WOOD,
 )
 from ok_doomer.client.pixelart import Canvas, noise
-from ok_doomer.shared.things import BIN_SIZES, CABINET_TOP
+from ok_doomer.shared.things import (
+    BIN_CLINICAL_HALF_X,
+    BIN_CLINICAL_HALF_Y,
+    BIN_CLINICAL_TOP,
+    BIN_SIZES,
+    CABINET_TOP,
+)
 
 # --- Five-drawer steel filing cabinet --------------------------------------------
 # ~1.5 m tall; footprint 0.32 x 0.3 cells to match its collision square
@@ -414,3 +420,64 @@ def _bin(kind: str, size: str = "bin") -> tuple[Box, ...]:
     hx, hy, top = BIN_SIZES[size]
     word, plain = bin_side(kind, True), bin_side(kind, False)
     return (Box((-hx, hx), (-hy, hy), (0.0, top), (word, plain, word, plain, bin_top(kind))),)
+
+
+# --- The clinical waste bin (the Caretaker's charge: shared/dispensers.py) ------
+# Bright yellow plastic, a pedal lid; on its front and back a biohazard
+# sign (a black trefoil on a paler yellow square) over CLINICAL WASTE.
+CLINICAL_LID = 0.025  # the lid's thickness, over the body's top
+CLINICAL_LIP = 0.01  # how far the lid stands out over the body
+
+
+def biohazard(c: Canvas, cv: float, cu: float, r: float, ramp: int, shade: float) -> None:
+    """The biohazard trefoil, `r` texels from its middle to a lobe's tip:
+    three crescents round a ring, a gap where each meets the middle."""
+    sign = np.zeros(c.index.shape, np.bool_)
+    for a in (-math.pi / 2, math.pi / 6, 5 * math.pi / 6):  # up, then round
+        dv, du = math.sin(a), math.cos(a)
+        lobe = c.ellipse(cv + dv * r * 0.45, cu + du * r * 0.45, r * 0.55, r * 0.55)
+        bite = c.ellipse(cv + dv * r * 0.62, cu + du * r * 0.62, r * 0.4, r * 0.4)
+        sign |= lobe & ~bite
+    ring = c.ellipse(cv, cu, r * 0.42, r * 0.42) & ~c.ellipse(cv, cu, r * 0.3, r * 0.3)
+    sign |= ring
+    sign &= ~c.ellipse(cv, cu, r * 0.16, r * 0.16)  # the hole in the middle
+    for a in (math.pi / 2, -math.pi / 6, 7 * math.pi / 6):  # the gaps, between lobes
+        dv, du = math.sin(a), math.cos(a)
+        gap = c.ellipse(cv + dv * r * 0.3, cu + du * r * 0.3, r * 0.09, r * 0.09)
+        sign &= ~gap
+    c.paint(sign, ramp, shade)
+
+
+def clinical_bin_side(signed: bool) -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), OCHRE, 14.0)
+    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64), OCHRE, 12.5)  # its corners
+    c.paint(c.rect(58, 64, 0, 64), OCHRE, 11.0)  # the foot, in shadow
+    if signed:  # the label: a black-edged square, the trefoil big on it
+        c.paint(c.rect(4, 40, 12, 52), GREY, 0.0)
+        c.paint(c.rect(6, 38, 14, 50), OCHRE, 15.0)
+        biohazard(c, 22.0, 32.0, 14.0, GREY, 0.0)
+        word = "CLINICAL"
+        c.text(word, 44, (64 - c.text_width(word, 1)) // 2, GREY, 0.0, scale=1)
+        word = "WASTE"
+        c.text(word, 51, (64 - c.text_width(word, 1)) // 2, GREY, 0.0, scale=1)
+    return _texture(c)
+
+
+def _bin_clinical() -> tuple[Box, ...]:
+    hx, hy, top = BIN_CLINICAL_HALF_X, BIN_CLINICAL_HALF_Y, BIN_CLINICAL_TOP
+    signed, plain = clinical_bin_side(True), clinical_bin_side(False)
+    body = Box(
+        (-hx, hx), (-hy, hy), (0.0, top - CLINICAL_LID), (signed, plain, signed, plain, plain)
+    )
+    lid_side, lid_top = _plain_texture(OCHRE, 12.5), _plain_texture(OCHRE, 14.5)
+    lip = CLINICAL_LIP
+    lid = Box(
+        (-hx - lip, hx + lip), (-hy - lip, hy + lip), (top - CLINICAL_LID, top),
+        (lid_side,) * 4 + (lid_top,),
+    )  # fmt: skip
+    pedal = Box(
+        (hx, hx + 0.03), (-hy * 0.5, hy * 0.5), (0.01, 0.025),
+        (_plain_texture(GREY, 3.0),) * 5,
+    )  # fmt: skip
+    return (body, lid, pedal)

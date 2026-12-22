@@ -54,7 +54,7 @@ FIXED: dict[type, tuple[str, ...]] = {
     CubicleDoor: ("id", "run_x", "run_y", "run_angle", "index", "count", "locked"),
     Pickup: ("id", "type", "x", "y", "z", "angle"),
     Switch: ("id", "type", "x", "y", "facing", "flag"),
-    Dispenser: ("id", "type", "x", "y"),
+    Dispenser: ("id", "type", "x", "y", "angle"),
 }
 # Players go whole: every field, `id` first. So do projectiles (they come
 # and go: their ids say which is which).

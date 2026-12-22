@@ -117,7 +117,7 @@ def test_the_boss_desk_blocks_where_it_is_drawn() -> None:
         ), box
 
 
-def test_the_red_pass_on_the_print_room_desk_can_be_reached_from_the_front() -> None:
+def test_the_red_pass_on_the_store_cupboards_cabinet_can_be_reached_from_the_front() -> None:
     from ok_doomer.shared.mapfile import load_map
     from ok_doomer.shared.player import PlayerInput
     from ok_doomer.shared.sim import step
@@ -126,12 +126,27 @@ def test_the_red_pass_on_the_print_room_desk_can_be_reached_from_the_front() -> 
 
     world = new_world(load_map("maps/office.map"), "coop")
     p = spawn_player(world, 1, "p")
-    p.x, p.y = 29.6, 2.85
+    p.x, p.y = 28.5, 3.5
     red = next(k for k in world.pickups if k.type == "pass_red")
-    for _ in range(120):  # walk east, into the desk's front
-        step(world, {1: PlayerInput(forward=1.0, angle=0.0)})
-    assert p.x == pytest.approx(30.0 - world.config.movement.radius)  # stopped at it
+    for _ in range(120):  # walk south, into the cabinets' fronts
+        step(world, {1: PlayerInput(forward=1.0, angle=math.pi / 2)})
+    assert p.y < 4.5  # stopped at them
     assert red.taken
+
+
+def test_the_store_cupboard_shows_each_class_weapon_spotlit_under_its_label() -> None:
+    from ok_doomer.shared.mapfile import load_map
+    from ok_doomer.shared.roles import ROLES
+
+    office = load_map("maps/office.map")
+    labels = {t.prop("kind"): t for t in office.things_of_type("poster")}
+    spots = office.things_of_type("spotlight")
+    for role in ROLES.values():
+        (weapon,) = office.things_of_type(role.weapons[0])
+        label = labels[role.name]
+        assert math.floor(weapon.x) == math.floor(label.x) == 30  # the store's back wall
+        assert abs(weapon.y - label.y) < 0.01
+        assert any(math.hypot(s.x - weapon.x, s.y - weapon.y) < 0.01 for s in spots)
 
 
 def test_phones_sit_on_the_boss_and_reception_desks_handsets_front_to_back() -> None:

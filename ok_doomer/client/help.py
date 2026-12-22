@@ -11,6 +11,7 @@ from ok_doomer.client.config import ControlsConfig
 from ok_doomer.client.hud import DIM_COLOUR, NAME_COLOUR, draw_text
 from ok_doomer.client.palette import COLORMAP, LIGHT_LEVELS, U8Array
 from ok_doomer.client.pixelart import FONT_5X7
+from ok_doomer.shared.specials import BOOST_MIN
 
 HINT_SECONDS = 6.0
 DARKEN = LIGHT_LEVELS * 5 // 8  # the game behind, this far towards black
@@ -43,6 +44,8 @@ def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
         ("FIRE", fire),
         ("WEAPON", weapons),
         ("USE", _keys(c.use)),
+        ("SPECIAL", f"{_keys(c.boost) or '-'}  (WITH {BOOST_MIN} CHARGE)"),
+        ("CHARGE", f"HOLD {_keys(c.use) or '-'} AT A TAGGED THING"),
         ("JUMP", _keys(c.jump)),
         ("CROUCH", _keys(c.crouch)),
         ("CHAT", _keys(c.chat)),

@@ -764,9 +764,9 @@ milestone 3b. Choices still open are marked [open].
   more than half the players on the floor (decided).
 - **What you start a floor with, new to the run:** full health and your
   class's basic starting weapon (decided; GAME.md, Player characters).
-- **Choosing a class**: on the menu (decided 20 Dec 2026, for the two
-  classes of 3c; it replaces choosing on the start floor by picking up
-  a class's weapon, which may come back later: GAME.md, Game loop).
+- **Choosing a class**: on the start floor, by taking the class's melee
+  weapon in the store cupboard (decided 22 Dec 2026, replacing the menu
+  choice of 20 Dec: GAME.md, Player characters).
 - **The run's floors** (decided 20 Dec 2026): the ground floor (made),
   floors 1-10 generated (only 1-2 while in development), floor 11 the
   boss floor, made. Each floor has a small boss of its own, holding the
@@ -1435,7 +1435,10 @@ dm_spawn      1.5   3.5   0
   (`unpowered_ambient`, 0.1) plus only the emergency lights: exit signs
   (`exit_sign`, a dim light at each, `exit_sign_intensity` 0.7 of a panel,
   so pools of light mark the doors on the way out) and any
-  `circuit=emergency` panels; main panels draw dark; ceilings take the plain light instead of its square root (with
+  `circuit=emergency` panels, and display spotlights (`spotlight`, 22
+  Dec 2026, the store cupboard's: a tight pool straight down, a Gaussian
+  on the horizontal distance, `spotlight_pool` 0.35 cells, as bright as
+  a panel at its middle; `Panel.pool`); main panels draw dark; ceilings take the plain light instead of its square root (with
   little light there's little to bounce); and glowing boxes marked `mains`
   (the lobby sign) are lit like anything else until the power's back.
 - **ID passes and locks** (`shared/pickups.py`, `door lock=`): passes are
@@ -1941,7 +1944,12 @@ parked for a second audio pass ("Not yet", below).
   user, 18 Dec 2026), from where they land, on `Hurt` and `EnemyHurt`:
   the blow by what dealt it, `hit_<weapon>` for the hitter's weapon in
   hand (a staple's tick and dull thud, the wet mop's slap and flying
-  drops, a punch's thump and knuckles' slap) or `hit_<attack>` for an
+  drops, a punch's thump and knuckles' slap; the keyboard's hollow
+  plastic bonk, its note dropping, and keycaps clattering off after it
+  for half a second (the user picked the brighter of two, then asked
+  for more clatter, a bit softer: 22 Dec 2026),
+  the sound starting 0.13 s in, `KEYBOARD_STRIKE`, so it lands as the
+  smash does on screen: the hit's worked out at the swing's start) or `hit_<attack>` for an
   enemy's (the Drone's swipe: heavier than a punch; an enemy's hit
   names nobody, `by` 0, so it's the nearest living enemy's, mid-swing
   first), then a cry from whoever took it, `hurt` for a player (one
@@ -2039,7 +2047,7 @@ order. Each is a `claude/<topic>` branch and a minor version (CLAUDE.md).
 | 3d ✅ | Audio: `pygame.mixer`, sounds made in code, positional; footsteps first, then combat. Done on `claude/audio` (13-18 Dec 2026, ahead of netcode; 0.2.0): footsteps, weapons, E, the Drones (moans, alerts, searching, attacks, cries, deaths), hits, pickups, doors and the lift, dispensers, the servers' hum and bleeps (above, "Sound"); a second pass parked (Sound, "Not yet") | Footsteps you can place by ear; every weapon heard |
 | net ✅ | Netcode (`claude/netcode`, 0.3.0, 20 Dec 2026): deltas, zlib, rounding in the simulation, a server password and flood limits (Networking, "Sending less", "Password and flood limits") | Played on the user's LAN |
 | 4b ✅ | **A ranged enemy** (`claude/ranged`, 0.4): enemy projectiles, and the Middle Manager (GAME.md, Enemies): keeps a range, throws memos, steps aside after a throw, barks lines. Built (20 Dec 2026): `EnemyAttack` kind "throw" (`speed`, `aim_spread`), thrown by `projectiles.throw` from its hand; an enemy's projectile is owned by minus its id (`shots.enemy_owner`, `thrower`), hurts players only (stopped, harmless, by other enemies), and the death message names its type; the "soldier" brain (`shared/brains.py`): the grunt's goals with the chase stopping at `keep_range`, the throw, a step aside (`steering.strafe`) in its recovery, and **back_off** within `too_close`, cornered against a wall it throws anyway; protocol 18 (no new fields: the new type and owners below 0 are a change of meaning). Client: its voxel model and poses (`people.manager`), a memo sprite, `manager_*` and `hit_memo` sounds. Then (20 Dec 2026, after the user's look at the ground floor): enemy toughness measured in staple-gun hits (GAME.md, Enemies, "How tough each is"); the staple gun one shot a second, with a view-only recoil (`feedback.Feedback.recoil`); no re-stun for `PAIN_IMMUNE_SECONDS` after a stun; the stationery (green) pass; an enemy can carry a pass (`drops=`, `World.drops`): its pickup's taken until it dies, then each end puts it by the body (`world.place_drops`), so nothing new is sent; a weapon you hold is gone from where it lay, for you only (client side: `session.lying_pickups`); the ground floor rebuilt as a build-up (unarmed start, the Manager in the boss's office with the green pass, a print room behind the east office with the staple gun, fewer staples); a solid wet-floor A-frame and a mop bucket. Then (21 Dec 2026): falling dead in three frames before lying (players and enemies, timed from the death, nothing sent); see-through rows filled in baked sprites; searching enemies follow the way you went and stop to look round at each spot (8 s, was 5); the Drone sees 9 cells, 2 in the dark (were 12 and 3); someone in each ENGAGED cubicle, seen under a higher door. Not yet: spoken lines (a first try at our own speech synthesiser, parked: Sound, "Not yet"), cover | Co-op on floor 1 against Middle Managers (the ground floor keeps its Drones); dodging memos matters |
-| 3c | **Two classes** (`claude/classes`, 0.5): the Caretaker (tank) and the IT Guy (ranged), chosen on the menu; each a melee and a ranged weapon, a special and its bar (GAME.md, Player characters: the details still being settled) | Two players in co-op, one of each, play differently against the same enemies |
+| 3c | **Two classes** (`claude/classes`, 0.5): the Caretaker (tank) and the IT Guy (ranged), chosen by taking the mop or the keyboard in the ground floor's store cupboard (22 Dec 2026); each a melee weapon of its own and the universal staple gun first, a heavy weapon (nail gun, floppies), a special and its bar later (GAME.md, Player characters, "Building the two classes"). Built (22 Dec 2026): `shared/roles.py` (a `Role` registry: its title and weapons; `PlayerState.role`, "" the Newb), `GameMode.classes` (co-op): the first class weapon you take makes you that class (`WeaponPickedUp.became`), another class's stays where it lies for you; dying, a new floor or rejoining you're `equip`ped with your class's weapon; protocol 19. The keyboard (`weapons.KEYBOARD`; its pickup, view frames and held model, sounds); the print room rebuilt as the store cupboard with display spotlights (`spotlight`: Rendering, Lighting) and exhibit labels (wide posters); the staple gun moved to the secretary's desk; a `store` bench view. Then a class's health and walking speed (`Role.health`, `Role.speed`; `roles.become` scales your health on choosing; the meters' caps per player in `sim._cap`). Then the specials (`shared/specials.py`, GAME.md "Specials": charge got by holding E at a class's sources, which are dispensers of `charge` with a `role` and a `hold`; Q to go berserk, protocol 20; the gauge, tags over sources, the glow, the sounds; the clinical waste bin). Then tips for new players (`client/tips.py`). Merged 22 Dec 2026 (0.5.0). Not yet: heavy weapons | Two players in co-op, one of each, play differently against the same enemies |
 | 4c | **Floor bosses** (`claude/floor-boss`, 0.6): a head of department on each floor, from one template (GAME.md, Enemies: The Boss), holding the floor's lift pass; a boss health bar | Floor 1's boss, fought by both classes, drops the pass to go up |
 | 7 | **Generated floors** (`claude/generator`, 0.7): floors from LEVELS.md's rules, generated on the server from a run's seed (Runs); 1-2 floors first, each ending at its boss | A run: the ground floor, two generated floors, each new every run |
 | 8 | Floors up to 10, more enemy types and themes (GAME.md, floor order), the boss floor 11 (made, as the ground floor is) and the CEO | The whole climb, the CEO beaten: 1.0 |

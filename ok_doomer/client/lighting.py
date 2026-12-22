@@ -52,6 +52,9 @@ class Panel:
     height: float  # walls
     emergency: bool = False  # on the emergency circuit: lit without power
     intensity: float = 1.0  # times LightingConfig.panel_intensity
+    # A spotlight's pool (cells, to 1/e: a Gaussian on the horizontal
+    # distance, its reach 3 pools); 0: a panel's falloff with distance.
+    pool: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +136,8 @@ class LightMap:
 
 def panels_in(game_map: GameMap, config: LightingConfig | None = None) -> list[Panel]:
     """The lights: one panel per `ceiling_light` thing, as the renderer draws
-    them; and a dim emergency light at each exit sign, over its door."""
+    them; a dim emergency light at each exit sign, over its door; and a
+    tight pool under each display spotlight (on its own battery)."""
     config = config or LightingConfig()
     out = []
     for t in game_map.things:
@@ -146,6 +150,10 @@ def panels_in(game_map: GameMap, config: LightingConfig | None = None) -> list[P
             x, y = t.x + 0.1 * math.cos(t.angle), t.y + 0.1 * math.sin(t.angle)
             height = EXIT_SIGN_HEIGHTS[t.prop("kind") or "door"]
             out.append(Panel(x, y, height, emergency=True, intensity=config.exit_sign_intensity))
+        elif t.type == "spotlight":
+            height = game_map.ceiling_height(math.floor(t.x), math.floor(t.y))
+            intensity, pool = config.spotlight_intensity, config.spotlight_pool
+            out.append(Panel(t.x, t.y, height, emergency=True, intensity=intensity, pool=pool))
     return out
 
 
@@ -230,7 +238,7 @@ def _patch(
     doors: list[tuple[int, float, float, float]] = [],  # noqa: B006 (never mutated)
 ) -> LightPatch | None:
     s = config.samples_per_cell
-    reach = config.cutoff
+    reach = 3 * panel.pool if panel.pool else config.cutoff
     # The samples within the panel's reach (a square round it).
     r0 = max(0, math.floor((panel.y - reach) * s))
     r1 = min(rows, math.ceil((panel.y + reach) * s))
@@ -246,7 +254,10 @@ def _patch(
     horizontal = np.hypot(gx - panel.x, gy - panel.y)
     drop = np.maximum(panel.height - floors[cell_y, cell_x], 0.0)
     distance = np.hypot(horizontal, drop)
-    falloff = 1.0 / (1.0 + (distance / config.falloff_radius) ** 2)
+    if panel.pool:  # a spotlight: straight down, a tight pool
+        falloff = np.exp(-((horizontal / panel.pool) ** 2))
+    else:
+        falloff = 1.0 / (1.0 + (distance / config.falloff_radius) ** 2)
     fade = np.clip(1.0 - (horizontal / reach) ** 2, 0.0, 1.0) ** 2
     visible = _visible(panel, gx, gy, walls) & ~_behind_doors(panel, gx, gy, doors)
     light = config.panel_intensity * panel.intensity * falloff * fade * visible

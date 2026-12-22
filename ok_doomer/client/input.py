@@ -29,6 +29,7 @@ class Action(Enum):
     CROUCH = "crouch"
     USE = "use"
     FIRE = "fire"
+    BOOST = "boost"
 
 
 class InputSource(Protocol):
@@ -53,6 +54,7 @@ def compose_input(
         use=Action.USE in actions,
         fire=Action.FIRE in actions,
         weapon=weapon,
+        boost=Action.BOOST in actions,
     )
 
 

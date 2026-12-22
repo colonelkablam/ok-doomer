@@ -5,11 +5,12 @@ name: Ground Floor
 # floor. South: the secretary's office and the boss's through it, the
 # lounge, the meeting room, the plant room (servers; the breaker in the
 # switch room behind). The route (the user, 20 Dec 2026: start unarmed, build
-# up): blue pass (reception) -> open plan (fists; the mop in the gents) ->
-# corridor -> the boss's office: the Middle Manager, who drops the
-# stationery (green) pass -> the east office -> the print room (the staple
-# gun, and the red pass: 21 Dec 2026, a chain, each pass behind the last)
-# -> plant room -> breaker -> lifts.
+# up): blue pass (reception) -> open plan (fists) -> corridor -> the
+# secretary's desk (the staple gun, 22 Dec 2026) -> the boss's office: the
+# Middle Manager, who drops the stationery (green) pass -> the east office
+# -> the store cupboard (choose your class: the mop or the keyboard; and
+# the red pass: 21 Dec 2026, a chain, each pass behind the last) -> plant
+# room -> breaker -> lifts.
 # [floor] values on wall cells make low blocks, in eighths of a wall:
 # 2 = desk (0.68 m), 3 = counter (1 m). Wall types: a = table, b = executive desk,
 # c = single steel desk,
@@ -23,10 +24,10 @@ name: Ground Floor
 
 [walls]
 1fffffff144444444444444144444441
-fiiiiiii1..............1.c.1...4
-f......h1.jjj...jjj....1......c4
-g......h1..............1...1...4
-g..........................1...4
+fiiiiiii1..............1.c.1...1
+f......h1.jjj...jjj....1.......1
+g......h1..............1...1...1
+g..........................1...1
 f.......1..............111111111
 f.......1.jjj...jjj....1...1...4
 2k.k.k.k1..............1...1...4
@@ -50,7 +51,7 @@ f.......1.jjj...jjj....1...1...4
 [floor]
 00000000000000000000000000000000
 08888888000000000000000002000000
-00000008002220002220000000000020
+00000008002220002220000000000000
 00000004000000000000000000000000
 00000000000000000000000000000000
 00000000000000000000000000000000
@@ -102,7 +103,7 @@ f.......1.jjj...jjj....1...1...4
 [facing]
 ................................
 .........................s......
-.......n..nnn...nnn...........w.
+.......n..nnn...nnn.............
 .......n........................
 ................................
 ................................
@@ -158,8 +159,9 @@ eeeeeeee................sssssss.
 # Entrance lobby: two storeys, glazed, entrance doors on the west, the
 # reception desk facing them, stairs up to a railed balcony along the north
 coop_start      1.5   3.5   0
-# You start unarmed (the user, 20 Dec 2026): fists, and the mop in the gents;
-# the staple gun's in the print room, behind the stationery (green) pass.
+# You start unarmed (the user, 20 Dec 2026), as the Newb: fists; the staple
+# gun's on the secretary's desk, for the Middle Manager; your class (the mop
+# or the keyboard) in the store cupboard, behind the stationery (green) pass.
 # Glass doors from the lobby into the open plan (staff pass: blue, on the
 # reception desk, in reach over the counter): the way into the rest of the floor
 door_sliding    8.5   4.5   0     lock=blue
@@ -324,7 +326,7 @@ exit_sign       9.02  4.5   0
 # --- The east office, off the open plan (its door in the open plan's east
 # wall, flush with the office, swinging out into its recess) ---
 door_hinged     23.5  4.5   180
-# A manager's desk against the north wall; the print room's door (the
+# A manager's desk against the north wall; the store cupboard's door (the
 # stationery pass: green) in the east wall
 mac             25.45 1.74  90
 phone           25.16 1.42  92
@@ -340,24 +342,34 @@ poster          24.5  2.5   0     kind=excellence at=w
 ceiling_light   25.5  2.5   0
 dm_spawn        24.6  3.5   0
 door_hinged     27.5  2.5   180   lock=green
-poster          26.5  3.17  0     kind=stationery at=e
-# --- The print room, behind the east office (the stationery pass: green,
-# carried by the Middle Manager in the boss's office): the staple gun and
-# the facilities (red) pass on the desk, three boxes of staples, files.
-# (Later: the Haywire Photocopier.)
-staple_gun      30.35 2.5   200
-pass_red        30.3  2.85  0
-staples         30.45 2.15  0
-chair           29.3  2.5   0
+poster          26.5  3.17  0     kind=store at=e
+# --- The store cupboard (the print room until 22 Dec 2026), behind the east
+# office (the stationery pass: green, carried by the Middle Manager in the
+# boss's office). Choose your class: on the back (east) wall, each in its
+# own spotlight (on a battery: lit in the dark before the power's back),
+# the mop under CARETAKER and the keyboard under IT GUY, either side of
+# the way in; take one and you're that class for the run (the other's then
+# not yours: shared/roles.py). Filing cabinets along the north wall, three
+# boxes of staples on them; on the south wall's, the facilities (red)
+# pass. A mop bucket, a bin.
+spotlight       30.55 1.5   0
+mop             30.55 1.5   0
+poster          30.5  1.5   0     kind=caretaker at=e
+spotlight       30.55 3.5   0
+keyboard        30.55 3.5   180
+poster          30.5  3.5   0     kind=it_guy at=e
 filing_cabinet  28.32 1.5   0     at=n
 filing_cabinet  28.66 1.5   0     at=n
 filing_cabinet  29.0  1.5   0     at=n
 staples         28.32 1.2   0
 staples         28.66 1.2   0
-filing_cabinet  30.5  3.84  0     at=e
-filing_cabinet  30.5  4.18  0     at=e
-bin             28.3  4.6   0     kind=steel
-ceiling_light   29.5  2.5   0
+staples         29.0  1.2   0
+filing_cabinet  28.32 4.5   0     at=s
+filing_cabinet  28.66 4.5   0     at=s
+pass_red        28.5  4.8   0
+mop_bucket      29.75 1.3   90
+bin             29.5  4.75  0     kind=steel
+ceiling_light   28.5  2.5   0
 # --- The washrooms, off the corridor: avocado tiles, terracotta floor,
 # frosted windows. Doors flush with each, swinging out into their recesses;
 # a plate on the corridor wall beside each.
@@ -381,9 +393,13 @@ hand_dryer      24.61 9.5   0     at=s
 hand_dryer      24.84 9.5   0     at=s
 poster          26.17 9.5   0     kind=wash_hands at=s
 wet_floor_sign  25.6  8.4   20
-# The cleaner's mop, left with the sign and the bucket (the Caretaker's
-# weapon: take it)
-mop             25.35 8.85  0
+# Clinical waste bins (yellow, a biohazard sign): the Caretaker's charge,
+# 50 each (GAME.md, "Specials"), one in each washroom by the cubicles and
+# one in the lounge: 150 on the floor, against the IT Guy's 180 (the boss's
+# PC 60, the servers 15 each with the power on)
+bin_clinical    26.5  7.5   180   at=e
+# The cleaner's bucket, left with the sign (the mop's in the store cupboard
+# now, 22 Dec 2026: the Caretaker's)
 mop_bucket      24.75 9.0   90
 ceiling_light   25.5  7.5   0
 # Ladies: five cubicles across the north end, four basins, four dryers
@@ -394,6 +410,7 @@ hand_dryer      30.38 9.5   0     at=s
 hand_dryer      30.61 9.5   0     at=s
 hand_dryer      30.84 9.5   0     at=s
 poster          28.5  9.5   0     kind=wash_hands at=s
+bin_clinical    30.5  7.5   180   at=e
 ceiling_light   29.5  7.5   0
 # Office bins (kind= their style): charcoal steel in the offices and plant
 # room, wood-effect in the executive suite, orange plastic in the lounge
@@ -443,6 +460,9 @@ exit_sign       7.98  11.5  180
 # for visitors kept waiting
 mac             5.27  11.58 184
 phone           5.52  11.17 178
+# The staple gun on the secretary's desk (22 Dec 2026): the Newb's way to
+# face the Middle Manager through the door (fists alone: ten punches)
+staple_gun      5.62  11.45 200
 chair           4.68  11.56 9
 coffee_cup      5.66  11.84 40
 sofa_two        6.5   10.5  0     at=n
@@ -485,6 +505,7 @@ dm_spawn        5.5   21.5  270
 # back) and water, two tables, an L of sofas in the far corner.
 vending_machine 9.5   15.5  0     at=w
 water_cooler    9.5   17.2  0     at=w
+bin_clinical    9.5   18.2  0     at=w
 chair           11.46 17.69 94
 chair           11.55 19.32 262
 chair           10.69 18.46 6

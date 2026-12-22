@@ -19,9 +19,9 @@ from ok_doomer.client.config import ClientConfig, ControlsConfig
 from ok_doomer.client.console import Console
 from ok_doomer.client.display import Display as Display
 from ok_doomer.client.display import view_rect as view_rect
-from ok_doomer.client.feedback import Feedback
+from ok_doomer.client.feedback import Feedback, draw_boost
 from ok_doomer.client.firing import FirePrediction
-from ok_doomer.client.help import HINT_SECONDS, draw_help, hint
+from ok_doomer.client.help import HINT_SECONDS, draw_help, hint, key_name
 from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
 from ok_doomer.client.input import KeyboardMouseInput
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
@@ -32,8 +32,10 @@ from ok_doomer.client.session import GameSession
 from ok_doomer.client.settings import load_look
 from ok_doomer.client.soundscape import Soundscape
 from ok_doomer.client.statusbar import StatusBar
+from ok_doomer.client.tips import TIP_SECONDS, Tips
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.shared.events import Fired
+from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.weapons import WEAPONS
 
 log = logging.getLogger(__name__)
@@ -96,6 +98,8 @@ def _play(
     if greeting:
         hud.say(greeting, pygame.time.get_ticks() / 1000.0, GREETING_SECONDS)
     automap = Automap(session.game_map)
+    tips = Tips(" / ".join(key_name(k) for k in config.controls.boost) or "-")
+    classes = GAME_MODES[session.mode()].classes  # the campaign's tips only
     show_map = False
     show_scores = False  # F2: the scoreboard, top right (you can play with it up)
     show_net = False  # F3: fps and the connection's stats
@@ -210,12 +214,16 @@ def _play(
             controls.angle = session.spawn_angle()
             hud.arrive(session.game_map, now)
             sounds.arrive(session.game_map)
+            tips.arrive()
             log.info("arrived at %r", session.game_map.name)
 
         turn, lift = feedback.jolt(now)  # a flinch, a recoil: the view only, not your aim
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
         you = session.you()
         alive = you is not None and not you.dead
+        if classes:
+            for tip in tips.update(session.game_map, you, session.power()):
+                hud.say(tip, now, TIP_SECONDS)
         bob.update(
             camera.x,
             camera.y,
@@ -271,7 +279,7 @@ def _play(
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
-        hud.draw_status(scene, session.you(), respawn_in, rc.message_scale)
+        hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())
         status_bar.draw(pixels[:, view_rows:], session.you(), session.passes())
         if over_in is not None:
             draw_round_over(scene, session.players(), session.me(), over_in, rc.message_scale)
@@ -294,6 +302,8 @@ def _play(
         # the picture's place in the window (it may have been resized).
         view = display.show(frame)
         feedback.draw_pain(view, now)
+        if you is not None and you.boosting and not you.dead:
+            draw_boost(view, you.role, now)
         console.draw(view, console_font)
         pygame.display.flip()
 
