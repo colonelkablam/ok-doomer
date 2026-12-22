@@ -1944,7 +1944,10 @@ parked for a second audio pass ("Not yet", below).
   user, 18 Dec 2026), from where they land, on `Hurt` and `EnemyHurt`:
   the blow by what dealt it, `hit_<weapon>` for the hitter's weapon in
   hand (a staple's tick and dull thud, the wet mop's slap and flying
-  drops, a punch's thump and knuckles' slap) or `hit_<attack>` for an
+  drops, a punch's thump and knuckles' slap; the keyboard's hollow
+  plastic bonk, its note dropping, and keycaps skittering off after it,
+  the sound starting 0.13 s in, `KEYBOARD_STRIKE`, so it lands as the
+  smash does on screen: the hit's worked out at the swing's start) or `hit_<attack>` for an
   enemy's (the Drone's swipe: heavier than a punch; an enemy's hit
   names nobody, `by` 0, so it's the nearest living enemy's, mid-swing
   first), then a cry from whoever took it, `hurt` for a player (one

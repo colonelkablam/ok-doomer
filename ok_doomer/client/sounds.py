@@ -254,9 +254,10 @@ def _mop(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return _swish(rate, rng, *MOP_SWINGS[variant % len(MOP_SWINGS)])
 
 
-# The keyboard brought down: (seconds, low Hz, high Hz, peak), heavier and
-# slower than the mop's, the swish peaking late as it comes down.
-KEYBOARD_SWINGS = ((0.3, 120.0, 1500.0, 0.6), (0.26, 150.0, 1900.0, 0.55))
+# The keyboard brought down: (seconds, low Hz, high Hz, peak), lower than
+# the mop's, the swish peaking as it comes down (~0.09 s), before it
+# lands (KEYBOARD_STRIKE).
+KEYBOARD_SWINGS = ((0.2, 120.0, 1500.0, 0.45), (0.18, 150.0, 1900.0, 0.4))
 
 
 @sound("fire_keyboard", variants=len(KEYBOARD_SWINGS), loudness=0.6)
@@ -591,17 +592,44 @@ def _hit_mop(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(slap + 0.7 * thump + (0.15 if variant == 0 else 0.3) * drops)
 
 
-@sound("hit_keyboard", variants=2, loudness=0.8)
+# The keyboard's smash lands on screen ~0.13 s after the swing starts (its
+# third frame of use: client/viewmodel.py), but the hit's worked out, and
+# heard, at the swing's start: its sound waits that long, to land with it.
+KEYBOARD_STRIKE = 0.13
+# The keyboard landing: (the case's bonk, Hz, falling to; keycaps flying
+# off it): a dull heavy one, and a brighter one that sheds more keys.
+KEYBOARD_HITS = ((210.0, 150.0, 7), (280.0, 190.0, 11))
+
+
+@sound("hit_keyboard", variants=len(KEYBOARD_HITS), loudness=0.9)
 def _hit_keyboard(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """A keyboard brought down on someone: the case's hollow plastic crack,
-    a thump into them, and keycaps clattering after. Variant 1 brighter,
-    more keys loose."""
-    t = _time(rate, 0.3)
-    crack = _unit(_band(_noise(rng, len(t)), rate, 700, 6000) * _decay(t, 0.0003, 0.006))
-    hollow = np.sin(2 * np.pi * (240.0 if variant == 0 else 310.0) * t) * _decay(t, 0.001, 0.02)
-    thump = _body(rate, rng, t, 450, 0.03)
-    keys = _rattle(rate, rng, t, 0.01, 0.22, 120 if variant == 0 else 220)
-    return np.asarray(crack + 0.5 * hollow + 0.7 * thump + 0.3 * _unit(keys))
+    """A keyboard brought down on someone's head: a hollow plastic BONK
+    (the case, its note dropping as it gives), a crack on top, a thump
+    into them, then keycaps scattering: each bouncing two or three times,
+    the bounces quickening and fading, as they skitter off across the
+    floor."""
+    start, end, loose = KEYBOARD_HITS[variant]
+    at = KEYBOARD_STRIKE
+    t = _time(rate, at + 0.6)
+    s = np.maximum(t - at, 0.0)
+    pitch = end + (start - end) * np.exp(-s / 0.04)  # Hz, falling
+    phase = 2 * np.pi * np.cumsum(pitch) / rate
+    bonk = (np.sin(phase) + 0.35 * np.sin(2.7 * phase)) * _decay(t, 0.001, 0.06, at)
+    crack = _unit(_band(_noise(rng, len(t)), rate, 900, 7000) * _decay(t, 0.0003, 0.007, at))
+    wait = int(at * rate)  # the body's thump starts at 0: moved to the strike
+    thump = np.concatenate([np.zeros(wait), _body(rate, rng, t, 400, 0.04)[: len(t) - wait]])
+    keys = np.zeros(len(t))
+    for _ in range(loose):
+        when, loud, gap = (
+            at + rng.uniform(0.02, 0.12),
+            rng.uniform(0.4, 1.0),
+            rng.uniform(0.07, 0.13),
+        )
+        low = rng.uniform(2200, 3500)  # each key its own tick
+        while when < len(t) / rate - 0.02 and loud > 0.1:
+            keys += loud * _click(rate, rng, t, when, low)
+            when, loud, gap = when + gap, loud * 0.55, gap * 0.6
+    return np.asarray(1.0 * bonk + 0.6 * crack + 0.6 * thump + 0.9 * _unit(keys))
 
 
 # A punch landing: (the thump, Hz; when it comes, s; how long it lasts,
