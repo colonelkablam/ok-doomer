@@ -192,7 +192,10 @@ def lying_pickups(world: World, me: int) -> list[SpriteInstance]:
 # a wall: a tag over its middle was half in the wall), and spun by the
 # clock, a turn each TAG_TURN seconds (the user, 22 Dec 2026).
 TAG_RANGE = 10.0
-TAG_HEIGHT = {"pc": 0.68, "server": 0.9, "bin_clinical": 0.4}
+TAG_HEIGHT = {"pc": 0.68, "server": 0.77, "bin_clinical": 0.4}
+TAG_TALL = 0.25  # walls: the tallest tag (16 of the sprite's 64 rows), and a gap
+# (a server's at 0.9 went into the plant room's ceiling: the user, 22 Dec
+# 2026; now just over the cabinet, and never above a ceiling less TAG_TALL)
 TAG_OUT = {"server": 0.3, "bin_clinical": 0.1}
 TAG_TURN = 2.0
 
@@ -217,7 +220,8 @@ def charge_tags(
         if math.hypot(d.x - you.x, d.y - you.y) > TAG_RANGE:
             continue
         floor = world.map.floor_at(d.x, d.y)
-        z = floor + TAG_HEIGHT.get(d.type, 0.5)
+        ceiling = world.map.ceiling_height(math.floor(d.x), math.floor(d.y))
+        z = min(floor + TAG_HEIGHT.get(d.type, 0.5), ceiling - TAG_TALL)
         out_by = TAG_OUT.get(d.type, 0.0)
         x, y = d.x + out_by * math.cos(d.angle), d.y + out_by * math.sin(d.angle)
         pose = int(now / TAG_TURN * poses) % poses
