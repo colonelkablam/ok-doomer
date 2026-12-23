@@ -54,6 +54,7 @@ ARM = 13  # shoulder to wrist (the sleeve)
 HAND = 4
 LEFT_Y, RIGHT_Y = (-4, -1), (1, 4)  # legs
 LEFT_ARM_Y, RIGHT_ARM_Y = (-7, -5), (5, 7)
+THICK_ARM_Y = ((-8, -5), (5, 8))  # a boss's arms: a voxel thicker
 TROUSERS = (BLUE, 3.5)
 SHIRT = (GREY, 13.5)
 SKIN = (SAND, 12.0)
@@ -146,7 +147,9 @@ def office_worker(stance: Stance = STAND, look: Look = DEFAULT) -> VoxelModel:
     return _figure(stance, _upper_body(look, colours), look.body, colours)
 
 
-def _figure(stance: Stance, upper: VoxelModel, body: str, colours: Outfit) -> VoxelModel:
+def _figure(
+    stance: Stance, upper: VoxelModel, body: str, colours: Outfit, thick: bool = False
+) -> VoxelModel:
     """A figure in `stance`: its upper body (`_upper_body`, perhaps
     changed), placed and leaned; legs and arms in its colours."""
     hip = stance.hip if stance.hip is not None else _hip_height(stance)
@@ -158,9 +161,11 @@ def _figure(stance: Stance, upper: VoxelModel, body: str, colours: Outfit) -> Vo
     _leg(m, RIGHT_Y, hip, stance.right, legs)
     shoulder = _rotated(SHOULDER, hip, stance.lean)
     left_y, right_y = (LEFT_ARM_Y, RIGHT_ARM_Y) if body == "1" else ((-6, -4), (4, 6))
+    if thick:  # (a boss's) a voxel more each way: 3 across, 4 deep
+        left_y, right_y = THICK_ARM_Y
     top, skin = colours.top, colours.skin
-    _arm(m, left_y, shoulder, stance.left_arm, top, skin, stance.arms_out)
-    _arm(m, right_y, shoulder, stance.right_arm, top, skin, stance.arms_out)
+    _arm(m, left_y, shoulder, stance.left_arm, top, skin, stance.arms_out, thick)
+    _arm(m, right_y, shoulder, stance.right_arm, top, skin, stance.arms_out, thick)
     return m
 
 
@@ -405,8 +410,10 @@ def _arm(
     sleeve: Colour = SHIRT,
     skin: Colour = SKIN,
     out: float = 0.0,
+    thick: bool = False,
 ) -> None:
     a = math.radians(swing)
+    across = (-2.0, 2.0) if thick else (-1.5, 1.5)
     sx, sz = shoulder
     top = sz - 0.5
     wrist = (sx + ARM * math.sin(a), sz - ARM * math.cos(a))
@@ -414,8 +421,8 @@ def _arm(
     wrist_dy, wrist_z = _out(y, top, wrist[1], out)
     hand_dy, hand_z = _out(y, top, hand[1], out)
     wrist, hand = (wrist[0], wrist_z), (hand[0], hand_z)
-    _segment(m, y, (sx, top), wrist, (-1.5, 1.5), sleeve, (0.0, wrist_dy))
-    _segment(m, y, wrist, hand, (-1.5, 1.5), _shade(skin, -1.0), (wrist_dy, hand_dy))
+    _segment(m, y, (sx, top), wrist, across, sleeve, (0.0, wrist_dy))
+    _segment(m, y, wrist, hand, across, _shade(skin, -1.0), (wrist_dy, hand_dy))
 
 
 # Holding something (client/holding.py): both arms forward, the right hand
@@ -766,7 +773,7 @@ def _boss_figure(look: BossLook, stance: Stance, hand: str = "") -> VoxelModel:
     upper.box((-4, 3), (-3, 3), (42, 44), *o.hair)  # slicked back
     upper.box((-4, -3), (-3, 3), (38, 43), *o.hair)
     sleeves = replace(o, top=o.top if look.jacket else look.shirt)
-    m = _figure(stance, upper, "1", sleeves)
+    m = _figure(stance, upper, "1", sleeves, thick=True)
     hip = stance.hip if stance.hip is not None else _hip_height(stance)
     sx, sz = _rotated(SHOULDER, hip, stance.lean)
 
@@ -777,10 +784,10 @@ def _boss_figure(look: BossLook, stance: Stance, hand: str = "") -> VoxelModel:
         return round(hx), round(hz), (y[0] - 1, y[1] + 1)
 
     if hand == "thrown":
-        x, z, y = in_hand(stance.right_arm, RIGHT_ARM_Y)
+        x, z, y = in_hand(stance.right_arm, THICK_ARM_Y[1])
         m.box((x - 2, x + 2), y, (z - 3, z + 2), *look.thrown)
     if look.held == "phone":  # a brick phone: a dark block, its aerial up
-        x, z, y = in_hand(stance.left_arm, LEFT_ARM_Y)
+        x, z, y = in_hand(stance.left_arm, THICK_ARM_Y[0])
         m.box((x - 1, x + 2), y, (z - 3, z + 4), GREY, 3.0)
         m.box((x, x + 1), (y[0] + 1, y[0] + 2), (z + 4, z + 7), GREY, 1.0)
         m.box((x + 2, x + 3), (y[0] + 1, y[1] - 1), (z, z + 3), STEEL, 10.0)  # its keys
