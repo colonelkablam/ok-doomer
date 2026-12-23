@@ -1,6 +1,7 @@
 """Play: python -m ok_doomer.client for the start screen (single player,
 join a game, your name). Straight in, for testing: a map path for
-single-player on it (--mode coop|deathmatch), or --connect HOST:PORT."""
+single-player on it (--mode coop|deathmatch; --loadout caretaker|it_guy|newb
+to start fully armed), or --connect HOST:PORT."""
 
 import argparse
 import logging
@@ -25,6 +26,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", help="your name (default: the last you used)")
     parser.add_argument("--config", type=Path, help="TOML file overriding client settings")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--loadout",
+        metavar="CLASS",
+        help="with a map, for testing: start as caretaker, it_guy or newb, "
+        "with every weapon you may hold, full ammo, health, coffee and charge",
+    )
     parser.add_argument("--connect", metavar="HOST:PORT", help="join a server instead")
     parser.add_argument(
         "--password",
@@ -97,7 +104,11 @@ def main(argv: list[str] | None = None) -> int:
             modes = supported_modes(parse_map(map_text))
             mode = args.mode or (modes[0] if modes else "coop")
             session = LocalSession(map_text, name, mode, args.seed)
-    except (OSError, MapError, ConfigError, ModeNotSupported, JoinFailed) as e:
+            if args.loadout is not None:
+                from ok_doomer.shared.roles import loadout
+
+                loadout(session.player, "" if args.loadout == "newb" else args.loadout)
+    except (OSError, MapError, ConfigError, ModeNotSupported, JoinFailed, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 

@@ -168,3 +168,17 @@ def test_the_caretaker_walks_slower_than_the_it_guy() -> None:
 
     assert walked("caretaker") < walked(NEWB) < walked("it_guy")
     assert walked("it_guy") / walked(NEWB) == pytest.approx(1.1, rel=0.02)
+
+
+def test_loadout_arms_a_class_fully() -> None:
+    from ok_doomer.shared.pickups import MAX_CHARGE, MAX_COFFEE
+    from ok_doomer.shared.roles import loadout
+    from ok_doomer.shared.weapons import held
+
+    p = PlayerState(1, "p", 1.5, 1.5, 0.0)
+    loadout(p, "caretaker")
+    assert set(held(p.weapons)) == {"fists", "mop", "staple_gun"}
+    assert p.weapon == max(held(p.weapons), key=lambda n: WEAPONS[n].rank)
+    assert (p.health, p.coffee, p.charge, p.ammo["staples"]) == (150, MAX_COFFEE, MAX_CHARGE, 100)
+    loadout(p, "it_guy")
+    assert "keyboard" in held(p.weapons) and "mop" not in held(p.weapons)

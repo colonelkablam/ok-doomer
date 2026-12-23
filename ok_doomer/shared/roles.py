@@ -16,8 +16,9 @@ when there is one: whether that's kept too is undecided.)
 
 from dataclasses import dataclass
 
+from ok_doomer.shared.pickups import MAX_CHARGE, MAX_COFFEE
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.weapons import BARE_HANDS, WEAPONS, holding
+from ok_doomer.shared.weapons import AMMO_MAX, BARE_HANDS, WEAPONS, held, holding
 
 NEWB = ""  # no class yet
 NEWB_HEALTH = 100  # the Newb's most health, and the measure of the rest
@@ -110,3 +111,24 @@ CARETAKER = register_role(
 IT_GUY = register_role(
     Role("it_guy", "the IT Guy", ("keyboard",), health=80, speed=1.1, special="TURBO")
 )
+
+
+def loadout(player: PlayerState, role: str) -> None:
+    """For testing (the user, 23 Dec 2026: "go to level 1 fully loaded"):
+    make a player `role` ("" the Newb) with every weapon they may hold (the
+    class's and anyone's), full ammo, health, coffee and charge. Single
+    player only (`python -m ok_doomer.client MAP --loadout ROLE`): a server
+    has no way to ask for it."""
+    if role and role not in ROLES:
+        raise ValueError(f"no such class {role!r} (one of: {', '.join(ROLES)})")
+    player.role = role
+    weapons = BARE_HANDS
+    for name in WEAPONS:
+        if role_of(name) in (None, role or None):
+            weapons = holding(weapons, name)
+    player.weapons = weapons
+    player.weapon = max(held(weapons), key=lambda n: WEAPONS[n].rank)
+    player.ammo = dict(AMMO_MAX)
+    player.health = max_health(role)
+    player.coffee = MAX_COFFEE
+    player.charge = MAX_CHARGE if role else 0

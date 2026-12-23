@@ -129,11 +129,18 @@ start the climb. Its plan:
 Floor 1, the sales floor (`maps/floor1.map`) [built], a simple second
 floor: arrive in the lift lobby; the sales floor (four pods) and the sales
 manager's office north of a corridor, a break room (vending machine,
-cooler, sofa) south. The power's already on. The lifts are an executive
+cooler, sofa) south, and at the corridor's east end the **sales conference
+room** (11 x 15, open to the corridor: four pillars, a boardroom table,
+the boss's PC, a clinical bin, a cooler, a vending machine, coffee), the
+boss's (23 Dec 2026; the break room, 11 x 4, was too cramped, the user
+found in play). The power's already on. The lifts are an executive
 floor's: locked (gold), so going on up needs the **executive (gold) pass**,
-which is on the manager's desk, behind a door the **facilities (red) pass**
-opens; that's on a sales desk. Four Middle Managers (co-op): two on the
-sales floor, one at the break room's door, one in the manager's office.
+which the **Sales Manager** holds, in the conference room; the **facilities
+(red) pass**, on a sales desk, opens the manager's office. Four Middle
+Managers (co-op): two on the sales floor, one at the break room's door,
+one in the manager's office. Coffee on six sales desks and water coolers in
+the lift lobby and the corridor, for testing the boss (the user: more
+coffee and health; the floor will be generated).
 Ride up and it's "FLOOR 1 COMPLETE" (more floors to come).
 
 Planned, roughly in order [planned]:
