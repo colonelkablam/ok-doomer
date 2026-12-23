@@ -26,6 +26,7 @@ import math
 from dataclasses import dataclass, replace
 
 import numpy as np
+import numpy.typing as npt
 
 from ok_doomer.client.models import GRID, VoxelModel
 from ok_doomer.client.palette import (
@@ -694,7 +695,12 @@ BOSS_LOOKS: dict[str, BossLook] = {
         thrown=(STEEL, 15.0),
     ),
 }
-BOSS_SCALE = 1.12  # its height (0.8 walls) over the figure's (~0.72)
+# Its size over the figure's: a head taller (0.8 walls to ~0.72), and
+# bulkier than that: wider across the shoulders, deeper through the gut
+# (the user, 23 Dec 2026: "make bulkier").
+BOSS_TALL = 1.12
+BOSS_WIDE = 1.4
+BOSS_DEEP = 1.35
 
 BOSS_STAND = Stance(Leg(4, 2, out=4), Leg(-4, 2, out=4), left_arm=8, right_arm=8, arms_out=8)
 BOSS_STRIDE = (  # heavy, a swagger: arms swinging wide
@@ -726,11 +732,22 @@ def boss(
 ) -> VoxelModel:
     """A boss in `look`, in `stance`, holding `hand` in the right ("thrown":
     what it throws, about to; its `look.held` in the left whatever)."""
+    return scaled(_boss_figure(look, stance, hand), BOSS_DEEP, BOSS_WIDE, BOSS_TALL)
+
+
+def _boss_figure(look: BossLook, stance: Stance, hand: str = "") -> VoxelModel:
+    """The boss at the figure's size (`boss` scales it)."""
     o = look.outfit
     upper = _upper_body(MANAGER_LOOK, replace(o, top=look.shirt if not look.jacket else o.top))
     upper.box((-2, 3), (-6, 6), (21, 33), *_shade(look.shirt if not look.jacket else o.top, 0.5))
     upper.box((2, 3), (-3, 3), (21, 33), *look.shirt)  # the shirt front
-    upper.box((3, 4), (-1, 1), (22, 31), *look.tie)  # a wide tie
+    # The gut, pushing the shirt out over the belt, and a thick neck.
+    upper.box((3, 5), (-4, 4), (19, 30), *_shade(look.shirt, -0.5))
+    upper.box((5, 6), (-3, 3), (21, 28), *_shade(look.shirt, -1.0))
+    upper.box((-2, 3), (-3, 3), (33, 36), *_shade(o.skin, -2.0))
+    upper.box((6, 7), (-1, 1), (22, 28), *look.tie)  # a wide tie, over the gut
+    upper.box((5, 6), (-1, 1), (28, 30), *look.tie)
+    upper.box((3, 5), (-1, 1), (30, 31), *look.tie)
     upper.box((3, 4), (-1, 1), (31, 33), *_shade(look.tie, -2.0))
     if look.jacket:
         for y in ((-4, -2), (2, 4)):  # lapels
@@ -739,7 +756,9 @@ def boss(
         upper.box((-2, 3), (5, 7), (31, 34), *o.top)
     if look.braces is not None:
         for y in ((-4, -3), (3, 4)):  # up the front, over the shoulders, down the back
-            upper.box((3, 4), y, (21, 33), *look.braces)
+            upper.box((5, 6), y, (21, 28), *look.braces)  # (over the gut)
+            upper.box((4, 5), y, (28, 31), *look.braces)
+            upper.box((3, 4), y, (31, 33), *look.braces)
             upper.box((-3, -2), y, (21, 33), *look.braces)
             upper.box((-3, 4), y, (32, 33), *look.braces)
     for y in ((-3, -1), (1, 3)):  # the eyes, glowing
@@ -765,38 +784,42 @@ def boss(
         m.box((x - 1, x + 2), y, (z - 3, z + 4), GREY, 3.0)
         m.box((x, x + 1), (y[0] + 1, y[0] + 2), (z + 4, z + 7), GREY, 1.0)
         m.box((x + 2, x + 3), (y[0] + 1, y[1] - 1), (z, z + 3), STEEL, 10.0)  # its keys
-    return scaled(m, BOSS_SCALE)
+    return m
 
 
 def boss_lying(look: BossLook = DEFAULT_BOSS_LOOK) -> VoxelModel:
-    """Beaten, on its back (its eyes still lit)."""
-    standing = boss(look)
-    return scaled(_laid_down(_unscaled(standing)), BOSS_SCALE)
+    """Beaten, on its back (its eyes still lit): its length is its height."""
+    lying = _laid_down(_boss_figure(look, BOSS_STAND))
+    return scaled(lying, BOSS_TALL, BOSS_WIDE, BOSS_DEEP)
 
 
 def boss_falling(look: BossLook, degrees: float) -> VoxelModel:
-    return scaled(falling(_unscaled(boss(look, FALLING)), degrees), BOSS_SCALE)
+    figure = falling(_boss_figure(look, FALLING), degrees)
+    return scaled(figure, BOSS_DEEP, BOSS_WIDE, BOSS_TALL)
 
 
-def _unscaled(m: VoxelModel) -> VoxelModel:
-    return scaled(m, 1.0 / BOSS_SCALE)
-
-
-def scaled(model: VoxelModel, k: float) -> VoxelModel:
-    """`model` k times its size about its feet's middle (nearest voxel),
-    clipped to the grid."""
+def scaled(
+    model: VoxelModel, kx: float, ky: float | None = None, kz: float | None = None
+) -> VoxelModel:
+    """`model` kx times as deep, ky as wide and kz as tall (each kx if not
+    given) about its feet's middle (nearest voxel), clipped to the grid."""
+    ky = kx if ky is None else ky
+    kz = kx if kz is None else kz
     out = VoxelModel(smooth=model.smooth)
     c = GRID // 2
     idx = np.arange(GRID)
-    xy = np.clip(np.round(c + (idx + 0.5 - c) / k - 0.5).astype(int), 0, GRID - 1)
-    z = np.clip(np.round((idx + 0.5) / k - 0.5).astype(int), 0, GRID - 1)
-    inside_xy = (c + (idx + 0.5 - c) / k >= 0) & (c + (idx + 0.5 - c) / k < GRID)
-    inside_z = (idx + 0.5) / k < GRID
-    pick = np.ix_(xy, xy, z)
+
+    def across(k: float) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.bool_]]:
+        src = c + (idx + 0.5 - c) / k
+        return np.clip(np.floor(src).astype(np.intp), 0, GRID - 1), (src >= 0) & (src < GRID)
+
+    xs, in_x = across(kx)
+    ys, in_y = across(ky)
+    zsrc = (idx + 0.5) / kz
+    zs, in_z = np.clip(np.floor(zsrc).astype(np.intp), 0, GRID - 1), zsrc < GRID
+    pick = np.ix_(xs, ys, zs)
     out.ramp = np.where(
-        inside_xy[:, None, None] & inside_xy[None, :, None] & inside_z[None, None, :],
-        model.ramp[pick],
-        -1,
+        in_x[:, None, None] & in_y[None, :, None] & in_z[None, None, :], model.ramp[pick], -1
     ).astype(np.int8)
     out.shade = model.shade[pick].copy()
     out.glow = model.glow[pick] & (out.ramp >= 0)

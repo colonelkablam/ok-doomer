@@ -43,7 +43,7 @@ def register_boss(
     health: int = 600,  # ~60 staples alone (decided 22 Dec 2026, to tune in play)
     health_per_player: int = 300,
     speed: float = 2.2,  # a stride, under a player's walk (3.5)
-    radius: float = 0.3,
+    radius: float = 0.34,  # broad (drawn ~1.4 times a player's width)
     height: float = 0.8,  # a head taller than a Manager (0.7)
     sight: float = 14.0,
     keep_range: float = 4.0,
