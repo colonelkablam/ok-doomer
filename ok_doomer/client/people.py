@@ -786,11 +786,13 @@ def _boss_figure(look: BossLook, stance: Stance, hand: str = "") -> VoxelModel:
     if hand == "thrown":
         x, z, y = in_hand(stance.right_arm, THICK_ARM_Y[1])
         m.box((x - 2, x + 2), y, (z - 3, z + 2), *look.thrown)
-    if look.held == "phone":  # a brick phone: a dark block, its aerial up
+    if (
+        look.held == "phone"
+    ):  # a brick phone: a tall dark block (9: the user, 23 Dec 2026), its aerial up
         x, z, y = in_hand(stance.left_arm, THICK_ARM_Y[0])
-        m.box((x - 1, x + 2), y, (z - 3, z + 4), GREY, 3.0)
-        m.box((x, x + 1), (y[0] + 1, y[0] + 2), (z + 4, z + 7), GREY, 1.0)
-        m.box((x + 2, x + 3), (y[0] + 1, y[1] - 1), (z, z + 3), STEEL, 10.0)  # its keys
+        m.box((x - 1, x + 2), y, (z - 4, z + 5), GREY, 3.0)
+        m.box((x, x + 1), (y[0] + 1, y[0] + 2), (z + 5, z + 8), GREY, 1.0)
+        m.box((x + 2, x + 3), (y[0] + 1, y[1] - 1), (z - 1, z + 3), STEEL, 10.0)  # its keys
     return m
 
 
