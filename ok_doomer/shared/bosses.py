@@ -68,6 +68,7 @@ def register_boss(
     slam_speed: float = 4.0,
     slam_damage: int = 15,
     slam_wind_up: float = 0.7,
+    heft: float = 0.5,  # a shove (the mop) moves it 0.75 cells: near a pillar, a daze
     enrage_at: float = 0.5,
     enraged_pace: float = 1.3,
     enraged_haste: float = 1.35,
@@ -145,6 +146,7 @@ def register_boss(
             attacks=(f"{name}_charge", thrown, f"{name}_slam"),
             brain="boss",
             knock=0.003,
+            heft=heft,
             keep_range=keep_range,
             weights={"aggression": 0.8, "caution": 0.1, "curiosity": 0.7},
             health_per_player=health_per_player,

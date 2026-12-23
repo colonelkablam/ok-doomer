@@ -42,15 +42,26 @@ from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.combat import hurt
 from ok_doomer.shared.doors import DOUBLE, HINGED
 from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, Mind, Sighting
-from ok_doomer.shared.events import DoorToggled, EnemyAlerted, EnemyHurt, Event, Fired
+from ok_doomer.shared.events import (
+    BossDazed,
+    DoorToggled,
+    EnemyAlerted,
+    EnemyHurt,
+    EnemyShoved,
+    Event,
+    Fired,
+)
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.raycast import cast_ray
 from ok_doomer.shared.sim import door_panels
-from ok_doomer.shared.steering import routes, shove, slide
+from ok_doomer.shared.steering import push, routes, shove, slide
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.things import EXIT_SIGN
+from ok_doomer.shared.weapons import STAGGER_SECONDS
 from ok_doomer.shared.world import World
 
+SHOVED_SECONDS = 0.5  # a shoved boss's slide: a wall in it, this soon, dazes it
+SHOVE_DAZE = 1.2  # seconds dazed, shoved into a wall
 WAVE_WIDTH = 0.35  # cells: a slam ring's band, behind its front (and a tick's travel)
 THINK_TICKS = 6  # an enemy looks round once in this many ticks (10 a second at 60)
 FEEL = 1.0  # cells: this near, it notices you behind it
@@ -77,7 +88,10 @@ def think(world: World, events: Iterable[Event]) -> None:
         if mind is None:
             mind = world.minds[enemy.id] = Mind(home=(enemy.x, enemy.y, enemy.angle))
         _feel_pain(world, enemy, mind, events)
+        x0, y0, knock = enemy.x, enemy.y, mind.knock
         slide(world, enemy, mind)
+        if enemy.kind.boss:
+            _slid_into(world, enemy, mind, x0, y0, knock)
         _spread(world, enemy, mind)
         if (world.tick + enemy.id) % THINK_TICKS == 0:
             _look(world, enemy, mind)
@@ -154,6 +168,47 @@ def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> N
                 _know(world, enemy, mind, e.by, by.x, by.y, "pain")
                 shove(world, enemy, mind, by.x, by.y, e.shove)
             stun(world, enemy, mind)
+        elif isinstance(e, EnemyShoved) and e.enemy_id == enemy.id:
+            _shoved(world, enemy, mind, e)
+
+
+def _shoved(world: World, enemy: Enemy, mind: Mind, e: EnemyShoved) -> None:
+    """Shoved (right-click, the mop: shared/weapons.py, STAGGER_SECONDS):
+    pushed back and stopped in its tracks; a boss isn't stopped, nor
+    shoved at all mid-charge (it's braced), but its slide into a wall
+    dazes it (`_slid_into`)."""
+    by = world.players.get(e.by)
+    if by is None or by.dead:
+        return
+    _know(world, enemy, mind, e.by, by.x, by.y, "pain")
+    rate = world.config.tick_rate
+    if enemy.kind.boss:
+        swing = enemy.swing
+        if enemy.swing_at >= 0 and swing is not None and swing.kind == "charge":
+            return
+        mind.shoved_until = world.tick + round(SHOVED_SECONDS * rate)
+    else:
+        mind.pain_until = world.tick + round(STAGGER_SECONDS * rate)
+    push(world, enemy, mind, by.x, by.y, e.push)
+
+
+def _slid_into(
+    world: World, enemy: Enemy, mind: Mind, x0: float, y0: float, knock: tuple[float, float]
+) -> None:
+    """A shoved boss whose slide this tick (`knock`, from (x0, y0)) was
+    stopped short by a wall: dazed, as a charge into one leaves it
+    (SHOVE_DAZE seconds)."""
+    if world.tick >= mind.shoved_until or world.tick < mind.daze_until:
+        return
+    kx, ky = knock
+    speed = math.hypot(kx, ky)
+    if speed * world.config.dt < 0.01:  # (all but stopped anyway)
+        return
+    went = ((enemy.x - x0) * kx + (enemy.y - y0) * ky) / speed
+    if went < 0.5 * speed * world.config.dt:
+        mind.daze_until = world.tick + round(SHOVE_DAZE * world.config.tick_rate)
+        mind.knock, mind.shoved_until = (0.0, 0.0), -1
+        world.events.append(BossDazed(world.tick, enemy.id, enemy.type))
 
 
 def _look(world: World, enemy: Enemy, mind: Mind) -> None:

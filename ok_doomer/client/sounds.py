@@ -270,6 +270,36 @@ def _keyboard(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(swish + 0.25 * _unit(keys))
 
 
+# Right-click (23 Dec 2026). The mop's shove: a short heavy push of air,
+# then (if it lands: `shove_hit`) the mop head's thud into a chest and a
+# grunt of breath knocked out.
+@sound("shove", loudness=0.5)
+def _shove(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    return _swish(rate, rng, 0.2, 120.0, 1200.0, 0.3)
+
+
+@sound("shove_hit", variants=2, loudness=0.75)
+def _shove_hit(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    t = _time(rate, 0.3)
+    thud = _body(rate, rng, t, 300 if variant == 0 else 380, 0.06)
+    slap = _unit(_band(_noise(rng, len(t)), rate, 200, 1800) * _decay(t, 0.001, 0.02))
+    breath = _unit(_band(_noise(rng, len(t)), rate, 500, 2200) * _decay(t, 0.02, 0.07, 0.04))
+    return np.asarray(_unit(thud) + 0.5 * slap + 0.35 * breath)
+
+
+# The keyboard's block: a blow taken on the case, a hard hollow knock and
+# its keys jumping in it (no keycaps fly: it's held, not swung).
+@sound("block", variants=2, loudness=0.7)
+def _block(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    t = _time(rate, 0.25)
+    pitch = (340.0 if variant == 0 else 400.0) * (1 - 0.25 * (1 - np.exp(-t / 0.03)))
+    phase = 2 * np.pi * np.cumsum(pitch) / rate
+    knock = (np.sin(phase) + 0.4 * np.sin(2.3 * phase)) * _decay(t, 0.0005, 0.04)
+    crack = _unit(_band(_noise(rng, len(t)), rate, 1200, 7000) * _decay(t, 0.0003, 0.005))
+    keys = _rattle(rate, rng, t, 0.01, 0.12, 120)
+    return np.asarray(_unit(knock) + 0.4 * crack + 0.3 * _unit(keys))
+
+
 @sound("fire_fists", variants=len(PUNCHES), loudness=0.45)
 def _fists(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return _swish(rate, rng, *PUNCHES[variant % len(PUNCHES)])

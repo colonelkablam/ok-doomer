@@ -229,6 +229,33 @@ class WeaponPickedUp(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class Shoved(Event):
+    """A player shoved (right-click, a weapon with `alt` "shove"): the server
+    then works out whom (shared/attacks.py, `EnemyShoved`)."""
+
+    player_id: int
+    weapon: str
+
+
+@dataclass(frozen=True, slots=True)
+class EnemyShoved(Event):
+    """An enemy shoved back `push` cells by player `by`."""
+
+    enemy_id: int
+    enemy: str
+    by: int
+    push: float
+
+
+@dataclass(frozen=True, slots=True)
+class Blocked(Event):
+    """A player's block took `stopped` off a hit (all of it: a thrown thing)."""
+
+    player_id: int
+    stopped: int
+
+
+@dataclass(frozen=True, slots=True)
 class Fired(Event):
     """A player used their weapon (swung the mop): the server then works out
     what it hit (shared/attacks.py); the client animates it."""

@@ -341,7 +341,7 @@ def _strike(world: World, enemy: Enemy, attack: EnemyAttack) -> None:
     heights = (enemy.z + attack.sweep[0], enemy.z + attack.sweep[1])
     for victim in in_reach(world, enemy, attack.reach, attack.arc, heights, enemies=False):
         if isinstance(victim, PlayerState):
-            hurt(world, victim, attack.damage, what=enemy.kind.title)
+            hurt(world, victim, attack.damage, what=enemy.kind.title, source=(enemy.x, enemy.y))
 
 
 def _throw(
@@ -557,7 +557,7 @@ def _rush(world: World, enemy: Enemy, mind: Mind, attack: EnemyAttack) -> bool:
         dx, dy = p.x - enemy.x, p.y - enemy.y
         ahead = dx * cx + dy * cy
         if -0.1 <= ahead <= reach + step and abs(dx * cy - dy * cx) <= reach:
-            hurt(world, p, attack.damage, what=enemy.kind.title)
+            hurt(world, p, attack.damage, what=enemy.kind.title, source=(enemy.x, enemy.y))
             mind.rushed_into = True
             return False
     x0, y0 = enemy.x, enemy.y

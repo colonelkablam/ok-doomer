@@ -42,6 +42,7 @@ def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
         ("LOOK", "MOUSE"),
         ("TURN", _keys((*c.turn_left, *c.turn_right)) or "-"),
         ("FIRE", fire),
+        ("BLOCK / SHOVE", " / ".join(["RIGHT MOUSE", *(key_name(k) for k in c.alt)])),
         ("WEAPON", weapons),
         ("USE", _keys(c.use)),
         ("SPECIAL", f"{_keys(c.boost) or '-'}  (WITH {BOOST_MIN} CHARGE)"),

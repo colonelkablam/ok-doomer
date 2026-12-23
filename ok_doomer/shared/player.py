@@ -36,6 +36,11 @@ class PlayerState:
     boost_held: bool = False  # last tick's boost key: one press, one go
     rummaging: int = -1
     rummage_at: int = 0
+    # Right-click (shared/weapons.py, GUARD_ARC): blocking now; last tick's
+    # button (a shove is a press); the tick the next shove's ready.
+    guarding: bool = False
+    alt_held: bool = False
+    alt_ready_at: int = 0
 
     @property
     def dead(self) -> bool:
@@ -62,3 +67,4 @@ class PlayerInput:
     fire: bool = False  # use the weapon in hand, as often as it allows
     weapon: int = 0  # switch to the weapon in this slot
     boost: bool = False  # go berserk (Q), held: a press counts
+    alt: bool = False  # right-click, held: block (the keyboard), shove (the mop: a press)

@@ -158,6 +158,9 @@ class EnemyType:
     weave: float = 0.0
     pace_spread: float = 0.0
     knock: float = 0.0
+    # How far a shove moves it (right-click, the mop: shared/weapons.py),
+    # times the weapon's `push`: 1, the full push; a heavier enemy less.
+    heft: float = 1.0
     # One that throws: chasing someone it can see, it stops `keep_range`
     # cells off (0: it closes in), and nearer than `too_close` it backs off
     # (shared/brains.py, back_off).
@@ -246,6 +249,7 @@ MANAGER = register_enemy_type(
         weave=20.0,
         pace_spread=0.1,
         knock=0.015,
+        heft=0.8,  # a shove, 1.2 cells
         keep_range=6.0,
         too_close=2.5,
         weights={"aggression": 0.5, "caution": 0.5, "curiosity": 0.5},
@@ -396,6 +400,7 @@ class Mind:
     # (run into a wall) until; its slam's ring: (x, y, tick it began), and
     # who it's hit (shared/ai.py spreads it).
     rest_until: int = -1
+    shoved_until: int = -1  # shoved (right-click): a wall it slides into dazes a boss
     last_move: str = ""
     rush: float = 0.0
     rushed_into: bool = False

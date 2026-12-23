@@ -72,12 +72,17 @@ def shove(world: World, enemy: Enemy, mind: Mind, fx: float, fy: float, damage: 
     """A hit from (fx, fy) shoving as hard as `damage` points: it slides
     away from there, its type's `knock` cells a point, all told (`slide`
     moves it)."""
+    push(world, enemy, mind, fx, fy, enemy.kind.knock * damage)
+
+
+def push(world: World, enemy: Enemy, mind: Mind, fx: float, fy: float, cells: float) -> None:
+    """Pushed away from (fx, fy) `cells`, all told (`slide` moves it)."""
     dx, dy = enemy.x - fx, enemy.y - fy
     d = math.hypot(dx, dy)
-    if d < _EPS or enemy.kind.knock <= 0.0:
+    if d < _EPS or cells <= 0.0:
         return
     # A slide starting at v, keeping KNOCK_DECAY a tick, goes v dt / (1 - KNOCK_DECAY).
-    v = enemy.kind.knock * damage * (1.0 - KNOCK_DECAY) / world.config.dt
+    v = cells * (1.0 - KNOCK_DECAY) / world.config.dt
     kx, ky = mind.knock
     mind.knock = (kx + dx / d * v, ky + dy / d * v)
 

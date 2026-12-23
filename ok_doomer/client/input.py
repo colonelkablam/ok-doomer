@@ -30,6 +30,7 @@ class Action(Enum):
     USE = "use"
     FIRE = "fire"
     BOOST = "boost"
+    ALT = "alt"  # right-click: block (the keyboard), shove (the mop)
 
 
 class InputSource(Protocol):
@@ -55,6 +56,7 @@ def compose_input(
         fire=Action.FIRE in actions,
         weapon=weapon,
         boost=Action.BOOST in actions,
+        alt=Action.ALT in actions,
     )
 
 
@@ -116,9 +118,12 @@ class KeyboardMouseInput:
         it's captured (the click that captures it doesn't)."""
         pressed = pygame.key.get_pressed()
         actions = {action for code, action in self._bindings if keyboard and pressed[code]}
-        button = pygame.mouse.get_pressed()[0]
+        buttons = pygame.mouse.get_pressed()
+        button = buttons[0]
         if self.captured and button and self._fire_armed:
             actions.add(Action.FIRE)
+        if self.captured and buttons[2]:
+            actions.add(Action.ALT)
         self._fire_armed = self._fire_armed or not button
         weapon = next(
             (i + 1 for i, code in enumerate(self._weapon_keys) if keyboard and pressed[code]), 0

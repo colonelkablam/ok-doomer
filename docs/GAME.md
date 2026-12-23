@@ -666,6 +666,26 @@ of the floor, round buttons under it, the top one lit as it rides up.
   by its lower corners, keys towards you, low in the view; raised
   overhead and brought down into the middle. Lying about, it stands on
   its edge, keys out. Others see it held up by one end like a club.
+- **Right-click** [built 23 Dec 2026, `claude/floor-boss`]: each class's
+  melee weapon has a second use, different on purpose (the user: "trying
+  to make different mechanics"; a block for the keyboard, a push-back,
+  not a block, for the mop). The **keyboard's block**, held: the
+  keyboard up across your view, keys to you; it stops 70% of a blow from
+  in front (60 degrees either side of where you face) and all of a thrown
+  thing (a memo, a brochure, a staple), but not a slam's ring along the
+  floor (jump that). Blocking you walk at half speed and can't attack:
+  the IT Guy's 80 health gets an answer of skill, not more numbers. The
+  **mop's shove**, a press, every 3 s: the mop head jabbed out at them,
+  no damage; the enemies within a cell (45 degrees either side) are
+  pushed back 1.5 cells (a Middle Manager 1.2: `EnemyType.heft`) and
+  stopped in their tracks 0.6 s, a swing they'd started cancelled. Room
+  to breathe for the tank, who wants them at mop's length, or a Manager
+  pushed back before it throws. A boss isn't stopped (0.75 cells: heft
+  0.5), and is braced against it mid-charge (or the Caretaker could stop
+  every charge), but shoved into a wall or a pillar it's dazed 1.2 s:
+  the cover in its room is the Caretaker's as well as the IT Guy's.
+  Right mouse button (or `alt` keys). Players aren't shoved. [Not yet:
+  others don't see your keyboard raised; tuning by play.]
 - **Fists** [built 11 Dec 2026, the user: "a default punch fist"]:
   everyone's, from the start and after dying, never dropped. Jabs: one
   fist, your right, low and right of the middle, punching out and up

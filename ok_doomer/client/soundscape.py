@@ -80,6 +80,7 @@ from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.doors import DOUBLE, HINGED, LIFT, SLIDING, Door
 from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, EnemyAttack
 from ok_doomer.shared.events import (
+    Blocked,
     BoostEnded,
     BoostRefused,
     BoostStarted,
@@ -94,12 +95,14 @@ from ok_doomer.shared.events import (
     EnemyAttacked,
     EnemyDied,
     EnemyHurt,
+    EnemyShoved,
     Event,
     Fired,
     Hurt,
     PassPickedUp,
     Refreshed,
     RummageStarted,
+    Shoved,
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
@@ -359,6 +362,13 @@ class Soundscape:
                 self._blow(ev.by, who, enemies, e.x, e.y, False)
                 if ev.health > 0 and self._cry(now, "enemy", e.id):  # dead: its death instead
                     self.speaker.at(f"{voice(e)}_hurt", e.x, e.y)
+            elif isinstance(ev, Shoved) and ev.player_id in who:
+                self._from(who[ev.player_id], "shove", me)
+            elif isinstance(ev, EnemyShoved) and ev.enemy_id in what:
+                e = what[ev.enemy_id]
+                self.speaker.at("shove_hit", e.x, e.y)
+            elif isinstance(ev, Blocked) and ev.player_id in who:
+                self._from(who[ev.player_id], "block", me)
             elif isinstance(ev, BossSlammed):
                 self.speaker.at("slam", ev.x, ev.y)
             elif isinstance(ev, BossDazed | BossEnraged) and ev.enemy_id in what:

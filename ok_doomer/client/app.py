@@ -41,7 +41,7 @@ from ok_doomer.client.soundscape import Soundscape
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.tips import TIP_SECONDS, Tips
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
-from ok_doomer.shared.events import Fired
+from ok_doomer.shared.events import Fired, Shoved
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.weapons import WEAPONS
 
@@ -204,6 +204,8 @@ def _play(
         feedback.handle(events, session.me(), now)
         for happened in events:
             console.add(console_line(happened, names))
+            if isinstance(happened, Shoved) and happened.player_id == session.me():
+                held.shoved(now)  # (not predicted: it waits for the server's word)
             if not isinstance(happened, Fired) or happened.player_id != session.me():
                 continue
             if not firing.confirmed():  # the server fired one we didn't guess
@@ -276,7 +278,8 @@ def _play(
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
         if you is not None and not you.dead and you.weapon:
             held.wear(you.look)  # as the server has it (the same, unless changed)
-            held.draw(scene, you.weapon, now, renderer.light_at(you.x, you.y), bob.sway())
+            light = renderer.light_at(you.x, you.y)
+            held.draw(scene, you.weapon, now, light, bob.sway(), you.guarding)
         if show_map or show_ai:
             automap.draw(
                 scene, camera.x, camera.y, camera.angle, show_ai, AI_SIZE if show_ai else SIZE
