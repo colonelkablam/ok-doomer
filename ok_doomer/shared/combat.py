@@ -13,7 +13,15 @@ at none they die and stay dead, lying where they fell.
 """
 
 from ok_doomer.shared.enemies import Enemy
-from ok_doomer.shared.events import Died, EnemyDied, EnemyHurt, Hurt, MatchStarted, MatchWon
+from ok_doomer.shared.events import (
+    BossEnraged,
+    Died,
+    EnemyDied,
+    EnemyHurt,
+    Hurt,
+    MatchStarted,
+    MatchWon,
+)
 from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import equip, max_health
@@ -46,8 +54,11 @@ def hurt_enemy(
     `shove` times as hard as it hurts (WeaponType.shove)."""
     if victim.dead or amount <= 0:
         return
+    calm = not victim.enraged
     victim.health = max(0, victim.health - amount)
     victim.hurt_at = world.tick
+    if calm and victim.enraged:  # (a boss, below its enrage_at)
+        world.events.append(BossEnraged(world.tick, victim.id, victim.type))
     world.events.append(
         EnemyHurt(world.tick, victim.id, victim.type, amount, by, victim.health, amount * shove)
     )

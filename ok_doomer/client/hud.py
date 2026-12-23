@@ -12,7 +12,16 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ok_doomer.client.palette import COLORMAP, GREEN, GREY, LIGHT_LEVELS, U8Array, colour_index
+from ok_doomer.client.palette import (
+    BRICK,
+    COLORMAP,
+    GREEN,
+    GREY,
+    LIGHT_LEVELS,
+    ORANGE,
+    U8Array,
+    colour_index,
+)
 from ok_doomer.client.pixelart import FONT_3X5, FONT_5X7
 from ok_doomer.client.render import Renderer
 from ok_doomer.client.text import Font as Font
@@ -23,6 +32,7 @@ from ok_doomer.client.text import text_mask as text_mask
 from ok_doomer.client.text import text_width as text_width
 from ok_doomer.shared.building import floor_name
 from ok_doomer.shared.dispensers import DISPENSERS
+from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.events import (
     BoostEnded,
     BoostRefused,
@@ -233,6 +243,31 @@ NAME_BACK = colour_index(GREY, 0)  # black: an outline, or a panel behind
 # (black).
 PANEL_STYLE = "shade"
 SHADE = LIGHT_LEVELS * 15 // 32  # a shaded panel: the game this far towards black
+
+
+BOSS_BAR = colour_index(BRICK, 12)  # a boss's health: red
+BOSS_RAGE = colour_index(ORANGE, 14)  # enraged: hotter
+BOSS_BAR_EMPTY = colour_index(GREY, 3)
+BOSS_BAR_WIDTH = 160  # pixels, before scaling
+
+
+def draw_boss_bar(pixels: U8Array, boss: Enemy | None, scale: int = 1) -> None:
+    """The boss you're fighting, across the top of the view: its title, and
+    under it its health as a long bar (red; orange once enraged)."""
+    if boss is None:
+        return
+    w, _ = pixels.shape
+    title = boss.kind.title.removeprefix("the ").upper()
+    line = 7 * scale
+    draw_text(pixels, title, FONT_5X7, w / 2, 3 * scale + line, scale)
+    width = min(w - 16, BOSS_BAR_WIDTH * scale)
+    left, row, tall = (w - width) // 2, 5 * scale + line, 3 * scale
+    pixels[left - 1 : left + width + 1, row - 1 : row + tall + 1] = NAME_BACK
+    pixels[left : left + width, row : row + tall] = BOSS_BAR_EMPTY
+    share = max(0.0, boss.health / max(1, boss.max_health))
+    pixels[left : left + round(width * share), row : row + tall] = (
+        BOSS_RAGE if boss.enraged else BOSS_BAR
+    )
 
 
 def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) -> None:

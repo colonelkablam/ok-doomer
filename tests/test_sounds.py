@@ -10,11 +10,20 @@ from ok_doomer.client.audio import Audio, stereo
 from ok_doomer.client.bob import STEP_CELLS
 from ok_doomer.client.config import AudioConfig
 from ok_doomer.client.sounds import SOUNDS, _band, bank, save_wavs
-from ok_doomer.client.soundscape import AMBIENCE, CUBICLE, DOOR_FAMILY, LAND_SPEED, Soundscape
+from ok_doomer.client.soundscape import (
+    AMBIENCE,
+    CUBICLE,
+    DOOR_FAMILY,
+    LAND_SPEED,
+    Soundscape,
+    call_for,
+    hit_sound,
+    voice,
+)
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.doors import HINGED, LIFT, SLIDING, Door
-from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, ENEMY_TYPES, Enemy
 from ok_doomer.shared.events import (
     CubicleDoorUsed,
     Died,
@@ -485,9 +494,14 @@ def test_every_blow_and_pickup_the_soundscape_can_name_has_its_sound() -> None:
     for weapon in WEAPONS:
         assert f"hit_{weapon}" in SOUNDS
     for kind in ENEMY_TYPES.values():
-        assert f"{kind.name}_hurt" in SOUNDS
+        e = Enemy(1, kind.name, 0.0, 0.0, 0.0, kind.health)
+        for call in ("hurt", "alert", "search", "moan", "death"):
+            assert f"{voice(e)}_{call}" in SOUNDS
+        if kind.boss:
+            assert "boss_enraged" in SOUNDS and "slam" in SOUNDS and "dazed" in SOUNDS
         for attack in kind.attacks:
-            assert f"hit_{attack}" in SOUNDS
+            assert hit_sound(ENEMY_ATTACKS[attack]) in SOUNDS
+            assert call_for(e, attack) in SOUNDS
     for pickup in (*AMMO_PICKUPS, *PICKUP_EFFECTS):
         assert f"pickup_{pickup}" in SOUNDS
     for name in ("hurt", "death", "pickup_weapon", "pickup_pass"):

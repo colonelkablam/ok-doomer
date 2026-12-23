@@ -657,3 +657,170 @@ def held_keyboard() -> VoxelModel:
 
 
 HELD_MODELS = {"staple_gun": held_staple_gun, "mop": held_mop, "keyboard": held_keyboard}
+
+
+# -- floor bosses (shared/bosses.py; GAME.md, Enemies, "The Boss") -----------
+#
+# One figure for every boss, a head taller and broader than the Manager
+# (BOSS_SCALE: drawn at its type's height): the possessed skin and glowing
+# eyes, slicked hair; what makes one boss another is a BossLook (its suit or
+# shirtsleeves, its tie, braces, what it carries), and a boss with none of
+# its own (a generated one) wears DEFAULT_BOSS_LOOK, a grey suit.
+
+
+@dataclass(frozen=True, slots=True)
+class BossLook:
+    outfit: Outfit  # top: the jacket (or, with none, the shirt), legs: trousers
+    jacket: bool = True  # a suit jacket, open over the shirt; else shirtsleeves
+    shirt: Colour = (CREAM, 15.0)
+    tie: Colour = (BRICK, 9.0)
+    braces: Colour | None = None  # over the shirt, front and back
+    held: str = ""  # in the left hand, standing and walking: "phone" (a brick phone)
+    thrown: Colour = (CREAM, 15.0)  # what it throws, drawn in the hand winding up
+
+
+DEFAULT_BOSS_LOOK = BossLook(
+    Outfit(skin=(MOSS, 12.0), hair=(GREY, 2.5), top=(GREY, 7.0), legs=(GREY, 5.0))
+)
+# Floor 1's: the Sales Manager in shirtsleeves, red braces, a loud yellow
+# tie, charcoal trousers, a brick phone always in his hand.
+BOSS_LOOKS: dict[str, BossLook] = {
+    "sales_manager": BossLook(
+        Outfit(skin=(MOSS, 12.5), hair=(GREY, 1.0), top=(CREAM, 14.5), legs=(GREY, 3.5)),
+        jacket=False,
+        tie=(OCHRE, 15.0),
+        braces=(BRICK, 8.0),
+        held="phone",
+        thrown=(STEEL, 15.0),
+    ),
+}
+BOSS_SCALE = 1.12  # its height (0.8 walls) over the figure's (~0.72)
+
+BOSS_STAND = Stance(Leg(4, 2, out=4), Leg(-4, 2, out=4), left_arm=8, right_arm=8, arms_out=8)
+BOSS_STRIDE = (  # heavy, a swagger: arms swinging wide
+    Stance(Leg(22, 6), Leg(-18, 12), left_arm=-18, right_arm=18, arms_out=8),
+    Stance(Leg(0, 0), Leg(8, 40), left_arm=0, right_arm=0, arms_out=8),
+    Stance(Leg(-18, 12), Leg(22, 6), left_arm=18, right_arm=-18, arms_out=8),
+    Stance(Leg(8, 40), Leg(0, 0), left_arm=0, right_arm=0, arms_out=8),
+)
+# Its moves (shared/bosses.py), each a warning then the blow:
+# - the charge: crouched low, leaning in, arms back (the warning); then
+#   running, bent forward, shoulder first;
+# - the volley: the Manager's throw, bigger;
+# - the slam: both fists up over its head (the warning); then down on the
+#   floor, crouched;
+# - dazed: rocked back, arms out, a knee going.
+BOSS_CHARGE_WIND_UP = Stance(Leg(40, 60), Leg(-25, 45), left_arm=-35, right_arm=-35, lean=35)
+BOSS_CHARGING = Stance(Leg(45, 25), Leg(-35, 50), left_arm=50, right_arm=-45, lean=42)
+BOSS_THROW_WIND_UP = Stance(Leg(10, 4), Leg(-14, 8), left_arm=80, right_arm=205, lean=-10)
+BOSS_THROW = Stance(Leg(24, 10), Leg(-18, 6), left_arm=-10, right_arm=75, lean=18)
+BOSS_SLAM_WIND_UP = Stance(
+    Leg(6, 4, out=8), Leg(-6, 4, out=8), left_arm=172, right_arm=172, lean=-8
+)
+BOSS_SLAM = Stance(Leg(70, 100, out=10), Leg(55, 90, out=10), left_arm=55, right_arm=55, lean=45)
+BOSS_DAZED = Stance(Leg(-6, 8), Leg(14, 30), left_arm=60, right_arm=40, arms_out=50, lean=-15)
+
+
+def boss(
+    look: BossLook = DEFAULT_BOSS_LOOK, stance: Stance = BOSS_STAND, hand: str = ""
+) -> VoxelModel:
+    """A boss in `look`, in `stance`, holding `hand` in the right ("thrown":
+    what it throws, about to; its `look.held` in the left whatever)."""
+    o = look.outfit
+    upper = _upper_body(MANAGER_LOOK, replace(o, top=look.shirt if not look.jacket else o.top))
+    upper.box((-2, 3), (-6, 6), (21, 33), *_shade(look.shirt if not look.jacket else o.top, 0.5))
+    upper.box((2, 3), (-3, 3), (21, 33), *look.shirt)  # the shirt front
+    upper.box((3, 4), (-1, 1), (22, 31), *look.tie)  # a wide tie
+    upper.box((3, 4), (-1, 1), (31, 33), *_shade(look.tie, -2.0))
+    if look.jacket:
+        for y in ((-4, -2), (2, 4)):  # lapels
+            upper.box((2, 4), y, (24, 33), *_shade(o.top, 1.0))
+        upper.box((-2, 3), (-7, -5), (31, 34), *o.top)  # shoulder pads
+        upper.box((-2, 3), (5, 7), (31, 34), *o.top)
+    if look.braces is not None:
+        for y in ((-4, -3), (3, 4)):  # up the front, over the shoulders, down the back
+            upper.box((3, 4), y, (21, 33), *look.braces)
+            upper.box((-3, -2), y, (21, 33), *look.braces)
+            upper.box((-3, 4), y, (32, 33), *look.braces)
+    for y in ((-3, -1), (1, 3)):  # the eyes, glowing
+        upper.box((2, 3), y, (38, 40), *DRONE_EYE, glow=True)
+    upper.box((-4, 3), (-3, 3), (42, 44), *o.hair)  # slicked back
+    upper.box((-4, -3), (-3, 3), (38, 43), *o.hair)
+    sleeves = replace(o, top=o.top if look.jacket else look.shirt)
+    m = _figure(stance, upper, "1", sleeves)
+    hip = stance.hip if stance.hip is not None else _hip_height(stance)
+    sx, sz = _rotated(SHOULDER, hip, stance.lean)
+
+    def in_hand(arm: float, y: tuple[int, int]) -> tuple[int, int, tuple[int, int]]:
+        a = math.radians(arm)
+        hx = sx + (ARM + HAND) * math.sin(a)
+        hz = sz - 0.5 - (ARM + HAND) * math.cos(a)
+        return round(hx), round(hz), (y[0] - 1, y[1] + 1)
+
+    if hand == "thrown":
+        x, z, y = in_hand(stance.right_arm, RIGHT_ARM_Y)
+        m.box((x - 2, x + 2), y, (z - 3, z + 2), *look.thrown)
+    if look.held == "phone":  # a brick phone: a dark block, its aerial up
+        x, z, y = in_hand(stance.left_arm, LEFT_ARM_Y)
+        m.box((x - 1, x + 2), y, (z - 3, z + 4), GREY, 3.0)
+        m.box((x, x + 1), (y[0] + 1, y[0] + 2), (z + 4, z + 7), GREY, 1.0)
+        m.box((x + 2, x + 3), (y[0] + 1, y[1] - 1), (z, z + 3), STEEL, 10.0)  # its keys
+    return scaled(m, BOSS_SCALE)
+
+
+def boss_lying(look: BossLook = DEFAULT_BOSS_LOOK) -> VoxelModel:
+    """Beaten, on its back (its eyes still lit)."""
+    standing = boss(look)
+    return scaled(_laid_down(_unscaled(standing)), BOSS_SCALE)
+
+
+def boss_falling(look: BossLook, degrees: float) -> VoxelModel:
+    return scaled(falling(_unscaled(boss(look, FALLING)), degrees), BOSS_SCALE)
+
+
+def _unscaled(m: VoxelModel) -> VoxelModel:
+    return scaled(m, 1.0 / BOSS_SCALE)
+
+
+def scaled(model: VoxelModel, k: float) -> VoxelModel:
+    """`model` k times its size about its feet's middle (nearest voxel),
+    clipped to the grid."""
+    out = VoxelModel(smooth=model.smooth)
+    c = GRID // 2
+    idx = np.arange(GRID)
+    xy = np.clip(np.round(c + (idx + 0.5 - c) / k - 0.5).astype(int), 0, GRID - 1)
+    z = np.clip(np.round((idx + 0.5) / k - 0.5).astype(int), 0, GRID - 1)
+    inside_xy = (c + (idx + 0.5 - c) / k >= 0) & (c + (idx + 0.5 - c) / k < GRID)
+    inside_z = (idx + 0.5) / k < GRID
+    pick = np.ix_(xy, xy, z)
+    out.ramp = np.where(
+        inside_xy[:, None, None] & inside_xy[None, :, None] & inside_z[None, None, :],
+        model.ramp[pick],
+        -1,
+    ).astype(np.int8)
+    out.shade = model.shade[pick].copy()
+    out.glow = model.glow[pick] & (out.ramp >= 0)
+    return out
+
+
+def brochure() -> VoxelModel:
+    """A glossy sales brochure in flight, folded open: white pages, a red
+    cover band and a blue logo block (sprites: what the Sales Manager throws)."""
+    m = VoxelModel()
+    m.box((-4, 4), (-3, 3), (0, 1), CREAM, 15.0)  # the pages
+    m.box((-4, 4), (-3, -1), (1, 2), BRICK, 10.0)  # the cover, half open
+    m.box((-1, 2), (1, 3), (1, 2), BLUE, 10.0)  # the logo
+    return m
+
+
+def slam_dust() -> VoxelModel:
+    """A puff of carpet dust thrown up by a slam's ring (sprites: drawn
+    round the ring)."""
+    m = VoxelModel()
+    rng = np.random.default_rng(11)
+    for x in range(-5, 6):
+        for y in range(-5, 6):
+            for z in range(0, 9):
+                if x * x + y * y + (z - 3) ** 2 <= 25 + rng.uniform(-6, 2):
+                    m.box((x, x + 1), (y, y + 1), (z, z + 1), WARM_GREY, 11.0 + rng.uniform(-2, 2))
+    return m

@@ -14,7 +14,7 @@ for the direction the thing is seen from, using its map angle.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import numpy.typing as npt
@@ -35,6 +35,7 @@ from ok_doomer.client.palette import (
     U8Array,
 )
 from ok_doomer.client.pixelart import ART_SIZE, BoolArray, Canvas, noise
+from ok_doomer.shared.bosses import BOSS_TYPES
 from ok_doomer.shared.looks import DEFAULT as DEFAULT_LOOK
 from ok_doomer.shared.looks import Look
 
@@ -328,6 +329,17 @@ class EnemyArt:
     wind_up: str  # its swing (EnemyAttack), the warning
     strike: str  # its swing landing
     fall: tuple[str, ...]  # falling dead, in turn, before it lies `dead`
+    # A boss's (shared/bosses.py): each move kind's wind-up and blow (a
+    # charge's blow is its rush, held through it), and dazed.
+    moves: tuple[tuple[str, str, str], ...] = ()  # (kind, wind-up, blow)
+    dazed: str = ""
+
+    def poses(self, kind: str) -> tuple[str, str]:
+        """An attack kind's wind-up and blow: its own, or the usual pair."""
+        for k, wind_up, blow in self.moves:
+            if k == kind:
+                return wind_up, blow
+        return self.wind_up, self.strike
 
     @classmethod
     def named(cls, enemy: str, moves: int) -> "EnemyArt":
@@ -344,9 +356,20 @@ class EnemyArt:
         )
 
 
+BOSS_MOVES = ("charge", "throw", "slam")  # shared/bosses.py's kinds, each its poses
+
+
+def boss_art(name: str) -> EnemyArt:
+    """A boss's sprite names: the usual, and its moves' and dazed."""
+    plain = EnemyArt.named(name, len(people.BOSS_STRIDE))
+    moves = tuple((k, f"{name}_{k}_wind_up", f"{name}_{k}") for k in BOSS_MOVES)
+    return replace(plain, moves=moves, dazed=f"{name}_dazed")
+
+
 ENEMY_ART = {
     "drone": EnemyArt.named("drone", len(people.SHUFFLE)),
     "manager": EnemyArt.named("manager", len(people.STRIDE)),
+    **{name: boss_art(name) for name in BOSS_TYPES},
 }
 
 
@@ -373,7 +396,41 @@ def enemy_sprites() -> dict[str, Sprite]:
             for art, figure in ((drone, people.drone), (manager, people.manager))
             for name, tilt in zip(art.fall, people.FALL_TILTS, strict=True)
         },
+        **{n: sprite for boss in BOSS_TYPES for n, sprite in boss_sprites(boss).items()},
     }
+
+
+def boss_sprites(name: str) -> dict[str, Sprite]:
+    """A boss's poses, baked, in its look (people.BOSS_LOOKS; a boss with
+    none of its own, a generated one, people.DEFAULT_BOSS_LOOK)."""
+    look = people.BOSS_LOOKS.get(name, people.DEFAULT_BOSS_LOOK)
+    art = ENEMY_ART[name]
+    poses = {
+        "charge": (people.BOSS_CHARGE_WIND_UP, people.BOSS_CHARGING, ""),
+        "throw": (people.BOSS_THROW_WIND_UP, people.BOSS_THROW, "thrown"),
+        "slam": (people.BOSS_SLAM_WIND_UP, people.BOSS_SLAM, ""),
+    }
+    out = {
+        art.stand: _baked(people.boss(look)),
+        **{
+            n: _baked(people.boss(look, st))
+            for n, st in zip(art.move, people.BOSS_STRIDE, strict=True)
+        },
+        art.pain: _baked(people.boss(look, people.PAIN)),
+        art.dead: _baked(people.boss_lying(look)),
+        art.wind_up: _baked(people.boss(look, people.BOSS_THROW_WIND_UP, "thrown")),
+        art.strike: _baked(people.boss(look, people.BOSS_THROW)),
+        art.dazed: _baked(people.boss(look, people.BOSS_DAZED)),
+        **{
+            n: _baked(people.boss_falling(look, tilt))
+            for n, tilt in zip(art.fall, people.FALL_TILTS, strict=True)
+        },
+    }
+    for kind, wind_up, blow in art.moves:
+        before, after, hand = poses[kind]
+        out[wind_up] = _baked(people.boss(look, before, hand))
+        out[blow] = _baked(people.boss(look, after))
+    return out
 
 
 # A memo in flight (an enemy's throw: shared/enemies.py, MEMO): a screwed-up
@@ -381,6 +438,16 @@ def enemy_sprites() -> dict[str, Sprite]:
 # Drawn centred on its flight (client/network.py).
 MEMO_SPRITE = "memo"
 MEMO_MIDDLE = people.MEMO_RADIUS  # texels: its centre above the sprite's base
+# What else enemies throw, by projectile kind (its attack's name): the
+# sprite and its middle above its base, in texels. A thrown thing without
+# its own (a generated boss's) is drawn as a memo.
+THROWN: dict[str, tuple[str, int]] = {
+    MEMO_SPRITE: (MEMO_SPRITE, MEMO_MIDDLE),
+    "brochure": ("brochure", 1),
+}
+# A boss's slam ring: puffs of dust round it (client/network.py), ~DUST_GAP apart.
+SLAM_DUST = "slam_dust"
+DUST_GAP = 0.45  # cells
 
 
 # A staple in flight, drawn as pixel lines, not rendered: at its size (a
@@ -445,6 +512,8 @@ def bake_sprites() -> dict[str, Sprite]:
         **enemy_sprites(),
         **{staple_name(k): staple_frames(k) for k in range(STAPLE_POSES)},
         MEMO_SPRITE: _baked(people.memo_ball()),
+        "brochure": _baked(people.brochure()),
+        SLAM_DUST: _baked(people.slam_dust()),
         **{
             tag_name(role, k): _spun(icon, k)
             for role, icon in (("it_guy", floppy_tag()), ("caretaker", hazard_tag()))

@@ -22,7 +22,14 @@ from ok_doomer.client.display import view_rect as view_rect
 from ok_doomer.client.feedback import Feedback, draw_boost
 from ok_doomer.client.firing import FirePrediction
 from ok_doomer.client.help import HINT_SECONDS, draw_help, hint, key_name
-from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
+from ok_doomer.client.hud import (
+    Hud,
+    console_line,
+    draw_boss_bar,
+    draw_name_tags,
+    draw_text,
+    name_tags,
+)
 from ok_doomer.client.input import KeyboardMouseInput
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
@@ -277,6 +284,7 @@ def _play(
         if show_ai:
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
+        draw_boss_bar(scene, session.boss(), rc.message_scale)
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
         hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())

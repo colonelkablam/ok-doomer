@@ -404,8 +404,29 @@ behaviours (see "NPC design" below).
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
 | **HR Rep** | Support | Keeps away from you, buffs nearby enemies | "Performance Review": slows you | Priority target |
-| **The Boss** [planned: `claude/floor-boss`] | Mini-boss | Paces, charges, enrages at half health | Memo volley; desk-slam shockwave | One on every floor (decided 20 Dec 2026): a head of department, from one template, named and titled for the floor (floor 1: the Sales Manager); holds the floor's lift pass |
+| **The Boss** [base built 23 Dec 2026: `claude/floor-boss`; tuning by play open] | Mini-boss | Strides after you to 4 cells and stands its ground; a move, then a rest (0.8 s); enraged below half its health (quicker, quicker to wind up, wider volleys) | A **charge** (crouches, then rushes 8 cells at twice your walk: 20; into a wall, dazed 1.5 s); a **volley** (3 thrown things across 30 degrees, 5 enraged: 8 each); a **slam** (fists up, then down: a ring along the floor out to 5 cells, 15 to anyone on the ground under it: jump it) | One on every floor (decided 20 Dec 2026): a head of department, from one template (below), holding the floor's lift pass. Floor 1's: the **Sales Manager**, in shirtsleeves, red braces and a loud yellow tie, a brick phone in his hand, throwing glossy brochures |
 | **The CEO** | Final boss | Phases: golf putts, then a shredder, then the golden parachute | Varies by phase | Boardroom |
+
+**Bosses from one template** (shared/bosses.py; the user, 22 Dec 2026: "a
+base type that can be built on for generation of unique bosses"). Every
+boss is the same brain and three moves, each answered by one of yours
+(the charge: step aside, then hit it dazed; the volley: sidestep; the
+slam: jump), and `register_boss` gives every number a default: a boss
+is a name, a title and what it throws, and whatever it does differently
+(its health, speed, the charge's reach, the volley's count and fan, the
+slam's reach, when it enrages). Its health scales with the players: 600,
+and 300 more for each past the first, counted when it first acts on
+someone (hits don't stun it). Its look is a `BossLook` (client/people.py:
+suit or shirtsleeves, tie, braces, what it carries), and its voice the
+bosses' own (a big man's, lower than the Manager's), unless it has its
+own. A boss with neither, a generated one, wears the template's grey suit
+and speaks with that voice, so the generator can make a boss with
+nothing but numbers and a title (milestone 7: one per floor, for its
+theme: the Facilities Manager, the Head of HR, the IT Manager, the Finance
+Director were the user's and Claude's ideas, 22 Dec 2026). The health bar
+across the top of the view, with its title, shows once it's after you or
+hurt. [Planned: its own room on each floor; names ("Gary from Sales")
+and varied looks for generated ones; a line or two of speech.]
 
 **How tough each is** (decided 20 Dec 2026). Enemy health is measured
 against the staple gun, the weapon everyone has (10 a hit, one every 0.87 s):

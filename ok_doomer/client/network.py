@@ -35,22 +35,25 @@ from ok_doomer.client.looks import look_sprites
 from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
+    Wave,
     charge_tags,
     ease_eye,
+    fighting_boss,
     lying_pickups,
     rummage,
+    slam_rings,
     static_sprites,
     world_boxes,
 )
 from ok_doomer.client.settings import load_look
 from ok_doomer.client.sprites import (
     HELD_SPRITES,
-    MEMO_MIDDLE,
     MEMO_SPRITE,
     PLAYER_DEAD,
     PLAYER_FALL,
     PLAYER_PAIN,
     TAG_POSES,
+    THROWN,
     armed_name,
     tag_name,
 )
@@ -59,8 +62,8 @@ from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
-from ok_doomer.shared.enemies import Enemy
-from ok_doomer.shared.events import Event, Hurt, PlayerJoined, PlayersHere
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy
+from ok_doomer.shared.events import BossSlammed, Event, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
@@ -364,6 +367,7 @@ class NetworkSession:
         self.history.clear()
         self._strides: dict[int, Stride] = {}  # other players' walks (client/animation.py)
         self._gaits: dict[int, Gait] = {}  # enemies' steps, by id
+        self._waves: list[Wave] = []  # bosses' slam rings going out (session.slam_rings)
         self.predictor.reset(None)  # from the new floor's first update
         self._static = static_sprites(self.mirror.world)
         self._eye = self.mirror.config.movement.eye_height
@@ -386,6 +390,8 @@ class NetworkSession:
         for e in events:
             if isinstance(e, Hurt):  # drawn in pain a moment (sprites)
                 self._hurt_at[e.player_id] = self._clock
+            elif isinstance(e, BossSlammed) and e.attack in ENEMY_ATTACKS:
+                self._waves.append(Wave(e.x, e.y, self._clock, ENEMY_ATTACKS[e.attack]))
         self.predictor.fade(real_dt)
         self.standins.fly(self.mirror.world, real_dt)
         me = self.predictor.player if self.predict else None
@@ -525,7 +531,9 @@ class NetworkSession:
         staples = self._staples() + self.standins.sprites()
         lying = lying_pickups(world, self.mirror.player_id)
         tags = charge_tags(world, self.mirror.player_id, tag_name, TAG_POSES, self._clock)
-        return self._static + lying + others + enemies + staples + tags
+        self._waves = [w for w in self._waves if not w.gone(self._clock)]
+        rings = slam_rings(world, self._waves, self._clock)
+        return self._static + lying + others + enemies + staples + tags + rings
 
     def _staples(self) -> list[SpriteInstance]:
         """Staples in flight, drawn where they are now, not where the last
@@ -546,8 +554,9 @@ class NetworkSession:
                 continue  # yours: the stand-ins (client/standin.py)
             x, y, z = s.x + s.vx * ahead, s.y + s.vy * ahead, s.z + s.vz * ahead
             heading = math.atan2(s.vy, s.vx)
-            if s.kind == MEMO_SPRITE:  # a Middle Manager's
-                out.append(SpriteInstance(MEMO_SPRITE, x, y, z - MEMO_MIDDLE / ART_SIZE, heading))
+            if s.owner < 0:  # an enemy's: a memo, a brochure (a memo if it's none of its own)
+                name, middle = THROWN.get(s.kind, THROWN[MEMO_SPRITE])
+                out.append(SpriteInstance(name, x, y, z - middle / ART_SIZE, heading))
             else:
                 out.append(staple_in_flight(x, y, z, heading, now - s.born * self.mirror.config.dt))
         return out
@@ -557,6 +566,9 @@ class NetworkSession:
 
     def me(self) -> int:
         return self.mirror.player_id
+
+    def boss(self) -> Enemy | None:
+        return fighting_boss(self.mirror.world)
 
     def say(self, text: str) -> None:
         self.connection.send(Say(text))

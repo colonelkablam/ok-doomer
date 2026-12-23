@@ -840,6 +840,168 @@ def _hit_memo(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(0.7 * slap + 0.5 * _unit(crinkle))
 
 
+# -- floor bosses (shared/bosses.py) -----------------------------------------
+# Any boss without sounds of its own (`<type>_hurt`, ...) is heard by these
+# (client/soundscape.py, `voice`): a big man's voice, lower than the
+# Manager's (85-110 Hz), loud and bullying, a little rough; a cry as each
+# move winds up (`boss_<move kind>`), the floor's boom, the daze, the rage.
+
+
+@sound("boss_moan", variants=2, loudness=0.55)
+def _boss_moan(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Idle: 0 a satisfied "mm-HM", 1 a heavy "hrrm", clearing his throat."""
+    low = rng.uniform(88, 96)
+    if variant == 0:
+        mm = _voice(rate, rng, 0.2, (low * 1.05, low), (MM, MM), 0.0, 0.4, tilt=1.3)
+        hm = _voice(rate, rng, 0.32, (low * 1.3, low * 1.1), (MM, MM), 0.0, 0.3, tilt=1.3)
+        return _then(rate, mm, 0.06, hm)
+    return _voice(rate, rng, 0.55, (low, low * 0.9), (UH, MM), 0.25, 0.3, tilt=1.25, harsh=0.5)
+
+
+@sound("boss_alert", variants=2, loudness=0.9)
+def _boss_alert(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """It's seen you: 0 a bellowed "RIGHT!" (falling), 1 "YOU!" (rising)."""
+    low = rng.uniform(95, 105)
+    if variant == 0:
+        return _voice(
+            rate, rng, 0.5, (low * 1.6, low * 1.1), (AH, EH), 0.15, 0.2,
+            breathy=0.1, tilt=0.8, harsh=0.6, snarl=0.3,
+        )  # fmt: skip
+    return _voice(
+        rate, rng, 0.45, (low * 1.2, low * 1.55), (OO, OO), 0.1, 0.3,
+        rise=0.1, tilt=0.85, harsh=0.5, snarl=0.25,
+    )  # fmt: skip
+
+
+@sound("boss_search", variants=2, loudness=0.45)
+def _boss_search(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Lost you: 0 a low, drawn-out "hmmm", 1 a growled "where...?"."""
+    low = rng.uniform(85, 92)
+    if variant == 0:
+        return _voice(rate, rng, 0.8, (low * 1.1, low * 0.9), (MM, MM), 0.0, 0.3, tilt=1.3)
+    return _voice(rate, rng, 0.55, (low * 1.15, low), (OO, UH), 0.2, 0.3, harsh=0.4)
+
+
+@sound("boss_charge", loudness=1.0)
+def _boss_charge(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A charge's wind-up, the warning: a rising, roaring "RRRAAAH"."""
+    low = rng.uniform(90, 98)
+    return _voice(
+        rate, rng, 0.8, (low, low * 1.7), (UH, AH), 0.6, 0.85,
+        breathy=0.2, tilt=0.75, harsh=0.8, snarl=0.6,
+    )  # fmt: skip
+
+
+@sound("boss_throw", variants=2, loudness=0.9)
+def _boss_throw(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A volley's wind-up: "HAH!" (0) or "TAKE IT!" (1), barked."""
+    low = rng.uniform(110, 120)
+    hah = _voice(
+        rate, rng, 0.3, (low * 1.3, low), (AH, UH), 0.2, 0.1,
+        breathy=0.2, tilt=0.75, harsh=0.7, snarl=0.35,
+    )  # fmt: skip
+    if variant == 0:
+        return hah
+    take = _voice(rate, rng, 0.18, (low * 1.4, low * 1.3), (EH, EH), 0.1, 0.3, harsh=0.5)
+    return _then(rate, take, 0.04, hah)
+
+
+@sound("boss_slam", loudness=0.95)
+def _boss_slam(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A slam's wind-up: a long, straining "hnnnNNNGH" as the fists go up."""
+    low = rng.uniform(85, 92)
+    return _voice(
+        rate, rng, 0.7, (low, low * 1.4), (MM, UH), 0.5, 0.9,
+        breathy=0.15, tilt=1.0, harsh=0.7, snarl=0.4,
+    )  # fmt: skip
+
+
+@sound("slam", loudness=1.0)
+def _slam(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The fists hitting the floor: a deep boom and the floor shuddering
+    after it (the ring going out), a rattle of things on desks."""
+    t = _time(rate, 1.1)
+    boom = np.sin(2 * np.pi * 42.0 * t * (1.0 - 0.3 * t)) * _decay(t, 0.002, 0.25)
+    crack = _unit(_band(_noise(rng, len(t)), rate, 80, 1200) * _decay(t, 0.001, 0.05))
+    shudder = _band(_noise(rng, len(t)), rate, 30, 160) * _decay(t, 0.05, 0.35)
+    rattle = _band(_noise(rng, len(t)), rate, 2000, 7000) * _decay(t, 0.08, 0.2, 0.05)
+    rattle *= 0.5 + 0.5 * np.sin(2 * np.pi * 23.0 * t) ** 2
+    return np.asarray(boom + 0.6 * crack + 0.7 * _unit(shudder) + 0.15 * _unit(rattle))
+
+
+@sound("dazed", loudness=0.9)
+def _dazed(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Charging into a wall: a heavy thud and a clang (the wall's a
+    partition), then a dazed, wobbling "uhhh..." going down."""
+    t = _time(rate, 0.5)
+    thud = np.sin(2 * np.pi * 60.0 * t * (1.0 - 0.5 * t)) * _decay(t, 0.001, 0.08)
+    clang = np.zeros(len(t))
+    for f, k in ((310.0, 1.0), (753.0, 0.6), (1190.0, 0.35)):
+        clang += k * np.sin(2 * np.pi * f * t) * _decay(t, 0.001, 0.12)
+    low = rng.uniform(95, 100)
+    groan = _voice(
+        rate, rng, 0.9, (low * 1.2, low * 0.8), (UH, OO), 0.0, 0.3,
+        breathy=0.2, tilt=1.2, waver=0.06,
+    )  # fmt: skip
+    return _then(
+        rate, thud + 0.35 * _unit(clang) + 0.5 * _body(rate, rng, t, 500, 0.06), 0.0, groan
+    )
+
+
+@sound("boss_enraged", loudness=1.0)
+def _boss_enraged(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Below half its health: a long, furious roar, breaking."""
+    low = rng.uniform(92, 100)
+    return _voice(
+        rate, rng, 1.3, (low * 1.2, low * 1.8), (AH, AE), 0.7, 0.6,
+        breathy=0.2, tilt=0.7, waver=0.04, harsh=0.9, snarl=0.7,
+    )  # fmt: skip
+
+
+@sound("boss_hurt", variants=2, loudness=0.75)
+def _boss_hurt(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A boss hit: a grunted "HNH" (0), an outraged "OI!" (1)."""
+    if variant == 0:
+        return _voice(rate, rng, 0.22, (120.0, 90.0), (MM, UH), 0.2, 0.2, tilt=1.0, harsh=0.5)
+    return _voice(rate, rng, 0.26, (140.0, 125.0), (OO, EH), 0.1, 0.25, tilt=0.9, harsh=0.4)
+
+
+@sound("boss_death", loudness=1.0)
+def _boss_death(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Beaten: a long, falling "NOOOooo..." breaking up, then a heavy fall."""
+    start = rng.uniform(130, 140)
+    cry = _voice(
+        rate, rng, 1.8, (start, start * 0.45), (OO, OO), 0.2, 0.15,
+        breathy=0.2, tilt=1.1, waver=0.05, harsh=0.4,
+    )  # fmt: skip
+    t = _time(rate, 0.5)
+    fall = np.sin(2 * np.pi * 50.0 * t * (1.0 - 0.6 * t)) * _decay(t, 0.002, 0.12)
+    return _then(rate, cry, 0.0, fall + 0.6 * _body(rate, rng, t, 700, 0.08))
+
+
+@sound("hit_charge", loudness=0.9)
+def _hit_charge(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A charge catching you: a big body slam, the wind knocked out."""
+    t = _time(rate, 0.35)
+    thump = np.sin(2 * np.pi * 48.0 * t * (1.0 - 0.7 * t)) * _decay(t, 0.002, 0.1)
+    return np.asarray(thump + 0.9 * _body(rate, rng, t, 700, 0.08))
+
+
+@sound("hit_slam", loudness=0.7)
+def _hit_slam(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The slam's ring knocking your feet from under you: a jolt and a stumble."""
+    t = _time(rate, 0.3)
+    jolt = np.sin(2 * np.pi * 70.0 * t * (1.0 - 0.5 * t)) * _decay(t, 0.002, 0.06)
+    scuff = _unit(_band(_noise(rng, len(t)), rate, 300, 2500) * _decay(t, 0.02, 0.06, 0.06))
+    return np.asarray(jolt + 0.5 * scuff)
+
+
+@sound("hit_throw", variants=2, loudness=0.6)
+def _hit_throw(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Whatever a boss throws hitting you, its own sound missing: paper's."""
+    return _hit_memo(rate, rng, variant)
+
+
 # -- pickups ----------------------------------------------------------------
 # (the user, 18 Dec 2026). `pickup_<thing type>` for what tops you up;
 # `pickup_weapon` and `pickup_pass` for the rest.

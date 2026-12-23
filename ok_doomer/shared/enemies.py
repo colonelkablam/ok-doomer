@@ -43,7 +43,18 @@ class EnemyAttack:
     throw (a projectile, the attack's name its kind, at `speed`, aimed at
     their middle give or take `aim_spread` degrees: shared/projectiles.py,
     `throw`), the recovery. Started at anyone within `start_within` it can
-    see, in front of it within `arc`; `reach` and `sweep` aren't used."""
+    see, in front of it within `arc`; `reach` and `sweep` aren't used.
+    A throw of `count` (a volley: a boss's) fans them `fan` degrees across.
+
+    A boss's moves (shared/bosses.py) are two more kinds. A charge
+    ("charge"): the wind-up (crouched, turning after you), then a rush
+    straight ahead at `speed` for up to `reach` cells, `damage` to the
+    first player it runs into (and it stops); into a wall, it's dazed
+    `daze` seconds. Started at someone it can see between `start_beyond`
+    and `start_within` cells. A slam ("slam"): the wind-up, then a ring
+    along the floor from its feet at `wave_speed` out to `reach` cells,
+    `damage` to each player on the ground it passes under (jump it).
+    Started at someone within `start_within`."""
 
     name: str
     kind: str  # "melee" or "throw"
@@ -58,6 +69,12 @@ class EnemyAttack:
     wind_up_spread: float = 0.0  # seconds either side of `wind_up`, swing to swing
     speed: float = 0.0  # a throw's: cells a second
     aim_spread: float = 0.0  # a throw's: degrees off their middle, at most, either way
+    count: int = 1  # a throw's: how many at once (a volley)
+    fan: float = 0.0  # a volley's: degrees across, first to last
+    enraged_count: int = 0  # a volley's: this many more, enraged
+    start_beyond: float = 0.0  # a charge's: not at anyone nearer
+    daze: float = 0.0  # a charge's: seconds dazed, run into a wall
+    wave_speed: float = 0.0  # a slam's: cells a second, its ring
 
 
 ENEMY_ATTACKS: dict[str, EnemyAttack] = {}
@@ -149,6 +166,15 @@ class EnemyType:
     # Personality, 0..1: how keen to close in, how wary when hurt, how
     # drawn to a noise. The brain's goals read these when they score.
     weights: Mapping[str, float] = field(default_factory=dict)
+    # A boss's (shared/bosses.py): more health for each player in the game
+    # past the first (counted when it first acts on someone); enraged
+    # below `enrage_at` of its most health, it walks `enraged_pace` times
+    # as fast and winds up in 1/`enraged_haste` of the time.
+    health_per_player: int = 0
+    enrage_at: float = 0.0
+    enraged_pace: float = 1.0
+    enraged_haste: float = 1.0
+    boss: bool = False  # its health is shown on a bar (client), its title named
 
 
 ENEMY_TYPES: dict[str, EnemyType] = {}
@@ -240,6 +266,10 @@ class Enemy:
     hurt_at: int = -1  # the world tick it was last hit (-1: never): the pain pose
     swing_at: int = -1  # the world tick its swing's wind-up began (-1: none): its poses
     dead_at: int = -1  # the world tick it died; -1 alive
+    # Its most health (its type's, more for a boss with more players), and
+    # the attack its swing (`swing_at`) is (one with several: a boss's).
+    max_health: int = 0
+    attack: str = ""
 
     @property
     def dead(self) -> bool:
@@ -256,9 +286,25 @@ class Enemy:
 
     @property
     def pace(self) -> float:
-        """Its speed: its type's, give or take its own share."""
+        """Its speed: its type's, give or take its own share (quicker enraged)."""
         kind = self.kind
-        return kind.speed * (1.0 + kind.pace_spread * (2.0 * self.trait(0) - 1.0))
+        pace = kind.speed * (1.0 + kind.pace_spread * (2.0 * self.trait(0) - 1.0))
+        return pace * kind.enraged_pace if self.enraged else pace
+
+    @property
+    def enraged(self) -> bool:
+        """Below its type's `enrage_at` share of its most health (a boss)."""
+        top = self.max_health or self.kind.health
+        return (
+            self.kind.enrage_at > 0.0 and self.health <= top * self.kind.enrage_at and not self.dead
+        )
+
+    @property
+    def swing(self) -> "EnemyAttack | None":
+        """The attack it's swinging (`swing_at`), or would: `attack`, else
+        its type's first."""
+        name = self.attack or (self.kind.attacks[0] if self.kind.attacks else "")
+        return ENEMY_ATTACKS.get(name)
 
 
 def jitter(*keys: int) -> float:
@@ -277,7 +323,8 @@ def wind_up_ticks(enemy: Enemy, attack: EnemyAttack, tick_rate: int) -> int:
     """How many ticks this swing's wind-up lasts (it started at
     `enemy.swing_at`): the attack's, give or take its spread."""
     spread = attack.wind_up_spread * (2.0 * jitter(enemy.id, enemy.swing_at, 7) - 1.0)
-    return max(1, round((attack.wind_up + spread) * tick_rate))
+    haste = enemy.kind.enraged_haste if enemy.enraged else 1.0
+    return max(1, round((attack.wind_up + spread) / haste * tick_rate))
 
 
 def enemies_from_map(game_map: "GameMap", first_id: int) -> list[Enemy]:
@@ -287,7 +334,9 @@ def enemies_from_map(game_map: "GameMap", first_id: int) -> list[Enemy]:
         kind = ENEMY_TYPES.get(t.type)
         if kind is None:
             continue
-        out.append(Enemy(first_id + len(out), kind.name, t.x, t.y, t.angle, kind.health))
+        enemy = Enemy(first_id + len(out), kind.name, t.x, t.y, t.angle, kind.health)
+        enemy.max_health = kind.health
+        out.append(enemy)
     return out
 
 
@@ -342,6 +391,18 @@ class Mind:
     dodge: float = 0.0
     dodge_until: int = -1
     cornered_until: int = -1
+    # A boss's (shared/brains.py, its moves): not starting another until a
+    # tick; its last move; a charge's way and whether it's hit anyone; dazed
+    # (run into a wall) until; its slam's ring: (x, y, tick it began), and
+    # who it's hit (shared/ai.py spreads it).
+    rest_until: int = -1
+    last_move: str = ""
+    rush: float = 0.0
+    rushed_into: bool = False
+    daze_until: int = -1
+    wave: tuple[float, float, int] | None = None
+    wave_hit: set[int] = field(default_factory=set)
+    scaled: bool = False  # its health scaled for the players yet
 
     def target(self, now: int) -> tuple[int, Sighting] | None:
         """Who it's after, and what it knows of them: one in sight first,
@@ -351,3 +412,8 @@ class Mind:
             return None
         pid = max(ready, key=lambda p: (ready[p].in_sight, ready[p].tick, -p))
         return pid, ready[pid]
+
+
+# The floor bosses register theirs from the base (shared/bosses.py):
+# imported here, last, so any map that places one parses.
+import ok_doomer.shared.bosses  # noqa: E402, F401

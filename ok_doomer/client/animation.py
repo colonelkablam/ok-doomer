@@ -23,7 +23,7 @@ from ok_doomer.client.sprites import (
     PLAYER_SPRITE,
     PLAYER_WALK,
 )
-from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, wind_up_ticks
+from ok_doomer.shared.enemies import Enemy, wind_up_ticks
 
 ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
 HIT_FLASH_SECONDS = 0.1  # and flashes red this long (`flashing`)
@@ -97,14 +97,20 @@ def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = Non
     art = ENEMY_ART[enemy.type]
     if enemy.dead:
         return falling(art.fall, tick - enemy.dead_at, tick_rate) or art.dead
-    if enemy.swing_at >= 0 and enemy.kind.attacks:
-        attack = ENEMY_ATTACKS[enemy.kind.attacks[0]]
+    attack = enemy.swing
+    if enemy.swing_at >= 0 and attack is not None:
         t = tick - enemy.swing_at
         strike = wind_up_ticks(enemy, attack, tick_rate)
+        wind_up, blow = art.poses(attack.kind)
+        held = STRIKE_SECONDS  # a charge's blow is its rush: held as long as that
+        if attack.kind == "charge" and attack.speed > 0:
+            held = max(held, attack.reach / attack.speed)
         if 0 <= t < strike:
-            return art.wind_up
-        if strike <= t < strike + round(STRIKE_SECONDS * tick_rate):
-            return art.strike
+            return wind_up
+        if strike <= t < strike + round(held * tick_rate):
+            return blow
+    if enemy.goal == "dazed" and art.dazed:
+        return art.dazed
     if enemy.hurt_at >= 0 and tick - enemy.hurt_at < ENEMY_PAIN_SECONDS * tick_rate:
         return art.pain
     if gait is not None:

@@ -181,6 +181,35 @@ class EnemyAttacked(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class BossSlammed(Event):
+    """A boss thumped the floor at (x, y): its ring spreads from there at
+    its slam's `wave_speed` (the client draws it from this; the server
+    hurts those it passes under: shared/ai.py)."""
+
+    enemy_id: int
+    enemy: str
+    attack: str
+    x: float
+    y: float
+
+
+@dataclass(frozen=True, slots=True)
+class BossDazed(Event):
+    """A boss ran into a wall, charging: dazed a moment."""
+
+    enemy_id: int
+    enemy: str
+
+
+@dataclass(frozen=True, slots=True)
+class BossEnraged(Event):
+    """A boss's health fell below its `enrage_at`: quicker from now."""
+
+    enemy_id: int
+    enemy: str
+
+
+@dataclass(frozen=True, slots=True)
 class EnemyDied(Event):
     """An enemy died, killed by player `by` (0: nobody)."""
 

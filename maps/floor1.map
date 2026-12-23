@@ -3,7 +3,8 @@ storey: 1
 # Floor 1: arrive by lift; the sales floor (four pods) and its manager's
 # office to the north of a corridor the width of the floor, the lift lobby
 # and a break room to its south. The route: out of the lift -> the red pass
-# on a sales desk -> the manager's office -> the gold pass -> the lifts up.
+# on a sales desk -> the manager's office; the Sales Manager (the floor's
+# boss) in the break room -> the gold pass he drops -> the lifts up.
 # Power's on (no breaker on this floor).
 
 [walls]
@@ -205,12 +206,12 @@ ceiling_light   4.5   5.5   0
 ceiling_light   10.5   5.5   0
 ceiling_light   7.5   4.5   0
 ceiling_light   13.5   4.5   0
-# The sales manager's office (red pass): a desk facing the door, the
-# executive (gold) pass on it
+# The sales manager's office (red pass): a desk facing the door (the
+# executive (gold) pass was on it until 23 Dec 2026: the Sales Manager, the
+# floor's boss, has it now)
 mac             18.5  3.26  272
 chair           18.48 2.7   94
 phone           17.78 3.55  268
-pass_gold       18.3  3.84  0
 filing_cabinet  16.5  4.5   0     at=w
 filing_cabinet  16.5  4.84  0     at=w
 sofa_two        16.5  7.5   0     at=s
@@ -228,12 +229,16 @@ bin_tall        20.5  12.5  180   kind=orange at=ne
 poster          11.5  12.5  0     kind=teamwork at=n
 ceiling_light   12.5  13.5  0
 ceiling_light   17.5  13.5  0
-# Middle Managers (co-op only): two on the sales floor, one watching the
-# corridor from the break room's door, one in the sales manager's office
+# Middle Managers (co-op only): two on the sales floor, one in the sales
+# manager's office (one watched the corridor from the break room's door
+# until 23 Dec 2026)
 manager         7.5   1.8   90
 manager         13.2  6.5   180
-manager         14.5  12.6  270
 manager         19.5  6.2   225
+# The floor's boss, the Sales Manager (shared/bosses.py), with the gold pass:
+# in the break room while bosses are developed (the user, 22 Dec 2026),
+# facing its door; its own room, big, with cover, later
+sales_manager   14.5  13.4  270   drops=pass_gold
 # Deathmatch
 dm_spawn        2.5   1.5   0
 dm_spawn        13.5  6.5   180

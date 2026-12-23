@@ -39,8 +39,9 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.brains import GOALS, decide, stun
 from ok_doomer.shared.collision import crosses
+from ok_doomer.shared.combat import hurt
 from ok_doomer.shared.doors import DOUBLE, HINGED
-from ok_doomer.shared.enemies import Enemy, Mind, Sighting
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, Mind, Sighting
 from ok_doomer.shared.events import DoorToggled, EnemyAlerted, EnemyHurt, Event, Fired
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.raycast import cast_ray
@@ -50,6 +51,7 @@ from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.things import EXIT_SIGN
 from ok_doomer.shared.world import World
 
+WAVE_WIDTH = 0.35  # cells: a slam ring's band, behind its front (and a tick's travel)
 THINK_TICKS = 6  # an enemy looks round once in this many ticks (10 a second at 60)
 FEEL = 1.0  # cells: this near, it notices you behind it
 EXIT_GLOW = 2.5  # cells: an exit sign lights you this far, in the dark
@@ -76,6 +78,7 @@ def think(world: World, events: Iterable[Event]) -> None:
             mind = world.minds[enemy.id] = Mind(home=(enemy.x, enemy.y, enemy.angle))
         _feel_pain(world, enemy, mind, events)
         slide(world, enemy, mind)
+        _spread(world, enemy, mind)
         if (world.tick + enemy.id) % THINK_TICKS == 0:
             _look(world, enemy, mind)
             _forget(world, enemy, mind)
@@ -238,12 +241,45 @@ def _hear(world: World, pid: int, x: float, y: float, loudness: int) -> None:
 
 
 def _alert(world: World, enemy: Enemy, mind: Mind) -> None:
-    """`EnemyAlerted` the moment it first acts on someone."""
+    """`EnemyAlerted` the moment it first acts on someone; then a boss's
+    health is scaled for the players in the game (once)."""
     after = mind.target(world.tick)
     if after is not None and not mind.aware:
         pid, s = after
         world.events.append(EnemyAlerted(world.tick, enemy.id, enemy.type, pid, s.sense))
+        if enemy.kind.health_per_player and not mind.scaled:
+            mind.scaled = True
+            more = enemy.kind.health_per_player * max(0, len(world.players) - 1)
+            enemy.max_health += more
+            enemy.health += more
     mind.aware = after is not None
+
+
+def _spread(world: World, enemy: Enemy, mind: Mind) -> None:
+    """A tick of a boss's slam ring (`Mind.wave`): out from where it
+    slammed at its slam's `wave_speed`; each player on the ground it
+    passes under, in sight of the slam, is hit once. Gone past its reach."""
+    if mind.wave is None:
+        return
+    attack = next(
+        (ENEMY_ATTACKS[a] for a in enemy.kind.attacks if ENEMY_ATTACKS[a].kind == "slam"), None
+    )
+    if attack is None:
+        mind.wave = None
+        return
+    x, y, began = mind.wave
+    ring = attack.wave_speed * (world.tick - began) * world.config.dt
+    if ring > attack.reach:
+        mind.wave = None
+        return
+    width = attack.wave_speed * world.config.dt + WAVE_WIDTH
+    for p in world.players.values():
+        if p.dead or p.id in mind.wave_hit or not p.on_ground:
+            continue
+        d = math.hypot(p.x - x, p.y - y) - world.config.movement.radius
+        if ring - width <= d <= ring and line_of_sight(world, x, y, p.x, p.y):
+            mind.wave_hit.add(p.id)
+            hurt(world, p, attack.damage, what=enemy.kind.title)
 
 
 def _off(a: float, b: float) -> float:
