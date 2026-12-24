@@ -665,7 +665,10 @@ of the floor, round buttons under it, the top one lit as it rides up.
   one in front of you where the mop's for a crowd. In your hands: held up
   by its lower corners, keys towards you, low in the view; raised
   overhead and brought down into the middle. Lying about, it stands on
-  its edge, keys out. Others see it held up by one end like a club.
+  its edge, keys out. Others see it held as you do, across the front in
+  both hands at the waist, keys to the holder (upright by one end like a
+  club until 24 Dec 2026: the user, "looks odd"), and raised to the chest,
+  keys out, blocking.
 - **Right-click** [built 23 Dec 2026, `claude/floor-boss`]: each class's
   melee weapon has a second use, different on purpose (the user: "trying
   to make different mechanics"; a block for the keyboard, a push-back,
@@ -685,8 +688,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   every charge), but shoved into a wall or a pillar it's dazed 1.2 s:
   the cover in its room is the Caretaker's as well as the IT Guy's.
   Right mouse button (or `alt` keys). Players aren't shoved. Others see
-  a blocker's keyboard held up on its long edge across the chest, keys
-  out (`people.held_keyboard_guard`); your own shove plays on the click,
+  a blocker's keyboard raised to the chest, keys out
+  (`people.held_keyboard_guard`); your own shove plays on the click,
   as your swings do (client/firing.py), and what it pushed comes from
   the server. [Tuning by play.]
 - **Fists** [built 11 Dec 2026, the user: "a default punch fist"]:
