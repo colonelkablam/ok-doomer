@@ -129,6 +129,10 @@ class GameSession(Protocol):
         can now), as of its last snapshot."""
         ...
 
+    def alt_ready_in(self) -> float:
+        """The same for right-click's shove."""
+        ...
+
     def solo(self) -> bool:
         """Is the game yours alone (single-player)? Then it can pause."""
         ...

@@ -119,6 +119,8 @@ def _play(
     held = HeldWeapon(rc.view(), load_look())  # the weapon in your hands, in your look
     bob = Bob(rc.bob)  # the view's bob as you walk, and the weapon's sway
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
+    shoving = FirePrediction()  # and your shoves (right-click), the same way
+    alt_was = False  # last frame's right button: a shove is a press
     feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
     was_paused = False
@@ -204,8 +206,10 @@ def _play(
         feedback.handle(events, session.me(), now)
         for happened in events:
             console.add(console_line(happened, names))
-            if isinstance(happened, Shoved) and happened.player_id == session.me():
-                held.shoved(now)  # (not predicted: it waits for the server's word)
+            mine = happened.player_id == session.me() if isinstance(happened, Shoved) else False
+            if mine and not shoving.confirmed():  # a shove the click didn't guess
+                held.shoved(now)
+                sounds.shoved()
             if not isinstance(happened, Fired) or happened.player_id != session.me():
                 continue
             if not firing.confirmed():  # the server fired one we didn't guess
@@ -276,6 +280,13 @@ def _play(
                 feedback.fired(you.weapon, now)
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
+        alt = WEAPONS[you.weapon] if you is not None and you.weapon in WEAPONS else None
+        shove = alt.alt_cooldown if alt is not None and alt.alt == "shove" and alive else 0.0
+        pressed = player_input.alt and not alt_was
+        alt_was = player_input.alt
+        if shoving.fire(now, pressed, shove, session.alt_ready_in()):
+            held.shoved(now)  # predicted: the server's Shoved confirms it later
+            sounds.shoved()
         if you is not None and not you.dead and you.weapon:
             held.wear(you.look)  # as the server has it (the same, unless changed)
             light = renderer.light_at(you.x, you.y)

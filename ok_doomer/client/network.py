@@ -511,10 +511,13 @@ class NetworkSession:
                 name = stride.pose(pose.x, pose.y, pose.angle, pose.crouching, pose.airborne)
                 if self._clock - self._hurt_at.get(pid, -1e9) < PAIN_SECONDS:
                     name = PLAYER_PAIN  # just hit: thrown back
-                armed = player.weapon in HELD_SPRITES  # what they hold, in their hands
+                drawn = player.weapon  # what they hold, in their hands: held up, blocking
+                if player.guarding and f"{drawn}_guard" in HELD_SPRITES:
+                    drawn = f"{drawn}_guard"
+                armed = drawn in HELD_SPRITES
                 name = self.looks.name(armed_name(name) if armed else name, player.look)
                 if armed:
-                    name = holding(name, player.weapon)
+                    name = holding(name, drawn)
                 others.append(SpriteInstance(name, pose.x, pose.y, pose.z, pose.angle))
                 self._people.append((self.mirror.world.players[pid].name, pose.x, pose.y))
         for gone in set(self._strides) - set(self.mirror.world.players):
@@ -594,6 +597,12 @@ class NetworkSession:
         if me is None:
             return 0.0
         return max(0.0, (me.ready_at - self.mirror.world.tick) * self.mirror.config.dt)
+
+    def alt_ready_in(self) -> float:
+        me = self.mirror.player
+        if me is None:
+            return 0.0
+        return max(0.0, (me.alt_ready_at - self.mirror.world.tick) * self.mirror.config.dt)
 
     def respawn_in(self) -> float | None:
         me = self.mirror.player

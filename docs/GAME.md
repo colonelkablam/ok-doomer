@@ -684,8 +684,11 @@ of the floor, round buttons under it, the top one lit as it rides up.
   0.5), and is braced against it mid-charge (or the Caretaker could stop
   every charge), but shoved into a wall or a pillar it's dazed 1.2 s:
   the cover in its room is the Caretaker's as well as the IT Guy's.
-  Right mouse button (or `alt` keys). Players aren't shoved. [Not yet:
-  others don't see your keyboard raised; tuning by play.]
+  Right mouse button (or `alt` keys). Players aren't shoved. Others see
+  a blocker's keyboard held up on its long edge across the chest, keys
+  out (`people.held_keyboard_guard`); your own shove plays on the click,
+  as your swings do (client/firing.py), and what it pushed comes from
+  the server. [Tuning by play.]
 - **Fists** [built 11 Dec 2026, the user: "a default punch fist"]:
   everyone's, from the start and after dying, never dropped. Jabs: one
   fist, your right, low and right of the middle, punching out and up

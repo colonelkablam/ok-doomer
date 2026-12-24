@@ -664,7 +664,28 @@ def held_keyboard() -> VoxelModel:
     return m
 
 
-HELD_MODELS = {"staple_gun": held_staple_gun, "mop": held_mop, "keyboard": held_keyboard}
+def held_keyboard_guard() -> VoxelModel:
+    """The keyboard held up as a shield (right-click, its block: 23 Dec
+    2026), as others see it: on its long edge across the chest, keys out,
+    in both hands. Built from the right hand (the grip) across to the
+    left, so it's in front of the middle of the body."""
+    m = VoxelModel()
+    z = GRIP_Z + 4  # up from the hands, over the chest
+    middle = (RIGHT_ARM_Y[0] + RIGHT_ARM_Y[1]) // 2  # the hand's way out from the middle
+    y = (-middle - KEYBOARD_LONG // 2, -middle + KEYBOARD_LONG // 2 + 1)
+    m.box((1, 2), y, (z - 1, z + KEYBOARD_WIDE + 1), CREAM, 11.0)  # the case
+    for k in range((KEYBOARD_WIDE + 1) // 2):  # rows of keys across its face
+        kz = z + 2 * k
+        m.box((2, 3), (y[0] + 1, y[1] - 1), (kz, kz + 1), GREY, 8.5)
+    return m
+
+
+HELD_MODELS = {
+    "staple_gun": held_staple_gun,
+    "mop": held_mop,
+    "keyboard": held_keyboard,
+    "keyboard_guard": held_keyboard_guard,  # (blocking: client/network.py)
+}
 
 
 # -- floor bosses (shared/bosses.py; GAME.md, Enemies, "The Boss") -----------

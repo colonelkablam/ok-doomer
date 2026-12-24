@@ -294,6 +294,10 @@ class Soundscape:
         """Your weapon went off (as the game loop shows it)."""
         self.speaker.here(f"fire_{weapon}")
 
+    def shoved(self) -> None:
+        """You shoved (as the game loop shows it: on the click)."""
+        self.speaker.here("shove")
+
     def used(self) -> None:
         """You pressed E."""
         self.speaker.here("use")
@@ -362,8 +366,9 @@ class Soundscape:
                 self._blow(ev.by, who, enemies, e.x, e.y, False)
                 if ev.health > 0 and self._cry(now, "enemy", e.id):  # dead: its death instead
                     self.speaker.at(f"{voice(e)}_hurt", e.x, e.y)
-            elif isinstance(ev, Shoved) and ev.player_id in who:
-                self._from(who[ev.player_id], "shove", me)
+            elif isinstance(ev, Shoved) and ev.player_id != me and ev.player_id in who:
+                p = who[ev.player_id]  # (yours: on the click, `shoved`)
+                self.speaker.at("shove", p.x, p.y)
             elif isinstance(ev, EnemyShoved) and ev.enemy_id in what:
                 e = what[ev.enemy_id]
                 self.speaker.at("shove_hit", e.x, e.y)
