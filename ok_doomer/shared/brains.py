@@ -69,6 +69,7 @@ from ok_doomer.shared.enemies import (
     ENEMY_ATTACKS,
     Enemy,
     EnemyAttack,
+    EnemyType,
     Mind,
     Sighting,
     wind_up_ticks,
@@ -175,23 +176,27 @@ def stun(world: World, enemy: Enemy, mind: Mind) -> None:
         mind.pain_until = world.tick + round(PAIN_SECONDS * rate)
 
 
+def crash_ticks(kind: EnemyType, seconds: float, tick_rate: int) -> tuple[int, int]:
+    """A data burst's `seconds` on this type: how many ticks it's frozen (a
+    boss, BOSS_CRASH of them), and how many more, come round, it can't be
+    frozen again. (The client reads these too, to show them:
+    client/animation.py, `Crashes`.)"""
+    frozen = seconds * BOSS_CRASH if kind.boss else seconds
+    immune = BOSS_CRASH_IMMUNE if kind.boss else CRASH_IMMUNE
+    return round(frozen * tick_rate), round(immune * tick_rate)
+
+
 def crash(world: World, enemy: Enemy, mind: Mind, seconds: float) -> None:
-    """A data burst (WeaponType.stun) froze it, `seconds` (a boss,
-    BOSS_CRASH of that, any move but a charge broken off: it's braced, as
-    for a shove); not again until CRASH_IMMUNE
-    seconds after it comes round, so nobody's held for good."""
-    rate = world.config.tick_rate
-    again = mind.crashed_until + round(
-        (BOSS_CRASH_IMMUNE if enemy.kind.boss else CRASH_IMMUNE) * rate
-    )
-    if mind.crashed_until >= 0 and world.tick < again:
+    """A data burst (WeaponType.stun) froze it (`crash_ticks`), any move but
+    a boss's charge broken off (it's braced, as for a shove); not again
+    until a while after it comes round, so nobody's held for good."""
+    frozen, immune = crash_ticks(enemy.kind, seconds, world.config.tick_rate)
+    if mind.crashed_until >= 0 and world.tick < mind.crashed_until + immune:
         return
-    if enemy.kind.boss:
-        swing = enemy.swing
-        if enemy.swing_at >= 0 and swing is not None and swing.kind == "charge":
-            return
-        seconds *= BOSS_CRASH
-    mind.crashed_until = world.tick + round(seconds * rate)
+    swing = enemy.swing
+    if enemy.kind.boss and enemy.swing_at >= 0 and swing is not None and swing.kind == "charge":
+        return
+    mind.crashed_until = world.tick + frozen
 
 
 def _weight(enemy: Enemy, name: str) -> float:

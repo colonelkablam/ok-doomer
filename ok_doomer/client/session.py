@@ -92,6 +92,11 @@ class GameSession(Protocol):
         None if none is (its health bar: client/hud.py)."""
         ...
 
+    def boss_recharge(self) -> float | None:
+        """That boss, once frozen by a floppy: how far (0..1) to when it can
+        be again; None, it can be now."""
+        ...
+
     def rummaging(self) -> tuple[str, float] | None:
         """Holding E at a charge source: what you're doing ("Downloading")
         and how far it's got (0..1); None, not (`rummage`)."""

@@ -299,7 +299,7 @@ def _play(
         if show_ai:
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
-        draw_boss_bar(scene, session.boss(), rc.message_scale)
+        draw_boss_bar(scene, session.boss(), rc.message_scale, session.boss_recharge())
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
         hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())

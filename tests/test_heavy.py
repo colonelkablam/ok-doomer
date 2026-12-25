@@ -3,19 +3,21 @@ and the IT Guy's disk drive, whose floppies explode (shared/attacks.py)."""
 
 import math
 
+import numpy as np
 import pytest
 
-from ok_doomer.client.animation import crashed, enemy_pose
+from ok_doomer.client.animation import Crashes, crashed, enemy_pose
+from ok_doomer.client.hud import BOSS_BAR_WIDTH, BOSS_FREEZE, draw_boss_bar
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.palette import CRASH_GREEN, GREEN
 from ok_doomer.client.session import BLAST_SECONDS, Blast, blast_sprites
 from ok_doomer.client.sounds import SOUNDS
-from ok_doomer.client.sprites import ENEMY_ART, HELD_SPRITES, SPRITES
+from ok_doomer.client.sprites import ENEMY_ART, HELD_SPRITES, SPARK_FRAMES, SPRITES, spark_name
 from ok_doomer.client.standin import in_flight
 from ok_doomer.client.viewmodel import bake_held, muzzle
 from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
-from ok_doomer.shared.brains import BOSS_CRASH, CRASH_IMMUNE
+from ok_doomer.shared.brains import BOSS_CRASH, CRASH_IMMUNE, crash_ticks
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.events import EnemyHurt, EnemyStunned, Event, Exploded, Fired, Hurt
 from ok_doomer.shared.mapfile import parse_map
@@ -331,6 +333,55 @@ def test_a_boss_crashes_for_less_and_not_in_a_charge() -> None:
     assert boss.goal != "crashed"
 
 
+@pytest.mark.parametrize("who", ["drone", "sales_manager"])
+def test_the_client_knows_when_it_can_be_frozen_again(who: str) -> None:
+    """Bursts every tick: each freeze starts on the very tick the client,
+    told nothing but goals and bursts, says it can (`Crashes`)."""
+    world, _ = _world(f"{who} 12.5 2.5 0\n")
+    enemy, crashes = world.enemies[0], Crashes()
+    greens, starts, ready_at, was = [], [], [], False
+    for _ in range(900):
+        step(world, {1: PlayerInput()})
+        world.events.append(EnemyStunned(world.tick, enemy.id, who, 1, DISK_DRIVE.stun))
+        think(world, world.events)
+        now = enemy.goal == "crashed"
+        if crashes.recharge(enemy, world.tick) is None:
+            ready_at.append(world.tick)
+        crashes.take(world, drain_events(world))
+        if now and not was:
+            starts.append(world.tick)
+        was = now
+        greens.append(crashes.green(enemy, world.tick, 60))
+        assert crashes.immune(enemy, world.tick) == (not now)
+    assert len(starts) >= 2 and starts == ready_at
+    frozen, _ = crash_ticks(enemy.kind, DISK_DRIVE.stun, 60)
+    first = greens[:frozen]
+    assert all(first[: frozen - 30]) and set(first[frozen - 30 :]) == {True, False}
+    enemy.dead_at = world.tick
+    crashes.take(world, [])
+    assert not crashes.immune(enemy, world.tick) and crashes.recharge(enemy, world.tick) is None
+
+
+def test_frozen_when_you_joined_its_green_without_a_countdown() -> None:
+    world, _ = _world("drone 5.5 2.5 180\n")
+    world.enemies[0].goal, crashes = "crashed", Crashes()
+    crashes.take(world, [])
+    assert crashes.green(world.enemies[0], world.tick, 60)
+    world.enemies[0].goal = "chase"
+    crashes.take(world, [])
+    assert not crashes.immune(world.enemies[0], world.tick)
+
+
+def test_the_boss_bar_has_a_green_strip_only_while_it_cant_be_frozen() -> None:
+    world, _ = _world("sales_manager 8.5 2.5 180\n")
+    lit = []
+    for recharge in (None, 0.0, 0.5, 1.0):
+        pixels = np.zeros((320, 200), np.uint8)
+        draw_boss_bar(pixels, world.enemies[0], 1, recharge)
+        lit.append(int((pixels == BOSS_FREEZE).sum()))
+    assert lit == [0, 0, BOSS_BAR_WIDTH // 2, BOSS_BAR_WIDTH]
+
+
 def test_a_crashed_enemy_is_drawn_frozen_and_green() -> None:
     world, _ = _world("drone 5.5 2.5 180\nsales_manager 8.5 2.5 180\n")
     for enemy in world.enemies:
@@ -389,6 +440,7 @@ def test_they_have_everything_drawn_and_heard() -> None:
         assert {f"fire_{name}", f"hit_{name}", f"pickup_{ammo}"} <= SOUNDS.keys()
         assert in_flight(name, 1.0, 1.0, 0.5, 0.0, 0.1).name in SPRITES
     assert "blast" in SOUNDS
+    assert all(spark_name(k) in SPRITES for k in range(SPARK_FRAMES + 1))
 
 
 def test_a_burst_is_drawn_from_flash_to_last_pixels_then_gone() -> None:

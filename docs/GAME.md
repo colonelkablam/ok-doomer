@@ -335,6 +335,12 @@ a box of floppies 150 and the freeze. (Damage a second: the staple gun 11, the m
   charge (it's braced, as for a shove), and not again for 6 s. Players
   don't freeze. So the drive holds a crowd and the staple gun or keyboard
   finishes it, where the nail gun just mows.
+- **When it wears off** (the user, 25 Dec 2026; shown on the bodies, not
+  as a bar over each, which over a crowd is clutter): the green flickers
+  for the freeze's last half second; then its eyes glow green, not red,
+  and green pixels crackle over its head (the eyes alone were lost on a
+  green face past a few cells), until it can be frozen again. A boss also has a thin green strip under
+  its health bar, filling until it can be, then gone.
 - **Full explosives**: kept for something else (the user), not decided:
   a weapon of anyone's, or a thing to shoot, as Doom's barrels.
 - **Tried in scripted fights** (25 Dec 2026: a scripted player in one room

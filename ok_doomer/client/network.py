@@ -28,7 +28,15 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Gait, Stride, crashed, enemy_pose, falling, flashing
+from ok_doomer.client.animation import (
+    SPARK_SECONDS,
+    Crashes,
+    Gait,
+    Stride,
+    enemy_pose,
+    falling,
+    flashing,
+)
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
@@ -57,6 +65,7 @@ from ok_doomer.client.sprites import (
     TAG_POSES,
     THROWN,
     armed_name,
+    spark_name,
     tag_name,
 )
 from ok_doomer.client.standin import StandIns, in_flight
@@ -369,6 +378,7 @@ class NetworkSession:
         self.history.clear()
         self._strides: dict[int, Stride] = {}  # other players' walks (client/animation.py)
         self._gaits: dict[int, Gait] = {}  # enemies' steps, by id
+        self._crashes = Crashes()  # enemies frozen by floppies
         self._waves: list[Wave] = []  # bosses' slam rings going out (session.slam_rings)
         self._blasts: list[Blast] = []  # floppies going off (session.blast_sprites)
         self.predictor.reset(None)  # from the new floor's first update
@@ -421,7 +431,9 @@ class NetworkSession:
         events = [e for e in events if not (isinstance(e, PlayerJoined) and e.player_id == own)]
         if isinstance(message, NewFloor):
             self._new_floor()
+            self._crashes = Crashes()
         elif isinstance(message, Update):
+            self._crashes.take(self.mirror.world, events)
             when = self.mirror.world.tick * self.mirror.config.dt
             poses = {
                 p.id: Pose(p.x, p.y, p.z, p.angle, p.crouching, not p.on_ground)
@@ -533,9 +545,22 @@ class NetworkSession:
             gait = self._gaits.setdefault(e.id, Gait()).step(e.x, e.y)
             name = enemy_pose(e, world.tick, world.config.tick_rate, gait)
             flash = flashing(e, world.tick, world.config.tick_rate)
+            immune = self._crashes.immune(e, world.tick)
             enemies.append(
-                SpriteInstance(name, e.x, e.y, e.z, e.angle, flash=flash, crashed=crashed(e))
+                SpriteInstance(
+                    name,
+                    e.x,
+                    e.y,
+                    e.z,
+                    e.angle,
+                    flash=flash,
+                    crashed=self._crashes.green(e, world.tick, rate),
+                    green_eyes=immune,
+                )
             )
+            if immune:
+                spark = spark_name(int(self._clock / SPARK_SECONDS) + e.id)
+                enemies.append(SpriteInstance(spark, e.x, e.y, e.z + e.kind.height))
         for gone in set(self._gaits) - {e.id for e in world.enemies}:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
@@ -582,6 +607,10 @@ class NetworkSession:
 
     def boss(self) -> Enemy | None:
         return fighting_boss(self.mirror.world)
+
+    def boss_recharge(self) -> float | None:
+        boss = self.boss()
+        return None if boss is None else self._crashes.recharge(boss, self.mirror.world.tick)
 
     def say(self, text: str) -> None:
         self.connection.send(Say(text))

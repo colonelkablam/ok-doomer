@@ -564,6 +564,26 @@ def blast_frame(k: int) -> Sprite:
     return _finish(c, fullbright=True)
 
 
+# Over the head of an enemy that can't be frozen again yet: a few green
+# pixels crackling (its green eyes alone are lost on its green face, further
+# off). Its base is the top of the head.
+SPARK_FRAMES = 4
+
+
+def spark_name(k: int) -> str:
+    return f"crash_spark_{k % SPARK_FRAMES}"
+
+
+def crash_spark(k: int) -> Sprite:
+    rng = np.random.default_rng(500 + k)
+    c = Canvas()
+    for n in range(5):
+        u = 24 + 3 * n + int(rng.integers(-1, 2))  # spread across the head's width
+        v = 62 - 2 * int(rng.integers(0, 4))
+        c.paint(c.rect(v, v + 2, u, u + 2), GREEN, 15.0 if n % 2 == k % 2 else 12.0)
+    return _finish(c, fullbright=True)
+
+
 def bake_sprites() -> dict[str, Sprite]:
     """Every sprite, drawn and baked (~1.6 s: the voxel poses)."""
     return {
@@ -579,6 +599,7 @@ def bake_sprites() -> dict[str, Sprite]:
         NAIL_SPRITE: nail_frames(),
         FLOPPY_SPRITE: _baked(people.floppy()),
         **{blast_name(k): blast_frame(k) for k in range(BLAST_FRAMES)},
+        **{spark_name(k): crash_spark(k) for k in range(SPARK_FRAMES)},
         **{
             tag_name(role, k): _spun(icon, k)
             for role, icon in (("it_guy", floppy_tag()), ("caretaker", hazard_tag()))

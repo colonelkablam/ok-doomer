@@ -14,6 +14,7 @@ frame), so nothing new crosses the network.
 """
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ok_doomer.client.sprites import (
@@ -23,9 +24,15 @@ from ok_doomer.client.sprites import (
     PLAYER_SPRITE,
     PLAYER_WALK,
 )
+from ok_doomer.shared.brains import crash_ticks
 from ok_doomer.shared.enemies import Enemy, wind_up_ticks
+from ok_doomer.shared.events import EnemyStunned, Event
+from ok_doomer.shared.world import World
 
 ENEMY_PAIN_SECONDS = 0.3  # an enemy just hit is drawn in pain this long
+WAKING_SECONDS = 0.5  # the last of a freeze: its green flickers
+FLICKER_SECONDS = 0.1  # on, then off
+SPARK_SECONDS = 0.12  # each frame of the sparks over one that can't be frozen yet
 HIT_FLASH_SECONDS = 0.1  # and flashes red this long (`flashing`)
 STRIKE_SECONDS = 0.25  # its swing's strike pose shows this long, then it stands
 FALL_FRAME_SECONDS = 0.12  # each frame of falling dead (sprites' `fall`), then lying
@@ -130,6 +137,61 @@ def falling(frames: tuple[str, ...], ticks_dead: int, tick_rate: int) -> str | N
 def crashed(enemy: Enemy) -> bool:
     """Frozen by a data burst (shared/brains.py, `crash`): drawn screen green."""
     return not enemy.dead and enemy.goal == "crashed"
+
+
+@dataclass(slots=True)
+class _Crash:
+    began: int  # world ticks: frozen from, coming round, able to be frozen again
+    over: int
+    ready: int
+
+
+class Crashes:
+    """Each enemy's last freeze, and when it can be frozen again: worked out
+    here, from its goal and the burst that did it (`EnemyStunned`), by the
+    server's own numbers (shared/brains.py, `crash_ticks`), so nothing's
+    sent for it. Joined mid-freeze, you see it green but not how long."""
+
+    def __init__(self) -> None:
+        self._last: dict[int, _Crash] = {}
+        self._frozen: set[int] = set()
+
+    def take(self, world: World, events: Iterable[Event]) -> None:
+        """Each update from the server: the world as it is now, its events."""
+        bursts = {e.enemy_id: e.seconds for e in events if isinstance(e, EnemyStunned)}
+        frozen = {e.id for e in world.enemies if crashed(e)}
+        for enemy in world.enemies:
+            if enemy.id in frozen - self._frozen and enemy.id in bursts:
+                ticks = crash_ticks(enemy.kind, bursts[enemy.id], world.config.tick_rate)
+                over = world.tick + ticks[0]
+                self._last[enemy.id] = _Crash(world.tick, over, over + ticks[1])
+            elif enemy.dead:
+                self._last.pop(enemy.id, None)
+        self._frozen = frozen
+
+    def green(self, enemy: Enemy, tick: int, tick_rate: int) -> bool:
+        """Drawn green: frozen, flickering in the last of it (WAKING_SECONDS)."""
+        if not crashed(enemy):
+            return False
+        last = self._last.get(enemy.id)
+        left = last.over - tick if last is not None else tick_rate
+        if left > WAKING_SECONDS * tick_rate:
+            return True
+        return int(max(0, left) / (FLICKER_SECONDS * tick_rate)) % 2 == 1
+
+    def immune(self, enemy: Enemy, tick: int) -> bool:
+        """Come round, but not to be frozen again yet: green eyes, and
+        sparks over its head."""
+        last = self._last.get(enemy.id)
+        return last is not None and not (enemy.dead or crashed(enemy)) and tick < last.ready
+
+    def recharge(self, enemy: Enemy, tick: int) -> float | None:
+        """How far, 0 to 1, from its freeze to when it can be frozen again;
+        None: it can be now (a boss's strip: hud.draw_boss_bar)."""
+        last = self._last.get(enemy.id)
+        if last is None or tick >= last.ready:
+            return None
+        return max(0.0, (tick - last.began) / (last.ready - last.began))
 
 
 def flashing(enemy: Enemy, tick: int, tick_rate: int) -> bool:
