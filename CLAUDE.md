@@ -14,10 +14,12 @@ the [built]/[planned] markers in GAME.md).
 - Active branch: `claude/floor-boss` until its pull request merges
   (4c, 0.6.0, 24 Dec 2026: the boss template, the Sales Manager in his
   own room on floor 1, right-click's block and shove, `--loadout`;
-  DESIGN.md, Milestones). Next, per the roadmap (re-planned with the
-  user 20 Dec 2026): `claude/generator` (7: floors 1-10 generated, 1-2
-  while in development, each ending at a boss from the template;
-  floor 11 a made boss floor). An internet
+  DESIGN.md, Milestones). Next (the user, 25 Dec 2026):
+  `claude/heavy-weapons` (3e, 0.7: the nail gun and the floppies, each
+  class's own; in the lobby with ammo for testing, found on an early
+  generated floor later), then `claude/generator` (7, 0.8: floors 1-10
+  generated, 1-2 while in development, each ending at a boss from the
+  template; floor 11 a made boss floor). An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
   over Tailscale). Parked: `claude/lighting` (8 Dec
   2026: plant-room darkness, emergency lights, maybe coloured light;

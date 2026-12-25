@@ -255,7 +255,10 @@ Decided with the user (20-22 Dec 2026):
 - **Weapons, Doom's slots**: 1 melee, the class's own (the Caretaker's
   **mop**, the IT Guy's **keyboard**, swung); 2 the **staple gun**,
   universal and basic (Doom's pistol); then a heavy weapon, the class's
-  own, later [planned, not in the first pass]: the Caretaker's **nail
+  own [planned: next, `claude/heavy-weapons`, 0.7, before the generator
+  (the user, 25 Dec 2026); found on an early generated floor in the end,
+  for now lying in the ground floor's lobby with some ammo, for testing]:
+  the Caretaker's **nail
   gun** (automatic: the chaingun's role) and the IT Guy's **floppies**,
   fired from a disk drive (explosive, with splash: the rocket
   launcher's). **No shotgun** for now (a universal hole punch firing
