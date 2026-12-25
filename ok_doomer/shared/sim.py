@@ -52,7 +52,7 @@ from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
-from ok_doomer.shared.roles import NEWB, become, max_health, may_take, role_of
+from ok_doomer.shared.roles import NEWB, become, max_health, may_take, may_use, role_of
 from ok_doomer.shared.roles import speed as class_speed
 from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
@@ -308,6 +308,8 @@ def _pick_up(world: World, player: PlayerState) -> None:
             return pickup.weapon not in held(player.weapons)
         if pickup.type in AMMO_PICKUPS:
             ammo = AMMO_PICKUPS[pickup.type][0]
+            if classes and not may_use(player.role, ammo):
+                return False  # another class's: left for them
             return player.ammo.get(ammo, 0) < AMMO_MAX[ammo]
         return all(_meter(player, m) < _cap(player, m) for m in pickup.effects)
 

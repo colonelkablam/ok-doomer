@@ -58,6 +58,19 @@ class WeaponType:
     given: int = 0
     # Projectile: its speed (cells or walls a second: the same length).
     speed: float = 0.0
+    # and how far to either side of the crosshair a shot may go (degrees:
+    # shared/projectiles.py, `scatter`).
+    spread: float = 0.0
+    # A burst (a floppy): it goes off where it stops, hurting everyone but
+    # whoever it hit (they take `damage`) within `blast` cells: `splash` at
+    # its middle, falling to nothing at the edge (shared/attacks.py); never
+    # whoever fired it, nor their team mates.
+    splash: int = 0
+    blast: float = 0.0
+    # A data burst's (a floppy's): every enemy its blast reaches, and the one
+    # it hit, crashes: stands frozen this many seconds (shared/brains.py,
+    # `crash`); 0, it doesn't.
+    stun: float = 0.0
     # Before others in its slot (its number key) when it's pressed, and when
     # falling back for want of ammo: higher first (the mop before fists).
     rank: int = 0
@@ -179,10 +192,64 @@ STAPLE_GUN = register_weapon(
     )
 )
 
+# The classes' heavy weapons (25 Dec 2026), key 3, each its class's alone
+# (shared/roles.py). A box of either's ammo is 200 damage, as a
+# box of staples is. To tune in play.
+#
+# The Caretaker's nail gun: Doom's chaingun. Held down, ten nails a second:
+# 50 damage a second to the staple gun's 11 and the mop's 25; six put down a
+# Drone. A nail shoves little (a tenth of a Drone's cell a hit would hold a
+# whole crowd off for as long as the trigger's down). It sprays, up to 7
+# degrees either side (25 Dec 2026): he's the close-range one. On a Drone,
+# all of them hit at 2 cells, 89% at 3, half at 8, a quarter at 14.
+NAIL_GUN = register_weapon(
+    WeaponType(
+        "nail_gun",
+        "projectile",
+        slot=3,
+        damage=5,
+        cooldown=0.1,
+        title="the nail gun",
+        ammo="nails",
+        given=50,
+        speed=24.0,
+        spread=7.0,
+        shove=0.4,
+    )
+)
+# The IT Guy's disk drive, firing floppies that burst into data. First built
+# as Doom's rocket launcher (45, splash 35, hurting you too); the user (25 Dec
+# 2026): not explosions but data, that stuns, as he's the weaker one. So it
+# holds a crowd rather than clearing it: a Drone it hits is down, those
+# round it hurt and frozen 2 s, for the staple gun or the keyboard. In
+# scripted fights the freeze cut what he lost by a third to a half
+# (GAME.md, "The heavy weapons"). 40, not the 30 a Drone takes, for bosses.
+DISK_DRIVE = register_weapon(
+    WeaponType(
+        "disk_drive",
+        "projectile",
+        slot=3,
+        damage=40,
+        cooldown=1.0,
+        title="the disk drive",
+        ammo="floppies",
+        given=6,
+        speed=12.0,
+        splash=20,
+        blast=2.25,
+        stun=2.0,
+        rank=1,  # (nobody holds both, but a slot's ranks differ)
+    )
+)
+
 # Ammo: the most of each a player carries.
-AMMO_MAX: dict[str, int] = {"staples": 100}
+AMMO_MAX: dict[str, int] = {"staples": 100, "nails": 200, "floppies": 25}
 # Ammo pickups, by thing type: (the ammo, how much).
-AMMO_PICKUPS: dict[str, tuple[str, int]] = {"staples": ("staples", 20)}
+AMMO_PICKUPS: dict[str, tuple[str, int]] = {
+    "staples": ("staples", 20),
+    "nails": ("nails", 40),
+    "floppies": ("floppies", 5),
+}
 
 
 def held(weapons: str) -> list[str]:

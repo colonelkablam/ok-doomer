@@ -1,4 +1,5 @@
-"""Your own staples, drawn from the gun: stand-ins launched on the click.
+"""Your own shots, drawn from the gun: stand-ins launched on the click.
+(Staples first; nails and floppies fly the same way.)
 
 The real staple is the server's: fired from your eye along the crosshair,
 so it hits what the crosshair is on. But the gun's drawn low on the right,
@@ -19,11 +20,18 @@ from dataclasses import dataclass
 
 from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
-from ok_doomer.client.sprites import STAPLE_MIDDLE, staple_name
+from ok_doomer.client.sprites import (
+    FLOPPY_SPRITE,
+    NAIL_MIDDLE,
+    NAIL_SPRITE,
+    STAPLE_MIDDLE,
+    staple_name,
+)
 from ok_doomer.shared.collision import crosses
-from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, body_hit, launch, solid
+from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, body_hit, launch, scatter, solid
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.sim import door_panels
+from ok_doomer.shared.weapons import WeaponType
 from ok_doomer.shared.world import World
 
 CONVERGE = 1.5  # cells flown by which a stand-in is on the real line
@@ -37,6 +45,21 @@ def staple_in_flight(x: float, y: float, z: float, heading: float, age: float) -
     (sprites.staple_pose), facing the way it flies."""
     name = staple_name(int(age / TUMBLE_FRAME))
     return SpriteInstance(name, x, y, z - STAPLE_MIDDLE / ART_SIZE, heading)
+
+
+FLOPPY_SPIN = 14.0  # radians a second it spins, flat, like a frisbee
+
+
+def in_flight(
+    kind: str, x: float, y: float, z: float, heading: float, age: float
+) -> SpriteInstance:
+    """A player's shot in flight, by the weapon that fired it: a nail, a
+    floppy spinning, else a staple tumbling."""
+    if kind == "nail_gun":
+        return SpriteInstance(NAIL_SPRITE, x, y, z - NAIL_MIDDLE / ART_SIZE, heading)
+    if kind == "disk_drive":
+        return SpriteInstance(FLOPPY_SPRITE, x, y, z, (heading + age * FLOPPY_SPIN) % math.tau)
+    return staple_in_flight(x, y, z, heading, age)
 
 
 @dataclass(slots=True)
@@ -65,15 +88,17 @@ class StandIns:
         me: int,
         camera: Camera,
         muzzle: tuple[float, float, float],
-        kind: str,
-        speed: float,
+        weapon: WeaponType,
+        left: int,
     ) -> None:
         """A stand-in from the eye (`camera`) as the server fires one, drawn
         from the `muzzle` (forward, right, up from the eye, in cells and
-        walls: where the drawn gun's nose is)."""
+        walls: where the drawn gun's nose is); `left`, the ammo you'll have
+        after it, says how it scatters, as the server's will (`scatter`)."""
         radius = world.config.movement.radius
+        angle = scatter(weapon, me, left, camera.angle)
         x, y, z, vx, vy, vz = launch(
-            camera.x, camera.y, camera.z, camera.angle, camera.pitch, speed, radius
+            camera.x, camera.y, camera.z, angle, camera.pitch, weapon.speed, radius
         )
         forward, right, up = muzzle
         cos_a, sin_a = math.cos(camera.angle), math.sin(camera.angle)
@@ -81,7 +106,7 @@ class StandIns:
         mx = camera.x + forward * cos_a - right * sin_a
         my = camera.y + forward * sin_a + right * cos_a
         mz = camera.z + up
-        shot = Projectile(0, kind, me, x, y, z, vx, vy, vz, 0)
+        shot = Projectile(0, weapon.name, me, x, y, z, vx, vy, vz, 0)
         self.flying.append(StandIn(shot, (mx - x, my - y, mz - z)))
 
     def fly(self, world: World, real_dt: float) -> None:
@@ -117,5 +142,6 @@ class StandIns:
             if s.flown < SHOW_AFTER:
                 continue  # still in the gun's kick: close up, a staple's huge
             x, y, z = s.drawn_at()
-            out.append(staple_in_flight(x, y, z, math.atan2(s.shot.vy, s.shot.vx), s.age))
+            heading = math.atan2(s.shot.vy, s.shot.vx)
+            out.append(in_flight(s.shot.kind, x, y, z, heading, s.age))
         return out

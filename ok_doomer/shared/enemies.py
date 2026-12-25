@@ -375,6 +375,7 @@ class Mind:
     home: tuple[float, float, float] = (0.0, 0.0, 0.0)  # x, y, angle
     goal_since: int = 0
     pain_until: int = -1
+    crashed_until: int = -1  # by a data burst (shared/brains.py, `crash`)
     search_until: int = -1
     search_at: tuple[float, float] = (0.0, 0.0)
     search_spot: tuple[float, float] | None = None

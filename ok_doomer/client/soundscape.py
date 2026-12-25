@@ -97,6 +97,7 @@ from ok_doomer.shared.events import (
     EnemyHurt,
     EnemyShoved,
     Event,
+    Exploded,
     Fired,
     Hurt,
     PassPickedUp,
@@ -374,6 +375,8 @@ class Soundscape:
                 self.speaker.at("shove_hit", e.x, e.y)
             elif isinstance(ev, Blocked) and ev.player_id in who:
                 self._from(who[ev.player_id], "block", me)
+            elif isinstance(ev, Exploded):
+                self.speaker.at("blast", ev.x, ev.y)
             elif isinstance(ev, BossSlammed):
                 self.speaker.at("slam", ev.x, ev.y)
             elif isinstance(ev, BossDazed | BossEnraged) and ev.enemy_id in what:

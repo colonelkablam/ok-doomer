@@ -11,7 +11,7 @@ from ok_doomer.shared.events import PlayerSpawned
 from ok_doomer.shared.mapfile import Thing, parse_map
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.roles import equip
+from ok_doomer.shared.roles import carry_up, equip
 from ok_doomer.shared.sim import all_obstacles, move_player, standing_height
 from ok_doomer.shared.world import World, new_world
 
@@ -123,9 +123,10 @@ def arrive_on_floor(world: World, map_text: str) -> World:
     """The lift's arrived: a new world for the next floor (its map file's
     text: `building.floor_map_text`, as the server sends it), with
     every player in it (at its start, in the lift car they arrive in), each
-    keeping their health, coffee and class (with its weapon: what else they
-    held isn't kept yet), and their charge (berserk going on). Passes are a
-    floor's own: the new one starts without."""
+    keeping their health, coffee, class (with its weapons, the heavy one's
+    ammo too: `roles.carry_up`; the staple gun is left behind) and charge
+    (berserk going on). Passes are a floor's own: the new one starts
+    without."""
     seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
     arrived = new_world(parse_map(map_text), world.mode, world.config, seed)
     for before in sorted(world.players.values(), key=lambda p: p.id):
@@ -134,4 +135,5 @@ def arrive_on_floor(world: World, map_text: str) -> World:
         player.look = before.look
         player.charge, player.boosting = before.charge, before.boosting  # the special, kept
         equip(player)
+        carry_up(before, player)
     return arrived

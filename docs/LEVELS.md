@@ -78,7 +78,7 @@ units at most). Anything higher with no stairs is unreachable.
 | `cubicles_two` .. `_five` | Toilet cubicles: a run (0.6 wide each, five across a 3-cell wall; 0.9 deep; doors 0.52 between fixed returns), `kind=gents` or `ladies` (the feet under the ENGAGED door). A player fits in one; doors open on use, swinging out a quarter turn, hinged on the run's +y side (your left as you face it) | `at=` the wall they back onto (the run's middle where you write it along the wall); a run of five fills a 3-cell wall exactly. Keep 0.6 clear in front for the doors (an open one stands 0.52 out), urinals and basins included. Put nothing where the end doors fold back: a run's first door (its +y end) lies along that end's wall |
 | `urinals_two`, `_three`, `_four` | Urinals, screens between and at the ends (0.36 apart, 0.26 out) | `at=` a wall; runs can sit end to end. Gents only |
 | `basins_two`, `_three`, `_four` | Vanity unit: basins (0.3 apart, 0.26 deep), a mirror over it | `at=` a wall |
-| `bin_clinical` | A clinical waste bin: bright yellow, a biohazard sign and CLINICAL WASTE on its front and back, a pedal lid (0.24 wide, 0.18 deep, ~70 cm; blocks). The Caretaker's charge source (GAME.md, "Specials"): 50 | Washrooms (by the cubicles) and lounges, against a wall with `at=`, its sign facing out (angle: the way it faces). Count it in the floor's charge (Planned rules, "Specials") |
+| `bin_clinical` | A clinical waste bin: bright yellow, a biohazard sign and CLINICAL WASTE on its front and back, a pedal lid (0.24 wide, 0.18 deep, ~70 cm; blocks). The Caretaker's charge source (GAME.md, "Specials"): 50 | Washrooms (by the cubicles) and lounges, against a wall with `at=`, its sign facing out (angle: the way it faces). Count it in the floor's charge (Planned rules, "Supplies") |
 | `bin`, `bin_tall` | Office bin, `kind=` steel (default), wood, orange, chrome (0.18 wide, 0.13 deep, ~50 cm; blocks). `bin_tall`: the same, ~80 cm, 0.22 wide, 0.17 deep | Steel in offices and service areas, wood in the executive suite, orange in break areas and corridors, chrome in washrooms (one in each). Small ones beside desks; tall ones in lounges, corridors, washrooms and plant rooms. Against a wall (`at=`, its RUBBISH front then faces out) or on the floor beside a desk or a pod's end; keep it out of aisles: the aisle between a wall and a pod's chairs has no room for one |
 | `hand_dryer` | Hand dryer (0.11 wide) | `at=` a wall, near the basins, in a row about 0.23 apart; doesn't block |
 | `wet_floor_sign` | Yellow CAUTION WET FLOOR A-frame | Anywhere on a floor, any angle; blocks (radius 0.08) |
@@ -87,7 +87,7 @@ units at most). Anything higher with no stairs is unreachable.
 | `sales_manager` (and any boss: shared/bosses.py) | A floor's boss (co-op only), holding its lift pass (`drops=pass_<colour>`) | One a floor, in its own room: it charges up to 8 cells in a straight line and its slam's ring goes 5 cells out, so a room ~8 cells or more across, with cover (a desk, cabinets) and the floor's charge sources near; it stands its ground at 4 cells and throws from 12. On floor 1: the sales conference room, 11 x 15, four pillars and a 3 x 2 table (the break room, 11 x 4, was too cramped in play) |
 | `sofa_two`, `sofa_three`, `sofa_corner`; `coffee_table`; `fern` | Lobby seating: modular sofa runs (0.28 a seat, 0.32 deep) and a corner unit; a low table; a small fern | Angle = the way the sitters face, backs against a wall. Make an L: a corner unit in the room's corner (backs west and north at angle 0), runs either side of it, the table in front, 0.2 or so clear of the seats (a nook: you needn't fit between). Keep it out of the way in: the map checker tells you if it cuts the route. The fern on the table: it rests on its top |
 | `coffee_cup` | A cup of coffee: a pickup, +5 coffee | On a desk, counter or filing cabinet's top (0.55, ~1.5 m: in reach from the floor, which reaches 0.6 up), within reach of where a player stands (0.75 from their centre: near the edge they walk up to), clear of the Mac and keyboard; angle turns its handle. A few on a floor, not every desk |
-| `staple_gun`, `mop`, `keyboard` | Weapons: walk over one to take it (it stays for the next player). In co-op the mop and the keyboard are classes' (shared/roles.py): the first you take makes you its class, the other then isn't yours; put one of each where a run starts (the ground floor's store cupboard), and not on later floors until it's decided what a class finds there. They spin and hover; don't block | On open floor or a raised floor, in the open (they're seen by their spin). Deathmatch: one of each per arena is enough (weapons stay); put the staple gun somewhere contested, not on the high ground |
+| `staple_gun`, `mop`, `keyboard` | Weapons: walk over one to take it (it stays for the next player). In co-op the mop and the keyboard are classes' (shared/roles.py): the first you take makes you its class, the other then isn't yours; put one of each where a run starts (the ground floor's store cupboard), and not on later floors (a boss's floor has their heavy weapons instead: "Supplies"). They spin and hover; don't block | On open floor or a raised floor, in the open (they're seen by their spin). Deathmatch: one of each per arena is enough (weapons stay); put the staple gun somewhere contested, not on the high ground |
 | `staples` | A box of staples: staple gun ammo; doesn't block | A few round the map, some on the high ground (it's taken and comes back) |
 | `vending_machine` | Snack machine: a health dispenser (10 a use, 40 a player), working once the power's on | `at=` a solid wall (0.36 wide, blocks 0.3 out): in a corridor where it widens, a kitchen, a break area. Not on the critical path: it's a reward |
 | `exit_sign` | Green EXIT sign over a door, always lit; in a power cut, a dim emergency light (a pool ~1-2 cells round it) | At the face of the wall over the doorway, on the side people leave from (e.g. x = 9.02 for a doorway whose office-side wall face is x = 9), angle out of the wall. One per main door on the route: office -> lobby -> street, and the plant room. Over glazed doors that run up to the storey line (the entrance's), `kind=transom`: on the transom bar above them, not on the glass |
@@ -295,12 +295,36 @@ made floors alike:
   `archive`), on the card and in messages beside the colour; the
   generator would name each after the room behind its door, or not at
   all. Colours stay the identity: locks, the HUD, the card readers.
-- **Specials: each class's charge on a floor** [rule decided 22 Dec
-  2026; checked for the ground floor by a test, not yet by the
-  validator]: the IT Guy's sources (the boss's `pc`: 60; `server`s: 15
-  each, with the power on) and the Caretaker's (`bin_clinical`: 50 each)
-  must give each class roughly the same: each total in a band (100 to
-  250 for now), neither more than a third above the other
-  (`dispensers.charge_by_role` adds them up). Spread out, not all in one
-  room; reachable from the floor (E within a cell of the thing's middle,
-  facing it). The ground floor: 180 and 150. Floor 1 has none yet.
+- **Supplies: ammo and charge on a boss's floor** [built 25 Dec 2026:
+  `shared/supplies.py`, run by the map checker; the user: balance levels
+  with the ammo and the special charges]. Worked out for each class, for
+  one player, in points of damage:
+
+  | | Caretaker | IT Guy |
+  |---|---|---|
+  | **Needs**: each ordinary enemy's health | x 1 | x 1 |
+  | and the boss's health | x 1.5 | x 2 |
+  | **Has**: a box of its heavy ammo | nails 200 | floppies 200 |
+  | and each point of charge | 3 | 3 |
+
+  What it has must be 1 to 1.5 times what it needs. (Floor 1: four
+  Managers and a boss of 600. The Caretaker needs 1100, has five boxes
+  and 100 charge: 1300. The IT Guy needs 1400, has six and 120: 1560.)
+  To make a floor harder or easier, move within that range. Where the
+  numbers come from: scripted fights (GAME.md, "The heavy weapons").
+  Misses and splash are already in the needs: count rounds at full damage.
+  - **Charge**: the IT Guy's sources (`pc` 60; `server` 15 each, with the
+    power on), the Caretaker's (`bin_clinical` 50 each). Each class 100
+    to 250 a floor, neither more than a third above the other. Spread
+    out; reachable from the floor (E within a cell, facing it).
+  - **Weapons**: a staple gun and both heavy weapons, where you arrive:
+    dying costs you yours, and you come back there. Staples aren't
+    counted: they're the slack (a box or two).
+  - **Where**: about a third of the boxes in or by the boss's room, the
+    rest on the way. The IT Guy carries 25 floppies at most (1000), less
+    than a boss of 600 needs, so some must be there.
+  - Not solved: two players of one class share its boxes, and a boss has
+    300 more health for each player past the first. The generator should
+    count the players when it places them.
+  - A floor without a boss isn't held to it. The ground floor's charge
+    (180 and 150) has its own test.

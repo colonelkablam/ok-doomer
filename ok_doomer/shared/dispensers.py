@@ -87,7 +87,7 @@ def dispensers_from_map(game_map: GameMap) -> list[Dispenser]:
 
 def charge_by_role(game_map: GameMap) -> dict[str, int]:
     """The charge each class can get on a floor, all told (its sources'
-    allowances): to keep the classes even (LEVELS.md, "Specials"; the
+    allowances): to keep the classes even (LEVELS.md, "Supplies"; the
     generator will keep each in a band, neither far above the other)."""
     out: dict[str, int] = {}
     for t in game_map.things:

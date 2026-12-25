@@ -254,18 +254,19 @@ Decided with the user (20-22 Dec 2026):
 
 - **Weapons, Doom's slots**: 1 melee, the class's own (the Caretaker's
   **mop**, the IT Guy's **keyboard**, swung); 2 the **staple gun**,
-  universal and basic (Doom's pistol); then a heavy weapon, the class's
-  own, later [planned, not in the first pass]: the Caretaker's **nail
-  gun** (automatic: the chaingun's role) and the IT Guy's **floppies**,
-  fired from a disk drive (explosive, with splash: the rocket
-  launcher's). **No shotgun** for now (a universal hole punch firing
+  universal and basic (Doom's pistol); 3 a heavy weapon, the class's
+  own [built 25 Dec 2026, "The heavy weapons" below]: the Caretaker's
+  **nail gun** (automatic: the chaingun's role) and the IT Guy's
+  **floppies**, fired from a disk drive (they burst into data that
+  freezes a crowd). **No shotgun** for now (a universal hole punch firing
   steel chads is the idea, if play shows a gap).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later
   class, so the two classes don't play alike up close.
 - **Class weapons are the class's alone** (only the Caretaker takes the
-  mop, only the IT Guy the keyboard; later the same for the nail gun and
-  the floppies).
+  mop, only the IT Guy the keyboard; the same for the nail gun and the
+  disk drive, and in the campaign for their ammo: nobody walks off with
+  a box they can't fire).
 - **Choosing your class: in the store cupboard** [built] (22 Dec 2026, replacing
   the menu choice of 20 Dec): the ground floor's print room is now the
   store cupboard, behind the green pass. The mop and the keyboard hang
@@ -305,6 +306,100 @@ Still open:
   drain) and whether the bar carries up the lift whole (a full 200 at a
   floor's boss may prove too strong: then carry at most 100).
 
+### The heavy weapons [built 25 Dec 2026, claude/heavy-weapons; numbers to tune in play]
+
+Claude's numbers: a box of either's ammo is 200 damage, as a box of
+staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
+
+| | The Caretaker's nail gun | The IT Guy's disk drive |
+|---|---|---|
+| Role | Doom's chaingun: hold it down | one shot, a crowd frozen |
+| Hit | 5, ten a second: 50 a second | 40 on the one it hits, one a second |
+| Splash | none | 20 at its middle, to nothing 2.25 cells out; all it reaches frozen 2 s |
+| Spread | up to 7 degrees either side | none |
+| Flies at | 24 cells a second | 12: lead them |
+| Ammo | nails: 50 with it, 40 a box, 200 at most | floppies: 6 with it, 5 a box, 25 at most |
+| Puts down | a Drone in 6 that hit, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 15 |
+
+- **Data, not explosives** (the user, 25 Dec 2026; first built as a rocket
+  launcher: 45, splash 35, hurting you too). A floppy bursts wherever it
+  stops: a body, a wall, the floor. The one it hit takes the hit and no
+  splash on top. A wall, a shut door, or a desk or counter taller than
+  where it went off shields you. It never hurts whoever fired it, nor, in
+  the campaign, does its splash hurt team mates (a direct hit does, as
+  every shot): he can burst them round the Caretaker. Berserk doubles
+  hit and splash.
+- **Crashed**: every enemy a burst reaches freezes for 2 s, drawn screen
+  green, its swing or throw broken off; then it can't be frozen again
+  for 1.5 s, so nobody's held for good. A boss freezes for 1 s, not in a
+  charge (it's braced, as for a shove), and not again for 6 s. Players
+  don't freeze. So the drive holds a crowd and the staple gun or keyboard
+  finishes it, where the nail gun just mows.
+- **When it wears off** (the user, 25 Dec 2026; shown on the bodies, not
+  as a bar over each, which over a crowd is clutter): the green flickers
+  for the freeze's last half second; then its eyes glow green, not red,
+  and green pixels crackle over its head (the eyes alone were lost on a
+  green face past a few cells), until it can be frozen again. A boss also has a thin green strip under
+  its health bar, filling until it can be, then gone.
+- **Full explosives**: kept for something else (the user), not decided:
+  a weapon of anyone's, or a thing to shoot, as Doom's barrels.
+- **Balanced by scripted fights** (25 Dec 2026, on the numbers above: a
+  scripted player, good aim and poor, near and far, dodging half the
+  memos, 24 to 80 fights a row; good for comparing, not for how it
+  feels). Won, and health lost as a share of the class's own:
+
+  | | Caretaker | IT Guy |
+  |---|---|---|
+  | Before the heavy, 4 Drones + 2 Managers | 99%, 28% | 90%, 48% |
+  | Before the heavy, 3 Managers | 99%, 28% | 83%, 52% |
+  | Heavy, 4 Drones + 2 Managers | 100%, 8% | 100%, 14% |
+  | Heavy, 3 Managers | 100%, 7% | 100%, 17% |
+  | Heavy, the boss | 96%, 39% | 92%, 51% |
+
+  The floppy's hit went from 30 to 40 for the boss (he won 75%); a Drone
+  still takes one and a Manager two. His 80 health stays: he's the
+  fragile one, and floors make up for it with ammo and charge (LEVELS.md,
+  "Supplies"). At 100 he won 97% of the early fights: that's the number
+  to turn if he's too weak in play before he has the drive. In pairs, the
+  three pairings came out close (against the boss they lost 18%, 19% and,
+  two IT Guys, 28%). The freeze itself cut his losses by a quarter to a
+  half in earlier runs; double damage to the frozen was tried and
+  dropped: no gain for another rule.
+- **The nail gun sprays** (the user, 25 Dec 2026): the Caretaker's meant for
+  close range, and dead straight it made him the better at range too. On a
+  Drone every nail hits at 2 cells, 89% at 3, half at 8, a quarter at 14.
+  In the same scripted fights kept at 8-9 cells it cost him 14% of his
+  health, was 10%, against 4 Drones and 2 Managers; close in, little
+  changes. Sideways only: aiming level,
+  scatter upwards went over a Drone's head.
+- The keyboard's **block** takes its 70% of a floppy, not all of it as it
+  does a thrown thing: it still goes off in your face.
+- **Noise**: the nail gun carries further than anything you fire (16
+  cells, the staple gun 14). The drive's own clunk carries 6, but its
+  blast 18, heard *where it went off*: enemies who haven't seen you go
+  there, so a floppy down a corridor draws them away. One the blast hurt
+  knows who did it.
+- A nail shoves little (0.04 cells a Drone): at ten a second, more would
+  hold a crowd off for as long as you held the trigger.
+- **How they look** (both after the user's pictures, 25 Dec 2026, no
+  maker's names): the nail gun, a cordless orange one, black labels, a
+  tall black magazine joined to the handle's foot, held in one hand as
+  the staple gun is, a flash off its nose; the drive, a plain cream
+  external 3.5-inch drive, vent slats across its back, a notched slot
+  and an eject button in its front, no hands on it; the floppy the tags' blue disk, spinning flat;
+  the burst
+  a white-green flash, then square green pixels flying apart. Boxes: NAILS
+  (orange card), DISKS (blue).
+- **Where**: the ground-floor lobby, with two boxes each, *for testing*
+  (the user, 25 Dec 2026); and where you arrive on floor 1, as on every
+  boss's floor: dying costs you yours. Taking one
+  as the Newb makes you its class, so it settles the store cupboard's
+  choice early. `--loadout` gives a class its own, full.
+- **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
+  its ammo too; dying, you lose both. The staple gun and staples are
+  still lost either way.
+- Not in the arena, and bots there don't look for them.
+
 ### Specials [built 22 Dec 2026]
 
 Decided with the user (22 Dec 2026). Each class has a **charge** meter
@@ -326,7 +421,7 @@ Caretaker's **OVERTIME**.
     scenery.
   - The ground floor: 180 for the IT Guy (the PC and eight servers),
     150 for the Caretaker (three bins). Each floor should give the two
-    classes about the same (LEVELS.md, "Specials").
+    classes about the same (LEVELS.md, "Supplies").
 - **Tags**: once you're a class, a small icon (~25 cm) floats over each
   of your sources with charge left for you, within 10 cells (walls hide
   it), spinning slowly like a coin on edge, a little out from the wall:
@@ -343,7 +438,7 @@ Caretaker's **OVERTIME**.
   empty (200: 20 s; 50: 5 s): it can't be stopped early (decided with
   the user 22 Dec 2026: going berserk is a commitment, so when to spend
   it is the choice). Meanwhile your
-  **class's own weapons do double damage** (the mop, the keyboard; later
+  **class's own weapons do double damage** (the mop, the keyboard,
   the nail gun and the floppies), not the staple gun or fists. The view's
   edges glow in your class's colour (TURBO green, OVERTIME orange),
   pulsing; a sting as it starts (TURBO a synth sweeping up, OVERTIME a
@@ -630,8 +725,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   - Amounts are data (in the thing registry), so tuning is editing numbers.
 - **Armour**: coffee is the armour (above); shoulder pads, if ever, would be
   a rare big coffee-like boost.
-- **Ammo** [planned]: nails (the Caretaker's nail gun), boxes of floppies
-  (the IT Guy's disk drive); tea bags if the Tea Trolley comes. A **box of staples** for the staple gun
+- **Ammo**: nails (the Caretaker's nail gun) and boxes of floppies (the IT
+  Guy's disk drive) [built 25 Dec 2026: "The heavy weapons"]; tea bags if the Tea Trolley comes. A **box of staples** for the staple gun
   [built: +20 staples; in deathmatch it's back 30 s after it's taken]:
   maroon card, a yellow oval with
   a staple in it, STAPLES across the top, no maker's name.

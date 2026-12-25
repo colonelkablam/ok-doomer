@@ -502,6 +502,88 @@ def staple_name(k: int) -> str:
 STAPLE_NAMES = frozenset(staple_name(k) for k in range(STAPLE_POSES))  # every pose's
 
 
+# A nail in flight, drawn as the staple is: along its flight, so end on
+# (your own, going away from you) a bright dot, and from the side a line.
+NAIL_SPRITE = "nail"
+NAIL_MIDDLE = 4  # texels: its middle above the sprite's base
+_NAIL_HALF = 3.0  # texels: half its length
+
+
+def nail_frames() -> Sprite:
+    index = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.uint8)
+    opaque = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.bool_)
+    v = ART_SIZE - 1 - NAIL_MIDDLE
+    for view in range(VIEWS):
+        side = math.sin(view * math.tau / VIEWS)  # how much of its length shows, and which way
+        c = Canvas()
+        for t in np.linspace(-1.0, 1.0, 13):
+            u = round(ART_SIZE / 2 - 0.5 + t * _NAIL_HALF * side)
+            c.paint(c.rect(v, v + 1, u, u + 1), STEEL, 15.0 if t > 0 else 12.0)
+        head = round(ART_SIZE / 2 - 0.5 - _NAIL_HALF * side)
+        c.paint(c.rect(v - 1, v + 2, head, head + 1), STEEL, 14.0)
+        index[view], opaque[view] = c.index.T, c.opaque.T
+    return Sprite(index, opaque, fullbright=True)
+
+
+# A floppy in flight, spinning flat (voxels: people.floppy).
+FLOPPY_SPRITE = "floppy"
+# Its burst (client/session.py, blasts): BLAST_FRAMES pictures of data
+# spilling out, lit by itself, the same from every side: a white-green
+# flash, then square green pixels flying apart, thinning, going out.
+BLAST_FRAMES = 7
+BLAST_MIDDLE = 31  # texels: its centre above the sprite's base
+
+
+def blast_name(k: int) -> str:
+    return f"blast_{k}"
+
+
+def blast_frame(k: int) -> Sprite:
+    rng = np.random.default_rng(77)  # the same pixels in every frame: they fly, not flicker
+    t = k / (BLAST_FRAMES - 1)
+    c = Canvas()
+    mid = ART_SIZE / 2 - 0.5
+    spread = 1.0 - (1.0 - t) ** 2.4  # quick out, then slowing
+    cell = 3  # texels to a "pixel"
+    for _ in range(330):
+        way, speed = rng.uniform(0, math.tau), math.sqrt(rng.uniform(0.02, 1.0))
+        out = 29.0 * speed * (0.3 + 0.7 * spread)
+        life, bright = rng.uniform(0.35, 1.15), rng.uniform(-2.5, 2.5)
+        big = 2 if rng.random() < 0.12 else 1
+        if t > life:
+            continue
+        # On a grid, as a screen's are: whole pixels, never between two.
+        u = round((mid + out * math.cos(way)) / cell) * cell
+        v = round((mid + out * math.sin(way)) / cell) * cell
+        shade = float(np.clip(14.5 - 7.5 * t - 2.5 * speed + bright, 3.0, 15.0))
+        size = cell * big - (1 if t > 0.3 else 0)  # drawing apart: gaps between them
+        c.paint(c.rect(v, v + size, u, u + size), GREEN, shade)
+    if k < 2:  # the flash
+        core = np.hypot(c.u // 3 * 3 - mid, c.v // 3 * 3 - mid) < 15.0 - 7.0 * k
+        c.paint(core, CREAM, 15.0)
+    return _finish(c, fullbright=True)
+
+
+# Over the head of an enemy that can't be frozen again yet: a few green
+# pixels crackling (its green eyes alone are lost on its green face, further
+# off). Its base is the top of the head.
+SPARK_FRAMES = 4
+
+
+def spark_name(k: int) -> str:
+    return f"crash_spark_{k % SPARK_FRAMES}"
+
+
+def crash_spark(k: int) -> Sprite:
+    rng = np.random.default_rng(500 + k)
+    c = Canvas()
+    for n in range(5):
+        u = 24 + 3 * n + int(rng.integers(-1, 2))  # spread across the head's width
+        v = 62 - 2 * int(rng.integers(0, 4))
+        c.paint(c.rect(v, v + 2, u, u + 2), GREEN, 15.0 if n % 2 == k % 2 else 12.0)
+    return _finish(c, fullbright=True)
+
+
 def bake_sprites() -> dict[str, Sprite]:
     """Every sprite, drawn and baked (~1.6 s: the voxel poses)."""
     return {
@@ -514,6 +596,10 @@ def bake_sprites() -> dict[str, Sprite]:
         MEMO_SPRITE: _baked(people.memo_ball()),
         "brochure": _baked(people.brochure()),
         SLAM_DUST: _baked(people.slam_dust()),
+        NAIL_SPRITE: nail_frames(),
+        FLOPPY_SPRITE: _baked(people.floppy()),
+        **{blast_name(k): blast_frame(k) for k in range(BLAST_FRAMES)},
+        **{spark_name(k): crash_spark(k) for k in range(SPARK_FRAMES)},
         **{
             tag_name(role, k): _spun(icon, k)
             for role, icon in (("it_guy", floppy_tag()), ("caretaker", hazard_tag()))

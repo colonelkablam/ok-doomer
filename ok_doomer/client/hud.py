@@ -247,13 +247,18 @@ SHADE = LIGHT_LEVELS * 15 // 32  # a shaded panel: the game this far towards bla
 
 BOSS_BAR = colour_index(BRICK, 12)  # a boss's health: red
 BOSS_RAGE = colour_index(ORANGE, 14)  # enraged: hotter
+BOSS_FREEZE = colour_index(GREEN, 13)  # until it can be frozen again
 BOSS_BAR_EMPTY = colour_index(GREY, 3)
 BOSS_BAR_WIDTH = 160  # pixels, before scaling
 
 
-def draw_boss_bar(pixels: U8Array, boss: Enemy | None, scale: int = 1) -> None:
+def draw_boss_bar(
+    pixels: U8Array, boss: Enemy | None, scale: int = 1, recharge: float | None = None
+) -> None:
     """The boss you're fighting, across the top of the view: its title, and
-    under it its health as a long bar (red; orange once enraged)."""
+    under it its health as a long bar (red; orange once enraged). Under
+    that, once a floppy's frozen it, a thin green strip filling (`recharge`,
+    0 to 1) until it can be frozen again, then gone (None)."""
     if boss is None:
         return
     w, _ = pixels.shape
@@ -268,6 +273,12 @@ def draw_boss_bar(pixels: U8Array, boss: Enemy | None, scale: int = 1) -> None:
     pixels[left : left + round(width * share), row : row + tall] = (
         BOSS_RAGE if boss.enraged else BOSS_BAR
     )
+    if recharge is None:
+        return
+    row += tall + 1
+    pixels[left - 1 : left + width + 1, row : row + scale + 1] = NAME_BACK
+    pixels[left : left + width, row : row + scale] = BOSS_BAR_EMPTY
+    pixels[left : left + round(width * min(1.0, recharge)), row : row + scale] = BOSS_FREEZE
 
 
 def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) -> None:

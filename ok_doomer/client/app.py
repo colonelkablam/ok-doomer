@@ -279,7 +279,8 @@ def _play(
                 sounds.fired(you.weapon)
                 feedback.fired(you.weapon, now)
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
-                session.shoot(session.camera(controls.angle, controls.pitch), out)
+                aim = session.camera(controls.angle, controls.pitch)
+                session.shoot(aim, out, unconfirmed=len(firing.pending))
         alt = WEAPONS[you.weapon] if you is not None and you.weapon in WEAPONS else None
         shove = alt.alt_cooldown if alt is not None and alt.alt == "shove" and alive else 0.0
         pressed = player_input.alt and not alt_was
@@ -298,7 +299,7 @@ def _play(
         if show_ai:
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
-        draw_boss_bar(scene, session.boss(), rc.message_scale)
+        draw_boss_bar(scene, session.boss(), rc.message_scale, session.boss_recharge())
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
         hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())

@@ -20,6 +20,9 @@ In any mode, a pickup on a desk or table (anything low enough to reach
 from the floor, HEIGHT_REACH) must be reachable from beside it, not only
 by jumping up onto it (the user, 21 Dec 2026): `out_of_reach`.
 
+A boss's floor must have the ammo and charge for either class to win it
+(shared/supplies.py).
+
 A deathmatch arena (`check_arena`; every door open to all, the power on):
 every spawn point can be walked to from the first, and no two are closer
 than `MIN_SPAWN_GAP` (spawning on top of someone isn't a fair start).
@@ -42,6 +45,7 @@ from ok_doomer.shared.pickups import HEIGHT_REACH, REACH, Pickup
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.sim import _drops_away, cell_blocks, on_railed_floor, standing_height
+from ok_doomer.shared.supplies import check_supplies
 from ok_doomer.shared.switches import POWER, USE_REACH, Switch
 from ok_doomer.shared.things import DM_SPAWN, EXIT
 from ok_doomer.shared.world import ModeNotSupported, World, new_world
@@ -89,6 +93,7 @@ def check_floor(game_map: GameMap, config: SimConfig | None = None) -> Report:
         state = _State(state.passes | passes, power)
     problems = _problems(world, state, spots, start.x, start.y)
     problems += out_of_reach(world.pickups, spots)
+    problems += check_supplies(game_map)
     cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
     return Report(tuple(problems), frozenset(state.passes), state.power, cells)
 

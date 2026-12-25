@@ -53,9 +53,13 @@ from ok_doomer.client.boxes.furniture import (
 )
 from ok_doomer.client.boxes.lobby import _reception_desk, _welcome_sign
 from ok_doomer.client.boxes.pickups import (
+    DISK_DRIVE,
+    DISK_DRIVE_FIRED,
     KEYBOARD,
     MOP,
     MOP_TOP,
+    NAIL_GUN,
+    NAIL_GUN_FIRED,
     PASS_MODELS,
     SPINNING,
     STAPLE_GUN,
@@ -95,6 +99,10 @@ __all__ = [
     "MOP_TOP",
     "PlacedBox",
     "SPINNING",
+    "DISK_DRIVE",
+    "DISK_DRIVE_FIRED",
+    "NAIL_GUN",
+    "NAIL_GUN_FIRED",
     "STAPLE_GUN",
     "STAPLE_GUN_PRESSED",
     "TOP",

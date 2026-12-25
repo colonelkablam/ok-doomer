@@ -20,15 +20,20 @@ look's skin and top (a `Dress`): baked for each, and kept.
 
 import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
 
 from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.boxes import (
+    DISK_DRIVE,
+    DISK_DRIVE_FIRED,
     KEYBOARD,
     MOP,
     MOP_TOP,
+    NAIL_GUN,
+    NAIL_GUN_FIRED,
     STAPLE_GUN,
     STAPLE_GUN_PRESSED,
     Box,
@@ -36,6 +41,7 @@ from ok_doomer.client.boxes import (
     _texture,
     quarter_turned,
 )
+from ok_doomer.client.boxes.pickups import NAIL_GRIP
 from ok_doomer.client.config import RenderConfig
 from ok_doomer.client.palette import COLORMAP, STEEL, U8Array, light_level
 from ok_doomer.client.people import SKINS, TOPS
@@ -206,6 +212,36 @@ def staple_gun_in_hand(pressed: bool, dress: Dress = Dress()) -> tuple[Box, ...]
     return (*(_GUN_HELD_PRESSED if pressed else _GUN_HELD), *_hand(_kit(dress)))
 
 
+def _gripping(
+    kit: _Kit, grip: tuple[tuple[float, float], float, tuple[float, float]], top: float
+) -> tuple[Box, ...]:
+    """Your right hand round a pistol grip (its x span, half width, z span)
+    under a tool, from `top` down: seen from behind and above, the back of
+    the hand, the thumb along the left, and your cuff coming out behind."""
+    (x0, x1), half, _ = grip
+    thick = 0.013
+    skin = (kit.skin, kit.skin_side, kit.back_of_hand, kit.skin_side, kit.skin_top)
+    low = top - 0.055
+    fist = Box((x0 - thick, x1 + thick), (-half - thick, half + thick), (low, top), skin)
+    cuff = _arm(
+        kit,
+        (x0 - thick - 0.07, x0 - thick),
+        (-half - thick * 0.7, half + thick * 0.7),
+        (low - 0.004, top - 0.01),
+    )
+    return (fist, cuff)
+
+
+def nail_gun_in_hand(fired: bool, dress: Dress = Dress()) -> tuple[Box, ...]:
+    model = NAIL_GUN_FIRED if fired else NAIL_GUN
+    return (*model, *_gripping(_kit(dress), NAIL_GRIP, 0.054))
+
+
+def disk_drive_held(fired: bool, dress: Dress = Dress()) -> tuple[Box, ...]:
+    """The drive alone, no hands (the user, 25 Dec 2026)."""
+    return DISK_DRIVE_FIRED if fired else DISK_DRIVE
+
+
 MOP_HANDS = ((0.355, 0.415), (0.525, 0.585))  # walls up the handle: lower, upper
 
 
@@ -374,12 +410,29 @@ KICK = 0.008  # walls the gun jumps up as it fires (~6 pixels)
 GUN_MUZZLE_UP = 0.079  # walls: the staples' way out (the nose's top) above the gun's middle
 
 
+# The heavy weapons, the same way: (forward, right, below, turn); how far
+# each frame of firing jolts them back towards you and up (cells, walls);
+# and where the shot leaves, above the model's base.
+HEAVY_AT = {
+    "nail_gun": (0.3, 0.1, 0.165, math.radians(-12)),
+    "disk_drive": (0.27, 0.085, 0.19, math.radians(-7)),
+}
+HEAVY_KICK = {
+    "nail_gun": ((0.012, 0.004), (0.004, 0.001)),
+    "disk_drive": ((0.05, 0.022), (0.035, 0.014), (0.018, 0.006), (0.006, 0.002)),
+}
+HEAVY_MUZZLE_UP = {"nail_gun": 0.1, "disk_drive": 0.085}
+
+
 def muzzle(weapon: str, pitch: float) -> tuple[float, float, float] | None:
     """Where a weapon's shots come out of it as it's drawn: forward, right
     and up from the eye (cells, walls), looking at `pitch`; None for one that
     fires nothing (the mop). The picture stays put on the screen as you look
     up or down (the view's horizon moves, the gun doesn't), so the point
     behind it moves with the horizon."""
+    if weapon in HEAVY_AT:
+        (forward, right, below, _), up = HEAVY_AT[weapon], HEAVY_MUZZLE_UP[weapon]
+        return forward, right, up - below + math.tan(pitch) * forward
     if weapon != "staple_gun":
         return None
     forward, right, below, _ = GUN_AT
@@ -525,7 +578,22 @@ def bake_held(
         _cropped(*baker.shot(_fist(forward, dress), forward, right, below, FIST_TURN))
         for forward, right, below in fist_poses()
     )
+
+    def heavy(name: str, model: Callable[[bool, Dress], tuple[Box, ...]]) -> tuple[HeldFrame, ...]:
+        """At rest, then jolted back and settling."""
+        ahead, right, below, turn = HEAVY_AT[name]
+        shots = [baker.shot(model(False, dress), ahead, right, below, turn)]
+        shots += [
+            baker.shot(
+                model(k == 0 or name == "disk_drive", dress), ahead - back, right, below - up, turn
+            )
+            for k, (back, up) in enumerate(HEAVY_KICK[name])
+        ]
+        return tuple(_cropped(*shot) for shot in shots)
+
     return {
+        "nail_gun": heavy("nail_gun", nail_gun_in_hand),
+        "disk_drive": heavy("disk_drive", disk_drive_held),
         "staple_gun": (rest, fired),
         "mop": mop,
         "fists": fists,
@@ -561,6 +629,8 @@ def draw_held(
 USE_FRAME_SECONDS = {
     "mop": 0.035,
     "staple_gun": 0.1,
+    "nail_gun": 0.04,  # both within its 0.1 s between shots
+    "disk_drive": 0.07,
     "fists": 0.05,
     "keyboard": 0.045,
     "mop_shove": 0.05,

@@ -28,14 +28,24 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Gait, Stride, enemy_pose, falling, flashing
+from ok_doomer.client.animation import (
+    SPARK_SECONDS,
+    Crashes,
+    Gait,
+    Stride,
+    enemy_pose,
+    falling,
+    flashing,
+)
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
 from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
 from ok_doomer.client.session import (
+    Blast,
     Wave,
+    blast_sprites,
     charge_tags,
     ease_eye,
     fighting_boss,
@@ -55,15 +65,16 @@ from ok_doomer.client.sprites import (
     TAG_POSES,
     THROWN,
     armed_name,
+    spark_name,
     tag_name,
 )
-from ok_doomer.client.standin import StandIns, staple_in_flight
+from ok_doomer.client.standin import StandIns, in_flight
 from ok_doomer.shared.ai import EnemyView, enemy_views
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
 from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy
-from ok_doomer.shared.events import BossSlammed, Event, Hurt, PlayerJoined, PlayersHere
+from ok_doomer.shared.events import BossSlammed, Event, Exploded, Hurt, PlayerJoined, PlayersHere
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
@@ -367,7 +378,9 @@ class NetworkSession:
         self.history.clear()
         self._strides: dict[int, Stride] = {}  # other players' walks (client/animation.py)
         self._gaits: dict[int, Gait] = {}  # enemies' steps, by id
+        self._crashes = Crashes()  # enemies frozen by floppies
         self._waves: list[Wave] = []  # bosses' slam rings going out (session.slam_rings)
+        self._blasts: list[Blast] = []  # floppies going off (session.blast_sprites)
         self.predictor.reset(None)  # from the new floor's first update
         self._static = static_sprites(self.mirror.world)
         self._eye = self.mirror.config.movement.eye_height
@@ -392,6 +405,8 @@ class NetworkSession:
                 self._hurt_at[e.player_id] = self._clock
             elif isinstance(e, BossSlammed) and e.attack in ENEMY_ATTACKS:
                 self._waves.append(Wave(e.x, e.y, self._clock, ENEMY_ATTACKS[e.attack]))
+            elif isinstance(e, Exploded):
+                self._blasts.append(Blast(e.x, e.y, e.z, self._clock))
         self.predictor.fade(real_dt)
         self.standins.fly(self.mirror.world, real_dt)
         me = self.predictor.player if self.predict else None
@@ -416,7 +431,9 @@ class NetworkSession:
         events = [e for e in events if not (isinstance(e, PlayerJoined) and e.player_id == own)]
         if isinstance(message, NewFloor):
             self._new_floor()
+            self._crashes = Crashes()
         elif isinstance(message, Update):
+            self._crashes.take(self.mirror.world, events)
             when = self.mirror.world.tick * self.mirror.config.dt
             poses = {
                 p.id: Pose(p.x, p.y, p.z, p.angle, p.crouching, not p.on_ground)
@@ -528,7 +545,22 @@ class NetworkSession:
             gait = self._gaits.setdefault(e.id, Gait()).step(e.x, e.y)
             name = enemy_pose(e, world.tick, world.config.tick_rate, gait)
             flash = flashing(e, world.tick, world.config.tick_rate)
-            enemies.append(SpriteInstance(name, e.x, e.y, e.z, e.angle, flash=flash))
+            immune = self._crashes.immune(e, world.tick)
+            enemies.append(
+                SpriteInstance(
+                    name,
+                    e.x,
+                    e.y,
+                    e.z,
+                    e.angle,
+                    flash=flash,
+                    crashed=self._crashes.green(e, world.tick, rate),
+                    green_eyes=immune,
+                )
+            )
+            if immune:
+                spark = spark_name(int(self._clock / SPARK_SECONDS) + e.id)
+                enemies.append(SpriteInstance(spark, e.x, e.y, e.z + e.kind.height))
         for gone in set(self._gaits) - {e.id for e in world.enemies}:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
@@ -536,6 +568,8 @@ class NetworkSession:
         tags = charge_tags(world, self.mirror.player_id, tag_name, TAG_POSES, self._clock)
         self._waves = [w for w in self._waves if not w.gone(self._clock)]
         rings = slam_rings(world, self._waves, self._clock)
+        self._blasts = [b for b in self._blasts if not b.gone(self._clock)]
+        rings += blast_sprites(world, self._blasts, self._clock)
         return self._static + lying + others + enemies + staples + tags + rings
 
     def _staples(self) -> list[SpriteInstance]:
@@ -561,7 +595,8 @@ class NetworkSession:
                 name, middle = THROWN.get(s.kind, THROWN[MEMO_SPRITE])
                 out.append(SpriteInstance(name, x, y, z - middle / ART_SIZE, heading))
             else:
-                out.append(staple_in_flight(x, y, z, heading, now - s.born * self.mirror.config.dt))
+                age = now - s.born * self.mirror.config.dt
+                out.append(in_flight(s.kind, x, y, z, heading, age))
         return out
 
     def people(self) -> list[tuple[str, float, float]]:
@@ -573,6 +608,10 @@ class NetworkSession:
     def boss(self) -> Enemy | None:
         return fighting_boss(self.mirror.world)
 
+    def boss_recharge(self) -> float | None:
+        boss = self.boss()
+        return None if boss is None else self._crashes.recharge(boss, self.mirror.world.tick)
+
     def say(self, text: str) -> None:
         self.connection.send(Say(text))
 
@@ -582,15 +621,16 @@ class NetworkSession:
     def you(self) -> PlayerState | None:
         return self.mirror.player
 
-    def shoot(self, camera: Camera, muzzle: tuple[float, float, float]) -> None:
+    def shoot(
+        self, camera: Camera, muzzle: tuple[float, float, float], unconfirmed: int = 0
+    ) -> None:
         me = self.mirror.player
         if me is None or me.weapon not in WEAPONS or WEAPONS[me.weapon].kind != "projectile":
             return
         weapon = WEAPONS[me.weapon]
         world = self.mirror.world
-        self.standins.launch(
-            world, self.mirror.player_id, camera, muzzle, weapon.name, weapon.speed
-        )
+        left = me.ammo.get(weapon.ammo, 0) - unconfirmed
+        self.standins.launch(world, self.mirror.player_id, camera, muzzle, weapon, left)
 
     def weapon_ready_in(self) -> float:
         me = self.mirror.player

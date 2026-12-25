@@ -149,6 +149,12 @@ KEYBOARD = register_thing_type(
     ThingType("keyboard", "A heavy PC keyboard, swung: makes you the IT Guy")
 )
 STAPLES = register_thing_type(ThingType("staples", "Box of staples: staple gun ammo"))
+NAIL_GUN = register_thing_type(ThingType("nail_gun", "Nail gun: the Caretaker's heavy weapon"))
+NAILS = register_thing_type(ThingType("nails", "Box of nails: nail gun ammo"))
+DISK_DRIVE = register_thing_type(
+    ThingType("disk_drive", "Disk drive that fires floppies: the IT Guy's heavy weapon")
+)
+FLOPPIES = register_thing_type(ThingType("floppies", "Box of floppy disks: disk drive ammo"))
 FERN = register_thing_type(ThingType("fern", "A small fern in a copper bowl"))
 
 # A poster or picture on a wall (drawn as a box by ok_doomer/client/boxes/),

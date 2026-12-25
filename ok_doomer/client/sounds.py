@@ -224,6 +224,62 @@ def _staple_gun(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     )
 
 
+# The nail gun's shots, ten a second: short, so they don't run together,
+# and near enough alike to be one machine: (its thump, Hz; its hiss's top).
+NAILS = ((92.0, 7000.0), (97.0, 6200.0), (88.0, 7800.0), (101.0, 6600.0))
+
+
+@sound("fire_nail_gun", variants=len(NAILS), loudness=0.6)
+def _nail_gun(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A nail gun: the driver's hard PAK, then a spit of compressed air."""
+    thump, top = NAILS[variant]
+    t = _time(rate, 0.095)
+    crack = _unit(_band(_noise(rng, len(t)), rate, 700, 5000) * _decay(t, 0.0004, 0.006))
+    body = np.sin(2 * np.pi * thump * t * (1.0 - 2.0 * t)) * _decay(t, 0.001, 0.018)
+    air = _unit(_band(_noise(rng, len(t)), rate, 2500, top) * _decay(t, 0.004, 0.02, 0.012))
+    return np.asarray(crack + 0.8 * body + 0.3 * air)
+
+
+@sound("fire_disk_drive", variants=2, loudness=0.8)
+def _disk_drive(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """The drive throwing a disk: the eject's heavy clunk, a whoosh as it
+    goes, then the head seeking for the next: a drive's grunting steps."""
+    t = _time(rate, 0.55)
+    clunk = np.sin(2 * np.pi * (78.0 + 26 * variant) * t * (1.0 - 0.6 * t)) * _decay(
+        t, 0.001, 0.05 - 0.02 * variant
+    )
+    snap = _unit(_band(_noise(rng, len(t)), rate, 900, 6000) * _decay(t, 0.0005, 0.007))
+    whoosh = _unit(
+        _band(_noise(rng, len(t)), rate, 300 + 400 * variant, 1800 + 1400 * variant)
+        * _decay(t, 0.03, 0.07)
+    )
+    seek = np.zeros(len(t))
+    for k in range(5):  # the stepper motor: a buzz each step
+        start = 0.24 - 0.05 * variant + k * 0.05 + (0.03 if variant and k > 2 else 0.0)
+        seek += np.sign(np.sin(2 * np.pi * (165.0 + 22 * (k % 2)) * t)) * _decay(
+            t, 0.002, 0.012, start
+        )
+    return np.asarray(clunk + 0.7 * snap + 0.45 * whoosh + 0.16 * _band(seek, rate, 120, 2500))
+
+
+@sound("blast", variants=2, loudness=1.0)
+def _blast(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A floppy's data spilling out: a thump, a burst of bits as a modem
+    or a tape loading sends them (two tones, switched at random), thinning
+    into a falling warble as whoever it reached crashes."""
+    t = _time(rate, 0.9)
+    thump = np.sin(2 * np.pi * (70.0 - 8 * variant) * t * (1.0 - 0.4 * t)) * _decay(t, 0.002, 0.09)
+    crack = _unit(_band(_noise(rng, len(t)), rate, 300, 5000) * _decay(t, 0.0008, 0.025))
+    bits = rng.integers(0, 2, int(0.9 * 300) + 1)[(t * 300).astype(int)]  # 300 baud
+    data = _tone(t, np.where(bits > 0, 2200.0, 1200.0) * (1.0 - 0.08 * variant), rate)
+    fall = _tone(
+        t, 900.0 * np.exp(-3.2 * t) * (1.0 + 0.12 * np.sign(np.sin(2 * np.pi * 17 * t))), rate
+    )
+    return np.asarray(
+        thump + 0.6 * crack + 0.4 * data * _decay(t, 0.004, 0.13) + 0.3 * fall * _swell(t, 0.3)
+    )
+
+
 def _swish(
     rate: int,
     rng: np.random.Generator,
@@ -608,6 +664,25 @@ def _hit_staple_gun(rate: int, rng: np.random.Generator, variant: int) -> F64Arr
     tick = _unit(_band(_noise(rng, len(t)), rate, tick_low, 10000) * _decay(t, 0.0002, 0.0015))
     note = np.sin(2 * np.pi * thump * t) * _decay(t, 0.001, 0.025, 0.002)
     return np.asarray(0.6 * tick + _body(rate, rng, t, top, 0.018) + 0.4 * note)
+
+
+@sound("hit_nail_gun", variants=3, loudness=0.4)
+def _hit_nail_gun(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A nail going in: a tick and a dull thud, shorter and quieter than a
+    staple's (there are ten a second)."""
+    t = _time(rate, 0.07)
+    tick = _unit(
+        _band(_noise(rng, len(t)), rate, 2600.0 + 500 * variant, 9000) * _decay(t, 0.0002, 0.0012)
+    )
+    return np.asarray(0.5 * tick + _body(rate, rng, t, 480.0 + 130 * variant, 0.012))
+
+
+@sound("hit_disk_drive", loudness=0.55)
+def _hit_disk_drive(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """Caught by a burst: a jolt and a thud, under its noise."""
+    t = _time(rate, 0.25)
+    thump = np.sin(2 * np.pi * 62.0 * t * (1.0 - 0.6 * t)) * _decay(t, 0.003, 0.06)
+    return np.asarray(thump + 0.8 * _body(rate, rng, t, 550, 0.05))
 
 
 @sound("hit_mop", variants=2, loudness=0.75)
@@ -1188,6 +1263,35 @@ def _pickup_staples(rate: int, rng: np.random.Generator, variant: int) -> F64Arr
     t = _time(rate, 0.25)
     box = _unit(_band(_noise(rng, len(t)), rate, 150, 1500) * _decay(t, 0.001, 0.012))
     return np.asarray(box + 0.6 * _rattle(rate, rng, t, 0.01, 0.18, 140))
+
+
+@sound("pickup_nails", loudness=0.55)
+def _pickup_nails(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A box of nails: heavier than staples, a chink of steel."""
+    t = _time(rate, 0.3)
+    box = _unit(_band(_noise(rng, len(t)), rate, 100, 900) * _decay(t, 0.001, 0.018))
+    chink = sum(
+        a * np.sin(2 * np.pi * f * t) * _decay(t, 0.0005, 0.03, at)
+        for f, a, at in ((3100.0, 0.5, 0.02), (3900.0, 0.4, 0.07), (2700.0, 0.3, 0.12))
+    )
+    return np.asarray(box + 0.5 * _rattle(rate, rng, t, 0.01, 0.22, 90) + 0.35 * chink)
+
+
+@sound("pickup_floppies", loudness=0.55)
+def _pickup_floppies(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A box of disks: the lid's click, the disks slapping together."""
+    t = _time(rate, 0.28)
+    out = np.zeros(len(t))
+    for at, low, loud in (
+        (0.0, 400.0, 1.0),
+        (0.055, 700.0, 0.7),
+        (0.09, 800.0, 0.6),
+        (0.12, 900.0, 0.5),
+    ):
+        out += loud * _unit(
+            _band(_noise(rng, len(t)), rate, low, low * 5) * _decay(t, 0.0008, 0.009, at)
+        )
+    return out
 
 
 @sound("pickup_coffee_cup", variants=2, loudness=0.55)

@@ -37,7 +37,7 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from ok_doomer.shared.brains import GOALS, decide, stun
+from ok_doomer.shared.brains import GOALS, crash, decide, stun
 from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.combat import hurt
 from ok_doomer.shared.doors import DOUBLE, HINGED
@@ -48,7 +48,9 @@ from ok_doomer.shared.events import (
     EnemyAlerted,
     EnemyHurt,
     EnemyShoved,
+    EnemyStunned,
     Event,
+    Exploded,
     Fired,
 )
 from ok_doomer.shared.mapfile import GameMap
@@ -69,8 +71,18 @@ EXIT_GLOW = 2.5  # cells: an exit sign lights you this far, in the dark
 MOVED = 0.02  # cells between sensings: they were going somewhere (Sighting.heading)
 MUFFLE = 6  # cells: what going through a shut door adds to a noise's way
 # How far each noise carries (cells along the way): a weapon's use, by its
-# name; a door opening or shutting.
-NOISES: dict[str, int] = {"staple_gun": 14, "mop": 6, "keyboard": 7, "fists": 4, "door": 8}
+# name; a door opening or shutting; a blast, heard where it went off, not
+# where it was fired from (so a floppy down a corridor draws them there).
+NOISES: dict[str, int] = {
+    "staple_gun": 14,
+    "nail_gun": 16,
+    "disk_drive": 6,
+    "mop": 6,
+    "keyboard": 7,
+    "fists": 4,
+    "door": 8,
+    "blast": 18,
+}
 
 
 def think(world: World, events: Iterable[Event]) -> None:
@@ -170,6 +182,8 @@ def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> N
             stun(world, enemy, mind)
         elif isinstance(e, EnemyShoved) and e.enemy_id == enemy.id:
             _shoved(world, enemy, mind, e)
+        elif isinstance(e, EnemyStunned) and e.enemy_id == enemy.id:
+            crash(world, enemy, mind, e.seconds)
 
 
 def _shoved(world: World, enemy: Enemy, mind: Mind, e: EnemyShoved) -> None:
@@ -243,6 +257,8 @@ def _know(world: World, enemy: Enemy, mind: Mind, pid: int, x: float, y: float, 
     old = mind.knows.get(pid)
     if sense == "sound" and old is not None and old.in_sight:
         return
+    if sense == "sound" and old is not None and old.sense == "pain" and old.tick == world.tick:
+        return  # hurt by the blast it's hearing: it knows who did it, not just where it was
     reaction = round(enemy.kind.reaction_seconds * world.config.tick_rate)
     ready = world.tick + (reaction if sense == "sight" else 0)
     if old is not None:
@@ -273,6 +289,9 @@ def _noises(world: World, events: list[Event]) -> list[tuple[int, float, float, 
             p = world.players.get(e.player_id)
             if p is not None:
                 out.append((p.id, p.x, p.y, NOISES[e.weapon]))
+        elif isinstance(e, Exploded):
+            if e.player_id in world.players:
+                out.append((e.player_id, e.x, e.y, NOISES["blast"]))
         elif isinstance(e, DoorToggled):
             p = world.players.get(e.player_id)
             door = next((d for d in world.doors if d.id == e.door_id), None)

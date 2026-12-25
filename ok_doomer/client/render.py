@@ -80,6 +80,7 @@ from ok_doomer.client.display import make_frame_surface as make_frame_surface
 from ok_doomer.client.lighting import LightMap, bake_light_map
 from ok_doomer.client.palette import (
     COLORMAP,
+    CRASH_GREEN,
     CREAM,
     GREY,
     HIT_FLASH,
@@ -180,6 +181,8 @@ class SpriteInstance:
     angle: float = 0.0  # which way it faces (radians), for sprites with views
     emergency: bool = False  # on the emergency circuit (screens stay on in a power cut)
     flash: bool = False  # just hit: drawn flushed red (HIT_FLASH), its eyes still glowing
+    crashed: bool = False  # frozen by a data burst: drawn screen green (CRASH_GREEN)
+    green_eyes: bool = False  # what glows (its eyes) green: it can't be frozen yet
 
 
 def sprites_from_things(game_map: GameMap) -> list[SpriteInstance]:
@@ -1722,8 +1725,11 @@ class Renderer:
                 shaded = COLORMAP[level, index]
                 if s.flash:
                     shaded = HIT_FLASH[shaded]
+                elif s.crashed:
+                    shaded = CRASH_GREEN[shaded]
                 if art.glow is not None:  # its own light (a Drone's eyes): as it is
-                    shaded = np.where(art.glow[frame_no][su[:, None], sv[None, :]], index, shaded)
+                    eyes = CRASH_GREEN[index] if s.green_eyes else index
+                    shaded = np.where(art.glow[frame_no][su[:, None], sv[None, :]], eyes, shaded)
                 index = shaded
             region = frame[c0:c1, r0:r1]
             region[draw] = index[draw]

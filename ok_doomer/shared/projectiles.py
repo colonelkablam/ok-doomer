@@ -27,16 +27,20 @@ through a wall or a player between ticks), and stopped by:
   flew this sub-step crossing it (a door's thinner than a sub-step).
 
 One that's flown LIFE_SECONDS is gone.
+
+`flight` says where each stopped, and whom it hit if anyone: an explosive
+one (a floppy) goes off there (shared/attacks.py).
 """
 
 import math
 
 from ok_doomer.shared.collision import crosses
-from ok_doomer.shared.enemies import Enemy, EnemyAttack
+from ok_doomer.shared.enemies import Enemy, EnemyAttack, jitter
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.shots import Projectile, enemy_owner
 from ok_doomer.shared.sim import door_panels, eye_height, hit_span, obstacles_near
+from ok_doomer.shared.weapons import WeaponType
 from ok_doomer.shared.world import World
 
 SUBSTEP = 0.1  # cells (or walls) at most between collision tests
@@ -64,12 +68,29 @@ def launch(
     )
 
 
-def fire(world: World, shooter: PlayerState, kind: str, speed: float) -> Projectile:
-    """A projectile from `shooter`'s eye, the way they face and look."""
+def scatter(weapon: WeaponType, shooter: int, left: int, angle: float) -> float:
+    """The way a shot really goes, aimed at `angle`: off by up to the
+    weapon's `spread` either side, more often near the middle. Sideways
+    only, as Doom's: aiming level, your eye's barely under the top of a
+    Drone's head, and half of any scatter up and down went over it.
+    Not the world's random numbers: worked out from who fired and the ammo
+    they had `left` after it, which their client knows too, so the shot it
+    draws on the click (client/standin.py) goes where the server's does."""
+    if not weapon.spread:
+        return angle
+    off = jitter(shooter, left, 1) + jitter(shooter, left, 2) - 1.0  # -1..1, a peak at 0
+    return angle + math.radians(weapon.spread) * off
+
+
+def fire(world: World, shooter: PlayerState, weapon: WeaponType) -> Projectile:
+    """A projectile from `shooter`'s eye, the way they face and look, give
+    or take the weapon's spread."""
     move = world.config.movement
     eye = shooter.z + eye_height(shooter, move)
-    start = launch(shooter.x, shooter.y, eye, shooter.angle, shooter.pitch, speed, move.radius)
-    shot = Projectile(world.next_id, kind, shooter.id, *start, world.tick)
+    left = shooter.ammo.get(weapon.ammo, 0)
+    angle = scatter(weapon, shooter.id, left, shooter.angle)
+    start = launch(shooter.x, shooter.y, eye, angle, shooter.pitch, weapon.speed, move.radius)
+    shot = Projectile(world.next_id, weapon.name, shooter.id, *start, world.tick)
     world.next_id += 1
     world.projectiles.append(shot)
     return shot
@@ -96,22 +117,25 @@ def throw(
     return shot
 
 
-def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy]]:
+def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy | None]]:
     """Move every projectile one tick; those that hit something are gone.
-    The ones that hit a body (a player's or an enemy's), and whose."""
+    The ones that stopped, and the body (a player's or an enemy's) each
+    hit; None: a wall, the floor, furniture, or its time was up. One stopped
+    by something solid is left just short of it, on the side it came from."""
     dt = world.config.dt
     life = round(LIFE_SECONDS * world.config.tick_rate)
-    hits: list[tuple[Projectile, PlayerState | Enemy]] = []
+    hits: list[tuple[Projectile, PlayerState | Enemy | None]] = []
     flying = []
     doors = door_panels(world) if world.projectiles else []
     for shot in world.projectiles:
         if world.tick - shot.born >= life:
+            hits.append((shot, None))
             continue
         speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
         steps = max(1, math.ceil(speed * dt / SUBSTEP))
         stopped = False
         for _ in range(steps):
-            x0, y0 = shot.x, shot.y
+            x0, y0, z0 = shot.x, shot.y, shot.z
             shot.x += shot.vx * dt / steps
             shot.y += shot.vy * dt / steps
             shot.z += shot.vz * dt / steps
@@ -121,6 +145,8 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy]]:
                 stopped = True
                 break
             if solid(world, shot) or crosses(doors, x0, y0, shot.x, shot.y):
+                shot.x, shot.y, shot.z = x0, y0, z0
+                hits.append((shot, None))
                 stopped = True
                 break
         if not stopped:

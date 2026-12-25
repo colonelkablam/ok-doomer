@@ -10,8 +10,10 @@ modes with classes (`GameMode.classes`: the campaign); deathmatch is
 classless, its mop anyone's.
 
 You keep your class for the run: dying, you're back with its melee
-weapon (`kit`), and up the lift it comes with you. (Its heavy weapon,
-when there is one: whether that's kept too is undecided.)
+weapon (`kit`), and up the lift it comes with you. Its heavy weapon (the
+nail gun, the disk drive) comes up the lift too, with its ammo
+(`carry_up`), but dying you lose it (the user, 25 Dec 2026). A class's ammo is
+its own too (`may_use`): nobody walks off with a box they can't fire.
 """
 
 from dataclasses import dataclass
@@ -29,6 +31,7 @@ class Role:
     name: str  # PlayerState.role
     title: str  # in messages: "the Caretaker"
     weapons: tuple[str, ...]  # its own: picking one up makes you this class
+    kit: tuple[str, ...]  # of those, what it always comes back with (its melee)
     # Its stats (decided 22 Dec 2026, to tune in play): its most health,
     # and how fast it walks, times MovementConfig.walk_speed.
     health: int = NEWB_HEALTH
@@ -47,6 +50,8 @@ def register_role(role: Role) -> Role:
             raise ValueError(f"{role.name}: no such weapon {weapon!r}")
         if role_of(weapon) is not None:
             raise ValueError(f"{weapon} is already {role_of(weapon)}'s")
+    if not set(role.kit) <= set(role.weapons):
+        raise ValueError(f"{role.name}: its kit isn't all its own")
     ROLES[role.name] = role
     return role
 
@@ -64,9 +69,15 @@ def may_take(role: str, weapon: str) -> bool:
     return owner is None or role in (NEWB, owner)
 
 
+def may_use(role: str, ammo: str) -> bool:
+    """Does `role` take this ammo, in a mode with classes? Only what one of
+    its weapons, or anyone's, fires (the Newb: staples, not nails)."""
+    return any(w.ammo == ammo and role_of(w.name) in (None, role) for w in WEAPONS.values())
+
+
 def kit(role: str) -> tuple[str, ...]:
     """The weapons a class comes back with after dying, and up the lift."""
-    return ROLES[role].weapons if role in ROLES else ()
+    return ROLES[role].kit if role in ROLES else ()
 
 
 def max_health(role: str) -> int:
@@ -100,16 +111,48 @@ def equip(player: PlayerState) -> None:
     player.ready_at, player.ammo = 0, {}
 
 
+def carry_up(before: PlayerState, player: PlayerState) -> None:
+    """Up the lift: `player`, on the new floor, freshly `equip`ped, keeps
+    what's their class's own of what they held `before`, and its ammo, and
+    has it in hand if they did. Not the dead: dying loses it."""
+    if before.dead or before.role not in ROLES:
+        return
+    own = [w for w in held(before.weapons) if w in ROLES[before.role].weapons]
+    for weapon in own:
+        player.weapons = holding(player.weapons, weapon)
+        ammo = WEAPONS[weapon].ammo
+        if ammo:
+            player.ammo[ammo] = before.ammo.get(ammo, 0)
+    if before.weapon in own:
+        player.weapon = before.weapon
+
+
 # The tank: tough, close range (GAME.md): half as much health again,
-# slower. Its heavy weapon, the nail gun, later.
+# slower. Heavy: the nail gun.
 CARETAKER = register_role(
-    Role("caretaker", "the Caretaker", ("mop",), health=150, speed=0.9, special="OVERTIME")
+    Role(
+        "caretaker",
+        "the Caretaker",
+        ("mop", "nail_gun"),
+        ("mop",),
+        health=150,
+        speed=0.9,
+        special="OVERTIME",
+    )
 )
-# Fragile, strong at range (the floppies, fired from a disk drive, later):
-# less health, and quicker on his feet (until his range is his own, the
-# staple gun being anyone's, speed is what he has over the Caretaker).
+# Fragile, strong at range (heavy: floppies, fired from a disk drive): less
+# health, and quicker on his feet (speed is what he has over the Caretaker
+# until he finds the drive, the staple gun being anyone's).
 IT_GUY = register_role(
-    Role("it_guy", "the IT Guy", ("keyboard",), health=80, speed=1.1, special="TURBO")
+    Role(
+        "it_guy",
+        "the IT Guy",
+        ("keyboard", "disk_drive"),
+        ("keyboard",),
+        health=80,
+        speed=1.1,
+        special="TURBO",
+    )
 )
 
 
@@ -128,7 +171,7 @@ def loadout(player: PlayerState, role: str) -> None:
             weapons = holding(weapons, name)
     player.weapons = weapons
     player.weapon = max(held(weapons), key=lambda n: WEAPONS[n].rank)
-    player.ammo = dict(AMMO_MAX)
+    player.ammo = {ammo: most for ammo, most in AMMO_MAX.items() if may_use(role, ammo)}
     player.health = max_health(role)
     player.coffee = MAX_COFFEE
     player.charge = MAX_CHARGE if role else 0

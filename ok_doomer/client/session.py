@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from ok_doomer.client.boxes import PlacedBox, cubicle_door_boxes, door_boxes, switch_boxes
+from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance, sprites_from_things
-from ok_doomer.client.sprites import DUST_GAP, SLAM_DUST
+from ok_doomer.client.sprites import BLAST_FRAMES, BLAST_MIDDLE, DUST_GAP, SLAM_DUST, blast_name
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
@@ -91,6 +92,11 @@ class GameSession(Protocol):
         None if none is (its health bar: client/hud.py)."""
         ...
 
+    def boss_recharge(self) -> float | None:
+        """That boss, once frozen by a floppy: how far (0..1) to when it can
+        be again; None, it can be now."""
+        ...
+
     def rummaging(self) -> tuple[str, float] | None:
         """Holding E at a charge source: what you're doing ("Downloading")
         and how far it's got (0..1); None, not (`rummage`)."""
@@ -119,9 +125,13 @@ class GameSession(Protocol):
         """Dead: seconds until you're back; alive: None."""
         ...
 
-    def shoot(self, camera: Camera, muzzle: tuple[float, float, float]) -> None:
+    def shoot(
+        self, camera: Camera, muzzle: tuple[float, float, float], unconfirmed: int = 0
+    ) -> None:
         """You fired (predicted) a weapon that shoots: its stand-in, from the
-        drawn gun's `muzzle` (client/standin.py)."""
+        drawn gun's `muzzle` (client/standin.py). `unconfirmed`: shots
+        predicted, this one too, that the server hasn't confirmed (so your
+        ammo as last sent doesn't count them)."""
         ...
 
     def weapon_ready_in(self) -> float:
@@ -300,6 +310,34 @@ def slam_rings(world: World, waves: list[Wave], now: float) -> list[SpriteInstan
             if world.map.wall_at(math.floor(x), math.floor(y)):
                 continue
             out.append(SpriteInstance(SLAM_DUST, x, y, world.map.floor_at(x, y), a))
+    return out
+
+
+BLAST_SECONDS = 0.45  # a blast, from flash to its last pixels
+
+
+@dataclass(frozen=True, slots=True)
+class Blast:
+    """A floppy going off (from its Exploded): where, since when (the
+    client's clock)."""
+
+    x: float
+    y: float
+    z: float
+    began: float
+
+    def gone(self, now: float) -> bool:
+        return now - self.began >= BLAST_SECONDS
+
+
+def blast_sprites(world: World, blasts: list[Blast], now: float) -> list[SpriteInstance]:
+    """Each burst's picture now. One at your feet is drawn standing on the
+    floor, not sunk half into it."""
+    out = []
+    for b in blasts:
+        k = min(BLAST_FRAMES - 1, int((now - b.began) / BLAST_SECONDS * BLAST_FRAMES))
+        z = max(b.z - BLAST_MIDDLE / ART_SIZE, world.map.floor_at(b.x, b.y))
+        out.append(SpriteInstance(blast_name(k), b.x, b.y, z))
     return out
 
 
