@@ -58,6 +58,12 @@ class WeaponType:
     given: int = 0
     # Projectile: its speed (cells or walls a second: the same length).
     speed: float = 0.0
+    # Explosive (a floppy): it goes off where it stops, hurting everyone but
+    # whoever it hit (they take `damage`) within `blast` cells: `splash` at
+    # its middle, falling to nothing at the edge (shared/attacks.py). You,
+    # by SELF_SPLASH of that.
+    splash: int = 0
+    blast: float = 0.0
     # Before others in its slot (its number key) when it's pressed, and when
     # falling back for want of ammo: higher first (the mop before fists).
     rank: int = 0
@@ -179,10 +185,59 @@ STAPLE_GUN = register_weapon(
     )
 )
 
+# The classes' heavy weapons (25 Dec 2026), key 3, each its class's alone
+# (shared/roles.py). Sized against each other: a box of either's ammo is
+# about 200 damage, as a box of staples is, and the most carried about
+# 1000. First numbers, to tune in play.
+#
+# The Caretaker's nail gun: Doom's chaingun. Held down, ten nails a second:
+# 50 damage a second to the staple gun's 11 and the mop's 25; six put down a
+# Drone. A nail shoves little (a tenth of a Drone's cell a hit would hold a
+# whole crowd off for as long as the trigger's down).
+NAIL_GUN = register_weapon(
+    WeaponType(
+        "nail_gun",
+        "projectile",
+        slot=3,
+        damage=5,
+        cooldown=0.1,
+        title="the nail gun",
+        ammo="nails",
+        given=50,
+        speed=24.0,
+        shove=0.4,
+    )
+)
+# The IT Guy's disk drive, firing floppies: Doom's rocket launcher. Slow to
+# fire and to fly, it blows up where it lands: one puts down a Drone it
+# hits (30) and most of the way those beside it. Your own blast hurts you
+# (80 health): keep your distance.
+DISK_DRIVE = register_weapon(
+    WeaponType(
+        "disk_drive",
+        "projectile",
+        slot=3,
+        damage=45,
+        cooldown=1.0,
+        title="the disk drive",
+        ammo="floppies",
+        given=6,
+        speed=12.0,
+        splash=35,
+        blast=1.75,
+        rank=1,  # (nobody holds both, but a slot's ranks differ)
+    )
+)
+SELF_SPLASH = 0.5  # of a blast's splash, on whoever fired it
+
 # Ammo: the most of each a player carries.
-AMMO_MAX: dict[str, int] = {"staples": 100}
+AMMO_MAX: dict[str, int] = {"staples": 100, "nails": 200, "floppies": 25}
 # Ammo pickups, by thing type: (the ammo, how much).
-AMMO_PICKUPS: dict[str, tuple[str, int]] = {"staples": ("staples", 20)}
+AMMO_PICKUPS: dict[str, tuple[str, int]] = {
+    "staples": ("staples", 20),
+    "nails": ("nails", 40),
+    "floppies": ("floppies", 5),
+}
 
 
 def held(weapons: str) -> list[str]:

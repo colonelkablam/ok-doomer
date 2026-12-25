@@ -271,7 +271,7 @@ def test_a_shut_door_stops_a_staple_an_open_one_doesnt() -> None:
         hit = []
         for _ in range(20):
             world.tick += 1
-            hit += flight(world)
+            hit += [who for _, who in flight(world) if who is not None]
         assert bool(hit) == hits, open_fraction
         assert not world.projectiles  # stopped either way: the door, or Bob
 

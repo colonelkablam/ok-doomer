@@ -679,7 +679,35 @@ def _keyboard_across(z: int, keys_out: bool) -> VoxelModel:
     return m
 
 
+def held_nail_gun() -> VoxelModel:
+    """The orange nail gun, held as a pistol: the barrel over the hand,
+    the drum of nails under it ahead, the steel nose out in front."""
+    m = VoxelModel()
+    z = GRIP_Z
+    m.box((-1, 1), (-1, 1), (z - 2, z + 3), GREY, 3.0)  # the grip
+    m.box((-2, 5), (-1, 2), (z + 3, z + 6), ORANGE, 11.0)  # the barrel
+    m.box((-3, -2), (-1, 2), (z + 3, z + 6), GREY, 3.0)  # its cap
+    m.box((5, 7), (0, 1), (z + 4, z + 5), STEEL, 11.0)  # the nose
+    m.box((2, 5), (-1, 2), (z, z + 3), GREY, 5.0)  # the drum
+    return m
+
+
+def held_disk_drive() -> VoxelModel:
+    """The beige disk drive, held by the grip under it: a flat box
+    pointing ahead, its slot dark across the front."""
+    m = VoxelModel()
+    z = GRIP_Z
+    m.box((-1, 1), (-1, 1), (z - 2, z + 3), GREY, 3.0)  # the grip
+    m.box((-4, 6), (-2, 3), (z + 3, z + 6), CREAM, 11.0)  # the case
+    m.box((6, 7), (-2, 3), (z + 3, z + 6), CREAM, 9.0)  # its front
+    m.box((6, 7), (-1, 2), (z + 4, z + 5), GREY, 1.0)  # the slot
+    m.box((-6, -4), (0, 1), (z + 4, z + 5), GREY, 5.0)  # the cable
+    return m
+
+
 HELD_MODELS = {
+    "nail_gun": held_nail_gun,
+    "disk_drive": held_disk_drive,
     "staple_gun": held_staple_gun,
     "mop": held_mop,
     "keyboard": held_keyboard,
@@ -862,6 +890,20 @@ def brochure() -> VoxelModel:
     m.box((-4, 4), (-3, 3), (0, 1), CREAM, 15.0)  # the pages
     m.box((-4, 4), (-3, -1), (1, 2), BRICK, 10.0)  # the cover, half open
     m.box((-1, 2), (1, 3), (1, 2), BLUE, 10.0)  # the logo
+    return m
+
+
+FLOPPY_RADIUS = 3  # voxels: half its side
+
+
+def floppy() -> VoxelModel:
+    """A 3.5-inch disk in flight, flat, spinning (client/standin.py turns
+    it): blue, its steel shutter at the front, a white label behind."""
+    m = VoxelModel()
+    r = FLOPPY_RADIUS
+    m.box((-r, r + 1), (-r, r + 1), (0, 1), BLUE, 11.0)
+    m.box((r - 1, r + 1), (-1, 2), (0, 1), STEEL, 15.0)
+    m.box((-r, -r + 3), (-2, 3), (0, 1), CREAM, 15.0)
     return m
 
 

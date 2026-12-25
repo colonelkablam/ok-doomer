@@ -11,11 +11,10 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/floor-boss` until its pull request merges
-  (4c, 0.6.0, 24 Dec 2026: the boss template, the Sales Manager in his
-  own room on floor 1, right-click's block and shove, `--loadout`;
-  DESIGN.md, Milestones). Next, per the roadmap (re-planned with the
-  user 20 Dec 2026): `claude/generator` (7: floors 1-10 generated, 1-2
+- Active branch: `claude/heavy-weapons` until its pull request merges
+  (4d, 0.7.0, started 25 Dec 2026: the Caretaker's nail gun and the IT
+  Guy's disk drive; DESIGN.md, Milestones). Next, per the roadmap
+  (re-planned with the user 25 Dec 2026): `claude/generator` (7, 0.8: floors 1-10 generated, 1-2
   while in development, each ending at a boss from the template;
   floor 11 a made boss floor). An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
@@ -37,10 +36,12 @@ the [built]/[planned] markers in GAME.md).
   DESIGN.md Networking, "Sending less" and "Password and flood limits"),
   `claude/ranged` (0.4.0, 21 Dec 2026: enemy projectiles, the
   Middle Manager, the ground floor as a build-up with a chain of passes;
-  DESIGN.md, Milestones, 4b), and `claude/classes` (0.5.0, 22 Dec 2026:
+  DESIGN.md, Milestones, 4b), `claude/classes` (0.5.0, 22 Dec 2026:
   the Caretaker and the IT Guy, chosen in the store cupboard; class
-  stats, specials and their charge, tips; GAME.md, "Building the two classes", "Specials";
-  the heavy weapons, the nail gun and the floppies, still to come).
+  stats, specials and their charge, tips; GAME.md, "Building the two classes", "Specials"),
+  and `claude/floor-boss` (4c, 0.6.0, 24 Dec 2026: the boss template, the
+  Sales Manager in his own room on floor 1, right-click's block and
+  shove, `--loadout`).
   Work and push on the active branch, whatever branch name the session
   was started with. Update this line when a new milestone branch starts.
 - Versions (decided 11 Dec 2026; DESIGN.md, Packaging, "Versions"):

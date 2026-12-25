@@ -24,10 +24,12 @@ from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.models import VIEWS, VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
     BLUE,
+    BRICK,
     CREAM,
     GREEN,
     GREY,
     OCHRE,
+    ORANGE,
     SAND,
     STEEL,
     WARM_GREY,
@@ -502,6 +504,74 @@ def staple_name(k: int) -> str:
 STAPLE_NAMES = frozenset(staple_name(k) for k in range(STAPLE_POSES))  # every pose's
 
 
+# A nail in flight, drawn as the staple is: along its flight, so end on
+# (your own, going away from you) a bright dot, and from the side a line.
+NAIL_SPRITE = "nail"
+NAIL_MIDDLE = 4  # texels: its middle above the sprite's base
+_NAIL_HALF = 3.0  # texels: half its length
+
+
+def nail_frames() -> Sprite:
+    index = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.uint8)
+    opaque = np.zeros((VIEWS, ART_SIZE, ART_SIZE), np.bool_)
+    v = ART_SIZE - 1 - NAIL_MIDDLE
+    for view in range(VIEWS):
+        side = math.sin(view * math.tau / VIEWS)  # how much of its length shows, and which way
+        c = Canvas()
+        for t in np.linspace(-1.0, 1.0, 13):
+            u = round(ART_SIZE / 2 - 0.5 + t * _NAIL_HALF * side)
+            c.paint(c.rect(v, v + 1, u, u + 1), STEEL, 15.0 if t > 0 else 12.0)
+        head = round(ART_SIZE / 2 - 0.5 - _NAIL_HALF * side)
+        c.paint(c.rect(v - 1, v + 2, head, head + 1), STEEL, 14.0)
+        index[view], opaque[view] = c.index.T, c.opaque.T
+    return Sprite(index, opaque, fullbright=True)
+
+
+# A floppy in flight, spinning flat (voxels: people.floppy).
+FLOPPY_SPRITE = "floppy"
+# Its blast (client/session.py, blasts): BLAST_FRAMES pictures of a fireball,
+# lit by itself, the same from every side: a white-hot flash, orange fire
+# swelling, then smoke breaking up, with bits of blue disk thrown out.
+BLAST_FRAMES = 7
+BLAST_MIDDLE = 31  # texels: its centre above the sprite's base
+
+
+def blast_name(k: int) -> str:
+    return f"blast_{k}"
+
+
+def blast_frame(k: int) -> Sprite:
+    rng = np.random.default_rng(77)  # the same lumps in every frame: it grows, not flickers
+    t = k / (BLAST_FRAMES - 1)
+    c = Canvas()
+    mid = ART_SIZE / 2 - 0.5
+    dx, dy = c.u - mid, c.v - mid
+    r = np.hypot(dx, dy)
+    a = np.arctan2(dy, dx)
+    lumps = sum(
+        rng.uniform(0.04, 0.1) * np.sin(n * a + rng.uniform(0, math.tau)) for n in (3, 5, 8, 13)
+    )
+    size = 29.0 * (1.0 - (1.0 - t) ** 2.2 * 0.72)  # quick out, then slowing
+    depth = r / (size * (1.0 + lumps))  # 0 the middle, 1 the edge
+    mottle = noise(rng, 6)
+    ball = depth < 1.0
+    fade = max(0.0, (t - 0.45) / 0.55)  # burning out: holes, more and more
+    ball &= mottle * 0.5 + 0.5 * (1 - depth) > fade * 1.15 - 0.55
+    heat = 1.5 - 1.55 * t - 0.75 * depth + 0.22 * mottle
+    c.paint(ball, GREY, np.clip(5.5 + 1.8 * mottle - 2.0 * t, 1.0, 9.0))  # smoke
+    c.paint(ball & (heat > 0.0), BRICK, np.clip(7.0 + 8.0 * heat, 5.0, 13.0))
+    c.paint(ball & (heat > 0.25), ORANGE, np.clip(8.0 + 8.0 * heat, 8.0, 15.0))
+    c.paint(ball & (heat > 0.6), OCHRE, 15.0)
+    c.paint(ball & (heat > 0.95), CREAM, 15.0)
+    for _ in range(9):  # bits of the disk
+        way, speed = rng.uniform(0, math.tau), rng.uniform(0.65, 1.0)
+        out = 30.0 * speed * (1.0 - (1.0 - t) ** 2)
+        u, v = round(mid + out * math.cos(way)), round(mid + out * math.sin(way) + 5 * t * t)
+        if 0 < k < BLAST_FRAMES - 1:
+            c.paint(c.rect(v, v + 2, u, u + 2), BLUE, 11.0)
+    return _finish(c, fullbright=True)
+
+
 def bake_sprites() -> dict[str, Sprite]:
     """Every sprite, drawn and baked (~1.6 s: the voxel poses)."""
     return {
@@ -514,6 +584,9 @@ def bake_sprites() -> dict[str, Sprite]:
         MEMO_SPRITE: _baked(people.memo_ball()),
         "brochure": _baked(people.brochure()),
         SLAM_DUST: _baked(people.slam_dust()),
+        NAIL_SPRITE: nail_frames(),
+        FLOPPY_SPRITE: _baked(people.floppy()),
+        **{blast_name(k): blast_frame(k) for k in range(BLAST_FRAMES)},
         **{
             tag_name(role, k): _spun(icon, k)
             for role, icon in (("it_guy", floppy_tag()), ("caretaker", hazard_tag()))

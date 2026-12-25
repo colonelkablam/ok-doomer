@@ -59,7 +59,7 @@ def test_each_class_owns_its_melee_weapon_and_the_staple_gun_is_anyones() -> Non
     assert may_take("caretaker", "mop") and not may_take("caretaker", "keyboard")
     assert may_take("it_guy", "staple_gun")
     for role in ROLES.values():
-        assert all(WEAPONS[w].kind == "melee" for w in role.weapons)
+        assert all(WEAPONS[w].kind == "melee" for w in role.kit)
 
 
 def test_the_keyboard_is_the_mops_opposite_narrow_and_hard() -> None:
@@ -177,8 +177,8 @@ def test_loadout_arms_a_class_fully() -> None:
 
     p = PlayerState(1, "p", 1.5, 1.5, 0.0)
     loadout(p, "caretaker")
-    assert set(held(p.weapons)) == {"fists", "mop", "staple_gun"}
+    assert set(held(p.weapons)) == {"fists", "mop", "staple_gun", "nail_gun"}
     assert p.weapon == max(held(p.weapons), key=lambda n: WEAPONS[n].rank)
     assert (p.health, p.coffee, p.charge, p.ammo["staples"]) == (150, MAX_COFFEE, MAX_CHARGE, 100)
     loadout(p, "it_guy")
-    assert "keyboard" in held(p.weapons) and "mop" not in held(p.weapons)
+    assert set(held(p.weapons)) == {"fists", "keyboard", "staple_gun", "disk_drive"}

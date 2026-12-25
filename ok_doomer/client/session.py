@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from ok_doomer.client.boxes import PlacedBox, cubicle_door_boxes, door_boxes, switch_boxes
+from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance, sprites_from_things
-from ok_doomer.client.sprites import DUST_GAP, SLAM_DUST
+from ok_doomer.client.sprites import BLAST_FRAMES, BLAST_MIDDLE, DUST_GAP, SLAM_DUST, blast_name
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
@@ -300,6 +301,34 @@ def slam_rings(world: World, waves: list[Wave], now: float) -> list[SpriteInstan
             if world.map.wall_at(math.floor(x), math.floor(y)):
                 continue
             out.append(SpriteInstance(SLAM_DUST, x, y, world.map.floor_at(x, y), a))
+    return out
+
+
+BLAST_SECONDS = 0.45  # a blast, from flash to the last of its smoke
+
+
+@dataclass(frozen=True, slots=True)
+class Blast:
+    """A floppy going off (from its Exploded): where, since when (the
+    client's clock)."""
+
+    x: float
+    y: float
+    z: float
+    began: float
+
+    def gone(self, now: float) -> bool:
+        return now - self.began >= BLAST_SECONDS
+
+
+def blast_sprites(world: World, blasts: list[Blast], now: float) -> list[SpriteInstance]:
+    """Each blast's fireball now. One at your feet is drawn standing on the
+    floor, not sunk half into it."""
+    out = []
+    for b in blasts:
+        k = min(BLAST_FRAMES - 1, int((now - b.began) / BLAST_SECONDS * BLAST_FRAMES))
+        z = max(b.z - BLAST_MIDDLE / ART_SIZE, world.map.floor_at(b.x, b.y))
+        out.append(SpriteInstance(blast_name(k), b.x, b.y, z))
     return out
 
 

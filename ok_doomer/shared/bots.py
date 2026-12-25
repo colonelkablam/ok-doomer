@@ -40,7 +40,7 @@ from ok_doomer.shared.doors import DOUBLE, HINGED, USE_REACH
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.routes import Routes
 from ok_doomer.shared.sim import eye_height
-from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS, held
+from ok_doomer.shared.weapons import WEAPONS, held
 from ok_doomer.shared.world import World
 
 # Office workers of the 1980s and early '90s: who bots are called.
@@ -258,7 +258,7 @@ def _needs_staples(world: World, me: PlayerState) -> bool:
     if "staple_gun" not in held(me.weapons) or me.ammo.get("staples", 0) >= RELOAD_AT:
         return False
     return any(
-        not p.taken and p.type in AMMO_PICKUPS and math.hypot(p.x - me.x, p.y - me.y) <= FETCH_RANGE
+        not p.taken and p.type == "staples" and math.hypot(p.x - me.x, p.y - me.y) <= FETCH_RANGE
         for p in world.pickups
     )
 
@@ -271,7 +271,7 @@ def _nearest_wanted_pickup(world: World, me: PlayerState) -> tuple[float, float]
     for p in world.pickups:
         if p.taken:
             continue
-        wanted = (p.weapon is not None and p.weapon not in have) or (low and p.type in AMMO_PICKUPS)
+        wanted = (p.weapon is not None and p.weapon not in have) or (low and p.type == "staples")
         d = math.hypot(p.x - me.x, p.y - me.y)
         if wanted and d < best_d:
             best, best_d = (p.x, p.y), d

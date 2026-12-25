@@ -42,7 +42,9 @@ BOOST_EDGE = 0.12  # of the view's height: how far in the glow comes
 BOOST_ALPHA = (70, 130)  # its least and most, as it pulses
 BOOST_PULSE = 1.5  # pulses a second
 
-RECOIL = {"staple_gun": 0.03}  # radians up, by weapon (~1.7 degrees; none: no kick)
+# Radians up, by weapon (0.03: ~1.7 degrees; none: no kick). The nail
+# gun's is a judder: ten a second, each cutting the last one short.
+RECOIL = {"staple_gun": 0.03, "nail_gun": 0.007, "disk_drive": 0.055}
 RECOIL_RISE = 0.03  # seconds to the top of the kick
 RECOIL_SECONDS = 0.3  # then back down
 

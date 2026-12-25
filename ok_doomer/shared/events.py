@@ -265,6 +265,18 @@ class Fired(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class Exploded(Event):
+    """A projectile of player `player_id`'s blew up at (x, y, z) (a floppy:
+    a weapon with a `blast`). Whom it hurt comes as their `Hurt`s."""
+
+    player_id: int
+    weapon: str
+    x: float
+    y: float
+    z: float
+
+
+@dataclass(frozen=True, slots=True)
 class MatchWon(Event):
     """Deathmatch: someone reached the frag limit. The round's over; the next
     starts after the intermission (`World.over_until`)."""

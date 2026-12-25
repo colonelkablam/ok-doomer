@@ -1,6 +1,6 @@
 """Work on the weapon in your hands without starting a game.
 
-    python -m ok_doomer.client.heldview [staple_gun|mop]
+    python -m ok_doomer.client.heldview [staple_gun|nail_gun|disk_drive|mop|keyboard|fists]
 
 A window with the held weapon as the game draws it (client/viewmodel.py),
 over the plain room it's baked in. Save viewmodel.py or a file of boxes/ (or
@@ -8,7 +8,7 @@ people.py, palette.py) and it bakes again, in a fresh process (so nothing
 stale is left from the last import; ~1-2 s), and shows the result; an
 error is printed and the last good frames stay up.
 
-Keys: Space, use it (the swing, the shot); Tab, the other weapon; Z, zoom
+Keys: Space, use it (the swing, the shot); Tab, the next weapon; Z, zoom
 on the weapon (x6) or the whole view (x3); Esc, quit.
 """
 
@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 WATCHED = ("viewmodel.py", "boxes", "people.py", "palette.py")  # "boxes": its every file
-WEAPONS = ("staple_gun", "mop", "fists")
+WEAPONS = ("staple_gun", "nail_gun", "disk_drive", "mop", "keyboard", "fists")
 HERE = Path(__file__).resolve().parent
 
 

@@ -1,4 +1,5 @@
-"""Your own staples, drawn from the gun: stand-ins launched on the click.
+"""Your own shots, drawn from the gun: stand-ins launched on the click.
+(Staples first; nails and floppies fly the same way.)
 
 The real staple is the server's: fired from your eye along the crosshair,
 so it hits what the crosshair is on. But the gun's drawn low on the right,
@@ -19,7 +20,13 @@ from dataclasses import dataclass
 
 from ok_doomer.client.pixelart import ART_SIZE
 from ok_doomer.client.render import Camera, SpriteInstance
-from ok_doomer.client.sprites import STAPLE_MIDDLE, staple_name
+from ok_doomer.client.sprites import (
+    FLOPPY_SPRITE,
+    NAIL_MIDDLE,
+    NAIL_SPRITE,
+    STAPLE_MIDDLE,
+    staple_name,
+)
 from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, body_hit, launch, solid
 from ok_doomer.shared.shots import Projectile
@@ -37,6 +44,21 @@ def staple_in_flight(x: float, y: float, z: float, heading: float, age: float) -
     (sprites.staple_pose), facing the way it flies."""
     name = staple_name(int(age / TUMBLE_FRAME))
     return SpriteInstance(name, x, y, z - STAPLE_MIDDLE / ART_SIZE, heading)
+
+
+FLOPPY_SPIN = 14.0  # radians a second it spins, flat, like a frisbee
+
+
+def in_flight(
+    kind: str, x: float, y: float, z: float, heading: float, age: float
+) -> SpriteInstance:
+    """A player's shot in flight, by the weapon that fired it: a nail, a
+    floppy spinning, else a staple tumbling."""
+    if kind == "nail_gun":
+        return SpriteInstance(NAIL_SPRITE, x, y, z - NAIL_MIDDLE / ART_SIZE, heading)
+    if kind == "disk_drive":
+        return SpriteInstance(FLOPPY_SPRITE, x, y, z, (heading + age * FLOPPY_SPIN) % math.tau)
+    return staple_in_flight(x, y, z, heading, age)
 
 
 @dataclass(slots=True)
@@ -117,5 +139,6 @@ class StandIns:
             if s.flown < SHOW_AFTER:
                 continue  # still in the gun's kick: close up, a staple's huge
             x, y, z = s.drawn_at()
-            out.append(staple_in_flight(x, y, z, math.atan2(s.shot.vy, s.shot.vx), s.age))
+            heading = math.atan2(s.shot.vy, s.shot.vx)
+            out.append(in_flight(s.shot.kind, x, y, z, heading, s.age))
         return out

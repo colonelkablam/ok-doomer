@@ -27,6 +27,9 @@ through a wall or a player between ticks), and stopped by:
   flew this sub-step crossing it (a door's thinner than a sub-step).
 
 One that's flown LIFE_SECONDS is gone.
+
+`flight` says where each stopped, and whom it hit if anyone: an explosive
+one (a floppy) goes off there (shared/attacks.py).
 """
 
 import math
@@ -96,22 +99,25 @@ def throw(
     return shot
 
 
-def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy]]:
+def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy | None]]:
     """Move every projectile one tick; those that hit something are gone.
-    The ones that hit a body (a player's or an enemy's), and whose."""
+    The ones that stopped, and the body (a player's or an enemy's) each
+    hit; None: a wall, the floor, furniture, or its time was up. One stopped
+    by something solid is left just short of it, on the side it came from."""
     dt = world.config.dt
     life = round(LIFE_SECONDS * world.config.tick_rate)
-    hits: list[tuple[Projectile, PlayerState | Enemy]] = []
+    hits: list[tuple[Projectile, PlayerState | Enemy | None]] = []
     flying = []
     doors = door_panels(world) if world.projectiles else []
     for shot in world.projectiles:
         if world.tick - shot.born >= life:
+            hits.append((shot, None))
             continue
         speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
         steps = max(1, math.ceil(speed * dt / SUBSTEP))
         stopped = False
         for _ in range(steps):
-            x0, y0 = shot.x, shot.y
+            x0, y0, z0 = shot.x, shot.y, shot.z
             shot.x += shot.vx * dt / steps
             shot.y += shot.vy * dt / steps
             shot.z += shot.vz * dt / steps
@@ -121,6 +127,8 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy]]:
                 stopped = True
                 break
             if solid(world, shot) or crosses(doors, x0, y0, shot.x, shot.y):
+                shot.x, shot.y, shot.z = x0, y0, z0
+                hits.append((shot, None))
                 stopped = True
                 break
         if not stopped:

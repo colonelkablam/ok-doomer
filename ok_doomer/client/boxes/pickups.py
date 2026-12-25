@@ -24,8 +24,10 @@ from ok_doomer.client.palette import (
     BLUE,
     BRICK,
     CREAM,
+    GREEN,
     GREY,
     OCHRE,
+    ORANGE,
     STEEL,
     WARM_GREY,
     WOOD,
@@ -424,6 +426,193 @@ def _staples() -> tuple[Box, ...]:
     return (Box((-hx, hx), (-hy, hy), (0.0, top), (side, side, side, side, staples_top())),)
 
 
+# The nail gun: the Caretaker's, a site tool of the time in safety orange:
+# the fat barrel of its driver along the top, a steel nose, a dark drum of
+# coiled nails hung under it, the grip behind, an air hose's fitting at the
+# grip's foot. Model +x is the way it fires. Real ~28 cm long, built ~2x.
+# A foresight stands on the nose, tall enough to see over the barrel in
+# your hands. `fired`: the nose driven back, a flash off its end.
+NAIL_BARREL = ((-0.075, 0.06), 0.02, (0.075, 0.117))  # x, half width, z
+NAIL_NOSE = (0.06, 0.105)  # x: from the barrel out
+NAIL_GRIP = ((-0.055, -0.027), 0.0125, (-0.02, 0.075))
+NAIL_DRUM = ((-0.012, 0.062), 0.03, (0.012, 0.075))
+
+
+def nail_barrel_side() -> int:
+    """Orange, lit along its top, a black band and a cooling slot row."""
+    c = Canvas()
+    t = c.v / 63.0
+    c.paint(c.rect(0, 64, 0, 64), ORANGE, np.clip(13.0 - 5.0 * t, 1.0, 15.0))
+    c.paint(c.rect(0, 64, 0, 9) | c.rect(0, 64, 55, 64), GREY, 3.0)  # its rubber ends
+    for u in (18, 26, 34, 42):
+        c.paint(c.rect(24, 44, u, u + 4), GREY, 2.0)
+    return _texture(c)
+
+
+def nail_barrel_back() -> int:
+    """What you see from behind: the end cap, black, its exhaust a ring."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), ORANGE, 8.0)
+    c.paint(c.rect(5, 59, 5, 59), GREY, 3.5)
+    c.paint(c.ellipse(32, 32, 20, 20), GREY, 6.0)
+    c.paint(c.ellipse(32, 32, 12, 12), GREY, 1.5)
+    return _texture(c)
+
+
+def nail_drum_side() -> int:
+    """The drum: steel, dark, the coil of nail heads showing through a slot."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), GREY, 4.5)
+    c.paint(c.rect(0, 5, 0, 64), GREY, 7.5)
+    c.paint(c.rect(22, 42, 6, 58), GREY, 1.5)
+    for u in range(9, 56, 8):
+        c.paint(c.rect(25, 39, u, u + 4), STEEL, 13.0)
+    return _texture(c)
+
+
+def _nail_gun(fired: bool = False) -> tuple[Box, ...]:
+    side, back = nail_barrel_side(), nail_barrel_back()
+    lit, steel, dark = (
+        _plain_texture(ORANGE, 12.5),
+        _plain_texture(STEEL, 10.0),
+        _plain_texture(GREY, 3.0),
+    )
+    drum = nail_drum_side()
+    (bx, bw, bz), (gx, gw, gz), (dx, dw, dz) = NAIL_BARREL, NAIL_GRIP, NAIL_DRUM
+    nose_end = NAIL_NOSE[1] - (0.025 if fired else 0.0)
+    hot, core = _plain_texture(OCHRE, 15.0), _plain_texture(CREAM, 15.0)
+    flash = (
+        (
+            Box((nose_end, nose_end + 0.02), (-0.03, 0.03), (0.095, 0.133), (hot,) * 5),
+            Box((nose_end, nose_end + 0.03), (-0.014, 0.014), (0.08, 0.152), (core,) * 5),
+        )
+        if fired
+        else ()
+    )
+    return (
+        Box(bx, (-bw, bw), bz, (back, side, back, side, lit)),
+        Box(
+            (NAIL_NOSE[0], nose_end),
+            (-0.011, 0.011),
+            (0.088, 0.112),
+            (dark, steel, steel, steel, steel),
+        ),
+        Box((nose_end - 0.014, nose_end), (-0.005, 0.005), (0.112, 0.136), (steel,) * 5),
+        *flash,
+        Box(gx, (-gw, gw), gz, (dark,) * 5),
+        Box(dx, (-dw, dw), dz, (drum, drum, drum, drum, dark)),
+    )
+
+
+# The disk drive: the IT Guy's, an external 3.5-inch drive in office beige,
+# fired from the hip: the slot in its front (model +x), an eject button and
+# a lamp by it, vents along its top, a pistol grip bolted underneath and a
+# stub of ribbon cable out of the back. `fired`: its lamp lit, a disk's
+# edge still in the slot. Real ~20 cm deep, built ~1.8x.
+DRIVE_CASE = ((-0.1, 0.1), 0.052, (0.06, 0.112))  # x, half width, z
+DRIVE_GRIP = ((-0.06, -0.03), 0.013, (-0.035, 0.06))
+
+
+def drive_front(lit: bool) -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), CREAM, 11.5)
+    c.paint(c.rect(20, 34, 5, 59), GREY, 1.0)  # the slot
+    if lit:
+        c.paint(c.rect(25, 31, 9, 55), BLUE, 9.0)  # a disk's edge, next in line
+    c.paint(c.rect(43, 52, 44, 57), CREAM, 8.0)  # the eject button
+    c.paint(c.rect(44, 51, 7, 14), GREEN, 15.0 if lit else 4.0)  # its lamp
+    return _texture(c)
+
+
+def drive_top(lit: bool) -> int:
+    """Rows of vents, a blue maker's stripe with A: on it, a lamp that you,
+    behind it, can see (u runs across it, v from its back to its front)."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), CREAM, 13.0)
+    c.paint(c.rect(0, 2, 0, 64) | c.rect(62, 64, 0, 64), CREAM, 9.0)
+    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64), CREAM, 9.0)
+    for v in range(8, 34, 6):
+        c.paint(c.rect(v, v + 3, 12, 52), CREAM, 5.0)
+    c.paint(c.rect(42, 54, 24, 56), BLUE, 9.0)
+    c.paint(c.rect(44, 52, 8, 18), GREEN, 15.0 if lit else 5.0)
+    return _texture(c)
+
+
+def drive_side() -> int:
+    c = Canvas()
+    t = c.v / 63.0
+    c.paint(c.rect(0, 64, 0, 64), CREAM, 11.0 - 2.5 * t)
+    c.paint(c.rect(28, 31, 0, 64), CREAM, 6.0)  # where the lid meets the tray
+    for u in (10, 54):
+        _rivet(c, 46, u)
+    return _texture(c)
+
+
+def drive_back() -> int:
+    """What you see from behind: the fan's grille, the cable's socket."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), CREAM, 9.5)
+    c.paint(c.ellipse(32, 18, 22, 13), GREY, 2.0)
+    for v in range(14, 52, 6):
+        c.paint(c.rect(v, v + 2, 7, 29), CREAM, 7.0)
+    c.paint(c.rect(22, 42, 38, 58), GREY, 3.5)
+    c.paint(c.rect(28, 36, 41, 55), STEEL, 11.0)
+    return _texture(c)
+
+
+def _disk_drive(fired: bool = False) -> tuple[Box, ...]:
+    side = drive_side()
+    (cx, cw, cz), (gx, gw, gz) = DRIVE_CASE, DRIVE_GRIP
+    dark = _plain_texture(GREY, 3.0)
+    return (
+        Box(cx, (-cw, cw), cz, (drive_front(fired), side, drive_back(), side, drive_top(fired))),
+        Box(gx, (-gw, gw), gz, (dark,) * 5),
+        Box((cx[0] - 0.03, cx[0]), (0.012, 0.038), (0.072, 0.08), (_plain_texture(GREY, 6.0),) * 5),
+    )
+
+
+# Their ammo, as the staples': card boxes ~3x real size, lying flat.
+NAILS_BOX = (0.05, 0.05, 0.045)
+FLOPPIES_BOX = (0.035, 0.055, 0.06)
+
+
+def nails_top() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), ORANGE, 11.0)
+    c.text("NAILS", 6, 12, GREY, 1.0, scale=2, scale_u=2)
+    for u in (14, 26, 38, 50):  # nails drawn on it: a head, a shank, a point
+        c.paint(c.rect(26, 30, u - 4, u + 5), GREY, 2.0)
+        c.paint(c.rect(30, 52, u - 1, u + 2), GREY, 2.0)
+        c.paint(c.rect(52, 56, u, u + 1), GREY, 2.0)
+    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64), ORANGE, 6.0)
+    return _texture(c)
+
+
+def nails_side() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), ORANGE, 9.0)
+    c.paint(c.rect(24, 44, 0, 64), GREY, 2.5)  # a black band
+    c.paint(c.rect(0, 3, 0, 64), ORANGE, 13.0)  # the lid's edge
+    return _texture(c)
+
+
+def floppies_front() -> int:
+    """A box of ten disks on end: blue, DISKS, a disk drawn under it."""
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), BLUE, 8.0)
+    c.text("DISKS", 5, 12, CREAM, 15.0, scale=2, scale_u=2)
+    c.paint(c.rect(22, 58, 14, 50), GREY, 1.5)
+    c.paint(c.rect(22, 34, 22, 42), STEEL, 13.0)  # its shutter
+    c.paint(c.rect(24, 32, 35, 39), GREY, 2.0)
+    c.paint(c.rect(40, 58, 19, 45), CREAM, 14.0)  # its label
+    return _texture(c)
+
+
+def _ammo_box(size: tuple[float, float, float], front: int, side: int, top: int) -> tuple[Box, ...]:
+    hx, hy, tall = size
+    return (Box((-hx, hx), (-hy, hy), (0.0, tall), (front, side, front, side, top)),)
+
+
 WEAPON_HOVER = 0.05  # walls: a weapon pickup's foot above the floor
 WEAPON_SPIN = 1.6  # radians a second
 WEAPON_BOB = 0.01  # walls
@@ -443,12 +632,31 @@ def _pickup(boxes: tuple[Box, ...], scale: float, hover: float = WEAPON_HOVER) -
 STAPLE_GUN = _staple_gun(held=True)
 MOP = _mop()
 KEYBOARD = _keyboard()
+NAIL_GUN = _nail_gun()
+DISK_DRIVE = _disk_drive()
 WEAPON_MODELS: dict[str, tuple[Box, ...]] = {
     "staple_gun": _pickup(_staple_gun(), 1.7),  # its grip slot a hole
     "mop": _pickup(MOP, 1.3),
     "keyboard": _pickup(_keyboard_on_show(), 1.3, hover=0.22),
     "staples": _pickup(_staples(), 1.6, hover=0.0),
+    "nail_gun": _pickup(NAIL_GUN, 1.6, hover=0.09),
+    "nails": _pickup(_ammo_box(NAILS_BOX, nails_side(), nails_side(), nails_top()), 1.5, 0.0),
+    "disk_drive": _pickup(DISK_DRIVE, 1.6, hover=0.11),
+    "floppies": _pickup(
+        _ammo_box(
+            FLOPPIES_BOX, floppies_front(), _plain_texture(BLUE, 7.0), _plain_texture(CREAM, 12.0)
+        ),
+        1.5,
+        0.0,
+    ),
 }
 # In your hands (client/viewmodel.py): the staple gun firing, lever down.
 STAPLE_GUN_PRESSED = _staple_gun(pressed=True, held=True)
-SPINNING.update({name: (WEAPON_SPIN, WEAPON_BOB) for name in ("staple_gun", "mop", "keyboard")})
+NAIL_GUN_FIRED = _nail_gun(fired=True)
+DISK_DRIVE_FIRED = _disk_drive(fired=True)
+SPINNING.update(
+    {
+        name: (WEAPON_SPIN, WEAPON_BOB)
+        for name in ("staple_gun", "mop", "keyboard", "nail_gun", "disk_drive")
+    }
+)

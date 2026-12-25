@@ -254,18 +254,19 @@ Decided with the user (20-22 Dec 2026):
 
 - **Weapons, Doom's slots**: 1 melee, the class's own (the Caretaker's
   **mop**, the IT Guy's **keyboard**, swung); 2 the **staple gun**,
-  universal and basic (Doom's pistol); then a heavy weapon, the class's
-  own, later [planned, not in the first pass]: the Caretaker's **nail
-  gun** (automatic: the chaingun's role) and the IT Guy's **floppies**,
-  fired from a disk drive (explosive, with splash: the rocket
-  launcher's). **No shotgun** for now (a universal hole punch firing
+  universal and basic (Doom's pistol); 3 a heavy weapon, the class's
+  own [built 25 Dec 2026, "The heavy weapons" below]: the Caretaker's
+  **nail gun** (automatic: the chaingun's role) and the IT Guy's
+  **floppies**, fired from a disk drive (explosive, with splash: the
+  rocket launcher's). **No shotgun** for now (a universal hole punch firing
   steel chads is the idea, if play shows a gap).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later
   class, so the two classes don't play alike up close.
 - **Class weapons are the class's alone** (only the Caretaker takes the
-  mop, only the IT Guy the keyboard; later the same for the nail gun and
-  the floppies).
+  mop, only the IT Guy the keyboard; the same for the nail gun and the
+  disk drive, and in the campaign for their ammo: nobody walks off with
+  a box they can't fire).
 - **Choosing your class: in the store cupboard** [built] (22 Dec 2026, replacing
   the menu choice of 20 Dec): the ground floor's print room is now the
   store cupboard, behind the green pass. The mop and the keyboard hang
@@ -291,6 +292,11 @@ Decided with the user (20-22 Dec 2026):
 
 Still open:
 
+- **Keeping the heavy weapon**: dying or going up the lift you keep only
+  your melee weapon, as before (the nail gun and the drive are lost with
+  the staple gun and the ammo). Fine while they're in the lobby; found
+  once on an early generated floor, they'd have to survive the lift at
+  least. To decide with the generator.
 - Co-op: both players can be the same class (built that way: weapons
   stay where they lie for the next player; Claude's pick, as making them
   take one of each decides the second player's for them). Revisit after
@@ -304,6 +310,48 @@ Still open:
 - The amounts (each source's charge, 50 to start, 200 the most, the
   drain) and whether the bar carries up the lift whole (a full 200 at a
   floor's boss may prove too strong: then carry at most 100).
+
+### The heavy weapons [built 25 Dec 2026, claude/heavy-weapons; numbers to tune in play]
+
+Claude's first numbers, sized against each other: a box of either's ammo
+is about 200 damage, as a box of staples is, and the most you carry about
+1000. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
+
+| | The Caretaker's nail gun | The IT Guy's disk drive |
+|---|---|---|
+| Role | Doom's chaingun: hold it down | Doom's rocket launcher: one shot, many hurt |
+| Hit | 5, ten a second: 50 a second | 45 on the one it hits, one a second |
+| Splash | none | 35 at its middle, to nothing 1.75 cells out |
+| Flies at | 24 cells a second | 12: lead them |
+| Ammo | nails: 50 with it, 40 a box, 200 at most | floppies: 6 with it, 5 a box, 25 at most |
+| Puts down | a Drone in 6, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 14 |
+
+- **The blast** goes off wherever the floppy stops: a body, a wall, the
+  floor. The one it hit takes the hit and no splash on top. A wall, a
+  shut door, or a desk or counter taller than where it went off shields
+  you. Splash reaches team mates, as every shot does.
+- **Your own blast hurts you**, by half: at 80 health the IT Guy wants
+  distance. Berserk doubles the hit and the splash on others, never on you.
+- The keyboard's **block** takes its 70% of a floppy, not all of it as it
+  does a thrown thing: it still goes off in your face.
+- **Noise**: the nail gun carries further than anything you fire (16
+  cells, the staple gun 14). The drive's own clunk carries 6, but its
+  blast 18, heard *where it went off*: enemies who haven't seen you go
+  there, so a floppy down a corridor draws them away. One the blast hurt
+  knows who did it.
+- A nail shoves little (0.04 cells a Drone): at ten a second, more would
+  hold a crowd off for as long as you held the trigger.
+- **How they look**: the nail gun, safety orange, a drum of coiled nails
+  under it, a steel nose and foresight that flashes; the drive, an
+  external 3.5-inch drive in office beige on a pistol grip, its lamp
+  lighting as it throws; the floppy the tags' blue disk, spinning flat;
+  the blast a drawn fireball with bits of disk in it. Boxes: NAILS
+  (orange card), DISKS (blue).
+- **Where**: the ground-floor lobby, with two boxes each, *for testing*
+  (the user, 25 Dec 2026); later on an early generated floor. Taking one
+  as the Newb makes you its class, so it settles the store cupboard's
+  choice early. `--loadout` gives a class its own, full.
+- Not in the arena, and bots there don't look for them.
 
 ### Specials [built 22 Dec 2026]
 
@@ -343,7 +391,7 @@ Caretaker's **OVERTIME**.
   empty (200: 20 s; 50: 5 s): it can't be stopped early (decided with
   the user 22 Dec 2026: going berserk is a commitment, so when to spend
   it is the choice). Meanwhile your
-  **class's own weapons do double damage** (the mop, the keyboard; later
+  **class's own weapons do double damage** (the mop, the keyboard,
   the nail gun and the floppies), not the staple gun or fists. The view's
   edges glow in your class's colour (TURBO green, OVERTIME orange),
   pulsing; a sting as it starts (TURBO a synth sweeping up, OVERTIME a
@@ -630,8 +678,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   - Amounts are data (in the thing registry), so tuning is editing numbers.
 - **Armour**: coffee is the armour (above); shoulder pads, if ever, would be
   a rare big coffee-like boost.
-- **Ammo** [planned]: nails (the Caretaker's nail gun), boxes of floppies
-  (the IT Guy's disk drive); tea bags if the Tea Trolley comes. A **box of staples** for the staple gun
+- **Ammo**: nails (the Caretaker's nail gun) and boxes of floppies (the IT
+  Guy's disk drive) [built 25 Dec 2026: "The heavy weapons"]; tea bags if the Tea Trolley comes. A **box of staples** for the staple gun
   [built: +20 staples; in deathmatch it's back 30 s after it's taken]:
   maroon card, a yellow oval with
   a staple in it, STAPLES across the top, no maker's name.

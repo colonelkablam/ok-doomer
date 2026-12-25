@@ -162,6 +162,17 @@ coop_start      1.5   3.5   0
 # You start unarmed (the user, 20 Dec 2026), as the Newb: fists; the staple
 # gun's on the secretary's desk, for the Middle Manager; your class (the mop
 # or the keyboard) in the store cupboard, behind the stationery (green) pass.
+# FOR TESTING, until floors are generated (claude/heavy-weapons, 25 Dec 2026):
+# the two heavy weapons and their ammo at the south-west of the lobby, off the
+# way to the desk and clear of where you call the lifts. Taking one makes
+# you its class, so the store cupboard's choice is then made. They move to an
+# early generated floor.
+nail_gun        1.4   5.4   0
+nails           1.3   5.9   0
+nails           1.3   4.9   0
+disk_drive      3.5   5.4   0
+floppies        3.2   5.0   180
+floppies        3.8   5.0   180
 # Glass doors from the lobby into the open plan (staff pass: blue, on the
 # reception desk, in reach over the counter): the way into the rest of the floor
 door_sliding    8.5   4.5   0     lock=blue
