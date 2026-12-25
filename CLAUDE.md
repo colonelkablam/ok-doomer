@@ -11,8 +11,8 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: none until `claude/generator` starts (`claude/heavy-weapons`
-  until its pull request merges). Next, per the roadmap
+- Active branch: none until `claude/generator` starts (the 0.7.1 fix, the
+  heavy weapons moved to floor 1, on `claude/heavy-weapons` till it merges). Next, per the roadmap
   (re-planned with the user 25 Dec 2026): `claude/generator` (7, 0.8: floors 1-10 generated, 1-2
   while in development, each ending at a boss from the template;
   floor 11 a made boss floor). An internet

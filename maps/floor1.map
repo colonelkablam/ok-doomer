@@ -248,6 +248,10 @@ manager         19.5  6.2   225
 # the Caretaker's clinical bin for charge, water and snacks for health,
 # coffee on the table.
 sales_manager   31.5  9.0   180   drops=pass_gold
+# Three of his sales team with him (the user, 25 Dec 2026)
+drone           28.0  6.3   180
+drone           28.5  12.0  180
+drone           30.2  10.8  180
 executive_desk  31.0  1.5   0
 pc              31.08 1.95  195
 chair           31.0  1.0   0
@@ -282,12 +286,14 @@ nails           7.5   4.9   0
 nails           13.5  14.9  0
 nails           24.0  1.8   0
 nails           24.0  14.8  0
+nails           27.5  14.8  0
 floppies        7.0   12.6  0
 floppies        13.5  1.8   0
 floppies        19.5  2.0   0
 floppies        18.5  13.4  0
 floppies        27.5  1.8   0
 floppies        30.0  14.8  0
+floppies        24.0  8.4   0
 server          1.5   3.7   180   kind=tape at=w
 server          1.5   4.08  180   kind=disk at=w
 server          1.5   4.46  180   kind=disk at=w

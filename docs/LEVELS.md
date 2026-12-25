@@ -308,8 +308,9 @@ made floors alike:
   | and each point of charge | 3 | 3 |
 
   What it has must be 1 to 1.5 times what it needs. (Floor 1: four
-  Managers and a boss of 600. The Caretaker needs 1100, has five boxes
-  and 100 charge: 1300. The IT Guy needs 1400, has six and 120: 1560.)
+  Managers, three Drones and a boss of 600. The Caretaker needs 1190, has
+  six boxes and 100 charge: 1500. The IT Guy needs 1490, has seven and
+  120: 1760.)
   To make a floor harder or easier, move within that range. Where the
   numbers come from: scripted fights (GAME.md, "The heavy weapons").
   Misses and splash are already in the needs: count rounds at full damage.
