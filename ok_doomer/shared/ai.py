@@ -37,7 +37,7 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from ok_doomer.shared.brains import GOALS, decide, stun
+from ok_doomer.shared.brains import GOALS, crash, decide, stun
 from ok_doomer.shared.collision import crosses
 from ok_doomer.shared.combat import hurt
 from ok_doomer.shared.doors import DOUBLE, HINGED
@@ -48,6 +48,7 @@ from ok_doomer.shared.events import (
     EnemyAlerted,
     EnemyHurt,
     EnemyShoved,
+    EnemyStunned,
     Event,
     Exploded,
     Fired,
@@ -181,6 +182,8 @@ def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> N
             stun(world, enemy, mind)
         elif isinstance(e, EnemyShoved) and e.enemy_id == enemy.id:
             _shoved(world, enemy, mind, e)
+        elif isinstance(e, EnemyStunned) and e.enemy_id == enemy.id:
+            crash(world, enemy, mind, e.seconds)
 
 
 def _shoved(world: World, enemy: Enemy, mind: Mind, e: EnemyShoved) -> None:

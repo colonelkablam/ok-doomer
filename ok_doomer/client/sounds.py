@@ -264,15 +264,20 @@ def _disk_drive(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
 
 @sound("blast", variants=2, loudness=1.0)
 def _blast(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """A floppy going off: a crack, a deep boom falling away, the rumble
-    after it, and bits of plastic coming down."""
-    t = _time(rate, 1.0)
-    low = 58.0 - 7.0 * variant
-    boom = np.sin(2 * np.pi * low * t * (1.0 - 0.35 * t)) * _decay(t, 0.002, 0.17)
-    crack = _unit(_band(_noise(rng, len(t)), rate, 100, 3500) * _decay(t, 0.0008, 0.045))
-    rumble = _unit(_band(_noise(rng, len(t)), rate, 30, 260) * _decay(t, 0.02, 0.24))
-    bits = _rattle(rate, rng, t, 0.2, 0.75, 45)
-    return np.asarray(boom + 0.9 * crack + 0.7 * rumble + 0.1 * bits)
+    """A floppy's data spilling out: a thump, a burst of bits as a modem
+    or a tape loading sends them (two tones, switched at random), thinning
+    into a falling warble as whoever it reached crashes."""
+    t = _time(rate, 0.9)
+    thump = np.sin(2 * np.pi * (70.0 - 8 * variant) * t * (1.0 - 0.4 * t)) * _decay(t, 0.002, 0.09)
+    crack = _unit(_band(_noise(rng, len(t)), rate, 300, 5000) * _decay(t, 0.0008, 0.025))
+    bits = rng.integers(0, 2, int(0.9 * 300) + 1)[(t * 300).astype(int)]  # 300 baud
+    data = _tone(t, np.where(bits > 0, 2200.0, 1200.0) * (1.0 - 0.08 * variant), rate)
+    fall = _tone(
+        t, 900.0 * np.exp(-3.2 * t) * (1.0 + 0.12 * np.sign(np.sin(2 * np.pi * 17 * t))), rate
+    )
+    return np.asarray(
+        thump + 0.6 * crack + 0.4 * data * _decay(t, 0.004, 0.13) + 0.3 * fall * _swell(t, 0.3)
+    )
 
 
 def _swish(
@@ -674,7 +679,7 @@ def _hit_nail_gun(rate: int, rng: np.random.Generator, variant: int) -> F64Array
 
 @sound("hit_disk_drive", loudness=0.55)
 def _hit_disk_drive(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
-    """Caught by a blast: the air knocked out of you, under the bang."""
+    """Caught by a burst: a jolt and a thud, under its noise."""
     t = _time(rate, 0.25)
     thump = np.sin(2 * np.pi * 62.0 * t * (1.0 - 0.6 * t)) * _decay(t, 0.003, 0.06)
     return np.asarray(thump + 0.8 * _body(rate, rng, t, 550, 0.05))

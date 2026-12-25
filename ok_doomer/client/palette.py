@@ -86,16 +86,17 @@ def nearest_index(palette: U8Array, rgb: tuple[int, ...]) -> int:
     return int(np.argmin((diff * diff).sum(axis=1)))
 
 
-def build_hit_flash(lift: int = 4, least: int = 5) -> U8Array:
-    """(256,) uint8: hit_flash[index] is index flushed red, for something
-    just hit: the brick-red ramp, `lift` shades brighter, never under
-    `least` (so it shows in the dark). Applied after lighting."""
+def build_flush(ramp: int, lift: int = 4, least: int = 5) -> U8Array:
+    """(256,) uint8: flush[index] is index all of one `ramp`, `lift` shades
+    brighter, never under `least` (so it shows in the dark). Applied after
+    lighting."""
     shade = np.arange(RAMPS * SHADES) & 0x0F
     flushed = np.clip(np.maximum(shade + lift, least), 0, SHADES - 1)
-    result: U8Array = ((BRICK << 4) | flushed).astype(np.uint8)
+    result: U8Array = ((ramp << 4) | flushed).astype(np.uint8)
     return result
 
 
 PALETTE = build_palette()
 COLORMAP = build_colormap()
-HIT_FLASH = build_hit_flash()
+HIT_FLASH = build_flush(BRICK)  # something just hit
+CRASH_GREEN = build_flush(GREEN)  # an enemy frozen by a data burst: a green screen's

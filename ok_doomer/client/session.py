@@ -304,7 +304,7 @@ def slam_rings(world: World, waves: list[Wave], now: float) -> list[SpriteInstan
     return out
 
 
-BLAST_SECONDS = 0.45  # a blast, from flash to the last of its smoke
+BLAST_SECONDS = 0.45  # a blast, from flash to its last pixels
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,7 +322,7 @@ class Blast:
 
 
 def blast_sprites(world: World, blasts: list[Blast], now: float) -> list[SpriteInstance]:
-    """Each blast's fireball now. One at your feet is drawn standing on the
+    """Each burst's picture now. One at your feet is drawn standing on the
     floor, not sunk half into it."""
     out = []
     for b in blasts:

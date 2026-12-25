@@ -8,10 +8,11 @@ shared/spawn.py, which the simulation is a dependency of.
 
 Projectiles (staples): fired from the eye (shared/projectiles.py), they
 fly on each tick, and whoever one hits is hurt by its weapon's damage.
-An explosive one (a floppy: `WeaponType.blast`) goes off where it stops,
+One that bursts (a floppy: `WeaponType.blast`) goes off where it stops,
 on a body or not (`explode`): everyone near is hurt, less the further out,
 unless something's between them and it (a wall, a shut door, a desk with
-the blast below its top: cover works); whoever fired it too, by half.
+the blast below its top: cover works), and enemies crash (`stun`). Not
+whoever fired it, nor in the campaign their team mates.
 An enemy's throw (a memo: shared/brains.py) flies the same, and hurts the
 player it hits by its attack's damage (an enemy it hits, not at all).
 
@@ -32,8 +33,9 @@ from typing import Any
 from ok_doomer.shared.collision import ThinWall, crosses
 from ok_doomer.shared.combat import hurt, strike
 from ok_doomer.shared.enemies import ENEMY_ATTACKS, ENEMY_TYPES, Enemy
-from ok_doomer.shared.events import EnemyShoved, Exploded, Fired, Shoved
+from ok_doomer.shared.events import EnemyShoved, EnemyStunned, Exploded, Fired, Shoved
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import fire, flight
 from ok_doomer.shared.raycast import cast_ray
@@ -41,7 +43,7 @@ from ok_doomer.shared.rounding import kept
 from ok_doomer.shared.shots import Projectile, thrower
 from ok_doomer.shared.sim import body_height, door_panels, hit_span
 from ok_doomer.shared.specials import damage
-from ok_doomer.shared.weapons import SELF_SPLASH, WEAPONS, WeaponType
+from ok_doomer.shared.weapons import WEAPONS, WeaponType
 from ok_doomer.shared.world import World
 
 BLAST_BACK = 0.05  # cells
@@ -82,6 +84,7 @@ def resolve_attacks(world: World) -> None:
             if weapon.blast:  # a block takes its share of it, not the lot
                 blockable["thrown"] = False
             strike(world, victim, hit, by=shot.owner, shove=weapon.shove, **blockable)
+            _stun(world, victim, weapon, shot.owner)
         if weapon.blast:
             explode(world, shot, weapon, victim)
     shoves = [e for e in world.events if isinstance(e, Shoved) and e.tick == world.tick - 1]
@@ -97,8 +100,9 @@ def explode(
     """`shot` goes off where it is: `weapon.splash` to every body it can
     reach there, falling to nothing `weapon.blast` cells from its middle to
     the nearest of the body; but not to `struck`, whom it hit (they've had
-    its `damage`). Berserk, double; on yourself, SELF_SPLASH of it, never
-    doubled (berserk isn't a reason to blow yourself up)."""
+    its `damage`), nor to whoever fired it, nor to players where there are
+    enemies to fight (co-op: he bursts them round the Caretaker). Berserk,
+    double. Enemies it reaches crash (`WeaponType.stun`)."""
     # Stopped by a wall, it goes off BLAST_BACK short of it: a hair's breadth
     # off, rounding it (`kept`) put it inside, and the blast went through.
     speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
@@ -109,9 +113,11 @@ def explode(
     owner = world.players.get(shot.owner)
     times = damage(owner, weapon) / weapon.damage
     doors = door_panels(world)
-    bodies: list[PlayerState | Enemy] = sorted(world.players.values(), key=lambda p: p.id)
+    bodies: list[PlayerState | Enemy] = []
+    if not GAME_MODES[world.mode].enemies:
+        bodies += sorted(world.players.values(), key=lambda p: p.id)
     for target in (*bodies, *world.enemies):
-        if target is struck or target.dead:
+        if target is struck or target is owner or target.dead:
             continue
         if isinstance(target, Enemy):
             radius, (bottom, top) = target.kind.radius, (0.0, target.kind.height)
@@ -122,8 +128,14 @@ def explode(
         share = 1.0 - math.hypot(across, up) / weapon.blast
         if share <= 0.0 or not _clear(world.map, doors, x, y, target.x, target.y, z):
             continue
-        amount = weapon.splash * share * (SELF_SPLASH if target is owner else times)
+        amount = weapon.splash * share * times
         strike(world, target, round(amount), by=shot.owner, shove=weapon.shove, source=(x, y))
+        _stun(world, target, weapon, shot.owner)
+
+
+def _stun(world: World, target: PlayerState | Enemy, weapon: WeaponType, by: int) -> None:
+    if weapon.stun and isinstance(target, Enemy) and not target.dead:
+        world.events.append(EnemyStunned(world.tick, target.id, target.type, by, weapon.stun))
 
 
 def _from(shot: Projectile) -> dict[str, Any]:

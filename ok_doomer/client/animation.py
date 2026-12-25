@@ -109,8 +109,10 @@ def enemy_pose(enemy: Enemy, tick: int, tick_rate: int, gait: float | None = Non
             return wind_up
         if strike <= t < strike + round(held * tick_rate):
             return blow
-    if enemy.goal == "dazed" and art.dazed:
+    if enemy.goal in ("dazed", "crashed") and art.dazed:
         return art.dazed
+    if crashed(enemy):  # frozen as it was hit
+        return art.pain
     if enemy.hurt_at >= 0 and tick - enemy.hurt_at < ENEMY_PAIN_SECONDS * tick_rate:
         return art.pain
     if gait is not None:
@@ -123,6 +125,11 @@ def falling(frames: tuple[str, ...], ticks_dead: int, tick_rate: int) -> str | N
     each); None once it's down (lying)."""
     i = int(ticks_dead / (FALL_FRAME_SECONDS * tick_rate))
     return frames[i] if 0 <= i < len(frames) else None
+
+
+def crashed(enemy: Enemy) -> bool:
+    """Frozen by a data burst (shared/brains.py, `crash`): drawn screen green."""
+    return not enemy.dead and enemy.goal == "crashed"
 
 
 def flashing(enemy: Enemy, tick: int, tick_rate: int) -> bool:

@@ -158,6 +158,17 @@ class EnemyHurt(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class EnemyStunned(Event):
+    """A data burst of player `by`'s reached an enemy, to crash it for
+    `seconds` (if it isn't just over the last: shared/brains.py, `crash`)."""
+
+    enemy_id: int
+    enemy: str  # its type
+    by: int
+    seconds: float
+
+
+@dataclass(frozen=True, slots=True)
 class EnemyAlerted(Event):
     """An enemy started acting on player `player_id`, sensed by `sense`
     ("sight", "sound", "pain"): for its bark, later."""
@@ -266,7 +277,7 @@ class Fired(Event):
 
 @dataclass(frozen=True, slots=True)
 class Exploded(Event):
-    """A projectile of player `player_id`'s blew up at (x, y, z) (a floppy:
+    """A projectile of player `player_id`'s burst at (x, y, z) (a floppy:
     a weapon with a `blast`). Whom it hurt comes as their `Hurt`s."""
 
     player_id: int

@@ -28,7 +28,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-from ok_doomer.client.animation import Gait, Stride, enemy_pose, falling, flashing
+from ok_doomer.client.animation import Gait, Stride, crashed, enemy_pose, falling, flashing
 from ok_doomer.client.boxes import PlacedBox
 from ok_doomer.client.holding import holding
 from ok_doomer.client.looks import look_sprites
@@ -533,7 +533,9 @@ class NetworkSession:
             gait = self._gaits.setdefault(e.id, Gait()).step(e.x, e.y)
             name = enemy_pose(e, world.tick, world.config.tick_rate, gait)
             flash = flashing(e, world.tick, world.config.tick_rate)
-            enemies.append(SpriteInstance(name, e.x, e.y, e.z, e.angle, flash=flash))
+            enemies.append(
+                SpriteInstance(name, e.x, e.y, e.z, e.angle, flash=flash, crashed=crashed(e))
+            )
         for gone in set(self._gaits) - {e.id for e in world.enemies}:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()

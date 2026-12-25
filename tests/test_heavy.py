@@ -5,15 +5,18 @@ import math
 
 import pytest
 
+from ok_doomer.client.animation import crashed, enemy_pose
+from ok_doomer.client.palette import CRASH_GREEN, GREEN
 from ok_doomer.client.session import BLAST_SECONDS, Blast, blast_sprites
 from ok_doomer.client.sounds import SOUNDS
-from ok_doomer.client.sprites import HELD_SPRITES, SPRITES
+from ok_doomer.client.sprites import ENEMY_ART, HELD_SPRITES, SPRITES
 from ok_doomer.client.standin import in_flight
 from ok_doomer.client.viewmodel import bake_held, muzzle
 from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
+from ok_doomer.shared.brains import BOSS_CRASH, CRASH_IMMUNE
 from ok_doomer.shared.building import floor_map_text
-from ok_doomer.shared.events import EnemyHurt, Event, Exploded, Fired, Hurt
+from ok_doomer.shared.events import EnemyHurt, EnemyStunned, Event, Exploded, Fired, Hurt
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.roles import equip, loadout, may_take, may_use, role_of
@@ -24,7 +27,6 @@ from ok_doomer.shared.weapons import (
     AMMO_PICKUPS,
     DISK_DRIVE,
     NAIL_GUN,
-    SELF_SPLASH,
     WEAPONS,
     held,
 )
@@ -122,11 +124,8 @@ def test_starting_over_you_have_your_melee_not_your_heavy() -> None:
 
 def test_up_the_lift_you_keep_your_heavy_and_its_ammo_but_not_dead() -> None:
     world, ann = _world()
-    ann.role, ann.weapons, ann.weapon = (
-        "it_guy",
-        "keyboard,fists,staple_gun,disk_drive",
-        "disk_drive",
-    )
+    ann.role, ann.weapon = "it_guy", "disk_drive"
+    ann.weapons = "keyboard,fists,staple_gun,disk_drive"
     ann.ammo = {"staples": 40, "floppies": 7}
     up = arrive_on_floor(world, floor_map_text("1")).players[1]
     assert held(up.weapons) == ["keyboard", "fists", "disk_drive"]
@@ -190,7 +189,7 @@ def test_a_blast_hurts_everyone_near_less_the_further_out() -> None:
 
 
 def test_a_wall_shields_you_from_a_blast() -> None:
-    world, ann = _world()  # the wall's at (7, 4)
+    world, ann = _world(mode="deathmatch")  # the wall's at (7, 4)
     _arm(ann, "disk_drive")
     ann.x, ann.y = 3.5, 4.5
     behind = _bystander(world, 2, 8.3, 4.5)  # 1.35 cells from the blast, but behind it
@@ -199,33 +198,102 @@ def test_a_wall_shields_you_from_a_blast() -> None:
     assert behind.health == 100 and beside.health < 100
 
 
-def test_your_own_blast_hurts_you_by_half_and_berserk_doesnt_double_that() -> None:
-    lost = []
-    for boosting in (False, True):
-        world, ann = _world()
+def test_your_own_burst_never_hurts_you_nor_your_team_mates() -> None:
+    for mode, hurt in (("coop", []), ("deathmatch", [2])):
+        world, ann = _world(mode=mode)
         _arm(ann, "disk_drive")
-        ann.role, ann.x = "it_guy", 14.0  # close to the east wall
-        ann.boosting, ann.charge = boosting, 200
+        ann.x = 13.7  # close to the east wall
+        _bystander(world, 2, 13.7, 3.5)
         hurts = [e for e in _play(world, 30, fire=1) if isinstance(e, Hurt)]
-        assert [(e.player_id, e.by) for e in hurts] == [(1, 1)]
-        lost.append(hurts[0].amount)
-    assert lost[0] == lost[1] and 0 < lost[0] <= DISK_DRIVE.splash * SELF_SPLASH
+        assert [e.player_id for e in hurts] == hurt
 
 
-def test_berserk_doubles_the_hit_and_the_splash_on_others() -> None:
+def test_berserk_doubles_the_hit_and_the_splash() -> None:
     totals = []
     for boosting in (False, True):
-        world, ann = _world("sales_manager 8.5 2.5 180\n")
+        world, ann = _world("sales_manager 8.5 1.8 180\nsales_manager 8.5 3.6 180\n")
         _arm(ann, "disk_drive")
         ann.role, ann.boosting, ann.charge = "it_guy", boosting, 200
-        beside = _bystander(world, 2, 8.4, 3.7)
-        beside.health = 150
+        ann.y = 1.8
         events = _play(world, 60, fire=1)
-        boss = sum(e.amount for e in events if isinstance(e, EnemyHurt))
-        splash = sum(e.amount for e in events if isinstance(e, Hurt))
-        totals.append((boss, splash))
-    assert totals[1][0] == 2 * totals[0][0] == 2 * DISK_DRIVE.damage
-    assert abs(totals[1][1] - 2 * totals[0][1]) <= 1 and totals[0][1] > 0
+        totals.append([e.amount for e in events if isinstance(e, EnemyHurt)])
+    (hit, splash), (hit2, splash2) = totals
+    assert hit == DISK_DRIVE.damage and hit2 == 2 * hit
+    assert splash > 0 and abs(splash2 - 2 * splash) <= 1
+
+
+# -- crashing (WeaponType.stun) -------------------------------------------------------
+
+
+def _burst_on(things: str, *ticks: int, until: int) -> tuple[World, list[str]]:
+    """A burst reaching world.enemies[0] at each of `ticks`; its goal, tick by tick."""
+    world, _ = _world(things)
+    enemy, goals = world.enemies[0], []
+    for i in range(until):
+        step(world, {1: PlayerInput()})
+        if i in ticks:
+            stunned = EnemyStunned(world.tick, enemy.id, enemy.type, 1, DISK_DRIVE.stun)
+            world.events.append(stunned)
+        think(world, world.events)
+        drain_events(world)
+        goals.append(enemy.goal)
+    return world, goals
+
+
+def test_a_burst_freezes_who_it_hits_and_those_beside_them_not_those_beyond() -> None:
+    world, ann = _world("manager 8.5 2.5 180\nmanager 8.5 3.8 180\nmanager 13.5 2.5 180\n")
+    _arm(ann, "disk_drive")
+    for i in range(60):
+        step(world, {1: PlayerInput(fire=i == 0)})
+        resolve_attacks(world)
+        think(world, world.events)
+        drain_events(world)
+    assert [e.goal == "crashed" for e in world.enemies] == [True, True, False]
+    where = [(e.x, e.y) for e in world.enemies[:2]]
+    for _ in range(20):
+        step(world, {1: PlayerInput()})
+        think(world, world.events)
+    assert all(math.dist(a, (e.x, e.y)) < 0.05 for a, e in zip(where, world.enemies, strict=False))
+
+
+def test_it_comes_round_and_cant_be_frozen_again_at_once() -> None:
+    frozen = round(DISK_DRIVE.stun * 60)
+    _, goals = _burst_on("drone 5.5 2.5 180\n", 10, 40, 10 + frozen + 20, until=400)
+    assert goals.count("crashed") == frozen  # the later bursts added nothing
+    later = 10 + frozen + round(CRASH_IMMUNE * 60) + 5
+    _, goals = _burst_on("drone 5.5 2.5 180\n", 10, later, until=400)
+    assert goals.count("crashed") == 2 * frozen
+
+
+def test_a_drones_swing_is_broken_off_by_a_crash() -> None:
+    world, goals = _burst_on("drone 2.3 2.5 180\n", until=120)
+    assert "attack" in goals
+    at = goals.index("attack") + 3
+    world, goals = _burst_on("drone 2.3 2.5 180\n", at, until=at + 10)
+    assert goals[-1] == "crashed" and world.enemies[0].swing_at == -1
+
+
+def test_a_boss_crashes_for_less_and_not_in_a_charge() -> None:
+    _, goals = _burst_on("sales_manager 8.5 2.5 0\n", 5, until=200)  # not seen her yet
+    assert goals.count("crashed") == round(DISK_DRIVE.stun * BOSS_CRASH * 60)
+    world, _ = _world("sales_manager 8.5 2.5 180\n")
+    boss = world.enemies[0]
+    boss.attack, boss.swing_at = next(a for a in boss.kind.attacks if "charge" in a), world.tick
+    world.events.append(EnemyStunned(world.tick, boss.id, boss.type, 1, DISK_DRIVE.stun))
+    think(world, world.events)
+    assert boss.goal != "crashed"
+
+
+def test_a_crashed_enemy_is_drawn_frozen_and_green() -> None:
+    world, _ = _world("drone 5.5 2.5 180\nsales_manager 8.5 2.5 180\n")
+    for enemy in world.enemies:
+        enemy.goal = "crashed"
+        art = ENEMY_ART[enemy.type]
+        assert crashed(enemy)
+        assert enemy_pose(enemy, 100, 60, gait=0.5) == (art.dazed or art.pain)
+        enemy.dead_at = 100
+        assert not crashed(enemy)
+    assert all(int(i) >> 4 == GREEN for i in CRASH_GREEN)
 
 
 def test_a_block_takes_its_share_of_a_floppy_not_all_of_it() -> None:
@@ -276,7 +344,7 @@ def test_they_have_everything_drawn_and_heard() -> None:
     assert "blast" in SOUNDS
 
 
-def test_a_blast_is_drawn_from_flash_to_smoke_then_gone() -> None:
+def test_a_burst_is_drawn_from_flash_to_last_pixels_then_gone() -> None:
     world, _ = _world()
     blast = Blast(5.0, 2.5, 0.05, began=10.0)
     names = []

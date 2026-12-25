@@ -257,8 +257,8 @@ Decided with the user (20-22 Dec 2026):
   universal and basic (Doom's pistol); 3 a heavy weapon, the class's
   own [built 25 Dec 2026, "The heavy weapons" below]: the Caretaker's
   **nail gun** (automatic: the chaingun's role) and the IT Guy's
-  **floppies**, fired from a disk drive (explosive, with splash: the
-  rocket launcher's). **No shotgun** for now (a universal hole punch firing
+  **floppies**, fired from a disk drive (they burst into data that
+  freezes a crowd). **No shotgun** for now (a universal hole punch firing
   steel chads is the idea, if play shows a gap).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later
@@ -308,25 +308,51 @@ Still open:
 
 ### The heavy weapons [built 25 Dec 2026, claude/heavy-weapons; numbers to tune in play]
 
-Claude's first numbers, sized against each other: a box of either's ammo
-is about 200 damage, as a box of staples is, and the most you carry about
-1000. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
+Claude's numbers: a box of nails is 200 damage, as a box of staples is,
+a box of floppies 150 and the freeze. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
 
 | | The Caretaker's nail gun | The IT Guy's disk drive |
 |---|---|---|
-| Role | Doom's chaingun: hold it down | Doom's rocket launcher: one shot, many hurt |
-| Hit | 5, ten a second: 50 a second | 45 on the one it hits, one a second |
-| Splash | none | 35 at its middle, to nothing 1.75 cells out |
+| Role | Doom's chaingun: hold it down | one shot, a crowd frozen |
+| Hit | 5, ten a second: 50 a second | 30 on the one it hits, one a second |
+| Splash | none | 20 at its middle, to nothing 2.25 cells out; all it reaches frozen 2 s |
 | Flies at | 24 cells a second | 12: lead them |
 | Ammo | nails: 50 with it, 40 a box, 200 at most | floppies: 6 with it, 5 a box, 25 at most |
-| Puts down | a Drone in 6, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 14 |
+| Puts down | a Drone in 6, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 20 |
 
-- **The blast** goes off wherever the floppy stops: a body, a wall, the
-  floor. The one it hit takes the hit and no splash on top. A wall, a
-  shut door, or a desk or counter taller than where it went off shields
-  you. Splash reaches team mates, as every shot does.
-- **Your own blast hurts you**, by half: at 80 health the IT Guy wants
-  distance. Berserk doubles the hit and the splash on others, never on you.
+- **Data, not explosives** (the user, 25 Dec 2026; first built as a rocket
+  launcher: 45, splash 35, hurting you too). A floppy bursts wherever it
+  stops: a body, a wall, the floor. The one it hit takes the hit and no
+  splash on top. A wall, a shut door, or a desk or counter taller than
+  where it went off shields you. It never hurts whoever fired it, nor, in
+  the campaign, does its splash hurt team mates (a direct hit does, as
+  every shot): he can burst them round the Caretaker. Berserk doubles
+  hit and splash.
+- **Crashed**: every enemy a burst reaches freezes for 2 s, drawn screen
+  green, its swing or throw broken off; then it can't be frozen again
+  for 1.5 s, so nobody's held for good. A boss freezes for 1 s, not in a
+  charge (it's braced, as for a shove), and not again for 6 s. Players
+  don't freeze. So the drive holds a crowd and the staple gun or keyboard
+  finishes it, where the nail gun just mows.
+- **Full explosives**: kept for something else (the user), not decided:
+  a weapon of anyone's, or a thing to shoot, as Doom's barrels.
+- **Tried in scripted fights** (25 Dec 2026: a scripted player in one room
+  with pillars, 24 fights a row, 60 for the boss, 11 floppies or 90 nails;
+  good for comparing rules, not for how it feels). Health lost, as a share
+  of the class's own:
+
+  | | staples and melee | heavy | floppies, no freeze |
+  |---|---|---|---|
+  | Caretaker, 4 Drones + 2 Managers | 27% | 10% | |
+  | IT Guy, the same | 59% | 25% | 31% |
+  | Caretaker, 3 Managers | 48% | 11% | |
+  | IT Guy, the same | 74% | 24% | 40% |
+
+  The boss: the nail gun won 93%; 11 floppies 43%, 25 floppies 93%. So a
+  boss's floor must have floppies enough. Double damage to the frozen was
+  tried and dropped: no gain for another rule. To watch: the nail gun
+  makes the Caretaker, meant for close range, the better of the two at
+  range as well; a spread on it is the likely answer.
 - The keyboard's **block** takes its 70% of a floppy, not all of it as it
   does a thrown thing: it still goes off in your face.
 - **Noise**: the nail gun carries further than anything you fire (16
@@ -342,7 +368,8 @@ is about 200 damage, as a box of staples is, and the most you carry about
   the staple gun is, a flash off its nose; the drive, a plain cream
   external 3.5-inch drive, vent slats across its back, a notched slot
   and an eject button in its front, no hands on it; the floppy the tags' blue disk, spinning flat;
-  the blast a drawn fireball with bits of disk in it. Boxes: NAILS
+  the burst
+  a white-green flash, then square green pixels flying apart. Boxes: NAILS
   (orange card), DISKS (blue).
 - **Where**: the ground-floor lobby, with two boxes each, *for testing*
   (the user, 25 Dec 2026); later on an early generated floor. Taking one

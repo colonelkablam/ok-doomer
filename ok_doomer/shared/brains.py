@@ -52,6 +52,7 @@ The boss's (shared/bosses.py): the grunt's idle, return, chase (to its
   someone in sight between its `start_beyond` and `start_within`) or the
   volley, not the same twice running when both will do. After each it
   rests (BOSS_REST, half enraged) before the next.
+- **crashed** (all brains): a floppy's data froze it (`crash`): it stands.
 - **dazed**: it charged into a wall: it stands, open, the charge's `daze`.
 
 New behaviour is a goal and its score, registered here; a new enemy that
@@ -99,6 +100,10 @@ DODGE_PACE = 0.9  # of its pace
 CORNERED_SECONDS = 1.0  # backing off, a wall behind: it gives up backing this long
 BOSS_REST = 0.8  # seconds between a boss's moves (half that, enraged)
 DAZED = 2.1  # a daze's score: over a move under way
+CRASHED = 2.2  # crashed by a data burst: over everything, as recoil is
+CRASH_IMMUNE = 1.5  # seconds after coming round, it can't be crashed again
+BOSS_CRASH = 0.5  # of a burst's stun, on a boss
+BOSS_CRASH_IMMUNE = 6.0
 GLANCE = 0.9  # a charge getting less of a tick's way on than this: into a wall
 
 
@@ -114,12 +119,13 @@ class Goal:
 
 GOALS: dict[str, Goal] = {}
 BRAINS: dict[str, tuple[str, ...]] = {
-    "grunt": ("idle", "return", "recoil", "chase", "attack", "investigate", "search"),
-    "boss": ("idle", "return", "chase", "move", "dazed", "investigate", "search"),
+    "grunt": ("idle", "return", "recoil", "crashed", "chase", "attack", "investigate", "search"),
+    "boss": ("idle", "return", "chase", "move", "dazed", "crashed", "investigate", "search"),
     "soldier": (
         "idle",
         "return",
         "recoil",
+        "crashed",
         "chase",
         "attack",
         "back_off",
@@ -167,6 +173,25 @@ def stun(world: World, enemy: Enemy, mind: Mind) -> None:
         return
     if world.rng.random() < enemy.kind.pain_chance:
         mind.pain_until = world.tick + round(PAIN_SECONDS * rate)
+
+
+def crash(world: World, enemy: Enemy, mind: Mind, seconds: float) -> None:
+    """A data burst (WeaponType.stun) froze it, `seconds` (a boss,
+    BOSS_CRASH of that, any move but a charge broken off: it's braced, as
+    for a shove); not again until CRASH_IMMUNE
+    seconds after it comes round, so nobody's held for good."""
+    rate = world.config.tick_rate
+    again = mind.crashed_until + round(
+        (BOSS_CRASH_IMMUNE if enemy.kind.boss else CRASH_IMMUNE) * rate
+    )
+    if mind.crashed_until >= 0 and world.tick < again:
+        return
+    if enemy.kind.boss:
+        swing = enemy.swing
+        if enemy.swing_at >= 0 and swing is not None and swing.kind == "charge":
+            return
+        seconds *= BOSS_CRASH
+    mind.crashed_until = world.tick + round(seconds * rate)
 
 
 def _weight(enemy: Enemy, name: str) -> float:
@@ -228,6 +253,17 @@ def _recoil_score(world: World, enemy: Enemy, mind: Mind) -> float:
 
 def _recoil(world: World, enemy: Enemy, mind: Mind) -> None:
     pass  # stands, hit
+
+
+# -- crashed ------------------------------------------------------------------
+
+
+def _crashed_score(world: World, enemy: Enemy, mind: Mind) -> float:
+    return CRASHED if world.tick < mind.crashed_until else 0.0
+
+
+def _crashed(world: World, enemy: Enemy, mind: Mind) -> None:
+    pass  # frozen where it stands
 
 
 # -- chase, investigate --------------------------------------------------------
@@ -595,6 +631,7 @@ for _goal in (
     Goal("idle", _idle_score, _idle),
     Goal("return", _return_score, _return, where=_home),
     Goal("recoil", _recoil_score, _recoil),
+    Goal("crashed", _crashed_score, _crashed),
     Goal("chase", _chase_score, _chase, where=_chasing),
     Goal("attack", _attack_score, _attack, _stop_swinging),
     Goal("back_off", _back_off_score, _back_off),

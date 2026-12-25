@@ -24,12 +24,10 @@ from ok_doomer.client.bakecache import Arrays, load_or_bake
 from ok_doomer.client.models import VIEWS, VoxelModel, bake, view_for
 from ok_doomer.client.palette import (
     BLUE,
-    BRICK,
     CREAM,
     GREEN,
     GREY,
     OCHRE,
-    ORANGE,
     SAND,
     STEEL,
     WARM_GREY,
@@ -529,9 +527,9 @@ def nail_frames() -> Sprite:
 
 # A floppy in flight, spinning flat (voxels: people.floppy).
 FLOPPY_SPRITE = "floppy"
-# Its blast (client/session.py, blasts): BLAST_FRAMES pictures of a fireball,
-# lit by itself, the same from every side: a white-hot flash, orange fire
-# swelling, then smoke breaking up, with bits of blue disk thrown out.
+# Its burst (client/session.py, blasts): BLAST_FRAMES pictures of data
+# spilling out, lit by itself, the same from every side: a white-green
+# flash, then square green pixels flying apart, thinning, going out.
 BLAST_FRAMES = 7
 BLAST_MIDDLE = 31  # texels: its centre above the sprite's base
 
@@ -541,34 +539,28 @@ def blast_name(k: int) -> str:
 
 
 def blast_frame(k: int) -> Sprite:
-    rng = np.random.default_rng(77)  # the same lumps in every frame: it grows, not flickers
+    rng = np.random.default_rng(77)  # the same pixels in every frame: they fly, not flicker
     t = k / (BLAST_FRAMES - 1)
     c = Canvas()
     mid = ART_SIZE / 2 - 0.5
-    dx, dy = c.u - mid, c.v - mid
-    r = np.hypot(dx, dy)
-    a = np.arctan2(dy, dx)
-    lumps = sum(
-        rng.uniform(0.04, 0.1) * np.sin(n * a + rng.uniform(0, math.tau)) for n in (3, 5, 8, 13)
-    )
-    size = 29.0 * (1.0 - (1.0 - t) ** 2.2 * 0.72)  # quick out, then slowing
-    depth = r / (size * (1.0 + lumps))  # 0 the middle, 1 the edge
-    mottle = noise(rng, 6)
-    ball = depth < 1.0
-    fade = max(0.0, (t - 0.45) / 0.55)  # burning out: holes, more and more
-    ball &= mottle * 0.5 + 0.5 * (1 - depth) > fade * 1.15 - 0.55
-    heat = 1.5 - 1.55 * t - 0.75 * depth + 0.22 * mottle
-    c.paint(ball, GREY, np.clip(5.5 + 1.8 * mottle - 2.0 * t, 1.0, 9.0))  # smoke
-    c.paint(ball & (heat > 0.0), BRICK, np.clip(7.0 + 8.0 * heat, 5.0, 13.0))
-    c.paint(ball & (heat > 0.25), ORANGE, np.clip(8.0 + 8.0 * heat, 8.0, 15.0))
-    c.paint(ball & (heat > 0.6), OCHRE, 15.0)
-    c.paint(ball & (heat > 0.95), CREAM, 15.0)
-    for _ in range(9):  # bits of the disk
-        way, speed = rng.uniform(0, math.tau), rng.uniform(0.65, 1.0)
-        out = 30.0 * speed * (1.0 - (1.0 - t) ** 2)
-        u, v = round(mid + out * math.cos(way)), round(mid + out * math.sin(way) + 5 * t * t)
-        if 0 < k < BLAST_FRAMES - 1:
-            c.paint(c.rect(v, v + 2, u, u + 2), BLUE, 11.0)
+    spread = 1.0 - (1.0 - t) ** 2.4  # quick out, then slowing
+    cell = 3  # texels to a "pixel"
+    for _ in range(330):
+        way, speed = rng.uniform(0, math.tau), math.sqrt(rng.uniform(0.02, 1.0))
+        out = 29.0 * speed * (0.3 + 0.7 * spread)
+        life, bright = rng.uniform(0.35, 1.15), rng.uniform(-2.5, 2.5)
+        big = 2 if rng.random() < 0.12 else 1
+        if t > life:
+            continue
+        # On a grid, as a screen's are: whole pixels, never between two.
+        u = round((mid + out * math.cos(way)) / cell) * cell
+        v = round((mid + out * math.sin(way)) / cell) * cell
+        shade = float(np.clip(14.5 - 7.5 * t - 2.5 * speed + bright, 3.0, 15.0))
+        size = cell * big - (1 if t > 0.3 else 0)  # drawing apart: gaps between them
+        c.paint(c.rect(v, v + size, u, u + size), GREEN, shade)
+    if k < 2:  # the flash
+        core = np.hypot(c.u // 3 * 3 - mid, c.v // 3 * 3 - mid) < 15.0 - 7.0 * k
+        c.paint(core, CREAM, 15.0)
     return _finish(c, fullbright=True)
 
 
