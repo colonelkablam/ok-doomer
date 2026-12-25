@@ -18,7 +18,7 @@ from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.roles import equip, loadout, may_take, may_use, role_of
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.spawn import spawn_player
+from ok_doomer.shared.spawn import arrive_on_floor, spawn_player
 from ok_doomer.shared.weapons import (
     AMMO_MAX,
     AMMO_PICKUPS,
@@ -118,6 +118,22 @@ def test_starting_over_you_have_your_melee_not_your_heavy() -> None:
     _arm(ann, "nail_gun")
     equip(ann)
     assert held(ann.weapons) == ["mop", "fists"] and ann.weapon == "mop" and ann.ammo == {}
+
+
+def test_up_the_lift_you_keep_your_heavy_and_its_ammo_but_not_dead() -> None:
+    world, ann = _world()
+    ann.role, ann.weapons, ann.weapon = (
+        "it_guy",
+        "keyboard,fists,staple_gun,disk_drive",
+        "disk_drive",
+    )
+    ann.ammo = {"staples": 40, "floppies": 7}
+    up = arrive_on_floor(world, floor_map_text("1")).players[1]
+    assert held(up.weapons) == ["keyboard", "fists", "disk_drive"]
+    assert up.weapon == "disk_drive" and up.ammo == {"floppies": 7}
+    ann.respawn_at = world.tick + 60  # dead as the lift arrives
+    up = arrive_on_floor(world, floor_map_text("1")).players[1]
+    assert held(up.weapons) == ["keyboard", "fists"] and up.ammo == {}
 
 
 @pytest.mark.parametrize(("role", "weapon"), [("caretaker", "nail_gun"), ("it_guy", "disk_drive")])

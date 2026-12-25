@@ -11,9 +11,8 @@ classless, its mop anyone's.
 
 You keep your class for the run: dying, you're back with its melee
 weapon (`kit`), and up the lift it comes with you. Its heavy weapon (the
-nail gun, the disk drive) is lost with the rest of what you held, as the
-staple gun is: whether to keep it is decided when floors are generated
-and it has a place to be found (GAME.md, "Still open"). A class's ammo is
+nail gun, the disk drive) comes up the lift too, with its ammo
+(`carry_up`), but dying you lose it (the user, 25 Dec 2026). A class's ammo is
 its own too (`may_use`): nobody walks off with a box they can't fire.
 """
 
@@ -110,6 +109,22 @@ def equip(player: PlayerState) -> None:
     best = max(kit(player.role), key=lambda w: WEAPONS[w].rank, default=BARE_HANDS)
     player.weapons, player.weapon = weapons, best
     player.ready_at, player.ammo = 0, {}
+
+
+def carry_up(before: PlayerState, player: PlayerState) -> None:
+    """Up the lift: `player`, on the new floor, freshly `equip`ped, keeps
+    what's their class's own of what they held `before`, and its ammo, and
+    has it in hand if they did. Not the dead: dying loses it."""
+    if before.dead or before.role not in ROLES:
+        return
+    own = [w for w in held(before.weapons) if w in ROLES[before.role].weapons]
+    for weapon in own:
+        player.weapons = holding(player.weapons, weapon)
+        ammo = WEAPONS[weapon].ammo
+        if ammo:
+            player.ammo[ammo] = before.ammo.get(ammo, 0)
+    if before.weapon in own:
+        player.weapon = before.weapon
 
 
 # The tank: tough, close range (GAME.md): half as much health again,

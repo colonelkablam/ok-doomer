@@ -292,11 +292,6 @@ Decided with the user (20-22 Dec 2026):
 
 Still open:
 
-- **Keeping the heavy weapon**: dying or going up the lift you keep only
-  your melee weapon, as before (the nail gun and the drive are lost with
-  the staple gun and the ammo). Fine while they're in the lobby; found
-  once on an early generated floor, they'd have to survive the lift at
-  least. To decide with the generator.
 - Co-op: both players can be the same class (built that way: weapons
   stay where they lie for the next player; Claude's pick, as making them
   take one of each decides the second player's for them). Revisit after
@@ -353,6 +348,9 @@ is about 200 damage, as a box of staples is, and the most you carry about
   (the user, 25 Dec 2026); later on an early generated floor. Taking one
   as the Newb makes you its class, so it settles the store cupboard's
   choice early. `--loadout` gives a class its own, full.
+- **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
+  its ammo too; dying, you lose both. The staple gun and staples are
+  still lost either way.
 - Not in the arena, and bots there don't look for them.
 
 ### Specials [built 22 Dec 2026]

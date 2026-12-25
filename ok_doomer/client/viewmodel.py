@@ -415,7 +415,7 @@ GUN_MUZZLE_UP = 0.079  # walls: the staples' way out (the nose's top) above the 
 # and where the shot leaves, above the model's base.
 HEAVY_AT = {
     "nail_gun": (0.3, 0.1, 0.165, math.radians(-12)),
-    "disk_drive": (0.33, 0.085, 0.2, math.radians(-7)),
+    "disk_drive": (0.27, 0.085, 0.19, math.radians(-7)),
 }
 HEAVY_KICK = {
     "nail_gun": ((0.012, 0.004), (0.004, 0.001)),
