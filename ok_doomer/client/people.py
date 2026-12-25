@@ -680,28 +680,29 @@ def _keyboard_across(z: int, keys_out: bool) -> VoxelModel:
 
 
 def held_nail_gun() -> VoxelModel:
-    """The orange nail gun, held as a pistol: the barrel over the hand,
-    the drum of nails under it ahead, the steel nose out in front."""
+    """The orange nail gun, held as a pistol: the barrel over the hand, the
+    black magazine down its front, joined to the handle's foot."""
     m = VoxelModel()
     z = GRIP_Z
-    m.box((-1, 1), (-1, 1), (z - 2, z + 3), GREY, 3.0)  # the grip
-    m.box((-2, 5), (-1, 2), (z + 3, z + 6), ORANGE, 11.0)  # the barrel
-    m.box((-3, -2), (-1, 2), (z + 3, z + 6), GREY, 3.0)  # its cap
-    m.box((5, 7), (0, 1), (z + 4, z + 5), STEEL, 11.0)  # the nose
-    m.box((2, 5), (-1, 2), (z, z + 3), GREY, 5.0)  # the drum
+    m.box((-1, 1), (-1, 1), (z - 2, z + 3), ORANGE, 9.0)  # the handle
+    m.box((-3, 5), (-1, 2), (z + 3, z + 7), ORANGE, 11.0)  # the body
+    m.box((-1, 5), (0, 1), (z - 3, z - 2), ORANGE, 8.0)  # the bar along the foot
+    m.box((5, 7), (0, 1), (z - 3, z + 5), GREY, 2.0)  # the magazine
+    m.box((5, 8), (0, 1), (z + 5, z + 6), GREY, 3.0)  # the nose
     return m
 
 
 def held_disk_drive() -> VoxelModel:
-    """The beige disk drive, held by the grip under it: a flat box
-    pointing ahead, its slot dark across the front."""
+    """The cream disk drive, held from under: a flat box pointing ahead,
+    its slot dark across the front, vents at the back, a black cable."""
     m = VoxelModel()
     z = GRIP_Z
-    m.box((-1, 1), (-1, 1), (z - 2, z + 3), GREY, 3.0)  # the grip
-    m.box((-4, 6), (-2, 3), (z + 3, z + 6), CREAM, 11.0)  # the case
-    m.box((6, 7), (-2, 3), (z + 3, z + 6), CREAM, 9.0)  # its front
-    m.box((6, 7), (-1, 2), (z + 4, z + 5), GREY, 1.0)  # the slot
-    m.box((-6, -4), (0, 1), (z + 4, z + 5), GREY, 5.0)  # the cable
+    m.box((-4, 5), (-2, 3), (z + 1, z + 4), CREAM, 11.5)  # the case
+    for y in (-2, 0, 2):
+        m.box((-4, -2), (y, y + 1), (z + 3, z + 4), CREAM, 6.0)  # its slats
+    m.box((5, 6), (-2, 3), (z + 1, z + 4), CREAM, 10.0)  # its front
+    m.box((5, 6), (-1, 2), (z + 2, z + 3), GREY, 1.0)  # the slot
+    m.box((-6, -4), (1, 2), (z + 1, z + 2), GREY, 2.0)  # the cable
     return m
 
 

@@ -341,10 +341,12 @@ is about 200 damage, as a box of staples is, and the most you carry about
   knows who did it.
 - A nail shoves little (0.04 cells a Drone): at ten a second, more would
   hold a crowd off for as long as you held the trigger.
-- **How they look**: the nail gun, safety orange, a drum of coiled nails
-  under it, a steel nose and foresight that flashes; the drive, an
-  external 3.5-inch drive in office beige on a pistol grip, its lamp
-  lighting as it throws; the floppy the tags' blue disk, spinning flat;
+- **How they look** (both after the user's pictures, 25 Dec 2026, no
+  maker's names): the nail gun, a cordless orange one, black labels, a
+  tall black magazine joined to the handle's foot, held in one hand as
+  the staple gun is, a flash off its nose; the drive, a plain cream
+  external 3.5-inch drive, vent slats across its back, a notched slot
+  and an eject button in its front, no hands on it; the floppy the tags' blue disk, spinning flat;
   the blast a drawn fireball with bits of disk in it. Boxes: NAILS
   (orange card), DISKS (blue).
 - **Where**: the ground-floor lobby, with two boxes each, *for testing*

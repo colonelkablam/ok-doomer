@@ -41,7 +41,7 @@ from ok_doomer.client.boxes import (
     _texture,
     quarter_turned,
 )
-from ok_doomer.client.boxes.pickups import DRIVE_CASE, DRIVE_GRIP, NAIL_GRIP
+from ok_doomer.client.boxes.pickups import NAIL_GRIP
 from ok_doomer.client.config import RenderConfig
 from ok_doomer.client.palette import COLORMAP, STEEL, U8Array, light_level
 from ok_doomer.client.people import SKINS, TOPS
@@ -234,19 +234,12 @@ def _gripping(
 
 def nail_gun_in_hand(fired: bool, dress: Dress = Dress()) -> tuple[Box, ...]:
     model = NAIL_GUN_FIRED if fired else NAIL_GUN
-    return (*model, *_gripping(_kit(dress), NAIL_GRIP, 0.07))
+    return (*model, *_gripping(_kit(dress), NAIL_GRIP, 0.054))
 
 
-def disk_drive_in_hand(fired: bool, dress: Dress = Dress()) -> tuple[Box, ...]:
-    model = DISK_DRIVE_FIRED if fired else DISK_DRIVE
-    kit = _kit(dress)
-    # The left hand steadies its side: fingers over the lid's edge, the
-    # sleeve running down out of the view.
-    (_, half, (low, top)) = DRIVE_CASE
-    skin = (kit.skin, kit.skin_side, kit.back_of_hand, kit.back_of_hand, kit.skin_top)
-    fingers = Box((-0.005, 0.045), (-half - 0.014, -half + 0.014), (low - 0.01, top + 0.009), skin)
-    sleeve = _arm(kit, (-0.01, 0.04), (-half - 0.024, -half - 0.001), (low - 0.3, low - 0.01))
-    return (*model, *_gripping(kit, DRIVE_GRIP, 0.055), fingers, sleeve)
+def disk_drive_held(fired: bool, dress: Dress = Dress()) -> tuple[Box, ...]:
+    """The drive alone, no hands (the user, 25 Dec 2026)."""
+    return DISK_DRIVE_FIRED if fired else DISK_DRIVE
 
 
 MOP_HANDS = ((0.355, 0.415), (0.525, 0.585))  # walls up the handle: lower, upper
@@ -421,7 +414,7 @@ GUN_MUZZLE_UP = 0.079  # walls: the staples' way out (the nose's top) above the 
 # each frame of firing jolts them back towards you and up (cells, walls);
 # and where the shot leaves, above the model's base.
 HEAVY_AT = {
-    "nail_gun": (0.3, 0.09, 0.175, math.radians(-12)),
+    "nail_gun": (0.3, 0.1, 0.165, math.radians(-12)),
     "disk_drive": (0.33, 0.085, 0.2, math.radians(-7)),
 }
 HEAVY_KICK = {
@@ -600,7 +593,7 @@ def bake_held(
 
     return {
         "nail_gun": heavy("nail_gun", nail_gun_in_hand),
-        "disk_drive": heavy("disk_drive", disk_drive_in_hand),
+        "disk_drive": heavy("disk_drive", disk_drive_held),
         "staple_gun": (rest, fired),
         "mop": mop,
         "fists": fists,
