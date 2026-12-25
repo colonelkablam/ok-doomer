@@ -58,6 +58,9 @@ class WeaponType:
     given: int = 0
     # Projectile: its speed (cells or walls a second: the same length).
     speed: float = 0.0
+    # and how far to either side of the crosshair a shot may go (degrees:
+    # shared/projectiles.py, `scatter`).
+    spread: float = 0.0
     # A burst (a floppy): it goes off where it stops, hurting everyone but
     # whoever it hit (they take `damage`) within `blast` cells: `splash` at
     # its middle, falling to nothing at the edge (shared/attacks.py); never
@@ -190,14 +193,15 @@ STAPLE_GUN = register_weapon(
 )
 
 # The classes' heavy weapons (25 Dec 2026), key 3, each its class's alone
-# (shared/roles.py). A box of nails is 200
-# damage, as a box of staples is; a box of floppies 150, and the freeze. To
-# tune in play.
+# (shared/roles.py). A box of nails is 200 damage, as a box of staples is;
+# a box of floppies 150, and the freeze. To tune in play.
 #
 # The Caretaker's nail gun: Doom's chaingun. Held down, ten nails a second:
 # 50 damage a second to the staple gun's 11 and the mop's 25; six put down a
 # Drone. A nail shoves little (a tenth of a Drone's cell a hit would hold a
-# whole crowd off for as long as the trigger's down).
+# whole crowd off for as long as the trigger's down). It sprays, up to 7
+# degrees either side (25 Dec 2026): he's the close-range one. On a Drone,
+# all of them hit at 2 cells, 89% at 3, half at 8, a quarter at 14.
 NAIL_GUN = register_weapon(
     WeaponType(
         "nail_gun",
@@ -209,6 +213,7 @@ NAIL_GUN = register_weapon(
         ammo="nails",
         given=50,
         speed=24.0,
+        spread=7.0,
         shove=0.4,
     )
 )

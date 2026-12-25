@@ -316,9 +316,10 @@ a box of floppies 150 and the freeze. (Damage a second: the staple gun 11, the m
 | Role | Doom's chaingun: hold it down | one shot, a crowd frozen |
 | Hit | 5, ten a second: 50 a second | 30 on the one it hits, one a second |
 | Splash | none | 20 at its middle, to nothing 2.25 cells out; all it reaches frozen 2 s |
+| Spread | up to 7 degrees either side | none |
 | Flies at | 24 cells a second | 12: lead them |
 | Ammo | nails: 50 with it, 40 a box, 200 at most | floppies: 6 with it, 5 a box, 25 at most |
-| Puts down | a Drone in 6, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 20 |
+| Puts down | a Drone in 6 that hit, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 20 |
 
 - **Data, not explosives** (the user, 25 Dec 2026; first built as a rocket
   launcher: 45, splash 35, hurting you too). A floppy bursts wherever it
@@ -350,9 +351,14 @@ a box of floppies 150 and the freeze. (Damage a second: the staple gun 11, the m
 
   The boss: the nail gun won 93%; 11 floppies 43%, 25 floppies 93%. So a
   boss's floor must have floppies enough. Double damage to the frozen was
-  tried and dropped: no gain for another rule. To watch: the nail gun
-  makes the Caretaker, meant for close range, the better of the two at
-  range as well; a spread on it is the likely answer.
+  tried and dropped: no gain for another rule.
+- **The nail gun sprays** (the user, 25 Dec 2026): the Caretaker's meant for
+  close range, and dead straight it made him the better at range too. On a
+  Drone every nail hits at 2 cells, 89% at 3, half at 8, a quarter at 14.
+  In the same scripted fights kept at 8-9 cells it cost him 14% of his
+  health, was 10%, against 4 Drones and 2 Managers; close in, little
+  changes. (The table above is without it.) Sideways only: aiming level,
+  scatter upwards went over a Drone's head.
 - The keyboard's **block** takes its 70% of a floppy, not all of it as it
   does a thrown thing: it still goes off in your face.
 - **Noise**: the nail gun carries further than anything you fire (16

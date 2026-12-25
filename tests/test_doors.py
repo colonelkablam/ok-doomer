@@ -19,6 +19,7 @@ from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.sim import step
 from ok_doomer.shared.spawn import spawn_player
+from ok_doomer.shared.weapons import STAPLE_GUN
 from ok_doomer.shared.world import World, drain_events, new_world
 
 MOVE = MovementConfig()
@@ -267,7 +268,7 @@ def test_a_shut_door_stops_a_staple_an_open_one_doesnt() -> None:
 
     for open_fraction, hits in ((0.0, False), (1.0, True)):
         world, ann, bob = _fight(open_fraction)
-        fire(world, ann, "staple_gun", 20.0)
+        fire(world, ann, STAPLE_GUN)
         hit = []
         for _ in range(20):
             world.tick += 1

@@ -164,7 +164,7 @@ def _title(world: World, shot: Projectile) -> str:
 
 @register_attack("projectile")
 def projectile(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
-    fire(world, attacker, weapon.name, weapon.speed)
+    fire(world, attacker, weapon)
 
 
 @register_attack("melee")

@@ -592,15 +592,16 @@ class NetworkSession:
     def you(self) -> PlayerState | None:
         return self.mirror.player
 
-    def shoot(self, camera: Camera, muzzle: tuple[float, float, float]) -> None:
+    def shoot(
+        self, camera: Camera, muzzle: tuple[float, float, float], unconfirmed: int = 0
+    ) -> None:
         me = self.mirror.player
         if me is None or me.weapon not in WEAPONS or WEAPONS[me.weapon].kind != "projectile":
             return
         weapon = WEAPONS[me.weapon]
         world = self.mirror.world
-        self.standins.launch(
-            world, self.mirror.player_id, camera, muzzle, weapon.name, weapon.speed
-        )
+        left = me.ammo.get(weapon.ammo, 0) - unconfirmed
+        self.standins.launch(world, self.mirror.player_id, camera, muzzle, weapon, left)
 
     def weapon_ready_in(self) -> float:
         me = self.mirror.player

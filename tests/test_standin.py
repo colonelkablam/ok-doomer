@@ -15,6 +15,7 @@ from ok_doomer.shared.config import SimConfig
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
+from ok_doomer.shared.weapons import STAPLE_GUN
 from ok_doomer.shared.world import World
 
 ROOM = "[walls]\n############\n#..........#\n#..........#\n############\n"
@@ -30,7 +31,7 @@ def _launched(world: World, pitch: float = 0.0) -> tuple[StandIns, Camera]:
     standins = StandIns()
     out = muzzle("staple_gun", pitch)
     assert out is not None
-    standins.launch(world, 1, cam, out, "staple_gun", SPEED)
+    standins.launch(world, 1, cam, out, STAPLE_GUN, 0)
     return standins, cam
 
 

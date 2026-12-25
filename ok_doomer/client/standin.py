@@ -28,9 +28,10 @@ from ok_doomer.client.sprites import (
     staple_name,
 )
 from ok_doomer.shared.collision import crosses
-from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, body_hit, launch, solid
+from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, body_hit, launch, scatter, solid
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.sim import door_panels
+from ok_doomer.shared.weapons import WeaponType
 from ok_doomer.shared.world import World
 
 CONVERGE = 1.5  # cells flown by which a stand-in is on the real line
@@ -87,15 +88,17 @@ class StandIns:
         me: int,
         camera: Camera,
         muzzle: tuple[float, float, float],
-        kind: str,
-        speed: float,
+        weapon: WeaponType,
+        left: int,
     ) -> None:
         """A stand-in from the eye (`camera`) as the server fires one, drawn
         from the `muzzle` (forward, right, up from the eye, in cells and
-        walls: where the drawn gun's nose is)."""
+        walls: where the drawn gun's nose is); `left`, the ammo you'll have
+        after it, says how it scatters, as the server's will (`scatter`)."""
         radius = world.config.movement.radius
+        angle = scatter(weapon, me, left, camera.angle)
         x, y, z, vx, vy, vz = launch(
-            camera.x, camera.y, camera.z, camera.angle, camera.pitch, speed, radius
+            camera.x, camera.y, camera.z, angle, camera.pitch, weapon.speed, radius
         )
         forward, right, up = muzzle
         cos_a, sin_a = math.cos(camera.angle), math.sin(camera.angle)
@@ -103,7 +106,7 @@ class StandIns:
         mx = camera.x + forward * cos_a - right * sin_a
         my = camera.y + forward * sin_a + right * cos_a
         mz = camera.z + up
-        shot = Projectile(0, kind, me, x, y, z, vx, vy, vz, 0)
+        shot = Projectile(0, weapon.name, me, x, y, z, vx, vy, vz, 0)
         self.flying.append(StandIn(shot, (mx - x, my - y, mz - z)))
 
     def fly(self, world: World, real_dt: float) -> None:

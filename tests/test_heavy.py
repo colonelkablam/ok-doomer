@@ -6,6 +6,7 @@ import math
 import pytest
 
 from ok_doomer.client.animation import crashed, enemy_pose
+from ok_doomer.client.local import LocalSession
 from ok_doomer.client.palette import CRASH_GREEN, GREEN
 from ok_doomer.client.session import BLAST_SECONDS, Blast, blast_sprites
 from ok_doomer.client.sounds import SOUNDS
@@ -19,6 +20,7 @@ from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.events import EnemyHurt, EnemyStunned, Event, Exploded, Fired, Hurt
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
+from ok_doomer.shared.projectiles import scatter
 from ok_doomer.shared.roles import equip, loadout, may_take, may_use, role_of
 from ok_doomer.shared.sim import step
 from ok_doomer.shared.spawn import arrive_on_floor, spawn_player
@@ -27,6 +29,7 @@ from ok_doomer.shared.weapons import (
     AMMO_PICKUPS,
     DISK_DRIVE,
     NAIL_GUN,
+    STAPLE_GUN,
     WEAPONS,
     held,
 )
@@ -155,12 +158,56 @@ def test_the_nail_gun_fires_ten_a_second_while_held() -> None:
 
 
 def test_six_nails_put_down_a_drone_and_make_no_blast() -> None:
-    world, ann = _world("drone 5.5 2.5 180\n")
+    world, ann = _world("drone 3.5 2.5 180\n")
     _arm(ann, "nail_gun")
     events = _play(world, 60, fire=31)  # six shots
     assert world.enemies[0].dead
     assert sum(isinstance(e, EnemyHurt) for e in events) == 6
     assert not any(isinstance(e, Exploded) for e in events)
+
+
+def test_nails_scatter_within_their_spread_and_staples_dont() -> None:
+    off = [scatter(NAIL_GUN, 1, left, 1.0) - 1.0 for left in range(200)]
+    most = math.radians(NAIL_GUN.spread)
+    assert all(abs(a) <= most for a in off)
+    assert min(off) < -0.7 * most and max(off) > 0.7 * most  # nearly all of it used
+    assert abs(sum(off) / len(off)) < 0.15 * most  # and not to one side
+    assert scatter(STAPLE_GUN, 1, 7, 1.0) == 1.0
+
+
+@pytest.mark.parametrize("late", [0, 9])
+def test_the_nails_you_see_go_where_the_servers_do(late: int) -> None:
+    """Through the session, as the game loop does it, the server's news
+    reaching the client `late` ticks after: every nail drawn on the click
+    flies the way the server's did."""
+    session = LocalSession(floor_map_text("G"), "ann")
+    me = session.player
+    me.role, me.weapons, me.weapon, me.ammo = "caretaker", "mop,nail_gun", "nail_gun", {"nails": 60}
+    session.update(1 / 60, PlayerInput())
+    drawn: list[float] = []
+    real: dict[int, float] = {}
+    ammo = [60] * (late + 1)
+    fired = 0
+    seen = session.you()
+    assert seen is not None
+    for _ in range(60):
+        session.update(1 / 60, PlayerInput(fire=True))
+        ammo.append(me.ammo["nails"])
+        for shot in session.world.projectiles:
+            real.setdefault(shot.id, math.atan2(shot.vy, shot.vx))
+        while fired < len(real):  # the click's shot, by what the client's heard so far
+            fired += 1
+            known = ammo[-1 - late]
+            seen.ammo["nails"] = known
+            unconfirmed = fired - (60 - known)
+            session.standins.flying.clear()
+            muzzle_at = muzzle("nail_gun", 0.0)
+            assert muzzle_at is not None
+            session.shoot(session.camera(0.0, 0.0), muzzle_at, unconfirmed)
+            shot = session.standins.flying[0].shot
+            drawn.append(math.atan2(shot.vy, shot.vx))
+    assert len(drawn) >= 9 and drawn == pytest.approx(list(real.values()), abs=1e-3)
+    assert len({round(a, 3) for a in drawn}) > 5
 
 
 # -- floppies -----------------------------------------------------------------------
