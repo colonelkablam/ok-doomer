@@ -308,18 +308,18 @@ Still open:
 
 ### The heavy weapons [built 25 Dec 2026, claude/heavy-weapons; numbers to tune in play]
 
-Claude's numbers: a box of nails is 200 damage, as a box of staples is,
-a box of floppies 150 and the freeze. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
+Claude's numbers: a box of either's ammo is 200 damage, as a box of
+staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
 
 | | The Caretaker's nail gun | The IT Guy's disk drive |
 |---|---|---|
 | Role | Doom's chaingun: hold it down | one shot, a crowd frozen |
-| Hit | 5, ten a second: 50 a second | 30 on the one it hits, one a second |
+| Hit | 5, ten a second: 50 a second | 40 on the one it hits, one a second |
 | Splash | none | 20 at its middle, to nothing 2.25 cells out; all it reaches frozen 2 s |
 | Spread | up to 7 degrees either side | none |
 | Flies at | 24 cells a second | 12: lead them |
 | Ammo | nails: 50 with it, 40 a box, 200 at most | floppies: 6 with it, 5 a box, 25 at most |
-| Puts down | a Drone in 6 that hit, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 20 |
+| Puts down | a Drone in 6 that hit, a Manager in 10, the boss (600) in 12 s | a Drone in 1, a Manager in 2, the boss in 15 |
 
 - **Data, not explosives** (the user, 25 Dec 2026; first built as a rocket
   launcher: 45, splash 35, hurting you too). A floppy bursts wherever it
@@ -343,27 +343,34 @@ a box of floppies 150 and the freeze. (Damage a second: the staple gun 11, the m
   its health bar, filling until it can be, then gone.
 - **Full explosives**: kept for something else (the user), not decided:
   a weapon of anyone's, or a thing to shoot, as Doom's barrels.
-- **Tried in scripted fights** (25 Dec 2026: a scripted player in one room
-  with pillars, 24 fights a row, 60 for the boss, 11 floppies or 90 nails;
-  good for comparing rules, not for how it feels). Health lost, as a share
-  of the class's own:
+- **Balanced by scripted fights** (25 Dec 2026, on the numbers above: a
+  scripted player, good aim and poor, near and far, dodging half the
+  memos, 24 to 80 fights a row; good for comparing, not for how it
+  feels). Won, and health lost as a share of the class's own:
 
-  | | staples and melee | heavy | floppies, no freeze |
-  |---|---|---|---|
-  | Caretaker, 4 Drones + 2 Managers | 27% | 10% | |
-  | IT Guy, the same | 59% | 25% | 31% |
-  | Caretaker, 3 Managers | 48% | 11% | |
-  | IT Guy, the same | 74% | 24% | 40% |
+  | | Caretaker | IT Guy |
+  |---|---|---|
+  | Before the heavy, 4 Drones + 2 Managers | 99%, 28% | 90%, 48% |
+  | Before the heavy, 3 Managers | 99%, 28% | 83%, 52% |
+  | Heavy, 4 Drones + 2 Managers | 100%, 8% | 100%, 14% |
+  | Heavy, 3 Managers | 100%, 7% | 100%, 17% |
+  | Heavy, the boss | 96%, 39% | 92%, 51% |
 
-  The boss: the nail gun won 93%; 11 floppies 43%, 25 floppies 93%. So a
-  boss's floor must have floppies enough. Double damage to the frozen was
-  tried and dropped: no gain for another rule.
+  The floppy's hit went from 30 to 40 for the boss (he won 75%); a Drone
+  still takes one and a Manager two. His 80 health stays: he's the
+  fragile one, and floors make up for it with ammo and charge (LEVELS.md,
+  "Supplies"). At 100 he won 97% of the early fights: that's the number
+  to turn if he's too weak in play before he has the drive. In pairs, the
+  three pairings came out close (against the boss they lost 18%, 19% and,
+  two IT Guys, 28%). The freeze itself cut his losses by a quarter to a
+  half in earlier runs; double damage to the frozen was tried and
+  dropped: no gain for another rule.
 - **The nail gun sprays** (the user, 25 Dec 2026): the Caretaker's meant for
   close range, and dead straight it made him the better at range too. On a
   Drone every nail hits at 2 cells, 89% at 3, half at 8, a quarter at 14.
   In the same scripted fights kept at 8-9 cells it cost him 14% of his
   health, was 10%, against 4 Drones and 2 Managers; close in, little
-  changes. (The table above is without it.) Sideways only: aiming level,
+  changes. Sideways only: aiming level,
   scatter upwards went over a Drone's head.
 - The keyboard's **block** takes its 70% of a floppy, not all of it as it
   does a thrown thing: it still goes off in your face.
@@ -384,7 +391,8 @@ a box of floppies 150 and the freeze. (Damage a second: the staple gun 11, the m
   a white-green flash, then square green pixels flying apart. Boxes: NAILS
   (orange card), DISKS (blue).
 - **Where**: the ground-floor lobby, with two boxes each, *for testing*
-  (the user, 25 Dec 2026); later on an early generated floor. Taking one
+  (the user, 25 Dec 2026); and where you arrive on floor 1, as on every
+  boss's floor: dying costs you yours. Taking one
   as the Newb makes you its class, so it settles the store cupboard's
   choice early. `--loadout` gives a class its own, full.
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
@@ -413,7 +421,7 @@ Caretaker's **OVERTIME**.
     scenery.
   - The ground floor: 180 for the IT Guy (the PC and eight servers),
     150 for the Caretaker (three bins). Each floor should give the two
-    classes about the same (LEVELS.md, "Specials").
+    classes about the same (LEVELS.md, "Supplies").
 - **Tags**: once you're a class, a small icon (~25 cm) floats over each
   of your sources with charge left for you, within 10 cells (walls hide
   it), spinning slowly like a coin on edge, a little out from the wall:

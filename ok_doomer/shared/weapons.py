@@ -193,8 +193,8 @@ STAPLE_GUN = register_weapon(
 )
 
 # The classes' heavy weapons (25 Dec 2026), key 3, each its class's alone
-# (shared/roles.py). A box of nails is 200 damage, as a box of staples is;
-# a box of floppies 150, and the freeze. To tune in play.
+# (shared/roles.py). A box of either's ammo is 200 damage, as a
+# box of staples is. To tune in play.
 #
 # The Caretaker's nail gun: Doom's chaingun. Held down, ten nails a second:
 # 50 damage a second to the staple gun's 11 and the mop's 25; six put down a
@@ -220,16 +220,16 @@ NAIL_GUN = register_weapon(
 # The IT Guy's disk drive, firing floppies that burst into data. First built
 # as Doom's rocket launcher (45, splash 35, hurting you too); the user (25 Dec
 # 2026): not explosions but data, that stuns, as he's the weaker one. So it
-# holds a crowd rather than clearing it: a Drone it hits is down (30), those
+# holds a crowd rather than clearing it: a Drone it hits is down, those
 # round it hurt and frozen 2 s, for the staple gun or the keyboard. In
 # scripted fights the freeze cut what he lost by a third to a half
-# (GAME.md, "The heavy weapons").
+# (GAME.md, "The heavy weapons"). 40, not the 30 a Drone takes, for bosses.
 DISK_DRIVE = register_weapon(
     WeaponType(
         "disk_drive",
         "projectile",
         slot=3,
-        damage=30,
+        damage=40,
         cooldown=1.0,
         title="the disk drive",
         ammo="floppies",

@@ -268,6 +268,31 @@ ceiling_light   30.5  3.5   0
 ceiling_light   27.5  8.5   0
 ceiling_light   24.5  13.5  0
 ceiling_light   30.5  13.5  0
+# Supplies (LEVELS.md, "Supplies"; 25 Dec 2026): each class's heavy weapon
+# and the staple gun where you arrive (dying, you come back here without
+# them), their ammo along the way and round the boss's room; the sales
+# floor's computers and a second clinical bin for charge
+staple_gun      4.5   13.0  0
+nail_gun        2.8   14.9  0
+disk_drive      7.0   14.9  0
+staples         4.5   10.4  0
+staples         13.5  4.9   0
+nails           2.8   12.6  0
+nails           7.5   4.9   0
+nails           13.5  14.9  0
+nails           24.0  1.8   0
+nails           24.0  14.8  0
+floppies        7.0   12.6  0
+floppies        13.5  1.8   0
+floppies        19.5  2.0   0
+floppies        18.5  13.4  0
+floppies        27.5  1.8   0
+floppies        30.0  14.8  0
+server          1.5   3.7   180   kind=tape at=w
+server          1.5   4.08  180   kind=disk at=w
+server          1.5   4.46  180   kind=disk at=w
+server          1.5   4.84  180   kind=tape at=w
+bin_clinical    20.5  14.5  180   at=e
 # Deathmatch
 dm_spawn        2.5   1.5   0
 dm_spawn        13.5  6.5   180
