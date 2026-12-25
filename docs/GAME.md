@@ -138,7 +138,7 @@ floor's: locked (gold), so going on up needs the **executive (gold) pass**,
 which the **Sales Manager** holds, in the conference room; the **facilities
 (red) pass**, on a sales desk, opens the manager's office. Four Middle
 Managers (co-op): two on the sales floor, one at the break room's door,
-one in the manager's office. Coffee on six sales desks and water coolers in
+one in the manager's office; and three Drones with the boss. Coffee on six sales desks and water coolers in
 the lift lobby and the corridor, for testing the boss (the user: more
 coffee and health; the floor will be generated).
 Ride up and it's "FLOOR 1 COMPLETE" (more floors to come).
@@ -390,11 +390,12 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
   the burst
   a white-green flash, then square green pixels flying apart. Boxes: NAILS
   (orange card), DISKS (blue).
-- **Where**: the ground-floor lobby, with two boxes each, *for testing*
-  (the user, 25 Dec 2026); and where you arrive on floor 1, as on every
-  boss's floor: dying costs you yours. Taking one
-  as the Newb makes you its class, so it settles the store cupboard's
-  choice early. `--loadout` gives a class its own, full.
+- **Where**: floor 1's lift lobby, as you step out (the user, 25 Dec 2026):
+  you play the ground floor with fists, your class's melee and the staple
+  gun, take the lift, and there they are, their boxes along the way. As on
+  every boss's floor, where you arrive: dying costs you yours. (They were
+  in the ground-floor lobby in 0.7.0, for testing, where a Newb could take
+  one and skip choosing a class.) `--loadout` gives a class its own, full.
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
   its ammo too; dying, you lose both. The staple gun and staples are
   still lost either way.

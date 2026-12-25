@@ -456,16 +456,13 @@ def test_a_burst_is_drawn_from_flash_to_last_pixels_then_gone() -> None:
     assert len(set(names)) == 7 and blast.gone(10.01 + BLAST_SECONDS)
 
 
-def test_both_wait_in_the_lobby_too_far_apart_to_take_by_accident() -> None:
-    game_map = parse_map(floor_map_text("G"))
-    start = game_map.things_of_type("coop_start")[0]
-    nail, drive = (game_map.things_of_type(name)[0] for name in HEAVY)
-    assert math.dist((nail.x, nail.y), (drive.x, drive.y)) > 2.0
-    assert all(math.dist((start.x, start.y), (t.x, t.y)) > 1.5 for t in (nail, drive))
-    # Nor by calling a lift: a Newb who did would be made its class.
-    lifts = game_map.things_of_type("door_lift")
-    assert lifts
-    for lift in lifts:
-        assert all(math.dist((lift.x, lift.y - 1.1), (t.x, t.y)) > 0.9 for t in (nail, drive))
+def test_both_wait_where_you_step_out_on_floor_1_and_not_before() -> None:
+    ground, first = (parse_map(floor_map_text(f)) for f in ("G", "1"))
+    start = first.things_of_type("coop_start")[0]
     for name in HEAVY:
-        assert len(game_map.things_of_type(WEAPONS[name].ammo)) == 2
+        assert not ground.things_of_type(name)
+        assert not ground.things_of_type(WEAPONS[name].ammo)
+        (it,) = first.things_of_type(name)
+        assert 1.0 < math.dist((start.x, start.y), (it.x, it.y)) < 5.0
+    nail, drive = (first.things_of_type(name)[0] for name in HEAVY)
+    assert math.dist((nail.x, nail.y), (drive.x, drive.y)) > 2.0

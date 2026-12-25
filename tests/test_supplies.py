@@ -44,10 +44,10 @@ def test_every_boss_floor_has_what_each_class_needs_and_can_get_at_it() -> None:
 
 def test_what_a_floor_needs_and_gives_is_added_up_in_damage() -> None:
     floor = _floor1()
-    managers = 4 * ENEMY_TYPES["manager"].health
+    team = 4 * ENEMY_TYPES["manager"].health + 3 * ENEMY_TYPES["drone"].health
     boss = ENEMY_TYPES["sales_manager"].health
     for role, weapon in (("caretaker", "nail_gun"), ("it_guy", "disk_drive")):
-        assert need(floor, role) == managers + BOSS_NEED[role] * boss
+        assert need(floor, role) == team + BOSS_NEED[role] * boss
         ammo = WEAPONS[weapon].ammo
         boxes = len(floor.things_of_type(ammo)) * AMMO_PICKUPS[ammo][1]
         charge = charge_by_role(floor)[role] * CHARGE_WORTH
