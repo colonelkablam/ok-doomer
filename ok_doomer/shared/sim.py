@@ -44,6 +44,7 @@ from ok_doomer.shared.events import (
     PassPickedUp,
     Refreshed,
     RummageStarted,
+    Shoved,
     SwitchThrown,
     WeaponPickedUp,
 )
@@ -61,6 +62,7 @@ from ok_doomer.shared.things import CUBICLE_WIDTH
 from ok_doomer.shared.weapons import (
     AMMO_MAX,
     AMMO_PICKUPS,
+    GUARD_PACE,
     SWITCH_SECONDS,
     WEAPONS,
     held,
@@ -133,6 +135,7 @@ def apply_input(world: World, player: PlayerState, player_input: PlayerInput) ->
     _walk(world, player, player_input)
     _pick_up(world, player)
     boost(world, player, player_input)
+    _alt(world, player, player_input)
     _arm(world, player, player_input)
 
 
@@ -224,6 +227,7 @@ def _walk(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         vy = forward * sin_a + strafe * cos_a
         speed = move.walk_speed * (move.crouch_speed_factor if player.crouching else 1.0)
         speed *= class_speed(player.role)  # the Caretaker slower, the IT Guy quicker
+        speed *= GUARD_PACE if player.guarding else 1.0
         distance = speed * dt
         move_player(world, player, vx * distance, vy * distance)
 
@@ -248,6 +252,8 @@ def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         if name is not None and name != player.weapon:
             _take_in_hand(world, player, name)
     player.weapon_held = player_input.weapon
+    if player.guarding:
+        return  # the keyboard's up: no attacking behind it
     if player_input.fire and player.weapon and world.tick >= player.ready_at:
         weapon = WEAPONS[player.weapon]
         if weapon.ammo and player.ammo.get(weapon.ammo, 0) < weapon.per_use:
@@ -257,6 +263,21 @@ def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
             player.ammo[weapon.ammo] -= weapon.per_use
         player.ready_at = world.tick + max(1, round(weapon.cooldown * world.config.tick_rate))
         world.events.append(Fired(world.tick, player.id, player.weapon))
+
+
+def _alt(world: World, player: PlayerState, player_input: PlayerInput) -> None:
+    """Right-click with the weapon in hand (shared/weapons.py, GUARD_ARC):
+    held, a block; pressed, a shove (a Shoved event, worked out by the
+    server: shared/attacks.py), once each `alt_cooldown`."""
+    weapon = WEAPONS.get(player.weapon)
+    alt = weapon.alt if weapon is not None else ""
+    player.guarding = alt == "block" and player_input.alt
+    pressed = player_input.alt and not player.alt_held
+    player.alt_held = player_input.alt
+    if weapon is not None and alt == "shove" and pressed and world.tick >= player.alt_ready_at:
+        rate = world.config.tick_rate
+        player.alt_ready_at = world.tick + max(1, round(weapon.alt_cooldown * rate))
+        world.events.append(Shoved(world.tick, player.id, player.weapon))
 
 
 def _out_of_ammo(world: World, player: PlayerState) -> None:

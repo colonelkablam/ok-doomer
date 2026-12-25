@@ -73,15 +73,20 @@ from typing import Protocol
 
 from ok_doomer.client.audio import stereo
 from ok_doomer.client.bob import STEP_CELLS
+from ok_doomer.client.sounds import SOUNDS
 from ok_doomer.shared.combat import NOBODY
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.doors import DOUBLE, HINGED, LIFT, SLIDING, Door
-from ok_doomer.shared.enemies import Enemy
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, Enemy, EnemyAttack
 from ok_doomer.shared.events import (
+    Blocked,
     BoostEnded,
     BoostRefused,
     BoostStarted,
+    BossDazed,
+    BossEnraged,
+    BossSlammed,
     CubicleDoorUsed,
     Died,
     Dispensed,
@@ -90,12 +95,14 @@ from ok_doomer.shared.events import (
     EnemyAttacked,
     EnemyDied,
     EnemyHurt,
+    EnemyShoved,
     Event,
     Fired,
     Hurt,
     PassPickedUp,
     Refreshed,
     RummageStarted,
+    Shoved,
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
@@ -164,6 +171,27 @@ class DoorWas:
     opening: bool
     open: float
     arriving: bool  # a lift: its car on its way here, or about to open on arrival
+
+
+def voice(e: Enemy) -> str:
+    """Whose voice an enemy's calls are (`<voice>_hurt`, ...): its type's,
+    or a boss without its own (a generated one), every boss's: "boss"."""
+    return "boss" if e.kind.boss and f"{e.type}_hurt" not in SOUNDS else e.type
+
+
+def hit_sound(attack: EnemyAttack) -> str:
+    """An enemy's blow landing: `hit_<attack>`, or, a boss's without its
+    own, its kind's (`hit_charge`, `hit_throw`, `hit_slam`)."""
+    own = f"hit_{attack.name}"
+    return own if own in SOUNDS else f"hit_{attack.kind}"
+
+
+def call_for(e: Enemy, attack: str) -> str:
+    """Its cry as an attack winds up: a boss's by the move
+    (`boss_charge`), the rest's `<type>_attack`."""
+    if e.kind.boss and attack in ENEMY_ATTACKS:
+        return f"{voice(e)}_{ENEMY_ATTACKS[attack].kind}"
+    return f"{voice(e)}_attack"
 
 
 class Speaker(Protocol):
@@ -266,6 +294,10 @@ class Soundscape:
         """Your weapon went off (as the game loop shows it)."""
         self.speaker.here(f"fire_{weapon}")
 
+    def shoved(self) -> None:
+        """You shoved (as the game loop shows it: on the click)."""
+        self.speaker.here("shove")
+
     def used(self) -> None:
         """You pressed E."""
         self.speaker.here("use")
@@ -316,7 +348,10 @@ class Soundscape:
                     if isinstance(ev, EnemyAttacked)
                     else "death"
                 )
-                self.speaker.at(f"{e.type}_{call}", e.x, e.y)
+                if isinstance(ev, EnemyAttacked):
+                    self.speaker.at(call_for(e, ev.attack), e.x, e.y)
+                else:
+                    self.speaker.at(f"{voice(e)}_{call}", e.x, e.y)
                 if call == "alert":  # not a moan on top of it
                     self.moans[e.id] = now + self._rng.uniform(*AFTER_CALL)
             elif isinstance(ev, Hurt) and ev.player_id in who:
@@ -330,7 +365,21 @@ class Soundscape:
                 e = what[ev.enemy_id]
                 self._blow(ev.by, who, enemies, e.x, e.y, False)
                 if ev.health > 0 and self._cry(now, "enemy", e.id):  # dead: its death instead
-                    self.speaker.at(f"{e.type}_hurt", e.x, e.y)
+                    self.speaker.at(f"{voice(e)}_hurt", e.x, e.y)
+            elif isinstance(ev, Shoved) and ev.player_id != me and ev.player_id in who:
+                p = who[ev.player_id]  # (yours: on the click, `shoved`)
+                self.speaker.at("shove", p.x, p.y)
+            elif isinstance(ev, EnemyShoved) and ev.enemy_id in what:
+                e = what[ev.enemy_id]
+                self.speaker.at("shove_hit", e.x, e.y)
+            elif isinstance(ev, Blocked) and ev.player_id in who:
+                self._from(who[ev.player_id], "block", me)
+            elif isinstance(ev, BossSlammed):
+                self.speaker.at("slam", ev.x, ev.y)
+            elif isinstance(ev, BossDazed | BossEnraged) and ev.enemy_id in what:
+                e = what[ev.enemy_id]
+                name = "dazed" if isinstance(ev, BossDazed) else f"{voice(e)}_enraged"
+                self.speaker.at(name, e.x, e.y)
             elif isinstance(ev, Refreshed) and ev.amount > 0 and ev.player_id in who:
                 self._from(who[ev.player_id], f"pickup_{ev.pickup}", me)
             elif isinstance(ev, WeaponPickedUp) and ev.player_id in who:
@@ -384,7 +433,10 @@ class Soundscape:
             if by != NOBODY or not alive:
                 return
             e = min(alive, key=lambda e: (e.swing_at < 0, math.dist((e.x, e.y), (x, y))))
-            name = f"hit_{e.kind.attacks[0]}"
+            attack = e.swing
+            if attack is None:
+                return
+            name = hit_sound(attack)
         if mine:
             self.speaker.here(name)
         else:
@@ -445,7 +497,7 @@ class Soundscape:
                 if sniff is None:
                     self.searches[e.id] = (now + self._rng.uniform(*FIRST_SEARCH), False)
                 elif now >= sniff[0]:
-                    self.speaker.at(f"{e.type}_search", e.x, e.y)
+                    self.speaker.at(f"{voice(e)}_search", e.x, e.y)
                     if not sniff[1] and self._rng.random() < CHAIN:
                         self.searches[e.id] = (now + self._rng.uniform(*CHAIN_AFTER), True)
                     else:
@@ -459,7 +511,7 @@ class Soundscape:
                 self.moans[e.id] = now + self._rng.uniform(*FIRST_MOAN)
             elif now >= due:
                 call = "search" if self._rng.random() < IDLE_SNIFF else "moan"
-                self.speaker.at(f"{e.type}_{call}", e.x, e.y)
+                self.speaker.at(f"{voice(e)}_{call}", e.x, e.y)
                 self.moans[e.id] = now + self._rng.uniform(*MOAN_GAP)
         for gone in set(self.moans) - alive:
             del self.moans[gone]

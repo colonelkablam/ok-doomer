@@ -5,6 +5,7 @@
   floor;
 - a Newb near the class weapons (the store cupboard): pick a class;
   once a game, as the next is;
+- a class holding a weapon with a right-click: what it does (block, shove);
 - a class with enough charge to go berserk: press Q (your binding).
 
 `Tips.update` is a pure decision on what's known each frame, so it's
@@ -18,6 +19,7 @@ from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import NEWB, ROLES, role_of
 from ok_doomer.shared.specials import BOOST_MIN
+from ok_doomer.shared.weapons import WEAPONS
 
 TIP_SECONDS = 6.0
 CHOOSE_RANGE = 3.0  # cells from a class weapon's place: in the store cupboard
@@ -50,6 +52,9 @@ class Tips:
             weapons = (w for role in ROLES.values() for w in role.weapons[:1])
             names = " OR THE ".join(w.upper() for w in weapons)  # the signs name the classes
             say("class", f"PICK A CLASS: TAKE THE {names}")
+        weapon = WEAPONS.get(you.weapon)
+        if you.role in ROLES and weapon is not None and weapon.alt:
+            say("alt", f"RIGHT CLICK: {weapon.alt.upper()} WITH {weapon.title.upper()}")
         if you.role in ROLES and you.charge >= BOOST_MIN and not you.boosting:
             special = ROLES[you.role].special or "BERSERK"
             say("special", f"CHARGED: PRESS {self.special_keys} FOR {special}")

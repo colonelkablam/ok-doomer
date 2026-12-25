@@ -14,7 +14,8 @@ fire in step with the server's). Each predicted shot waits for your
 `Fired` from the server: that one isn't shown again. A `Fired` nothing
 predicted (the guess said not yet) is shown when it comes; a predicted
 shot the server never confirms (you died that tick) is forgotten after
-CONFIRM_SECONDS.
+CONFIRM_SECONDS. Right-click's shove is predicted the same way (a second
+FirePrediction in the game loop, fed the presses and `alt_ready_in`).
 """
 
 import math

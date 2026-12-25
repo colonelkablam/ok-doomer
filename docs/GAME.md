@@ -129,11 +129,18 @@ start the climb. Its plan:
 Floor 1, the sales floor (`maps/floor1.map`) [built], a simple second
 floor: arrive in the lift lobby; the sales floor (four pods) and the sales
 manager's office north of a corridor, a break room (vending machine,
-cooler, sofa) south. The power's already on. The lifts are an executive
+cooler, sofa) south, and at the corridor's east end the **sales conference
+room** (11 x 15, open to the corridor: four pillars, a boardroom table,
+the boss's PC, a clinical bin, a cooler, a vending machine, coffee), the
+boss's (23 Dec 2026; the break room, 11 x 4, was too cramped, the user
+found in play). The power's already on. The lifts are an executive
 floor's: locked (gold), so going on up needs the **executive (gold) pass**,
-which is on the manager's desk, behind a door the **facilities (red) pass**
-opens; that's on a sales desk. Four Middle Managers (co-op): two on the
-sales floor, one at the break room's door, one in the manager's office.
+which the **Sales Manager** holds, in the conference room; the **facilities
+(red) pass**, on a sales desk, opens the manager's office. Four Middle
+Managers (co-op): two on the sales floor, one at the break room's door,
+one in the manager's office. Coffee on six sales desks and water coolers in
+the lift lobby and the corridor, for testing the boss (the user: more
+coffee and health; the floor will be generated).
 Ride up and it's "FLOOR 1 COMPLETE" (more floors to come).
 
 Planned, roughly in order [planned]:
@@ -404,8 +411,29 @@ behaviours (see "NPC design" below).
 | **Fax Swarm** | Flyer | Curls of thermal paper flapping erratically | Paper cuts (melee) | Bat-like; hard to hit |
 | **Coffee Machine** | Area denial | Stationary | Sprays scalding puddles that linger | Puddles hurt; walk round them |
 | **HR Rep** | Support | Keeps away from you, buffs nearby enemies | "Performance Review": slows you | Priority target |
-| **The Boss** [planned: `claude/floor-boss`] | Mini-boss | Paces, charges, enrages at half health | Memo volley; desk-slam shockwave | One on every floor (decided 20 Dec 2026): a head of department, from one template, named and titled for the floor (floor 1: the Sales Manager); holds the floor's lift pass |
+| **The Boss** [base built 23 Dec 2026: `claude/floor-boss`; tuning by play open] | Mini-boss | Strides after you to 4 cells and stands its ground; a move, then a rest (0.8 s); enraged below half its health (quicker, quicker to wind up, wider volleys) | A **charge** (crouches, then rushes 8 cells at twice your walk: 20; into a wall, dazed 1.5 s); a **volley** (3 thrown things across 30 degrees, 5 enraged: 8 each); a **slam** (fists up, then down: a ring along the floor out to 5 cells, 15 to anyone on the ground under it: jump it) | One on every floor (decided 20 Dec 2026): a head of department, from one template (below), holding the floor's lift pass. Floor 1's: the **Sales Manager**, a big man, broad and paunchy, thick-armed (bulked up at the user's ask, 23 Dec 2026), in shirtsleeves, red braces over the gut and a loud yellow tie, a brick phone in his hand, throwing glossy brochures |
 | **The CEO** | Final boss | Phases: golf putts, then a shredder, then the golden parachute | Varies by phase | Boardroom |
+
+**Bosses from one template** (shared/bosses.py; the user, 22 Dec 2026: "a
+base type that can be built on for generation of unique bosses"). Every
+boss is the same brain and three moves, each answered by one of yours
+(the charge: step aside, then hit it dazed; the volley: sidestep; the
+slam: jump), and `register_boss` gives every number a default: a boss
+is a name, a title and what it throws, and whatever it does differently
+(its health, speed, the charge's reach, the volley's count and fan, the
+slam's reach, when it enrages). Its health scales with the players: 600,
+and 300 more for each past the first, counted when it first acts on
+someone (hits don't stun it). Its look is a `BossLook` (client/people.py:
+suit or shirtsleeves, tie, braces, what it carries), and its voice the
+bosses' own (a big man's, lower than the Manager's), unless it has its
+own. A boss with neither, a generated one, wears the template's grey suit
+and speaks with that voice, so the generator can make a boss with
+nothing but numbers and a title (milestone 7: one per floor, for its
+theme: the Facilities Manager, the Head of HR, the IT Manager, the Finance
+Director were the user's and Claude's ideas, 22 Dec 2026). The health bar
+across the top of the view, with its title, shows once it's after you or
+hurt. [Planned: its own room on each floor; names ("Gary from Sales")
+and varied looks for generated ones; a line or two of speech.]
 
 **How tough each is** (decided 20 Dec 2026). Enemy health is measured
 against the staple gun, the weapon everyone has (10 a hit, one every 0.87 s):
@@ -637,7 +665,33 @@ of the floor, round buttons under it, the top one lit as it rides up.
   one in front of you where the mop's for a crowd. In your hands: held up
   by its lower corners, keys towards you, low in the view; raised
   overhead and brought down into the middle. Lying about, it stands on
-  its edge, keys out. Others see it held up by one end like a club.
+  its edge, keys out. Others see it held as you do, across the front in
+  both hands at the waist, keys to the holder (upright by one end like a
+  club until 24 Dec 2026: the user, "looks odd"), and raised to the chest,
+  keys out, blocking.
+- **Right-click** [built 23 Dec 2026, `claude/floor-boss`]: each class's
+  melee weapon has a second use, different on purpose (the user: "trying
+  to make different mechanics"; a block for the keyboard, a push-back,
+  not a block, for the mop). The **keyboard's block**, held: the
+  keyboard up across your view, keys to you; it stops 70% of a blow from
+  in front (60 degrees either side of where you face) and all of a thrown
+  thing (a memo, a brochure, a staple), but not a slam's ring along the
+  floor (jump that). Blocking you walk at half speed and can't attack:
+  the IT Guy's 80 health gets an answer of skill, not more numbers. The
+  **mop's shove**, a press, every 3 s: the mop head jabbed out at them,
+  no damage; the enemies within a cell (45 degrees either side) are
+  pushed back 1.5 cells (a Middle Manager 1.2: `EnemyType.heft`) and
+  stopped in their tracks 0.6 s, a swing they'd started cancelled. Room
+  to breathe for the tank, who wants them at mop's length, or a Manager
+  pushed back before it throws. A boss isn't stopped (0.75 cells: heft
+  0.5), and is braced against it mid-charge (or the Caretaker could stop
+  every charge), but shoved into a wall or a pillar it's dazed 1.2 s:
+  the cover in its room is the Caretaker's as well as the IT Guy's.
+  Right mouse button (or `alt` keys). Players aren't shoved. Others see
+  a blocker's keyboard raised to the chest, keys out
+  (`people.held_keyboard_guard`); your own shove plays on the click,
+  as your swings do (client/firing.py), and what it pushed comes from
+  the server. [Tuning by play.]
 - **Fists** [built 11 Dec 2026, the user: "a default punch fist"]:
   everyone's, from the start and after dying, never dropped. Jabs: one
   fist, your right, low and right of the middle, punching out and up

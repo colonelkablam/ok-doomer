@@ -8,14 +8,16 @@ interface.
 
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from ok_doomer.client.boxes import PlacedBox, cubicle_door_boxes, door_boxes, switch_boxes
 from ok_doomer.client.render import Camera, SpriteInstance, sprites_from_things
+from ok_doomer.client.sprites import DUST_GAP, SLAM_DUST
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
-from ok_doomer.shared.enemies import Enemy
+from ok_doomer.shared.enemies import Enemy, EnemyAttack
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerInput, PlayerState
@@ -84,6 +86,11 @@ class GameSession(Protocol):
         charge sources' tags; how far a download's got)."""
         ...
 
+    def boss(self) -> Enemy | None:
+        """The boss you're fighting (it's after someone, or hurt), alive;
+        None if none is (its health bar: client/hud.py)."""
+        ...
+
     def rummaging(self) -> tuple[str, float] | None:
         """Holding E at a charge source: what you're doing ("Downloading")
         and how far it's got (0..1); None, not (`rummage`)."""
@@ -120,6 +127,10 @@ class GameSession(Protocol):
     def weapon_ready_in(self) -> float:
         """Seconds until the server says your weapon can next fire (0 if it
         can now), as of its last snapshot."""
+        ...
+
+    def alt_ready_in(self) -> float:
+        """The same for right-click's shove."""
         ...
 
     def solo(self) -> bool:
@@ -252,3 +263,55 @@ def ease_eye(eye: float, player: PlayerState, world: World, real_dt: float) -> f
     target = eye_height(player, world.config.movement)
     change = EYE_EASE_SPEED * real_dt
     return eye + max(-change, min(change, target - eye))
+
+
+# -- bosses -----------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Wave:
+    """A boss's slam ring going out (from its BossSlammed): where, since
+    when (the client's clock), and its slam (how fast, how far)."""
+
+    x: float
+    y: float
+    began: float
+    slam: EnemyAttack
+
+    def radius(self, now: float) -> float:
+        return self.slam.wave_speed * (now - self.began)
+
+    def gone(self, now: float) -> bool:
+        return self.radius(now) > self.slam.reach
+
+
+def slam_rings(world: World, waves: list[Wave], now: float) -> list[SpriteInstance]:
+    """Each ring as puffs of dust round it, DUST_GAP apart, on the floor
+    (none in a wall)."""
+    out = []
+    for w in waves:
+        r = w.radius(now)
+        if r <= 0.0:
+            continue
+        n = max(6, round(math.tau * r / DUST_GAP))
+        for i in range(n):
+            a = math.tau * i / n
+            x, y = w.x + math.cos(a) * r, w.y + math.sin(a) * r
+            if world.map.wall_at(math.floor(x), math.floor(y)):
+                continue
+            out.append(SpriteInstance(SLAM_DUST, x, y, world.map.floor_at(x, y), a))
+    return out
+
+
+BOSS_CALM = ("idle", "return")  # its goals before the fight
+
+
+def fighting_boss(world: World) -> Enemy | None:
+    """The living boss that's after someone (or has been hit): the
+    nearest-to-dead first, if there's more than one."""
+    on = [
+        e
+        for e in world.enemies
+        if e.kind.boss and not e.dead and (e.goal not in BOSS_CALM or e.health < e.max_health)
+    ]
+    return min(on, key=lambda e: e.health / max(1, e.max_health)) if on else None

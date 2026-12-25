@@ -72,12 +72,17 @@ def shove(world: World, enemy: Enemy, mind: Mind, fx: float, fy: float, damage: 
     """A hit from (fx, fy) shoving as hard as `damage` points: it slides
     away from there, its type's `knock` cells a point, all told (`slide`
     moves it)."""
+    push(world, enemy, mind, fx, fy, enemy.kind.knock * damage)
+
+
+def push(world: World, enemy: Enemy, mind: Mind, fx: float, fy: float, cells: float) -> None:
+    """Pushed away from (fx, fy) `cells`, all told (`slide` moves it)."""
     dx, dy = enemy.x - fx, enemy.y - fy
     d = math.hypot(dx, dy)
-    if d < _EPS or enemy.kind.knock <= 0.0:
+    if d < _EPS or cells <= 0.0:
         return
     # A slide starting at v, keeping KNOCK_DECAY a tick, goes v dt / (1 - KNOCK_DECAY).
-    v = enemy.kind.knock * damage * (1.0 - KNOCK_DECAY) / world.config.dt
+    v = cells * (1.0 - KNOCK_DECAY) / world.config.dt
     kx, ky = mind.knock
     mind.knock = (kx + dx / d * v, ky + dy / d * v)
 
@@ -92,7 +97,7 @@ def slide(world: World, enemy: Enemy, mind: Mind) -> None:
         mind.knock = (0.0, 0.0)
         return
     kx, ky = mind.knock
-    _move(world, enemy, kx * world.config.dt, ky * world.config.dt)
+    move_by(world, enemy, kx * world.config.dt, ky * world.config.dt)
     mind.knock = (kx * KNOCK_DECAY, ky * KNOCK_DECAY)
 
 
@@ -153,7 +158,7 @@ def walk_to(
         return False  # turning on the spot first
     _open_doors(world, enemy, heading)
     x0, y0 = enemy.x, enemy.y
-    _move(world, enemy, math.cos(heading) * want, math.sin(heading) * want)
+    move_by(world, enemy, math.cos(heading) * want, math.sin(heading) * want)
     moved = math.hypot(enemy.x - x0, enemy.y - y0)
     mind.stuck = mind.stuck + 1 if moved < STUCK_SHARE * want else 0
     if mind.stuck >= round(STUCK_SECONDS * world.config.tick_rate):
@@ -171,7 +176,7 @@ def strafe(world: World, enemy: Enemy, mind: Mind, heading: float, share: float 
         return False
     want = enemy.pace * share * world.config.dt
     x0, y0 = enemy.x, enemy.y
-    _move(world, enemy, math.cos(heading) * want, math.sin(heading) * want)
+    move_by(world, enemy, math.cos(heading) * want, math.sin(heading) * want)
     return math.hypot(enemy.x - x0, enemy.y - y0) >= STUCK_SHARE * want
 
 
@@ -219,7 +224,7 @@ def _open_doors(world: World, enemy: Enemy, heading: float) -> None:
             door.opening = True
 
 
-def _move(world: World, enemy: Enemy, dx: float, dy: float) -> None:
+def move_by(world: World, enemy: Enemy, dx: float, dy: float) -> None:
     """Move it by (dx, dy), stopped as a player is; its feet on what's under
     it (following stairs)."""
     kind, move = enemy.kind, world.config.movement

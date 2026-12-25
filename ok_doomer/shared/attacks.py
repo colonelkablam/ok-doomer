@@ -23,11 +23,12 @@ enemies are hit alike, by their type's radius and height. An enemy's swing
 
 import math
 from collections.abc import Callable
+from typing import Any
 
 from ok_doomer.shared.collision import ThinWall, crosses
 from ok_doomer.shared.combat import hurt, strike
 from ok_doomer.shared.enemies import ENEMY_ATTACKS, ENEMY_TYPES, Enemy
-from ok_doomer.shared.events import Fired
+from ok_doomer.shared.events import EnemyShoved, Fired, Shoved
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import fire, flight
@@ -63,11 +64,35 @@ def resolve_attacks(world: World) -> None:
     for shot, victim in flight(world):
         if thrower(shot) is not None:
             if isinstance(victim, PlayerState):
-                hurt(world, victim, ENEMY_ATTACKS[shot.kind].damage, what=_title(world, shot))
+                damage_done = ENEMY_ATTACKS[shot.kind].damage
+                hurt(world, victim, damage_done, what=_title(world, shot), **_from(shot))
             continue
         weapon = WEAPONS[shot.kind]
         owner = world.players.get(shot.owner)
-        strike(world, victim, damage(owner, weapon), by=shot.owner, shove=weapon.shove)
+        hit = damage(owner, weapon)
+        strike(world, victim, hit, by=shot.owner, shove=weapon.shove, **_from(shot))
+    shoves = [e for e in world.events if isinstance(e, Shoved) and e.tick == world.tick - 1]
+    for shoved in shoves:
+        attacker = world.players.get(shoved.player_id)
+        if attacker is not None and not attacker.dead:
+            shove(world, attacker, WEAPONS[shoved.weapon])
+
+
+def _from(shot: Projectile) -> dict[str, Any]:
+    """Where a thrown thing came from (back along its way), to block it."""
+    return {"source": (shot.x - shot.vx, shot.y - shot.vy), "thrown": True}
+
+
+def shove(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
+    """A shove (right-click: shared/weapons.py, STAGGER_SECONDS): every
+    enemy in its reach and arc pushed back (`EnemyShoved`; shared/ai.py
+    moves them). Players aren't shoved."""
+    move = world.config.movement
+    heights = (attacker.z, attacker.z + body_height(attacker, move) * 0.95)
+    for target in in_reach(world, attacker, weapon.alt_reach, weapon.alt_arc, heights):
+        if isinstance(target, Enemy):
+            push = weapon.push * target.kind.heft
+            world.events.append(EnemyShoved(world.tick, target.id, target.type, attacker.id, push))
 
 
 def _title(world: World, shot: Projectile) -> str:
@@ -88,7 +113,10 @@ def melee(world: World, attacker: PlayerState, weapon: WeaponType) -> None:
     top = min(weapon.sweep[1], body_height(attacker, move) * 0.95)
     low, high = attacker.z + weapon.sweep[0], attacker.z + top
     for target in in_reach(world, attacker, weapon.reach, weapon.arc, (low, high)):
-        strike(world, target, damage(attacker, weapon), by=attacker.id, shove=weapon.shove)
+        hit = damage(attacker, weapon)
+        strike(
+            world, target, hit, by=attacker.id, shove=weapon.shove, source=(attacker.x, attacker.y)
+        )
 
 
 def in_reach(

@@ -45,6 +45,15 @@ The soldier's (the Middle Manager: one that throws) are the grunt's, and:
   far enough or a wall's behind it (then it's cornered for CORNERED_SECONDS,
   and throws from where it is).
 
+The boss's (shared/bosses.py): the grunt's idle, return, chase (to its
+`keep_range`), investigate and search, no recoil (hits don't stun it), and:
+- **move**: one of its three attacks (its `Enemy.attack`), seen through:
+  the slam if someone's within its `start_within`; else the charge (at
+  someone in sight between its `start_beyond` and `start_within`) or the
+  volley, not the same twice running when both will do. After each it
+  rests (BOSS_REST, half enraged) before the next.
+- **dazed**: it charged into a wall: it stands, open, the charge's `daze`.
+
 New behaviour is a goal and its score, registered here; a new enemy that
 behaves differently, a brain listing other goals.
 """
@@ -63,11 +72,11 @@ from ok_doomer.shared.enemies import (
     Sighting,
     wind_up_ticks,
 )
-from ok_doomer.shared.events import EnemyAttacked
+from ok_doomer.shared.events import BossDazed, BossSlammed, EnemyAttacked
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import throw
 from ok_doomer.shared.sim import body_height
-from ok_doomer.shared.steering import ARRIVE, face, routes, strafe, veer, walk_to
+from ok_doomer.shared.steering import ARRIVE, face, move_by, routes, strafe, veer, walk_to
 from ok_doomer.shared.world import World
 
 STICK = 0.1  # the goal it has scores this much more
@@ -88,6 +97,9 @@ BACK_OFF = 0.7  # of its pace: backing away, facing you
 DODGE_SECONDS = 0.5  # after a throw, stepping aside this long (or until it's recovered)
 DODGE_PACE = 0.9  # of its pace
 CORNERED_SECONDS = 1.0  # backing off, a wall behind: it gives up backing this long
+BOSS_REST = 0.8  # seconds between a boss's moves (half that, enraged)
+DAZED = 2.1  # a daze's score: over a move under way
+GLANCE = 0.9  # a charge getting less of a tick's way on than this: into a wall
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +115,7 @@ class Goal:
 GOALS: dict[str, Goal] = {}
 BRAINS: dict[str, tuple[str, ...]] = {
     "grunt": ("idle", "return", "recoil", "chase", "attack", "investigate", "search"),
+    "boss": ("idle", "return", "chase", "move", "dazed", "investigate", "search"),
     "soldier": (
         "idle",
         "return",
@@ -259,8 +272,8 @@ def _chasing(world: World, enemy: Enemy, mind: Mind) -> tuple[float, float] | No
 
 
 def _attack_of(enemy: Enemy) -> EnemyAttack | None:
-    """Its attack (the first it has: one each, so far)."""
-    return ENEMY_ATTACKS[enemy.kind.attacks[0]] if enemy.kind.attacks else None
+    """Its attack: the one it's swinging, else its first."""
+    return enemy.swing
 
 
 def _in_front(world: World, enemy: Enemy, mind: Mind, attack: EnemyAttack) -> PlayerState | None:
@@ -328,7 +341,7 @@ def _strike(world: World, enemy: Enemy, attack: EnemyAttack) -> None:
     heights = (enemy.z + attack.sweep[0], enemy.z + attack.sweep[1])
     for victim in in_reach(world, enemy, attack.reach, attack.arc, heights, enemies=False):
         if isinstance(victim, PlayerState):
-            hurt(world, victim, attack.damage, what=enemy.kind.title)
+            hurt(world, victim, attack.damage, what=enemy.kind.title, source=(enemy.x, enemy.y))
 
 
 def _throw(
@@ -339,7 +352,16 @@ def _throw(
     if player is None or player.dead:
         return
     middle = player.z + body_height(player, world.config.movement) * 0.5
-    throw(world, enemy, attack, player.x, player.y, middle)
+    count = attack.count + (attack.enraged_count if enemy.enraged else 0)
+    dx, dy = player.x - enemy.x, player.y - enemy.y
+    at, far = math.atan2(dy, dx), math.hypot(dx, dy)
+    for i in range(count):  # a volley fanned across `fan` (one: straight at them)
+        off = math.radians(attack.fan) * (i / (count - 1) - 0.5) if count > 1 else 0.0
+        tx, ty = enemy.x + math.cos(at + off) * far, enemy.y + math.sin(at + off) * far
+        throw(world, enemy, attack, tx, ty, middle)
+    if enemy.kind.boss:
+        enemy.angle = at  # (each throw turned it to its own)
+        return  # a boss stands its ground
     mind.dodge = math.pi / 2 if world.rng.random() < 0.5 else -math.pi / 2
     mind.dodge_until = world.tick + round(DODGE_SECONDS * world.config.tick_rate)
 
@@ -456,7 +478,120 @@ def _spot_near(world: World, x: float, y: float) -> tuple[float, float]:
     return x, y
 
 
+# -- a boss's moves ---------------------------------------------------------
+
+
+def _moves(world: World, enemy: Enemy, mind: Mind) -> list[EnemyAttack]:
+    """The moves it could start now at whoever it's after (in sight)."""
+    after = _target(world, mind)
+    if after is None or not after[1].in_sight or world.tick < mind.rest_until:
+        return []
+    player = world.players.get(after[0])
+    if player is None or player.dead:
+        return []
+    gap = math.hypot(player.x - enemy.x, player.y - enemy.y) - world.config.movement.radius
+    out = []
+    for name in enemy.kind.attacks:
+        a = ENEMY_ATTACKS[name]
+        if a.start_beyond <= gap <= a.start_within:
+            out.append(a)
+    slams = [a for a in out if a.kind == "slam"]
+    return slams or out  # close in: the slam, first
+
+
+def _move_score(world: World, enemy: Enemy, mind: Mind) -> float:
+    if enemy.swing_at >= 0:
+        return ATTACK
+    return ATTACK if _moves(world, enemy, mind) else 0.0
+
+
+def _boss_move(world: World, enemy: Enemy, mind: Mind) -> None:
+    rate = world.config.tick_rate
+    after = _target(world, mind)
+    player = world.players.get(after[0]) if after is not None else None
+    if enemy.swing_at < 0:  # a move starts: which
+        moves = _moves(world, enemy, mind)
+        if not moves or player is None:
+            return
+        fresh = [a for a in moves if a.name != mind.last_move] or moves
+        chosen = fresh[world.rng.randrange(len(fresh))]
+        enemy.attack, enemy.swing_at, mind.last_move = chosen.name, world.tick, chosen.name
+        mind.rushed_into = False
+        world.events.append(EnemyAttacked(world.tick, enemy.id, enemy.type, chosen.name, player.id))
+    attack = enemy.swing
+    if attack is None:
+        return
+    t = world.tick - enemy.swing_at
+    strike = wind_up_ticks(enemy, attack, rate)
+    rush = round(attack.reach / attack.speed * rate) if attack.kind == "charge" else 0
+    if t < strike:  # winding up: turning after them
+        if player is not None and not player.dead:
+            face(world, enemy, math.atan2(player.y - enemy.y, player.x - enemy.x), attack.track)
+        return
+    if t == strike:
+        if attack.kind == "throw":
+            _throw(world, enemy, mind, attack, player)
+        elif attack.kind == "slam":
+            mind.wave, mind.wave_hit = (enemy.x, enemy.y, world.tick), set()
+            world.events.append(
+                BossSlammed(world.tick, enemy.id, enemy.type, attack.name, enemy.x, enemy.y)
+            )
+        else:
+            mind.rush = enemy.angle
+    charging = attack.kind == "charge" and strike <= t < strike + rush and not mind.rushed_into
+    if charging and _rush(world, enemy, mind, attack):
+        return  # (into a wall: dazed, the move's over)
+    if t >= strike + rush + max(1, round(attack.recovery * rate)):
+        _end_move(world, enemy, mind)
+
+
+def _rush(world: World, enemy: Enemy, mind: Mind, attack: EnemyAttack) -> bool:
+    """A tick of a charge, straight on: the first player it runs into is
+    hit (and it stops); True if it ran into a wall (dazed)."""
+    step = attack.speed * world.config.dt
+    reach = enemy.kind.radius + world.config.movement.radius + 0.05
+    cx, cy = math.cos(mind.rush), math.sin(mind.rush)
+    for p in world.players.values():
+        if p.dead:
+            continue
+        dx, dy = p.x - enemy.x, p.y - enemy.y
+        ahead = dx * cx + dy * cy
+        if -0.1 <= ahead <= reach + step and abs(dx * cy - dy * cx) <= reach:
+            hurt(world, p, attack.damage, what=enemy.kind.title, source=(enemy.x, enemy.y))
+            mind.rushed_into = True
+            return False
+    x0, y0 = enemy.x, enemy.y
+    move_by(world, enemy, cx * step, cy * step)
+    if (enemy.x - x0) * cx + (enemy.y - y0) * cy < GLANCE * step:  # a wall, head on or glancing
+        mind.daze_until = world.tick + round(attack.daze * world.config.tick_rate)
+        world.events.append(BossDazed(world.tick, enemy.id, enemy.type))
+        _end_move(world, enemy, mind)
+        return True
+    return False
+
+
+def _end_move(world: World, enemy: Enemy, mind: Mind) -> None:
+    rest = BOSS_REST * (0.5 if enemy.enraged else 1.0)
+    enemy.swing_at, enemy.attack = -1, ""
+    mind.rest_until = world.tick + round(rest * world.config.tick_rate)
+
+
+def _leave_move(world: World, enemy: Enemy, mind: Mind) -> None:
+    if enemy.swing_at >= 0:
+        _end_move(world, enemy, mind)
+
+
+def _dazed_score(world: World, enemy: Enemy, mind: Mind) -> float:
+    return DAZED if world.tick < mind.daze_until else 0.0
+
+
+def _dazed(world: World, enemy: Enemy, mind: Mind) -> None:
+    pass  # stands, seeing stars
+
+
 for _goal in (
+    Goal("move", _move_score, _boss_move, _leave_move),
+    Goal("dazed", _dazed_score, _dazed),
     Goal("idle", _idle_score, _idle),
     Goal("return", _return_score, _return, where=_home),
     Goal("recoil", _recoil_score, _recoil),

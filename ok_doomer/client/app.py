@@ -22,7 +22,14 @@ from ok_doomer.client.display import view_rect as view_rect
 from ok_doomer.client.feedback import Feedback, draw_boost
 from ok_doomer.client.firing import FirePrediction
 from ok_doomer.client.help import HINT_SECONDS, draw_help, hint, key_name
-from ok_doomer.client.hud import Hud, console_line, draw_name_tags, draw_text, name_tags
+from ok_doomer.client.hud import (
+    Hud,
+    console_line,
+    draw_boss_bar,
+    draw_name_tags,
+    draw_text,
+    name_tags,
+)
 from ok_doomer.client.input import KeyboardMouseInput
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
@@ -34,7 +41,7 @@ from ok_doomer.client.soundscape import Soundscape
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.tips import TIP_SECONDS, Tips
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
-from ok_doomer.shared.events import Fired
+from ok_doomer.shared.events import Fired, Shoved
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.weapons import WEAPONS
 
@@ -112,6 +119,8 @@ def _play(
     held = HeldWeapon(rc.view(), load_look())  # the weapon in your hands, in your look
     bob = Bob(rc.bob)  # the view's bob as you walk, and the weapon's sway
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
+    shoving = FirePrediction()  # and your shoves (right-click), the same way
+    alt_was = False  # last frame's right button: a shove is a press
     feedback = Feedback()  # hit markers, and flinching when hit (client/feedback.py)
     paused: PauseMenu | None = None  # Esc: resume or leave
     was_paused = False
@@ -197,6 +206,10 @@ def _play(
         feedback.handle(events, session.me(), now)
         for happened in events:
             console.add(console_line(happened, names))
+            mine = happened.player_id == session.me() if isinstance(happened, Shoved) else False
+            if mine and not shoving.confirmed():  # a shove the click didn't guess
+                held.shoved(now)
+                sounds.shoved()
             if not isinstance(happened, Fired) or happened.player_id != session.me():
                 continue
             if not firing.confirmed():  # the server fired one we didn't guess
@@ -267,9 +280,17 @@ def _play(
                 feedback.fired(you.weapon, now)
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 session.shoot(session.camera(controls.angle, controls.pitch), out)
+        alt = WEAPONS[you.weapon] if you is not None and you.weapon in WEAPONS else None
+        shove = alt.alt_cooldown if alt is not None and alt.alt == "shove" and alive else 0.0
+        pressed = player_input.alt and not alt_was
+        alt_was = player_input.alt
+        if shoving.fire(now, pressed, shove, session.alt_ready_in()):
+            held.shoved(now)  # predicted: the server's Shoved confirms it later
+            sounds.shoved()
         if you is not None and not you.dead and you.weapon:
             held.wear(you.look)  # as the server has it (the same, unless changed)
-            held.draw(scene, you.weapon, now, renderer.light_at(you.x, you.y), bob.sway())
+            light = renderer.light_at(you.x, you.y)
+            held.draw(scene, you.weapon, now, light, bob.sway(), you.guarding)
         if show_map or show_ai:
             automap.draw(
                 scene, camera.x, camera.y, camera.angle, show_ai, AI_SIZE if show_ai else SIZE
@@ -277,6 +298,7 @@ def _play(
         if show_ai:
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
+        draw_boss_bar(scene, session.boss(), rc.message_scale)
         over_in = session.round_over_in()  # deathmatch, between rounds
         respawn_in = session.respawn_in() if over_in is None else None
         hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())

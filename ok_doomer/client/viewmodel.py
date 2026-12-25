@@ -448,6 +448,21 @@ KEYBOARD_RAISED: Pose = (-6.0, (0.52, 0.18), 1.3)  # lifted overhead (bigger: ne
 KEYBOARD_STRUCK: Pose = (2.0, (0.5, 0.66), 0.85)  # brought down into them (smaller: out there)
 
 
+# Held up as a shield (right-click, its block: 23 Dec 2026): across the
+# lower half of the view, near (big), keys to you.
+KEYBOARD_GUARD: Pose = (0.0, (0.5, 0.74), 1.5)
+# The mop's shove (right-click): its head jabbed straight out at them
+# (pointing away: short) from low in the middle, then back to rest.
+MOP_DRAWN: Pose = (100.0, (0.66, 1.1), 0.7)
+MOP_JABBED: Pose = (92.0, (0.56, 0.9), 0.45)
+
+
+def mop_shove_poses() -> list[Pose]:
+    """At rest, drawn in, jabbed out (held two frames), back to rest."""
+    back = [_between(MOP_JABBED, MOP_REST, t) for t in (0.35, 0.7)]
+    return [MOP_REST, MOP_DRAWN, MOP_JABBED, MOP_JABBED, *back]
+
+
 def keyboard_poses() -> list[Pose]:
     """At rest, then a smash: up overhead (two frames), down hard (two),
     a frame held where it struck, back to rest (two)."""
@@ -490,6 +505,7 @@ def bake_held(
         return _cropped(turned, shown)
 
     mop = tuple(mop_pose(*pose) for pose in mop_poses())
+    mop_shove = tuple(mop_pose(*pose) for pose in mop_shove_poses())
     # The keyboard: from in front, its middle at eye height, far enough off
     # to be all in view; then placed and turned on screen.
     k_index, k_where = baker.shot(keyboard_in_hands(dress), 1.2, 0.0, 0.0, 0.0)
@@ -504,11 +520,20 @@ def bake_held(
         return _cropped(turned, shown)
 
     keyboard = tuple(keyboard_pose(*pose) for pose in keyboard_poses())
+    keyboard_guard = (keyboard_pose(*KEYBOARD_GUARD),)
     fists = tuple(
         _cropped(*baker.shot(_fist(forward, dress), forward, right, below, FIST_TURN))
         for forward, right, below in fist_poses()
     )
-    return {"staple_gun": (rest, fired), "mop": mop, "fists": fists, "keyboard": keyboard}
+    return {
+        "staple_gun": (rest, fired),
+        "mop": mop,
+        "fists": fists,
+        "keyboard": keyboard,
+        # Right-click's (HeldWeapon: `<weapon>_guard`, held; `<weapon>_shove`).
+        "keyboard_guard": keyboard_guard,
+        "mop_shove": mop_shove,
+    }
 
 
 def draw_held(
@@ -533,7 +558,13 @@ def draw_held(
 # --- in the game ------------------------------------------------------------------------
 
 # How long each frame of using a weapon shows (seconds), after its rest frame.
-USE_FRAME_SECONDS = {"mop": 0.035, "staple_gun": 0.1, "fists": 0.05, "keyboard": 0.045}
+USE_FRAME_SECONDS = {
+    "mop": 0.035,
+    "staple_gun": 0.1,
+    "fists": 0.05,
+    "keyboard": 0.045,
+    "mop_shove": 0.05,
+}
 
 
 def frames_to_arrays(held: dict[str, tuple[HeldFrame, ...]]) -> Arrays:
@@ -567,6 +598,16 @@ def _baked(config: RenderConfig, dress: Dress) -> dict[str, tuple[HeldFrame, ...
     return frames_from_arrays(load_or_bake(name, bake))
 
 
+def _playing(frames: tuple[HeldFrame, ...], elapsed: float, name: str) -> HeldFrame | None:
+    """The frame of a use `elapsed` seconds in (infinite: never used), or
+    None once it's over (at rest)."""
+    uses = len(frames) - 1  # frames of using it
+    seconds = USE_FRAME_SECONDS.get(name, 0.1)
+    if uses < 1 or not 0.0 <= elapsed < uses * seconds:
+        return None
+    return frames[1 + min(uses - 1, int(elapsed / seconds))]
+
+
 class HeldWeapon:
     """The weapon in your hands, frame by frame: at rest (swaying as you
     walk: client/bob.py); when the server says you've used it (your
@@ -579,6 +620,7 @@ class HeldWeapon:
         self.dress = dress_of(look)
         self.frames = _baked(config, self.dress)
         self.used_at = -math.inf
+        self.shoved_at = -math.inf
 
     def wear(self, look: str) -> None:
         """In this look's hands from now on (baked if they weren't)."""
@@ -589,16 +631,23 @@ class HeldWeapon:
     def fired(self, now: float) -> None:
         self.used_at = now
 
-    def frame(self, weapon: str, now: float) -> HeldFrame | None:
+    def shoved(self, now: float) -> None:
+        """Right-click's shove (your `Shoved`): its frames, from now."""
+        self.shoved_at = now
+
+    def frame(self, weapon: str, now: float, guarding: bool = False) -> HeldFrame | None:
+        """Its frame now: held up, `guarding` (a block); else in a shove's
+        frames, or a use's, or at rest."""
         frames = self.frames.get(weapon)
         if not frames:
             return None
-        elapsed = now - self.used_at  # infinite before the first use
-        uses = len(frames) - 1  # frames of using it
-        seconds = USE_FRAME_SECONDS.get(weapon, 0.1)
-        if not 0.0 <= elapsed < uses * seconds:
-            return frames[0]
-        return frames[1 + min(uses - 1, int(elapsed / seconds))]
+        guard = self.frames.get(f"{weapon}_guard")
+        if guarding and guard:
+            return guard[0]
+        shove = self.frames.get(f"{weapon}_shove")
+        if shove and (playing := _playing(shove, now - self.shoved_at, f"{weapon}_shove")):
+            return playing
+        return _playing(frames, now - self.used_at, weapon) or frames[0]
 
     def draw(
         self,
@@ -607,9 +656,10 @@ class HeldWeapon:
         now: float,
         light: float,
         sway: tuple[int, int] = (0, 0),
+        guarding: bool = False,
     ) -> None:
         """Draw it, moved by `sway` (Bob.sway) at rest: swinging, it doesn't
         sway (the swing's own motion is enough)."""
-        frame = self.frame(weapon, now)
+        frame = self.frame(weapon, now, guarding)
         if frame is not None:
             draw_held(pixels, frame, light, sway if frame is self.frames[weapon][0] else (0, 0))

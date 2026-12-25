@@ -22,6 +22,20 @@ from dataclasses import dataclass
 
 SWITCH_SECONDS = 0.3  # from a number key to firing the weapon switched to
 
+# Right-click (the alternative use, `WeaponType.alt`; the user, 23 Dec 2026:
+# "trying to make different mechanics" for the classes' melee weapons).
+# A block ("block": the keyboard held up) stops `block` of a blow from in
+# front, within GUARD_ARC of where you face, and all of a thrown thing
+# (a memo, a brochure, a staple); not a slam's ring along the floor (jump
+# that). Blocking, you walk at GUARD_PACE and can't attack.
+GUARD_ARC = 60.0  # degrees either side
+GUARD_PACE = 0.5
+# A shove ("shove": the mop's head in their chest) hurts nobody: it pushes
+# the enemies in `alt_reach` and `alt_arc` back `push` cells (times their
+# `heft`) and stops them in their tracks for STAGGER_SECONDS; a boss isn't
+# staggered, or shoved mid-charge, but shoved into a wall is dazed.
+STAGGER_SECONDS = 0.6
+
 
 @dataclass(frozen=True, slots=True)
 class WeaponType:
@@ -50,6 +64,15 @@ class WeaponType:
     # How hard a hit shoves an enemy, for its damage (an enemy's `knock`:
     # cells a point): 1, as hard as it hurts; fists, much harder.
     shove: float = 1.0
+    # Right-click (see GUARD_ARC): "" nothing, "block" or "shove"; a block's
+    # share stopped; a shove's push (cells), reach, arc (degrees either
+    # side) and cooldown (seconds).
+    alt: str = ""
+    block: float = 0.0
+    push: float = 0.0
+    alt_reach: float = 0.0
+    alt_arc: float = 0.0
+    alt_cooldown: float = 0.0
 
 
 WEAPONS: dict[str, WeaponType] = {}
@@ -102,6 +125,13 @@ MOP = register_weapon(
         title="the mop",
         shove=25 / 15,
         rank=1,  # key 1 takes it before your fists
+        # Right-click: a shove (the user, 23 Dec 2026), a Drone 1.5 cells:
+        # room to breathe, or the boss into a pillar.
+        alt="shove",
+        push=1.5,
+        alt_reach=1.0,
+        alt_arc=45.0,
+        alt_cooldown=3.0,
     )
 )
 
@@ -123,6 +153,10 @@ KEYBOARD = register_weapon(
         sweep=(0.2, 0.7),
         title="the keyboard",
         rank=2,  # key 1 takes it before your fists (nobody holds it and the mop)
+        # Right-click, held: a block (the user, 23 Dec 2026), the keyboard up
+        # in front of you: 70% of a blow, all of a thrown thing.
+        alt="block",
+        block=0.7,
     )
 )
 

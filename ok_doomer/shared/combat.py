@@ -12,24 +12,52 @@ Enemies (`hurt_enemy`) have no coffee: a hit comes off their health, and
 at none they die and stay dead, lying where they fell.
 """
 
+import math
+
 from ok_doomer.shared.enemies import Enemy
-from ok_doomer.shared.events import Died, EnemyDied, EnemyHurt, Hurt, MatchStarted, MatchWon
+from ok_doomer.shared.events import (
+    Blocked,
+    BossEnraged,
+    Died,
+    EnemyDied,
+    EnemyHurt,
+    Hurt,
+    MatchStarted,
+    MatchWon,
+)
 from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import equip, max_health
 from ok_doomer.shared.spawn import place_player
 from ok_doomer.shared.specials import stop
+from ok_doomer.shared.weapons import GUARD_ARC, WEAPONS
 from ok_doomer.shared.world import World, place_drops
 
 NOBODY = 0  # `by` for harm that's nobody's doing (no player has id 0)
 
 
-def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY, what: str = "") -> None:
+def hurt(
+    world: World,
+    victim: PlayerState,
+    amount: int,
+    by: int = NOBODY,
+    what: str = "",
+    source: tuple[float, float] | None = None,
+    thrown: bool = False,
+) -> None:
     """`victim` takes a hit of `amount` from player `by`, or from `what`
     when it's no player's doing (an enemy: "an Office Drone"; `by` stays
-    NOBODY, as enemies' ids aren't players')."""
+    NOBODY, as enemies' ids aren't players'). From `source` (x, y), it can
+    be blocked (`blocked`: a slam's ring has none, so can't be); `thrown`,
+    a thrown thing, all of it."""
     if victim.dead or amount <= 0:
         return
+    stopped = blocked(victim, amount, source, thrown)
+    if stopped:
+        world.events.append(Blocked(world.tick, victim.id, stopped))
+        amount -= stopped
+        if amount <= 0:
+            return
     victim.rummaging = -1  # a hit breaks off a download (shared/specials.py)
     soaked = min(victim.coffee, round(amount * world.config.combat.coffee_soaks))
     victim.coffee -= soaked
@@ -39,6 +67,23 @@ def hurt(world: World, victim: PlayerState, amount: int, by: int = NOBODY, what:
         _die(world, victim, by, what)
 
 
+def blocked(
+    victim: PlayerState, amount: int, source: tuple[float, float] | None, thrown: bool
+) -> int:
+    """How much of a hit of `amount` from `source` their block stops
+    (shared/weapons.py, GUARD_ARC): 0 unless they're guarding and it comes
+    from in front."""
+    weapon = WEAPONS.get(victim.weapon)
+    if not victim.guarding or source is None or weapon is None:
+        return 0
+    dx, dy = source[0] - victim.x, source[1] - victim.y
+    if math.hypot(dx, dy) > 1e-9:
+        off = abs((math.atan2(dy, dx) - victim.angle + math.pi) % math.tau - math.pi)
+        if off > math.radians(GUARD_ARC):
+            return 0
+    return amount if thrown else round(amount * weapon.block)
+
+
 def hurt_enemy(
     world: World, victim: Enemy, amount: int, by: int = NOBODY, shove: float = 1.0
 ) -> None:
@@ -46,8 +91,11 @@ def hurt_enemy(
     `shove` times as hard as it hurts (WeaponType.shove)."""
     if victim.dead or amount <= 0:
         return
+    calm = not victim.enraged
     victim.health = max(0, victim.health - amount)
     victim.hurt_at = world.tick
+    if calm and victim.enraged:  # (a boss, below its enrage_at)
+        world.events.append(BossEnraged(world.tick, victim.id, victim.type))
     world.events.append(
         EnemyHurt(world.tick, victim.id, victim.type, amount, by, victim.health, amount * shove)
     )
@@ -66,13 +114,20 @@ def _drop(world: World, victim: Enemy) -> None:
 
 
 def strike(
-    world: World, victim: PlayerState | Enemy, amount: int, by: int = NOBODY, shove: float = 1.0
+    world: World,
+    victim: PlayerState | Enemy,
+    amount: int,
+    by: int = NOBODY,
+    shove: float = 1.0,
+    source: tuple[float, float] | None = None,
+    thrown: bool = False,
 ) -> None:
-    """A hit on whoever it is: a player or an enemy (shoved: `hurt_enemy`)."""
+    """A hit on whoever it is: a player (from `source`, blockable: `hurt`)
+    or an enemy (shoved: `hurt_enemy`)."""
     if isinstance(victim, Enemy):
         hurt_enemy(world, victim, amount, by, shove)
     else:
-        hurt(world, victim, amount, by)
+        hurt(world, victim, amount, by, source=source, thrown=thrown)
 
 
 def _die(world: World, victim: PlayerState, by: int, what: str = "") -> None:
@@ -84,7 +139,7 @@ def _die(world: World, victim: PlayerState, by: int, what: str = "") -> None:
     delay = round(world.config.combat.respawn_seconds * world.config.tick_rate)
     victim.respawn_at = world.tick + max(1, delay)
     victim.z_velocity, victim.crouching, victim.use_held = 0.0, False, False
-    victim.weapon_held = 0
+    victim.weapon_held, victim.guarding, victim.alt_held = 0, False, False
     stop(victim)
     by_name = killer.name if killer is not None else what
     world.events.append(Died(world.tick, victim.id, victim.name, by, by_name))

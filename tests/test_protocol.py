@@ -250,6 +250,8 @@ SCHEMAS = {
     18: "df4c32e1169996d3",  # enemy projectiles (memos, owner -enemy id) and the Middle Manager
     19: "7444b406701d81e9",  # classes: PlayerState.role, WeaponPickedUp.became
     20: "eb5612db65987a51",  # specials: charge, berserk (PlayerState, PlayerInput.boost)
+    21: "e82a9c3eb778d6be",  # floor bosses: Enemy.max_health and .attack, Boss* events
+    22: "58349fbc47058dce",  # right-click: block and shove (PlayerInput.alt, Shoved, Blocked...)
 }
 
 
