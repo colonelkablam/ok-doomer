@@ -329,6 +329,11 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
   the campaign, does its splash hurt team mates (a direct hit does, as
   every shot): he can burst them round the Caretaker. Berserk doubles
   hit and splash.
+- **Drawn where it went off** (the user, 26 Dec 2026: floor bursts hung at
+  eye level, and walls cut them in half): its middle is where the floppy
+  stopped, on the floor half of it spilling over the floor. The picture is
+  flat and faces you, so the surfaces it's up against (`session.faces_by`)
+  don't cut it; anything truly in front, such as a corner, still does.
 - **Crashed**: every enemy a burst reaches freezes for 2 s, drawn screen
   green, its swing or throw broken off; then it can't be frozen again
   for 1.5 s, so nobody's held for good. A boss freezes for 1 s, not in a

@@ -43,7 +43,7 @@ import dataclasses
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -170,6 +170,14 @@ class Camera:
     pitch: float = 0.0  # radians, positive = looking up; clamped to MAX_PITCH
 
 
+class Face(NamedTuple):
+    """A flat surface: the plane x, y or z (`axis` 0, 1, 2) = `at`."""
+
+    axis: int
+    at: float
+    slack: float = 0.02  # how far off the plane still counts as on it
+
+
 @dataclass(frozen=True, slots=True)
 class SpriteInstance:
     """Something to draw this frame: a sprite name (= thing type) at a position."""
@@ -183,6 +191,10 @@ class SpriteInstance:
     flash: bool = False  # just hit: drawn flushed red (HIT_FLASH), its eyes still glowing
     crashed: bool = False  # frozen by a data burst: drawn screen green (CRASH_GREEN)
     green_eyes: bool = False  # what glows (its eyes) green: it can't be frozen yet
+    # What it's up against, on its side of each: seen at a slant these would cut
+    # the flat picture where it overlaps them, so they don't hide it. What
+    # truly stands before it (a corner, a pillar) isn't on them, and does.
+    against: tuple[Face, ...] = ()
 
 
 def sprites_from_things(game_map: GameMap) -> list[SpriteInstance]:
@@ -1715,7 +1727,10 @@ class Renderer:
             frame_no = art.frame(math.atan2(-dy, -dx), s.angle)
             opaque, texels = art.opaque[frame_no], art.index[frame_no]
             near = max(depth - art.reach, NEAR_PLANE)  # its nearest point, for the z-test
-            draw = opaque[su[:, None], sv[None, :]] & (near <= region_z)
+            shows = near <= region_z
+            if s.against:
+                shows |= self._on_faces(s.against, region_z, camera, horizon, eye, c0, r0)
+            draw = opaque[su[:, None], sv[None, :]] & shows
             if not draw.any():
                 continue
             index = texels[su[:, None], sv[None, :]]
@@ -1736,6 +1751,31 @@ class Renderer:
             region_z[draw] = depth
             rows = np.nonzero(draw.any(axis=0))[0]
             self.seen[(s.x, s.y)] = Seen(int(draw.sum()), left + size / 2, r0 + int(rows[0]), depth)
+
+    def _on_faces(
+        self,
+        faces: Iterable[Face],
+        depth: FloatArray,
+        camera: Camera,
+        horizon: float,
+        eye: float,
+        c0: int,
+        r0: int,
+    ) -> npt.NDArray[np.bool_]:
+        """Which pixels of a block from (c0, r0), showing something `depth`
+        away, show one of `faces`: worked back to where in the world each is."""
+        cols = np.arange(c0, c0 + depth.shape[0])
+        rows = np.arange(r0, r0 + depth.shape[1])
+        depth = np.minimum(depth, 1e6)  # nothing there: far off
+        on = np.zeros(depth.shape, bool)
+        for face in faces:
+            if face.axis == 2:
+                at = eye + depth * (horizon - (rows + 0.5))[None, :] / self.projection
+            else:
+                start, ray = ((camera.x, self._ray_dx), (camera.y, self._ray_dy))[face.axis]
+                at = start + depth * (ray[cols] / self._cos[cols])[:, None]
+            on |= np.abs(at - face.at) <= face.slack
+        return on
 
 
 @dataclass(slots=True)

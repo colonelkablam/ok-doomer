@@ -2,17 +2,28 @@
 and the IT Guy's disk drive, whose floppies explode (shared/attacks.py)."""
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
 from ok_doomer.client.animation import Crashes, crashed, enemy_pose
+from ok_doomer.client.config import RenderConfig
 from ok_doomer.client.hud import BOSS_BAR_WIDTH, BOSS_FREEZE, draw_boss_bar
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.palette import CRASH_GREEN, GREEN
+from ok_doomer.client.pixelart import ART_SIZE
+from ok_doomer.client.render import Camera, Renderer
 from ok_doomer.client.session import BLAST_SECONDS, Blast, blast_sprites
 from ok_doomer.client.sounds import SOUNDS
-from ok_doomer.client.sprites import ENEMY_ART, HELD_SPRITES, SPARK_FRAMES, SPRITES, spark_name
+from ok_doomer.client.sprites import (
+    BLAST_MIDDLE,
+    ENEMY_ART,
+    HELD_SPRITES,
+    SPARK_FRAMES,
+    SPRITES,
+    spark_name,
+)
 from ok_doomer.client.standin import in_flight
 from ok_doomer.client.viewmodel import bake_held, muzzle
 from ok_doomer.shared.ai import think
@@ -20,7 +31,7 @@ from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.brains import BOSS_CRASH, CRASH_IMMUNE, crash_ticks
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.events import EnemyHurt, EnemyStunned, Event, Exploded, Fired, Hurt
-from ok_doomer.shared.mapfile import parse_map
+from ok_doomer.shared.mapfile import GameMap, parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.projectiles import scatter
 from ok_doomer.shared.roles import equip, loadout, may_take, may_use, role_of
@@ -451,9 +462,71 @@ def test_a_burst_is_drawn_from_flash_to_last_pixels_then_gone() -> None:
         now = 10.0 + BLAST_SECONDS * i / 20
         assert not blast.gone(now)
         (sprite,) = blast_sprites(world, [blast], now)
-        assert sprite.name in SPRITES and sprite.z >= 0.0  # on the floor, not in it
+        assert sprite.name in SPRITES
+        assert sprite.z + BLAST_MIDDLE / ART_SIZE == pytest.approx(blast.z)  # where it went off
         names.append(sprite.name)
     assert len(set(names)) == 7 and blast.gone(10.01 + BLAST_SECONDS)
+
+
+PILLAR = """
+[walls]
+############
+#..........#
+#..........#
+#....##....#
+#....##....#
+#..........#
+#..........#
+############
+
+[things]
+coop_start 1.5 1.5 0
+exit 10.5 6.5 0
+dm_spawn 9.5 6.5 0
+dm_spawn 9.5 5.5 0
+dm_spawn 9.5 4.5 0
+dm_spawn 9.5 3.5 0
+"""
+
+
+@pytest.mark.parametrize(
+    ("eye", "burst", "least", "most"),
+    [
+        ((1.5, 1.4, 0.0), (4.5, 1.05, 0.55), 0.97, 1.0),  # beside a wall, at a slant
+        ((9.5, 2.0, -0.6), (10.95, 1.05, 0.5), 0.97, 1.0),  # in a corner of the room
+        ((2.5, 1.7, 0.0), (4.5, 1.8, 0.02), 0.97, 1.0),  # on the floor
+        ((2.5, 1.7, 0.0), (4.5, 1.8, 0.98), 0.97, 1.0),  # on the ceiling
+        ((3.4, 3.2, 0.0), (7.05, 3.2, 0.5), 0.0, 0.0),  # against the pillar's far side
+        ((3.5, 2.5, 0.45), (7.05, 3.6, 0.5), 0.0, 0.1),  # and past its corner
+    ],
+)
+def test_a_burst_is_whole_beside_a_wall_and_hidden_behind_one(
+    eye: tuple[float, float, float],
+    burst: tuple[float, float, float],
+    least: float,
+    most: float,
+) -> None:
+    world, _ = _world(room=PILLAR)
+    renderer = Renderer(RenderConfig())
+    sprites = blast_sprites(world, [Blast(*burst, began=0.0)], 0.1)
+    camera = Camera(*eye)
+
+    def drawn(game_map: GameMap) -> int:
+        renderer.render_indices(game_map, camera, sprites)
+        return sum(seen.pixels for seen in renderer.seen.values())
+
+    row = "#" + "." * 10 + "#"
+    bare = PILLAR.replace("#....##....#", row)
+    clear = [replace(s, z=s.z + 0.5 - burst[2], against=()) for s in sprites]
+    # In the open, mid-room: the most of it there is to see at that distance.
+    away = math.dist(eye[:2], burst[:2]) * math.cos(
+        math.atan2(burst[1] - eye[1], burst[0] - eye[0]) - eye[2]
+    )
+    renderer.render_indices(
+        parse_map(bare), Camera(1.5, 4.0, 0.0), [replace(clear[0], x=1.5 + away, y=4.0)]
+    )
+    whole = sum(seen.pixels for seen in renderer.seen.values())
+    assert least <= drawn(world.map) / whole <= most + 0.03
 
 
 def test_both_wait_where_you_step_out_on_floor_1_and_not_before() -> None:
