@@ -6,6 +6,7 @@
 - a Newb near the class weapons (the store cupboard): pick a class;
   once a game, as the next is;
 - a class holding a weapon with a right-click: what it does (block, shove);
+- beside a PC you can use (client/deskpc.py): tap E; once a game;
 - a class with enough charge to go berserk: press Q (your binding).
 
 `Tips.update` is a pure decision on what's known each frame, so it's
@@ -15,6 +16,7 @@ tested without a display; the game loop says what it returns.
 import math
 from dataclasses import dataclass, field
 
+from ok_doomer.client.deskpc import pc_at
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import NEWB, ROLES, role_of
@@ -28,6 +30,7 @@ CHOOSE_RANGE = 3.0  # cells from a class weapon's place: in the store cupboard
 @dataclass(slots=True)
 class Tips:
     special_keys: str  # "Q": how the help names the special's binding
+    use_keys: str = "E"
     said: set[str] = field(default_factory=set)  # by kind
 
     def arrive(self) -> None:
@@ -52,6 +55,8 @@ class Tips:
             weapons = (w for role in ROLES.values() for w in role.weapons[:1])
             names = " OR THE ".join(w.upper() for w in weapons)  # the signs name the classes
             say("class", f"PICK A CLASS: TAKE THE {names}")
+        if pc_at(game_map, you, power) is not None:
+            say("pc", f"TAP {self.use_keys}: USE THE PC")
         weapon = WEAPONS.get(you.weapon)
         if you.role in ROLES and weapon is not None and weapon.alt:
             say("alt", f"RIGHT CLICK: {weapon.alt.upper()} WITH {weapon.title.upper()}")

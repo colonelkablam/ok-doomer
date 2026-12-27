@@ -74,6 +74,7 @@ toggles full screen; the window can be resized too. Tab shows the map; F2 the
 scoreboard (deathmatch: first to 10 frags); F3 the fps and network stats; the
 backquote key (`) a console of everything that happens. F1 lists the controls;
 all these keys can be rebound (`[controls]` in `client.example.toml`).
+Tap E at the boss's PC, once the power's on, to use it (Esc gets you up).
 T to chat: type, Enter sends it to everyone (Esc drops it). Dropped out of
 a game you joined, or left it? REJOIN on the start screen, under LAST GAME,
 puts you back where you were, for as long as its countdown runs (30 s).

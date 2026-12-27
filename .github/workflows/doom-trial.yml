@@ -1,0 +1,27 @@
+# A trial: does Doom compile and run as a small program with no window on
+# each system (packaging/doom/, docs/DESIGN.md, "The boss's PC")? It tests
+# only: nothing is uploaded or released.
+name: Doom trial
+
+on:
+  push:
+    paths: ["packaging/doom/**", ".github/workflows/doom-trial.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python packaging/doom/build.py doom-build

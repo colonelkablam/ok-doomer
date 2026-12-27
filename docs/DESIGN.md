@@ -513,6 +513,29 @@ means adding a module and registering it, not editing a dozen files.
   Who's playing is the scoreboard's (F2; Combat, step 10). Each game
   starts with "PRESS F1 FOR CONTROLS" (the help key, as bound) for 6 s.
   F12 is kept free for a screenshot key.
+- **The boss's PC** (27 Dec 2026, `claude/dos-pc`; `client/deskpc.py`,
+  `client/dos.py`): tap E at its lit screen, from its screen's side, and
+  the view leans in to it (0.35 s, the picture only), then the monitor
+  fills the frame: a pretend DOS (no emulator: a few commands over a dict
+  of files, `DISK`, where more jokes go). Esc or EXIT gets you up. The
+  client's alone, nothing on the wire: the server sees you standing
+  still, the game goes on, and being hurt, dying or being shoved off has
+  you out at once. A *tap* (E let go within 0.3 s), since holding E there
+  is the IT Guy's download. The painted screen is kept until its text or
+  cursor changes (~3 ms to paint, ~0.01 ms kept).
+  **Real Doom on it** [planned, after the generator; a trial only]:
+  `packaging/doom/` compiles doomgeneric (GPL 2 or later) as a program
+  with no window, frames out of its stdout and keys in by stdin, in
+  lockstep (one answer, one 1/35 s tick), so a crash or `exit` in it
+  can't take the game down and it needs no build per Python version. The
+  `Doom trial` workflow builds it on the three systems and plays the
+  shareware's E1M1 for 350 ticks; it uploads nothing. The source and
+  `doom1.wad` are fetched by checksum, never in this repository. The
+  shareware's terms: unmodified, and nothing charged for it (so not in a
+  copy that's sold); Freedoom's data is the free alternative. Still to
+  do: joining it to the PC, stopping at the level's end, packaging with
+  the licences and source, a public place for `play.sh`/`play.bat`
+  players to fetch it from (the user's OK first). No sound in it.
 - **Network stats** (F3 in the game, with the fps; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps
