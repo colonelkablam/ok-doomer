@@ -428,19 +428,10 @@ def wrap(text: str, font: Font, width: int, scale: int = 1) -> list[str]:
     return lines
 
 
-@dataclass(frozen=True, slots=True)
-class Message:
-    text: str
-    until: float
-    colour: int
-    meter: str = ""  # what you got `amount` of ("staples"): more adds to it
-    amount: int = 0
-
-
 class Hud:
     def __init__(self, max_messages: int = MAX_MESSAGES) -> None:
         self.max_messages = max_messages
-        self._messages: list[Message] = []  # oldest first
+        self._messages: list[tuple[str, float, int]] = []  # (text, until, colour), oldest first
         self._hints: list[tuple[str, float]] = []  # what to do: (text, until)
         self.complete = False  # the top floor built is done: a banner until you quit
         self._storey = "G"
@@ -465,9 +456,7 @@ class Hud:
         """Take this frame's events: each message shows for MESSAGE_SECONDS,
         the latest `max_messages` stacked (two players joining at once: both).
         `me`: you, so others' doings aren't your news (`news_for`); None:
-        every message. More of what you've just got adds to its line, which
-        is news again (three boxes of staples: "+60 staples")."""
-        self._messages = [m for m in self._messages if m.until > now]
+        every message."""
         for event in events:
             if isinstance(event, LevelComplete) and event.next_floor is None:
                 self.complete = True  # the top of what's built
@@ -476,15 +465,8 @@ class Hud:
             text = message_for(event) if me is None else news_for(event, me, names or {})
             if text is not None:
                 seconds = CHAT_SECONDS if isinstance(event, Chat) else MESSAGE_SECONDS
-                meter, amount = "", 0
-                if me is not None and isinstance(event, Refreshed | Dispensed) and event.amount:
-                    meter, amount = event.meter, event.amount
-                    amount += sum(m.amount for m in self._messages if m.meter == meter)
-                    self._messages = [m for m in self._messages if m.meter != meter]
-                    text = f"+{amount} {meter}"
-                message = Message(text, now + seconds, message_colour(event), meter, amount)
-                self._messages.append(message)
-        self._messages = self._messages[-self.max_messages :]
+                self._messages.append((text, now + seconds, message_colour(event)))
+        self._messages = [m for m in self._messages if m[1] > now][-self.max_messages :]
 
     def say(self, text: str, now: float, seconds: float = MESSAGE_SECONDS) -> None:
         """A hint: the game's own words (not an event's), for `seconds`, on
@@ -494,7 +476,7 @@ class Hud:
 
     def messages(self, now: float) -> list[str]:
         """What's showing, oldest first (`hints`, apart)."""
-        return [m.text for m in self._messages if now < m.until]
+        return [text for text, until, _ in self._messages if now < until]
 
     def hints(self, now: float) -> list[str]:
         return [text for text, until in self._hints if now < until]
@@ -524,7 +506,7 @@ class Hud:
                 stack.text(name, w / 2, row + line, scale)
         # Bottom left, over the line where chat's typed: the hints, staying
         # put, and the messages stacked over them, the newest lowest.
-        shown = [(m.text, m.colour) for m in self._messages if now < m.until]
+        shown = [(text, colour) for text, until, colour in self._messages if now < until]
         row = h - 4 - (line + 5)
         for block in ([(text, HINT_COLOUR) for text in self.hints(now)], shown):
             stack = TextStack(pixels)

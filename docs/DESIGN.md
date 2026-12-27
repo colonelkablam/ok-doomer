@@ -531,8 +531,7 @@ means adding a module and registering it, not editing a dozen files.
   black panels (`message_scale`), down the left from the bottom, the newest
   lowest, wrapped short of the middle (the user, 27 Dec 2026: across the
   middle they hid the fight; only a floor's name and "complete" are there). Kept
-  short ("+20 staples", "Blue pass", never "picked up"; more of the same
-  adds to its line while it shows: "+60 staples") and coloured by
+  short ("+20 staples", "Blue pass", never "picked up") and coloured by
   what they are (`hud.message_colour`): what you got or what happened,
   green; a no (locked, empty, full), red; people (chat, who's come and
   gone, deaths), cream. Hints, what to do next, are amber, under the
