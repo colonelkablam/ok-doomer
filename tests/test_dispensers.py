@@ -114,6 +114,29 @@ def test_the_vending_machine_needs_the_power_on() -> None:
     assert snack.left == vending.allowance - 10 and message_for(snack) == "Health +10"
 
 
+def test_the_coffee_machine_fills_your_coffee_the_same_way() -> None:
+    from ok_doomer.client.boxes import BOX_MODELS
+    from ok_doomer.client.sounds import SOUNDS
+    from ok_doomer.shared.switches import POWER
+
+    machine = "coffee_machine"
+    assert machine in BOX_MODELS
+    assert {f"{machine}_dispense", f"{machine}_refuse"} <= SOUNDS.keys()
+    world = new_world(parse_map(VENDING.replace("vending_machine", machine)), "coop")
+    p = spawn_player(world, 1, "p")
+    p.health, p.coffee, p.x = 50, 0, 5.2
+    drain_events(world)
+    (dead,) = _use(world, p)
+    assert message_for(dead) == "The coffee machine has no power" and p.coffee == 0
+    world.flags.add(POWER)
+    (cup,) = _use(world, p)
+    assert message_for(cup) == "Coffee +10" and (p.coffee, p.health) == (10, 50)
+    while p.coffee < DISPENSERS[machine].allowance:
+        _use(world, p)
+    (spent,) = _use(world, p)
+    assert message_for(spent) == "The coffee machine has nothing left for you"
+
+
 def test_the_office_has_a_vending_machine_on_a_solid_wall() -> None:
     from ok_doomer.shared.mapfile import load_map
 

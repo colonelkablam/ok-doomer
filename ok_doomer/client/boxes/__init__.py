@@ -46,6 +46,7 @@ from ok_doomer.client.boxes.executive import _executive_desk
 from ok_doomer.client.boxes.furniture import (
     _bin,
     _bin_clinical,
+    _coffee_machine,
     _ficus,
     _filing_cabinet,
     _vending_machine,
@@ -132,6 +133,7 @@ BOX_MODELS: dict[str, tuple[Box, ...]] = {
     "fern": _fern(),
     "coffee_cup": _coffee_cup(),
     "vending_machine": _vending_machine(),
+    "coffee_machine": _coffee_machine(),
     **SERVER_MODELS,
     **PASS_MODELS,
     **WEAPON_MODELS,

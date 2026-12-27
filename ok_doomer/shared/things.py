@@ -139,6 +139,16 @@ VENDING_MACHINE = register_thing_type(
         footprints=(Footprint((0.0, 0.3), (-0.18, 0.18), 0.7),),
     )
 )
+# A hot drinks machine, the same size and rules: a coffee dispenser.
+COFFEE_MACHINE = register_thing_type(
+    ThingType(
+        "coffee_machine",
+        "Hot drinks machine: coffee, with the power on",
+        blocking=True,
+        radius=0.18,
+        footprints=(Footprint((0.0, 0.3), (-0.18, 0.18), 0.7),),
+    )
+)
 # A coffee cup on a desk: a pickup (ok_doomer/shared/pickups.py), +5 coffee.
 COFFEE_CUP = register_thing_type(ThingType("coffee_cup", "A cup of coffee: +5 coffee"))
 # Weapons and ammo (GAME.md, Weapons; drawn by client/boxes/): picked up

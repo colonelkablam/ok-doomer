@@ -591,6 +591,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Photocopier (inert) | yes | planned |
 | Fax machine on stand | yes | planned |
 | Vending machine (box model, `vending_machine`): a snack machine as they were, a dark charcoal cabinet with chrome trim; a big window onto a dark interior (lit from inside while there's power, a light strip along its top), six rows of silver spiral coils holding bright packets, a few slots sold out; a narrow panel to the right (red LED display, keypad, coin slot); a pale PUSH flap; a louvred kick plate. A health dispenser (see Pickups) | yes | [built] |
+| Coffee machine (box model, `coffee_machine`): the snack machine's twin, a hot drinks machine in brown wood effect; a lit picture of a steaming cup on orange and brown stripes, a column of buttons, a bay with a cup under the spout. A coffee dispenser (see Pickups) | yes | [built] |
 | Coat stand | yes | planned |
 | Ashtray bin | yes | planned |
 | Flip chart | yes | planned |
@@ -724,7 +725,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
     machine** [built] (a snack, 10 health a use, 40 a player; on the main
     circuit, so it works only once the power's back, a reward for restoring
     it: until then "The vending machine has no power"),
-    later a **coffee machine** (coffee the same way).
+    the **coffee machine** [built 27 Dec 2026] (coffee the same way: 10 a
+    use, 30 a player). The two stand in a floor's lobby, its stock area.
   - **Modes**: co-op, pickups are one-off and budgets last the floor;
     deathmatch, pickups come back after ~30 s and your budgets refill when
     you respawn.

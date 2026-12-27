@@ -764,14 +764,32 @@ milestone 3b. Choices still open are marked [open].
   run's lost. The same rule alone or together (it replaces "the whole
   team dead", which alone was your first death). Claude's numbers, to
   tune in play: three, and one more for each boss beaten.
-- **One class for the run** (the user's leaning, 27 Dec 2026): chosen at
-  its start; in co-op you stick with it. Alone, perhaps every weapon's
-  yours to pick up, your own class's being the ones you're best with
-  [open: how much better, and whose ammo the floor then has; both
-  classes' full shares would be twice what LEVELS.md, "Supplies" allows].
-  Keys go by kind of weapon: 1 melee, 2 the staple gun, 3 heavy, any new
+- **Alone: the Newb, and any weapon** (the user, 27 Dec 2026). SINGLE
+  PLAYER (the menu's choice, not being alone on a server) has no classes:
+  100 health, the plain walk, and every weapon you find is yours. Classes,
+  their stats and weapons are co-op's: chosen on the ground floor, kept
+  for the run. [Open: the Newb's special, and his column in LEVELS.md,
+  "Supplies".]
+- **Finding a weapon again upgrades it** (the user, 27 Dec 2026), in both.
+  Claude's proposal: three levels, changing how it behaves more than its
+  damage (or every ammo box is worth more); in co-op each player takes
+  their own.
+- **The run's schedule** (the user, 27 Dec 2026): broad rules for which
+  weapons, how much ammo, coffee and health each of the ten floors has;
+  each floor generated to them as it's needed. Claude's proposal: about
+  one weapon or upgrade a floor, the main one dropped by the boss.
+- **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
+  replacing "dying, you lose your heavy weapon", which is what's built);
+  it costs a shared life and some ammo [how much: open].
+- **Weapon keys** go by kind: 1 melee, 2 the staple gun, 3 heavy, any new
   kind (traps, explosives) the next; pressed again, the next you hold of
   that kind (`weapons.in_slot`, built).
+- **Joining only on the ground floor** (the user's leaning, 27 Dec 2026;
+  it would replace joining mid-run, above): once the lift goes up, the
+  team's fixed. So classes, supplies and enemy numbers are set once, and
+  `Hello` needs no class. Claude's advice with it: someone in the run who
+  drops out may rejoin for as long as it lasts (30 s today), and the list
+  of games shows a run going on, and its floor.
 - **The lift on generated floors.** Today it goes when *everyone* is in
   the car: one player far off or idle holds the team. Recommended: once
   most are aboard, a countdown (~10 s), then it goes, and anyone not
