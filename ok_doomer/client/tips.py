@@ -45,7 +45,7 @@ class Tips:
                 out.append(text)
 
         if not power:
-            say("power", "THE POWER'S OFF: TURN IT ON TO TAKE THE LIFT UP")
+            say("power", "POWER'S OFF: TURN IT ON TO USE THE LIFT")
         if you is None or you.dead:
             return out
         if you.role == NEWB and _near_class_weapon(game_map, you):

@@ -1406,6 +1406,41 @@ def _vend_refuse(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(tone * _band(gate.astype(np.float64), rate, 0, 400))  # soft edges
 
 
+@sound("coffee_machine_dispense", loudness=0.7)
+def _coffee(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A plastic cup dropping into the bay, the pump's hum, and the coffee
+    pouring in, its note rising as the cup fills."""
+    seconds, pours = 2.0, 0.35
+    t = _time(rate, seconds)
+    cup = sum(
+        _band(_noise(rng, len(t)), rate, 900, 5000) * _decay(t, 0.0005, 0.012, at)
+        for at in (0.03, 0.12)
+    )
+    on = np.clip((t - pours) / 0.08, 0.0, 1.0) * np.clip((1.8 - t) / 0.12, 0.0, 1.0)
+    pump = np.sin(2 * np.pi * 100 * t) + 0.5 * np.sin(2 * np.pi * 200 * t)
+    pour = _band(_noise(rng, len(t)), rate, 500, 4500)
+    full = np.clip((t - pours) / 1.4, 0.0, 1.0)
+    ring = np.sin(2 * np.pi * np.cumsum(500 + 700 * full**2) / rate)
+    wet = pour / np.max(np.abs(pour)) * (0.6 + 0.4 * ring)
+    return np.asarray(0.8 * cup / np.max(np.abs(cup)) + on * (0.25 * pump + 0.7 * wet))
+
+
+@sound("coffee_machine_refuse", loudness=0.45)
+def _coffee_refuse(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """No: the coin rattling down into the tray."""
+    t = _time(rate, 0.5)
+    hits = ((0.02, 1.0), (0.13, 0.7), (0.21, 0.5), (0.27, 0.35))
+    out = np.zeros(len(t))
+    for at, a in hits:
+        for f in (3100.0, 4700.0, 6900.0):
+            out += (
+                a
+                * np.sin(2 * np.pi * f * rng.uniform(0.98, 1.02) * t)
+                * _decay(t, 0.0005, 0.03, at)
+            )
+    return np.asarray(out)
+
+
 # -- doors ----------------------------------------------------------------
 
 

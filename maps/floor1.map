@@ -128,6 +128,10 @@ ficus           8.5   12.5  0     at=ne
 poster          8.5   14.17 0     kind=plan at=e
 bin_tall        8.5   15.5  180   kind=steel at=se
 ceiling_light   4.5   13.5  0
+# The stock area: coffee and snacks by the way in to the floor, for whoever's
+# just arrived or come back (the user, 27 Dec 2026)
+coffee_machine  2.7   12.5  90    at=n
+vending_machine 3.3   12.5  90    at=n
 # The corridor: two cells wide, the sales floor's openings on its north
 # side, the manager's door (red), the lobby and the break room on its south
 water_cooler    1.5   9.5   0     at=nw
@@ -281,7 +285,7 @@ nail_gun        2.8   14.9  0
 disk_drive      7.0   14.9  0
 staples         4.5   10.4  0
 staples         13.5  4.9   0
-nails           2.8   12.6  0
+nails           4.2   12.6  0
 nails           7.5   4.9   0
 nails           13.5  14.9  0
 nails           24.0  1.8   0

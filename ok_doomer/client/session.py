@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from ok_doomer.client.boxes import PlacedBox, cubicle_door_boxes, door_boxes, switch_boxes
 from ok_doomer.client.pixelart import ART_SIZE
-from ok_doomer.client.render import Camera, SpriteInstance, sprites_from_things
+from ok_doomer.client.render import Camera, Face, SpriteInstance, sprites_from_things
 from ok_doomer.client.sprites import BLAST_FRAMES, BLAST_MIDDLE, DUST_GAP, SLAM_DUST, blast_name
 from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
@@ -23,7 +23,7 @@ from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.roles import ROLES
-from ok_doomer.shared.sim import eye_height
+from ok_doomer.shared.sim import door_panels, eye_height, obstacles_near
 from ok_doomer.shared.specials import hold_ticks
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.weapons import held
@@ -331,14 +331,53 @@ class Blast:
 
 
 def blast_sprites(world: World, blasts: list[Blast], now: float) -> list[SpriteInstance]:
-    """Each burst's picture now. One at your feet is drawn standing on the
-    floor, not sunk half into it."""
+    """Each burst's picture now, its middle where the floppy went off (on the
+    floor, half of it spills over the floor), whole beside a wall."""
     out = []
     for b in blasts:
         k = min(BLAST_FRAMES - 1, int((now - b.began) / BLAST_SECONDS * BLAST_FRAMES))
-        z = max(b.z - BLAST_MIDDLE / ART_SIZE, world.map.floor_at(b.x, b.y))
-        out.append(SpriteInstance(blast_name(k), b.x, b.y, z))
+        z = b.z - BLAST_MIDDLE / ART_SIZE
+        out.append(SpriteInstance(blast_name(k), b.x, b.y, z, against=faces_by(world, b)))
     return out
+
+
+BLAST_WIDE = 0.5  # cells from a burst's middle to its picture's edge
+BODY_SLACK = 0.08  # furniture's drawn within its box, not to its very edge
+
+
+def faces_by(world: World, b: Blast) -> tuple[Face, ...]:
+    """The surfaces a burst's picture could reach, that it's on the open side
+    of: walls and blocks, the floor and ceiling, shut doors, furniture."""
+    game_map = world.map
+    cx, cy = math.floor(b.x), math.floor(b.y)
+    faces = [Face(2, game_map.floor_at(b.x, b.y)), Face(2, game_map.ceiling_height(cx, cy))]
+
+    def box(x0: float, y0: float, x1: float, y1: float, slack: float) -> None:
+        for axis, at, out in (
+            (0, x0, x0 - b.x),
+            (0, x1, b.x - x1),
+            (1, y0, y0 - b.y),
+            (1, y1, b.y - y1),
+        ):
+            if 0.0 <= out < BLAST_WIDE:
+                faces.append(Face(axis, at, slack))
+
+    for y in range(cy - 1, cy + 2):
+        for x in range(cx - 1, cx + 2):
+            if game_map.floor_height(x, y) > b.z:
+                box(x, y, x + 1, y + 1, 0.02)
+    for d in door_panels(world):
+        near, far = d.at - d.half, d.at + d.half
+        if d.axis == 0:
+            box(near, d.lo, far, d.hi, 0.02)
+        else:
+            box(d.lo, near, d.hi, far, 0.02)
+    for ob in obstacles_near(world, b.x, b.y, BLAST_WIDE):
+        if ob.top <= b.z:
+            faces.append(Face(2, ob.top, BODY_SLACK))
+        else:
+            box(ob.x - ob.half_x, ob.y - ob.half_y, ob.x + ob.half_x, ob.y + ob.half_y, BODY_SLACK)
+    return tuple(dict.fromkeys(faces))
 
 
 BOSS_CALM = ("idle", "return")  # its goals before the fight

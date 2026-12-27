@@ -329,6 +329,11 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
   the campaign, does its splash hurt team mates (a direct hit does, as
   every shot): he can burst them round the Caretaker. Berserk doubles
   hit and splash.
+- **Drawn where it went off** (the user, 26 Dec 2026: floor bursts hung at
+  eye level, and walls cut them in half): its middle is where the floppy
+  stopped, on the floor half of it spilling over the floor. The picture is
+  flat and faces you, so the surfaces it's up against (`session.faces_by`)
+  don't cut it; anything truly in front, such as a corner, still does.
 - **Crashed**: every enemy a burst reaches freezes for 2 s, drawn screen
   green, its swing or throw broken off; then it can't be frozen again
   for 1.5 s, so nobody's held for good. A boss freezes for 1 s, not in a
@@ -444,9 +449,9 @@ Caretaker's **OVERTIME**.
   edges glow in your class's colour (TURBO green, OVERTIME orange),
   pulsing; a sting as it starts (TURBO a synth sweeping up, OVERTIME a
   time clock's punch and bell), a slide down as it ends.
-- **Tips** (client/tips.py; the user, 22 Dec 2026), in the message
-  stack, the campaign's only: "THE POWER'S OFF: TURN IT ON TO TAKE THE
-  LIFT UP" on arriving on a floor without power (each floor); "PICK A
+- **Tips** (client/tips.py; the user, 22 Dec 2026), amber, under the
+  messages (DESIGN.md, "Who's here"), the campaign's only: "POWER'S OFF: TURN IT ON TO USE
+  THE LIFT" on arriving on a floor without power (each floor); "PICK A
   CLASS: TAKE THE MOP OR THE KEYBOARD" a Newb within 3 cells of the
   class weapons (the store cupboard), and "CHARGED: PRESS Q FOR TURBO"
   (your binding, your class's special) on first reaching 50 charge, each
@@ -586,6 +591,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Photocopier (inert) | yes | planned |
 | Fax machine on stand | yes | planned |
 | Vending machine (box model, `vending_machine`): a snack machine as they were, a dark charcoal cabinet with chrome trim; a big window onto a dark interior (lit from inside while there's power, a light strip along its top), six rows of silver spiral coils holding bright packets, a few slots sold out; a narrow panel to the right (red LED display, keypad, coin slot); a pale PUSH flap; a louvred kick plate. A health dispenser (see Pickups) | yes | [built] |
+| Coffee machine (box model, `coffee_machine`): the snack machine's twin, a hot drinks machine in brown wood effect; a lit picture of a steaming cup on orange and brown stripes, a column of buttons, a bay with a cup under the spout. A coffee dispenser (see Pickups) | yes | [built] |
 | Coat stand | yes | planned |
 | Ashtray bin | yes | planned |
 | Flip chart | yes | planned |
@@ -690,8 +696,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   pass gets you off the lobby, the facilities pass into the plant room,
   where the power comes on and the lifts wake up (see Game loop).
   **Colours, not names** (decided 21 Dec 2026): in the game a pass is
-  its colour (the card's band, the HUD, "Picked up the red pass", "Locked:
-  you need the red pass"); the department names above are the ground
+  its colour (the card's band, the HUD, "Red pass", "You need the red
+  pass"); the department names above are the ground
   floor's flavour, in these docs and on door plates (STATIONERY by the
   store cupboard: STORE since 22 Dec 2026). Names fixed to colours would tie each colour to a room type
   on every generated floor. A design option, parked for the generator
@@ -714,12 +720,13 @@ of the floor, round buttons under it, the top one lit as it rides up.
   - **Dispensers** (fixed; use with E; each has a budget per player, so one
     player draining it doesn't empty it for the other): the **water
     cooler** [built] (a paper cup of water: 5 health a use, 25 a player per
-    floor; the HUD says "Health +5", "Health's full", or that it has
+    floor; the HUD says "+5 health", "Health full", or that it has
     nothing left for you), the **vending
     machine** [built] (a snack, 10 health a use, 40 a player; on the main
     circuit, so it works only once the power's back, a reward for restoring
     it: until then "The vending machine has no power"),
-    later a **coffee machine** (coffee the same way).
+    the **coffee machine** [built 27 Dec 2026] (coffee the same way: 10 a
+    use, 30 a player). The two stand in a floor's lobby, its stock area.
   - **Modes**: co-op, pickups are one-off and budgets last the floor;
     deathmatch, pickups come back after ~30 s and your budgets refill when
     you respawn.

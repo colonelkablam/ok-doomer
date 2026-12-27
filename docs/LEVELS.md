@@ -90,6 +90,7 @@ units at most). Anything higher with no stairs is unreachable.
 | `staple_gun`, `mop`, `keyboard` | Weapons: walk over one to take it (it stays for the next player). In co-op the mop and the keyboard are classes' (shared/roles.py): the first you take makes you its class, the other then isn't yours; put one of each where a run starts (the ground floor's store cupboard), and not on later floors (a boss's floor has their heavy weapons instead: "Supplies"). They spin and hover; don't block | On open floor or a raised floor, in the open (they're seen by their spin). Deathmatch: one of each per arena is enough (weapons stay); put the staple gun somewhere contested, not on the high ground |
 | `staples` | A box of staples: staple gun ammo; doesn't block | A few round the map, some on the high ground (it's taken and comes back) |
 | `vending_machine` | Snack machine: a health dispenser (10 a use, 40 a player), working once the power's on | `at=` a solid wall (0.36 wide, blocks 0.3 out): in a corridor where it widens, a kitchen, a break area. Not on the critical path: it's a reward |
+| `coffee_machine` | Hot drinks machine: a coffee dispenser (10 a use, 30 a player), working once the power's on | As the vending machine, the same size; the two side by side in the lobby (Planned rules) |
 | `exit_sign` | Green EXIT sign over a door, always lit; in a power cut, a dim emergency light (a pool ~1-2 cells round it) | At the face of the wall over the doorway, on the side people leave from (e.g. x = 9.02 for a doorway whose office-side wall face is x = 9), angle out of the wall. One per main door on the route: office -> lobby -> street, and the plant room. Over glazed doors that run up to the storey line (the entrance's), `kind=transom`: on the transom bar above them, not on the glass |
 | `ceiling_light` | Light panel in the ceiling; lights the room (baked light map). `circuit=emergency`: stays lit without power | Marks the cell; drawn at that cell's ceiling height. Space them 3-6 cells apart for pools of light with darker gaps (every 2 cells saturates a room flat). Light stops at full walls, goes through doorways, and reaches ~6 cells. A room with none sits at ambient (dark): use that on purpose |
 | `spotlight` | A display spotlight: a black can on the ceiling, on its own battery (lit in a power cut), a tight pool of light straight down (~0.35 cells; Rendering, Lighting) | Over what it shows (the store cupboard's exhibits), a storey's ceiling (it's drawn at 1.0). A few at most: each is a light map patch |
@@ -295,6 +296,24 @@ made floors alike:
   `archive`), on the card and in messages beside the colour; the
   generator would name each after the room behind its door, or not at
   all. Colours stay the identity: locks, the HUD, the card readers.
+- **The lobby** (decided 27 Dec 2026): every floor starts in its lift
+  lobby, shut off from the rest by sliding doors that a key or a switch
+  in it opens. No enemies in it: it's where the dead come back. A stock
+  area in it: a coffee machine and a snack machine (floor 1's are built).
+  Both need the power on, so a floor that starts dark needs them on the
+  emergency circuit, or accept a dark lobby [open].
+- **What a team sees** (decided 27 Dec 2026): class supplies (heavy
+  weapons, their ammo) only for the classes in the team. Coffee and
+  staples are the team's: one pickup, whoever takes it. Place every
+  class's and show what's wanted, so someone joining finds theirs.
+- **Enemies by team size** [open]. Scripted fights (27 Dec 2026; one room,
+  heavy weapons, 4 Drones + 2 Managers for one player; 20-40 fights a row),
+  health lost a player: alone 7% (Caretaker) and 12% (IT Guy); two
+  against 1.5 times as many 5-8%, twice 7-12%, two and a half times
+  13-19%; three against three times 9%. So as many again for each extra
+  player is as hard as alone. The boss: alone 37-47%; two at 300 more
+  health (as built) 18-28%, 600 more 29-43%, 900 more 41-64%. So 300 is
+  too soft for two. The numbers aren't chosen.
 - **Supplies: ammo and charge on a boss's floor** [built 25 Dec 2026:
   `shared/supplies.py`, run by the map checker; the user: balance levels
   with the ammo and the special charges]. Worked out for each class, for

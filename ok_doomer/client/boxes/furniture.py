@@ -366,6 +366,84 @@ def _vending_machine() -> tuple[Box, ...]:
     return (cabinet, window)
 
 
+# --- Coffee machine (a coffee dispenser) -------------------------------------------
+# A hot drinks machine, the snack machine's twin in size and rules: a brown
+# wood-effect cabinet in a cream frame; its top half a lit picture of a
+# steaming cup on orange and brown stripes; under it a column of buttons and
+# the coin slot, and the bay where the cup drops, one waiting under the spout.
+
+_COFFEE_PANEL = (3, 32, 3, 61)  # v0, v1, u0, u1 on the front
+
+
+def coffee_front() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), WOOD, 4.5)
+    c.paint(c.rect(0, 64, 0, 64) & (c.u % 9 == 4), WOOD, 3.5)  # the wood effect's grain
+    c.paint(c.rect(0, 64, 0, 2) | c.rect(0, 64, 62, 64) | c.rect(0, 1, 0, 64), CREAM, 9.0)
+    v0, v1, u0, u1 = _COFFEE_PANEL
+    c.paint(c.rect(v0 - 1, v1 + 1, u0 - 1, u1 + 1), GREY, 2.0)
+    c.paint(c.rect(35, 57, 6, 38), GREY, 9.0)  # the bay: a steel rim, dark inside
+    c.paint(c.rect(36, 56, 8, 36), GREY, 1.0)
+    c.paint(c.rect(36, 40, 18, 26), GREY, 10.0)  # the spout
+    c.paint(c.rect(40, 42, 20, 24), GREY, 6.0)
+    c.paint(c.rect(46, 54, 16, 28), CREAM, 13.0)  # the cup, a brown band round it
+    c.paint(c.rect(49, 51, 16, 28), ORANGE, 9.0)
+    c.paint(c.rect(46, 47, 17, 27), WOOD, 2.0)
+    c.paint(c.rect(54, 56, 8, 36), GREY, 6.0)  # the drip tray
+    for row in range(5):  # what you can have: a button and its label
+        top = 35 + row * 3
+        c.paint(c.rect(top, top + 2, 42, 53), CREAM, 12.0)
+        c.paint(c.rect(top, top + 2, 55, 59), BRICK if row == 0 else ORANGE, 11.0)
+    c.paint(c.rect(51, 56, 46, 55), GREY, 9.0)  # the coin slot
+    c.paint(c.rect(52, 55, 50, 51), GREY, 0.0)
+    c.paint(c.rect(59, 64, 2, 62), GREY, 2.0)  # the kick plate
+    return _texture(c)
+
+
+def coffee_panel() -> int:
+    """The lit picture: COFFEE over a steaming cup."""
+    c = Canvas()
+    for v0, ramp, shade in (
+        (0, CREAM, 14.0),
+        (22, ORANGE, 13.0),
+        (36, ORANGE, 9.0),
+        (50, WOOD, 6.0),
+    ):
+        c.paint(c.rect(v0, 64, 0, 64), ramp, shade)
+    _centred(c, "COFFEE", 5, WOOD, 3.0, 2)
+    for u in (25, 32, 39):  # steam
+        c.paint(c.rect(20, 32, u, u + 2) & ((c.v // 4 + u) % 2 == 0), CREAM, 15.0)
+        c.paint(c.rect(20, 32, u + 1, u + 3) & ((c.v // 4 + u) % 2 == 1), CREAM, 15.0)
+    c.paint(c.rect(34, 54, 20, 44), CREAM, 15.0)
+    c.paint(c.rect(50, 54, 20, 22) | c.rect(50, 54, 42, 44), WOOD, 6.0)  # its rounded foot
+    c.paint(c.rect(34, 38, 22, 42), WOOD, 3.0)  # the coffee in it
+    c.paint(c.rect(38, 50, 44, 50), CREAM, 13.0)  # the handle
+    c.paint(c.rect(41, 47, 44, 48), ORANGE, 9.0)
+    c.paint(c.rect(56, 59, 12, 52), CREAM, 14.0)  # the saucer
+    return _texture(c)
+
+
+def _coffee_machine() -> tuple[Box, ...]:
+    side = _plain_texture(WOOD, 4.0)
+    cabinet = Box(
+        (0.0, VEND_DEPTH),
+        (-VEND_HALF_WIDTH, VEND_HALF_WIDTH),
+        (0.0, VEND_TOP),
+        (coffee_front(), side, side, side, _plain_texture(WOOD, 5.0)),
+    )
+    v0, v1, u0, u1 = _COFFEE_PANEL
+    edge = (_plain_texture(GREY, 2.0),) * 4
+    panel = Box(  # lit while there's power, as the snack machine's window
+        (VEND_DEPTH, VEND_DEPTH + 0.003),
+        (_y_of_u(u1 - 0.5, VEND_HALF_WIDTH), _y_of_u(u0 - 0.5, VEND_HALF_WIDTH)),
+        (_z_of_v(v1, 0.0, VEND_TOP), _z_of_v(v0, 0.0, VEND_TOP)),
+        (coffee_panel(), *edge),
+        glow=True,
+        mains=True,
+    )
+    return (cabinet, panel)
+
+
 # --- Office bins ------------------------------------------------------------------
 # A rectangular box, its front (+x) and back with RUBBISH on, an open top
 # (a black hole in a rim). Styles by `kind=` (shared/things.py BIN_KINDS):

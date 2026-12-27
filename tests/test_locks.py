@@ -166,8 +166,8 @@ def test_taken_passes_are_no_longer_drawn() -> None:
 @pytest.mark.parametrize(
     "event, text",
     [
-        (PassPickedUp(0, 1, "blue"), "Picked up the blue pass"),
-        (DoorLocked(0, 0, 1, "red"), "Locked: you need the red pass"),
+        (PassPickedUp(0, 1, "blue"), "Blue pass"),
+        (DoorLocked(0, 0, 1, "red"), "You need the red pass"),
         (DoorToggled(0, 0, 1, True), None),
     ],
 )

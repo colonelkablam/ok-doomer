@@ -14,7 +14,7 @@ from ok_doomer.client.render import Camera, Renderer, SpriteInstance, make_frame
 from ok_doomer.client.sprites import PLAYER_SPRITE
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
-from ok_doomer.shared.events import Event, PlayerJoined, PlayerLeft
+from ok_doomer.shared.events import DoorLocked, Event, PlayerJoined, PlayerLeft, Refreshed
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput
 from ok_doomer.shared.protocol import PROTOCOL_VERSION, Bye, Hello, Input, Update, Welcome
@@ -215,20 +215,52 @@ def test_two_joining_at_once_both_show() -> None:
     hud.draw_frame(np.zeros((320, 200), dtype=np.uint8), 12.0)  # and they draw
 
 
-def test_messages_are_drawn_in_5x7_green_stacked_and_wrapped() -> None:
+def test_messages_are_coloured_by_what_they_are_and_hints_stay_put() -> None:
     import numpy as np
 
-    from ok_doomer.client.hud import NAME_COLOUR, Hud, wrap
+    from ok_doomer.client.hud import HINT_COLOUR, NAME_COLOUR, NO_COLOUR, PEOPLE_COLOUR, Hud
+
+    def rows(colour: int) -> list[int]:
+        return [int(r) for r in np.nonzero((pixels == colour).any(axis=0))[0]]
+
+    hud = Hud(max_messages=3)
+    pixels = np.zeros((320, 168), dtype=np.uint8)
+    hud.say("PRESS Q", 0.0, 6.0)
+    hud.draw_frame(pixels, 1.0)
+    alone = rows(HINT_COLOUR)
+    events = [
+        Refreshed(1, 1, "staples", "staples", 20),
+        DoorLocked(1, 0, 1, "red"),
+        PlayerJoined(1, 2, "Bob"),
+    ]
+    hud.handle(events, 1.0)
+    assert hud.messages(1.0) == ["+20 staples", "You need the red pass", "Bob joined"]
+    pixels[:] = 0
+    hud.draw_frame(pixels, 1.0)
+    assert rows(HINT_COLOUR) == alone  # as many messages as fit: it hasn't moved
+    got, no, people = rows(NAME_COLOUR), rows(NO_COLOUR), rows(PEOPLE_COLOUR)
+    assert got[-1] < no[0] and no[-1] < people[0] and people[-1] < alone[0]
+
+
+def test_messages_are_drawn_in_5x7_stacked_and_wrapped() -> None:
+    import numpy as np
+
+    from ok_doomer.client.hud import PEOPLE_COLOUR, Hud, wrap
     from ok_doomer.client.pixelart import FONT_5X7
 
     hud = Hud()
     hud.handle([PlayerJoined(1, 2, "Bob"), PlayerJoined(1, 3, "Cath")], now=0.0)
     pixels = np.zeros((320, 200), dtype=np.uint8)
     hud.draw_frame(pixels, now=1.0)
-    rows = np.nonzero((pixels == NAME_COLOUR).any(axis=0))[0]
+    rows = np.nonzero((pixels == PEOPLE_COLOUR).any(axis=0))[0]
     lines = np.split(rows, np.nonzero(np.diff(rows) > 1)[0] + 1)
     assert [len(line) for line in lines] == [7, 7]  # two lines of 5x7 text
-    assert lines[0][0] >= 200 // 6  # from a sixth of the way down
+    assert lines[-1][-1] < 200 - 12  # over the line chat's typed on
+    hud.say("POWER'S OFF: TURN IT ON TO USE THE LIFT", 1.0)
+    pixels[:] = 0
+    hud.draw_frame(pixels, now=1.0)
+    columns = np.nonzero(pixels.any(axis=1))[0]
+    assert columns[0] < 5 and columns[-1] < 320 * 0.45  # down the left, not the middle
     long = "Here: " + ", ".join(f"Player {i}" for i in range(12))
     wrapped = wrap(long, FONT_5X7, 312)
     assert len(wrapped) > 1 and " ".join(wrapped) == long
@@ -296,7 +328,7 @@ def test_titles_and_the_banner_are_pixel_text_too() -> None:
     written in the font."""
     import numpy as np
 
-    from ok_doomer.client.hud import NAME_BACK, NAME_COLOUR, Hud
+    from ok_doomer.client.hud import NAME_BACK, NAME_COLOUR, PEOPLE_COLOUR, Hud
     from ok_doomer.client.pixelart import FONT_5X7
     from ok_doomer.shared.building import FLOOR_LABELS, floor_name
     from ok_doomer.shared.events import LevelComplete, PlayersHere
@@ -308,7 +340,8 @@ def test_titles_and_the_banner_are_pixel_text_too() -> None:
     hud.handle([PlayersHere(0, ("Bob",))], 0.1)
     pixels = np.zeros((320, 200), dtype=np.uint8)
     hud.draw_frame(pixels, 1.0)
-    rows = np.nonzero((pixels == NAME_COLOUR).any(axis=0))[0]
+    lit = np.isin(pixels, (NAME_COLOUR, PEOPLE_COLOUR))
+    rows = np.nonzero(lit.any(axis=0))[0]
     runs = [len(r) for r in np.split(rows, np.nonzero(np.diff(rows) > 1)[0] + 1)]
     assert runs == [14, 7, 7]  # the floor (5x7 at twice), the map's name, the message
     same = Hud()  # a map named as its floor is: the name once
@@ -347,9 +380,9 @@ def test_your_hud_tells_you_your_news_and_the_teams_not_others_doings() -> None:
     ]
     for event in theirs:
         assert news_for(event, me, names) is None  # a bot's stuck at a door: not your news
-    assert news_for(DoorLocked(5, 0, me, "red"), me, names) == "Locked: you need the red pass"
-    assert news_for(PassPickedUp(5, bob, "blue"), me, names) == "Bob picked up the blue pass"
-    assert news_for(PassPickedUp(5, me, "blue"), me, names) == "Picked up the blue pass"
+    assert news_for(DoorLocked(5, 0, me, "red"), me, names) == "You need the red pass"
+    assert news_for(PassPickedUp(5, bob, "blue"), me, names) == "Bob got the blue pass"
+    assert news_for(PassPickedUp(5, me, "blue"), me, names) == "Blue pass"
     assert news_for(SwitchThrown(5, 0, bob, "power"), me, names) == "The power is back on"
     assert news_for(PlayerJoined(5, 3, "Cath"), me, names) == "Cath joined"
 
@@ -364,9 +397,7 @@ def test_the_console_has_everyones_doings_with_who() -> None:
     from ok_doomer.shared.events import DoorLocked, PlayerSpawned
 
     names = {1: "Ann", 2: "Bob"}
-    assert (
-        console_line(DoorLocked(7, 0, 2, "red"), names) == "[7] Bob: Locked: you need the red pass"
-    )
+    assert console_line(DoorLocked(7, 0, 2, "red"), names) == "[7] Bob: You need the red pass"
     assert console_line(PlayerJoined(8, 2, "Bob"), names) == "[8] Bob joined"
     assert (
         console_line(PlayerSpawned(0, 9, 1.5, 2.0), names)

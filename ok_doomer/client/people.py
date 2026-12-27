@@ -694,7 +694,7 @@ def held_nail_gun() -> VoxelModel:
 
 def held_disk_drive() -> VoxelModel:
     """The cream disk drive, held from under: a flat box pointing ahead,
-    its slot dark across the front, vents at the back, a black cable."""
+    its slot dark across the front, vents at the back."""
     m = VoxelModel()
     z = GRIP_Z
     m.box((-4, 5), (-2, 3), (z + 1, z + 4), CREAM, 11.5)  # the case
@@ -702,7 +702,6 @@ def held_disk_drive() -> VoxelModel:
         m.box((-4, -2), (y, y + 1), (z + 3, z + 4), CREAM, 6.0)  # its slats
     m.box((5, 6), (-2, 3), (z + 1, z + 4), CREAM, 10.0)  # its front
     m.box((5, 6), (-1, 2), (z + 2, z + 3), GREY, 1.0)  # the slot
-    m.box((-6, -4), (1, 2), (z + 1, z + 2), GREY, 2.0)  # the cable
     return m
 
 

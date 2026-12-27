@@ -2,7 +2,8 @@
 use, up to an allowance for each player (GAME.md, Pickups).
 
 The water cooler gives health a paper cup of water at a time; the vending
-machine a snack at a time, but only with the power on. Each player
+machine a snack at a time and the coffee machine a cup of coffee, but
+only with the power on. Each player
 has their own allowance at each dispenser, so one player draining it
 doesn't empty it for another. What each type gives is data (DISPENSERS).
 The state (what's left for whom) is in the World, so the server will own it;
@@ -36,6 +37,8 @@ DISPENSERS: dict[str, DispenserType] = {
     "water_cooler": DispenserType("health", 5, 25, "the water cooler"),
     # A snack a use; lit and working only once the power's back.
     "vending_machine": DispenserType("health", 10, 40, "the vending machine", needs_power=True),
+    # Two desk cups' worth a use.
+    "coffee_machine": DispenserType("coffee", 10, 30, "the coffee machine", needs_power=True),
     # Charge for a class's special (GAME.md, "Specials"; the user, 22 Dec
     # 2026: amounts to balance later). The IT Guy downloads it from the
     # boss's PC (on the emergency circuit: it works in the dark) and the
