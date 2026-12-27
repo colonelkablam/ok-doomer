@@ -242,6 +242,22 @@ def test_messages_are_coloured_by_what_they_are_and_hints_stay_put() -> None:
     assert got[-1] < no[0] and no[-1] < people[0] and people[-1] < alone[0]
 
 
+def test_more_of_the_same_adds_to_its_line() -> None:
+    from ok_doomer.client.hud import MESSAGE_SECONDS, Hud
+
+    def box(player: int, meter: str = "staples") -> Refreshed:
+        return Refreshed(1, player, meter, meter, 20)
+
+    hud = Hud()
+    hud.handle([box(1), box(1)], 0.0, me=1)
+    hud.handle([box(1, "nails")], 1.0, me=1)
+    hud.handle([box(1), box(2)], 2.0, me=1)  # the other's a team mate's: not yours
+    assert hud.messages(2.0) == ["+20 nails", "+60 staples"]
+    assert hud.messages(1.9 + MESSAGE_SECONDS) == ["+60 staples"]  # its time begins again
+    hud.handle([box(1)], 3.0 + MESSAGE_SECONDS, me=1)
+    assert hud.messages(3.0 + MESSAGE_SECONDS) == ["+20 staples"]  # gone: counted afresh
+
+
 def test_messages_are_drawn_in_5x7_stacked_and_wrapped() -> None:
     import numpy as np
 
