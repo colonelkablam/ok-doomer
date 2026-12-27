@@ -70,11 +70,11 @@ def test_a_full_meter_takes_nothing_and_keeps_the_allowance() -> None:
     world, (p,) = _world(100)
     (event,) = _use(world, p)
     assert event.amount == 0 and event.left == COOLER.allowance
-    assert message_for(event) == "Health's full"
+    assert message_for(event) == "Health full"
     p.health = 98
     (topped,) = _use(world, p)
     assert topped.amount == 2 and p.health == 100  # only what fits
-    assert message_for(topped) == "Health +2"
+    assert message_for(topped) == "+2 health"
 
 
 def test_you_must_face_it() -> None:
@@ -111,7 +111,7 @@ def test_the_vending_machine_needs_the_power_on() -> None:
     (snack,) = _use(world, p)
     vending = DISPENSERS["vending_machine"]
     assert snack.amount == vending.per_use == 10 and p.health == 60
-    assert snack.left == vending.allowance - 10 and message_for(snack) == "Health +10"
+    assert snack.left == vending.allowance - 10 and message_for(snack) == "+10 health"
 
 
 def test_the_coffee_machine_fills_your_coffee_the_same_way() -> None:
@@ -130,7 +130,7 @@ def test_the_coffee_machine_fills_your_coffee_the_same_way() -> None:
     assert message_for(dead) == "The coffee machine has no power" and p.coffee == 0
     world.flags.add(POWER)
     (cup,) = _use(world, p)
-    assert message_for(cup) == "Coffee +10" and (p.coffee, p.health) == (10, 50)
+    assert message_for(cup) == "+10 coffee" and (p.coffee, p.health) == (10, 50)
     while p.coffee < DISPENSERS[machine].allowance:
         _use(world, p)
     (spent,) = _use(world, p)

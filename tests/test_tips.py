@@ -15,9 +15,7 @@ def player(x: float, y: float, **kw: object) -> PlayerState:
 def test_power_tip_once_a_floor() -> None:
     tips = Tips("Q")
     far = player(5.0, 20.0)
-    assert tips.update(OFFICE, far, power=False) == [
-        "THE POWER'S OFF: TURN IT ON TO TAKE THE LIFT UP"
-    ]
+    assert tips.update(OFFICE, far, power=False) == ["POWER'S OFF: TURN IT ON TO USE THE LIFT"]
     assert tips.update(OFFICE, far, power=False) == []
     tips.arrive()
     assert len(tips.update(OFFICE, far, power=False)) == 1
@@ -51,5 +49,5 @@ def test_special_tip_when_charged_enough() -> None:
 def test_nothing_said_to_the_dead_but_the_power() -> None:
     dead = player(MOP.x, MOP.y, respawn_at=10)
     assert Tips("Q").update(OFFICE, dead, power=False) == [
-        "THE POWER'S OFF: TURN IT ON TO TAKE THE LIFT UP"
+        "POWER'S OFF: TURN IT ON TO USE THE LIFT"
     ]

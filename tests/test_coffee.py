@@ -43,7 +43,7 @@ def test_a_coffee_cup_gives_five_coffee() -> None:
     assert coffee == 5 and taken
     (refreshed,) = [e for e in events if isinstance(e, Refreshed)]
     assert (refreshed.meter, refreshed.amount, refreshed.pickup) == ("coffee", 5, "coffee_cup")
-    assert message_for(refreshed) == "Coffee +5"
+    assert message_for(refreshed) == "+5 coffee"
 
 
 def test_coffee_tops_out_and_a_full_meter_leaves_the_cup() -> None:

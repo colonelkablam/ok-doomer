@@ -530,7 +530,12 @@ means adding a module and registering it, not editing a dozen files.
   completed from the lobby sign's letters, which are unchanged), green on
   black panels (`message_scale`), down the left from the bottom, the newest
   lowest, wrapped short of the middle (the user, 27 Dec 2026: across the
-  middle they hid the fight; only a floor's name and "complete" are there). A test
+  middle they hid the fight; only a floor's name and "complete" are there). Kept
+  short ("+20 staples", "Blue pass", never "picked up") and coloured by
+  what they are (`hud.message_colour`): what you got or what happened,
+  green; a no (locked, empty, full), red; people (chat, who's come and
+  gone, deaths), cream. Hints, what to do next, are amber, under the
+  messages on lines of their own (`Hud.say`), so no pickup moves them. A test
   checks every character any message can produce is in the font. All
   the game's words are drawn this way now (no system font): a floor's
   name on arrival (5x7 at twice; the map's name under it unless it says
@@ -1661,9 +1666,9 @@ once: the mop first [built], then the staple gun.
    that needs none (the mop), if you hold one. Protocol 7.
 4. **Weapon and ammo pickups** [built]: a weapon on the floor is a
    `Pickup` (`Pickup.weapon`) that stays where it is: anyone who hasn't
-   got one takes it (`WeaponPickedUp`, "Picked up the mop"), into their
+   got one takes it (`WeaponPickedUp`, "Mop"), into their
    hand, with its `given` ammo. A box of staples (`AMMO_PICKUPS`: 20) is
-   taken by anyone not full ("Staples +20", a `Refreshed`); in deathmatch
+   taken by anyone not full ("+20 staples", a `Refreshed`); in deathmatch
    (`GameMode.pickups_return`) it's back 30 s later (`World.returns`,
    the server's alone: not in snapshots).
 5. **Melee: the mop** [built] (`shared/attacks.py`): the simulation

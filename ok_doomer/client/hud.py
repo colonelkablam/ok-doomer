@@ -15,9 +15,11 @@ import numpy as np
 from ok_doomer.client.palette import (
     BRICK,
     COLORMAP,
+    CREAM,
     GREEN,
     GREY,
     LIGHT_LEVELS,
+    OCHRE,
     ORANGE,
     U8Array,
     colour_index,
@@ -88,7 +90,7 @@ def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
     are everyone's."""
     who = getattr(event, "player_id", None)
     if isinstance(event, PassPickedUp) and who != me:
-        return f"{names.get(event.player_id, 'Someone')} picked up the {event.colour} pass"
+        return f"{names.get(event.player_id, 'Someone')} got the {event.colour} pass"
     if isinstance(event, PERSONAL) and who != me:
         return None
     if isinstance(event, PlayerLeft) and event.reason == "reconnected":
@@ -134,6 +136,13 @@ def console_line(event: Event, names: Mapping[int, str]) -> str:
     return f"[{event.tick}] {names.get(who, f'player {who}')}: {text}"
 
 
+def message_colour(event: Event) -> int:
+    if refusal(event):
+        return NO_COLOUR
+    people = isinstance(event, Chat | PlayerJoined | PlayerLeft | PlayersHere | Died)
+    return PEOPLE_COLOUR if people else NAME_COLOUR
+
+
 CROSSHAIR = 3  # pixels from the middle to each arm's end
 
 
@@ -152,12 +161,12 @@ def message_for(event: Event) -> str | None:
         name = DISPENSERS[event.dispenser].name
         name = name[0].upper() + name[1:]
         if event.amount:
-            return f"{event.meter.capitalize()} +{event.amount}"
+            return f"+{event.amount} {event.meter}"
         if event.reason == "no power":
             return f"{name} has no power"
         if event.reason == "empty":
             return f"{name} has nothing left for you"
-        return f"{event.meter.capitalize()}'s full"
+        return f"{event.meter.capitalize()} full"
     if isinstance(event, BoostStarted):
         return f"{ROLES[event.role].special}! Double damage"
     if isinstance(event, BoostEnded):
@@ -165,15 +174,15 @@ def message_for(event: Event) -> str | None:
     if isinstance(event, BoostRefused):
         return f"Not enough charge: {event.charge} of {BOOST_MIN}"
     if isinstance(event, Refreshed):  # a meter, or ammo (staples)
-        return f"{event.meter.capitalize()} +{event.amount}" if event.amount else None
+        return f"+{event.amount} {event.meter}" if event.amount else None
     if isinstance(event, PassPickedUp):
-        return f"Picked up the {event.colour} pass"
+        return f"{event.colour.capitalize()} pass"
     if isinstance(event, WeaponPickedUp):
         if event.became:
             return f"You're {ROLES[event.became].title} now"
-        return f"Picked up {WEAPONS[event.weapon].title}"
+        return WEAPONS[event.weapon].title.removeprefix("the ").capitalize()
     if isinstance(event, DoorLocked):
-        return f"Locked: you need the {event.lock} pass"
+        return f"You need the {event.lock} pass"
     if isinstance(event, SwitchThrown) and event.flag == "power":
         return "The power is back on"
     if isinstance(event, CubicleDoorUsed) and event.engaged:
@@ -193,6 +202,13 @@ def message_for(event: Event) -> str | None:
     if isinstance(event, PlayerLeft):
         return f"{event.name} {_LEFT.get(event.reason, 'left')}"
     return None
+
+
+def refusal(event: Event) -> bool:
+    """Is it the game telling you no (locked, empty, full, no power)?"""
+    if isinstance(event, Dispensed):
+        return not event.amount
+    return isinstance(event, DoorLocked | LiftNoPower | BoostRefused)
 
 
 # How someone left, as the HUD says it.
@@ -237,6 +253,12 @@ def name_tags(renderer: Renderer, people: list[tuple[str, float, float]]) -> lis
 
 NAME_COLOUR = colour_index(GREEN, 15)  # phosphor green, the brightest the palette has
 DIM_COLOUR = colour_index(GREEN, 9)  # green, not lit up: menu items not selected
+# Messages by what they are (the user, 27 Dec 2026): what you got and what
+# happened, green; no, red; people (chat, who's here, deaths), cream; what
+# to do next, amber, on a line of its own.
+NO_COLOUR = colour_index(BRICK, 14)
+PEOPLE_COLOUR = colour_index(CREAM, 14)
+HINT_COLOUR = colour_index(OCHRE, 14)
 NAME_BACK = colour_index(GREY, 0)  # black: an outline, or a panel behind
 
 # What's behind the words: "shade" (the game darkened, seen through, and
@@ -409,7 +431,8 @@ def wrap(text: str, font: Font, width: int, scale: int = 1) -> list[str]:
 class Hud:
     def __init__(self, max_messages: int = MAX_MESSAGES) -> None:
         self.max_messages = max_messages
-        self._messages: list[tuple[str, float]] = []  # (text, until), oldest first
+        self._messages: list[tuple[str, float, int]] = []  # (text, until, colour), oldest first
+        self._hints: list[tuple[str, float]] = []  # what to do: (text, until)
         self.complete = False  # the top floor built is done: a banner until you quit
         self._storey = "G"
         self._title: tuple[str, str] | None = None  # a floor's name, on arrival
@@ -421,7 +444,7 @@ class Hud:
         self._storey = game_map.storey
         self._title = (floor_name(game_map.storey), game_map.name)
         self._title_until = now + TITLE_SECONDS
-        self._messages = []
+        self._messages, self._hints = [], []
 
     def handle(
         self,
@@ -442,17 +465,21 @@ class Hud:
             text = message_for(event) if me is None else news_for(event, me, names or {})
             if text is not None:
                 seconds = CHAT_SECONDS if isinstance(event, Chat) else MESSAGE_SECONDS
-                self._messages.append((text, now + seconds))
+                self._messages.append((text, now + seconds, message_colour(event)))
         self._messages = [m for m in self._messages if m[1] > now][-self.max_messages :]
 
     def say(self, text: str, now: float, seconds: float = MESSAGE_SECONDS) -> None:
-        """A message of the game's own (not an event's), for `seconds`."""
-        self._messages.append((text, now + seconds))
-        self._messages = self._messages[-self.max_messages :]
+        """A hint: the game's own words (not an event's), for `seconds`, on
+        a line of its own that no message can push off."""
+        self._hints = [h for h in self._hints if h[1] > now and h[0] != text]
+        self._hints.append((text, now + seconds))
 
     def messages(self, now: float) -> list[str]:
-        """What's showing, oldest first."""
-        return [text for text, until in self._messages if now < until]
+        """What's showing, oldest first (`hints`, apart)."""
+        return [text for text, until, _ in self._messages if now < until]
+
+    def hints(self, now: float) -> list[str]:
+        return [text for text, until in self._hints if now < until]
 
     def draw_frame(self, pixels: U8Array, now: float, scale: int = 1) -> None:
         """All the HUD's words, into the frame before it's scaled up, in the
@@ -477,12 +504,16 @@ class Hud:
             row += stack.text(storey, w / 2, row + 2 * line, big) + 1
             if name.upper() != storey.upper():  # "FLOOR 1", "SALES FLOOR"; not twice
                 stack.text(name, w / 2, row + line, scale)
-        # Bottom left, the newest lowest, over the line where chat's typed.
-        width = round(w * MESSAGE_WIDTH)
-        lines = [p for text in self.messages(now) for p in wrap(text, FONT_5X7, width, scale)]
-        stack, row = TextStack(pixels), h - 4 - (line + 5)
-        for part in reversed(lines):
-            row -= stack.text(part, 4, row, scale, centre=False) + 1
+        # Bottom left, over the line where chat's typed: the hints, staying
+        # put, and the messages stacked over them, the newest lowest.
+        shown = [(text, colour) for text, until, colour in self._messages if now < until]
+        row = h - 4 - (line + 5)
+        for block in ([(text, HINT_COLOUR) for text in self.hints(now)], shown):
+            stack = TextStack(pixels)
+            for text, colour in reversed(block):
+                for part in reversed(wrap(text, FONT_5X7, round(w * MESSAGE_WIDTH), scale)):
+                    row -= stack.text(part, 4, row, scale, centre=False, colour=colour) + 1
+            row -= 3 * scale if block else 0
 
     def draw_status(
         self,

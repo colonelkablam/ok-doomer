@@ -509,8 +509,8 @@ def _nail_gun(fired: bool = False) -> tuple[Box, ...]:
 # an external 3.5-inch drive of the time, no maker's name: a plain cream
 # box, deeper than it's wide, its lid bare but for a comb of vent slats
 # across the back; a seam, then the front (model +x): a slot with a notch
-# in its middle to pinch the disk by, an eject button low on the right; a
-# black cable out of the back. No grip and no hands on it (the user).
+# in its middle to pinch the disk by, an eject button low on the right.
+# No cable (27 Dec 2026), no grip and no hands on it (the user).
 # `fired`: the next disk's edge showing in the slot. Real ~19 cm deep,
 # built ~1.8x.
 DRIVE_CASE = ((-0.095, 0.095), 0.05, (0.06, 0.106))  # x, half width, z
@@ -561,10 +561,7 @@ def drive_back() -> int:
 def _disk_drive(fired: bool = False) -> tuple[Box, ...]:
     x, half, z = DRIVE_CASE
     faces = (drive_front(fired), drive_side(True), drive_back(), drive_side(False), drive_top())
-    cable = Box(
-        (x[0] - 0.05, x[0]), (0.012, 0.022), (0.069, 0.077), (_plain_texture(GREY, 2.0),) * 5
-    )
-    return (Box(x, (-half, half), z, faces), cable)
+    return (Box(x, (-half, half), z, faces),)
 
 
 # Their ammo, as the staples': card boxes ~3x real size, lying flat.

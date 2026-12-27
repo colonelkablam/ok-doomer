@@ -449,9 +449,9 @@ Caretaker's **OVERTIME**.
   edges glow in your class's colour (TURBO green, OVERTIME orange),
   pulsing; a sting as it starts (TURBO a synth sweeping up, OVERTIME a
   time clock's punch and bell), a slide down as it ends.
-- **Tips** (client/tips.py; the user, 22 Dec 2026), in the message
-  stack, the campaign's only: "THE POWER'S OFF: TURN IT ON TO TAKE THE
-  LIFT UP" on arriving on a floor without power (each floor); "PICK A
+- **Tips** (client/tips.py; the user, 22 Dec 2026), amber, under the
+  messages (DESIGN.md, "Who's here"), the campaign's only: "POWER'S OFF: TURN IT ON TO USE
+  THE LIFT" on arriving on a floor without power (each floor); "PICK A
   CLASS: TAKE THE MOP OR THE KEYBOARD" a Newb within 3 cells of the
   class weapons (the store cupboard), and "CHARGED: PRESS Q FOR TURBO"
   (your binding, your class's special) on first reaching 50 charge, each
@@ -696,8 +696,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   pass gets you off the lobby, the facilities pass into the plant room,
   where the power comes on and the lifts wake up (see Game loop).
   **Colours, not names** (decided 21 Dec 2026): in the game a pass is
-  its colour (the card's band, the HUD, "Picked up the red pass", "Locked:
-  you need the red pass"); the department names above are the ground
+  its colour (the card's band, the HUD, "Red pass", "You need the red
+  pass"); the department names above are the ground
   floor's flavour, in these docs and on door plates (STATIONERY by the
   store cupboard: STORE since 22 Dec 2026). Names fixed to colours would tie each colour to a room type
   on every generated floor. A design option, parked for the generator
@@ -720,7 +720,7 @@ of the floor, round buttons under it, the top one lit as it rides up.
   - **Dispensers** (fixed; use with E; each has a budget per player, so one
     player draining it doesn't empty it for the other): the **water
     cooler** [built] (a paper cup of water: 5 health a use, 25 a player per
-    floor; the HUD says "Health +5", "Health's full", or that it has
+    floor; the HUD says "+5 health", "Health full", or that it has
     nothing left for you), the **vending
     machine** [built] (a snack, 10 health a use, 40 a player; on the main
     circuit, so it works only once the power's back, a reward for restoring
