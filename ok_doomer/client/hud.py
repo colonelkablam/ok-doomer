@@ -63,6 +63,7 @@ from ok_doomer.shared.weapons import WEAPONS
 MESSAGE_SECONDS = 3.0
 CHAT_SECONDS = 8.0  # chat stays longer: it's read, not glanced at
 MAX_MESSAGES = 6  # shown at once, stacked (the default: RenderConfig.max_messages)
+MESSAGE_WIDTH = 0.42  # of the view: short of the crosshair and the middle
 TITLE_SECONDS = 3.0  # a floor's name, as you arrive on it
 # What happens to you alone: your HUD tells you, nobody else's does (the
 # console tells everyone everything).
@@ -457,7 +458,8 @@ class Hud:
         """All the HUD's words, into the frame before it's scaled up, in the
         5x7 font, green on shaded panels, joined (`scale`: messages and small lines;
         titles twice that): the "complete" banner across the middle, or a
-        floor's name on arrival; then the messages, under the name."""
+        floor's name on arrival; the messages down the left, clear of what
+        you're fighting."""
         w, h = pixels.shape
         big = 2 * scale
         line = 7 * scale  # rows of a line of small text
@@ -474,11 +476,13 @@ class Hud:
             storey, name = self._title
             row += stack.text(storey, w / 2, row + 2 * line, big) + 1
             if name.upper() != storey.upper():  # "FLOOR 1", "SALES FLOOR"; not twice
-                row += stack.text(name, w / 2, row + line, scale)
-            row += 3
-        for text in self.messages(now):
-            for part in wrap(text, FONT_5X7, w - 8, scale):
-                row += stack.text(part, w / 2, row + line, scale) + 1
+                stack.text(name, w / 2, row + line, scale)
+        # Bottom left, the newest lowest, over the line where chat's typed.
+        width = round(w * MESSAGE_WIDTH)
+        lines = [p for text in self.messages(now) for p in wrap(text, FONT_5X7, width, scale)]
+        stack, row = TextStack(pixels), h - 4 - (line + 5)
+        for part in reversed(lines):
+            row -= stack.text(part, 4, row, scale, centre=False) + 1
 
     def draw_status(
         self,

@@ -295,6 +295,21 @@ made floors alike:
   `archive`), on the card and in messages beside the colour; the
   generator would name each after the room behind its door, or not at
   all. Colours stay the identity: locks, the HUD, the card readers.
+- **The lobby** (decided 27 Dec 2026): every floor starts in its lift
+  lobby, shut off from the rest by sliding doors that a key or a switch
+  in it opens. No enemies in it: it's where the dead come back.
+- **What a team sees** (decided 27 Dec 2026): class supplies (heavy
+  weapons, their ammo) only for the classes in the team. Coffee and
+  staples are the team's: one pickup, whoever takes it. Place every
+  class's and show what's wanted, so someone joining finds theirs.
+- **Enemies by team size** [open]. Scripted fights (27 Dec 2026; one room,
+  heavy weapons, 4 Drones + 2 Managers for one player; 20-40 fights a row),
+  health lost a player: alone 7% (Caretaker) and 12% (IT Guy); two
+  against 1.5 times as many 5-8%, twice 7-12%, two and a half times
+  13-19%; three against three times 9%. So as many again for each extra
+  player is as hard as alone. The boss: alone 37-47%; two at 300 more
+  health (as built) 18-28%, 600 more 29-43%, 900 more 41-64%. So 300 is
+  too soft for two. The numbers aren't chosen.
 - **Supplies: ammo and charge on a boss's floor** [built 25 Dec 2026:
   `shared/supplies.py`, run by the map checker; the user: balance levels
   with the ammo and the special charges]. Worked out for each class, for

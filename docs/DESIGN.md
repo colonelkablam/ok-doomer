@@ -528,7 +528,9 @@ means adding a module and registering it, not editing a dozen files.
   last). Messages are drawn into the frame like the names: the 5x7 font
   (`pixelart.FONT_5X7`, capitals, digits, the punctuation messages use;
   completed from the lobby sign's letters, which are unchanged), green on
-  black panels, wrapped to the frame's width (`message_scale`). A test
+  black panels (`message_scale`), down the left from the bottom, the newest
+  lowest, wrapped short of the middle (the user, 27 Dec 2026: across the
+  middle they hid the fight; only a floor's name and "complete" are there). A test
   checks every character any message can produce is in the font. All
   the game's words are drawn this way now (no system font): a floor's
   name on arrival (5x7 at twice; the map's name under it unless it says
@@ -715,7 +717,7 @@ milestone 3b. Choices still open are marked [open].
 
 - **A run** is one go at the game: the starting floor, then a number of
   floors generated fresh for the run, then a boss floor; it ends with the
-  boss beaten or the whole team dead. The next go is a new run, new
+  boss beaten, or the team out of lives (below). The next go is a new run, new
   floors (a roguelike's word for it, and its shape).
 - **The server's states.** (Words: *the start floor* is the hand-made
   first floor, the ground floor; *a lobby* is a floor's lift lobby, where
@@ -757,6 +759,19 @@ milestone 3b. Choices still open are marked [open].
   (`client/settings.py`, as the name) and says it when joining (a field
   in `Hello`: a protocol version bump); never having played: the Newb,
   the default class (GAME.md, Player characters).
+- **Shared lives** (decided 27 Dec 2026): the team has one pool for the
+  run. Dying takes one and you're back in the lobby; with none left, the
+  run's lost. The same rule alone or together (it replaces "the whole
+  team dead", which alone was your first death). Claude's numbers, to
+  tune in play: three, and one more for each boss beaten.
+- **One class for the run** (the user's leaning, 27 Dec 2026): chosen at
+  its start; in co-op you stick with it. Alone, perhaps every weapon's
+  yours to pick up, your own class's being the ones you're best with
+  [open: how much better, and whose ammo the floor then has; both
+  classes' full shares would be twice what LEVELS.md, "Supplies" allows].
+  Keys go by kind of weapon: 1 melee, 2 the staple gun, 3 heavy, any new
+  kind (traps, explosives) the next; pressed again, the next you hold of
+  that kind (`weapons.in_slot`, built).
 - **The lift on generated floors.** Today it goes when *everyone* is in
   the car: one player far off or idle holds the team. Recommended: once
   most are aboard, a countdown (~10 s), then it goes, and anyone not

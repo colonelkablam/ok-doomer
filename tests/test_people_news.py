@@ -228,7 +228,12 @@ def test_messages_are_drawn_in_5x7_green_stacked_and_wrapped() -> None:
     rows = np.nonzero((pixels == NAME_COLOUR).any(axis=0))[0]
     lines = np.split(rows, np.nonzero(np.diff(rows) > 1)[0] + 1)
     assert [len(line) for line in lines] == [7, 7]  # two lines of 5x7 text
-    assert lines[0][0] >= 200 // 6  # from a sixth of the way down
+    assert lines[-1][-1] < 200 - 12  # over the line chat's typed on
+    hud.say("THE POWER'S OFF: TURN IT ON TO TAKE THE LIFT UP", 1.0)
+    pixels[:] = 0
+    hud.draw_frame(pixels, now=1.0)
+    columns = np.nonzero(pixels.any(axis=1))[0]
+    assert columns[0] < 5 and columns[-1] < 320 * 0.45  # down the left, not the middle
     long = "Here: " + ", ".join(f"Player {i}" for i in range(12))
     wrapped = wrap(long, FONT_5X7, 312)
     assert len(wrapped) > 1 and " ".join(wrapped) == long
