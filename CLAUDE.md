@@ -13,7 +13,9 @@ the [built]/[planned] markers in GAME.md).
   request, so it always holds the last finished milestone.
 - Active branch: none until `claude/generator` starts (0.7.3, a pretend DOS on
   the boss's PC, DESIGN.md, "The boss's PC", on `claude/dos-pc` till it merges). Next, per the roadmap
-  (re-planned with the user 25 Dec 2026): `claude/generator` (7, 0.8: floors 1-10 generated, 1-2
+  (re-planned with the user 25 and 28 Dec 2026): the run's rules first (shared lives,
+  solo as the Newb, upgrades, boss drops: agreed, DESIGN.md, "Runs"), on the
+  floors there are; then `claude/generator` (7, 0.8: floors 1-10 generated, 1-2
   while in development, each ending at a boss from the template;
   floor 11 a made boss floor). An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
