@@ -2237,10 +2237,10 @@ Noted at the end of a session, to pick up next:
      that touches the server: a message ("finished E1M1": the protocol
      version bumps), which it can only check for sense (you're beside a
      lit PC, long enough, once a run each); trusting it is fine among
-     friends. There's no shotgun yet: GAME.md had "no shotgun for now",
-     the hole punch firing steel chads being the office one. [Open: that or
-     Doom's own joke; who may hold it (Newb, both classes); its slot and
-     ammo; solo and co-op alike; deathmatch or not.]
+     friends. There's no shotgun in the game yet; it isn't to be a
+     hole punch (the user, 28 Dec 2026). [Open: how it looks; who may
+     hold it (Newb, both classes); its slot and ammo; solo and co-op
+     alike; deathmatch or not.]
   5. *Packaging*: the program and `doom1.wad` in the builds, with the
      licences and Doom's source offered (GPL); `play.sh`/`play.bat`
      players need a public place to fetch them from (ask the user first).
