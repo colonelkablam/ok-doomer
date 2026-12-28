@@ -259,7 +259,7 @@ Decided with the user (20-22 Dec 2026):
   **nail gun** (automatic: the chaingun's role) and the IT Guy's
   **floppies**, fired from a disk drive (they burst into data that
   freezes a crowd). **No shotgun** for now: a
-  Doom-style pump-action is planned as the prize for finishing Doom on the boss's PC (DESIGN.md,
+  Doom-style pump-action is planned as the prize for finishing the game on the boss's PC (DESIGN.md,
   Open work). No hole punch in this game (the user, 28 Dec 2026).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later

@@ -523,18 +523,9 @@ means adding a module and registering it, not editing a dozen files.
   you out at once. A *tap* (E let go within 0.3 s), since holding E there
   is the IT Guy's download. The painted screen is kept until its text or
   cursor changes (~3 ms to paint, ~0.01 ms kept).
-  **Real Doom on it** [parked 28 Dec 2026 till after the generator (the
-  user); a trial only; what's left: Open work, "Doom on the boss's PC"]:
-  `packaging/doom/` compiles doomgeneric (GPL 2 or later) as a program
-  with no window, frames out of its stdout and keys in by stdin, in
-  lockstep (one answer, one 1/35 s tick), so a crash or `exit` in it
-  can't take the game down and it needs no build per Python version. The
-  `Doom trial` workflow builds it on the three systems and plays the
-  shareware's E1M1 for 350 ticks; it uploads nothing. The source and
-  `doom1.wad` are fetched by checksum, never in this repository. The
-  shareware's terms: unmodified, and nothing charged for it (so not in a
-  copy that's sold); Freedoom's data is the free alternative. No sound
-  in it.
+  **A game on it** [planned, after the generator]: a mini-level in our
+  own engine, not real Doom (decided 28 Dec 2026, the user: real Doom
+  was too much complexity): Open work, "The game on the boss's PC".
 - **Network stats** (F3 in the game, with the fps; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps
@@ -2213,48 +2204,37 @@ Rules that have come out of it (details in the sections above):
 
 Noted at the end of a session, to pick up next:
 
-- **Doom on the boss's PC** (parked 28 Dec 2026, till after the floor
-  generator; the pretend DOS stays as it is). Built and passing on
-  Linux, Windows and macOS (arm64): Doom as a windowless program,
-  `packaging/doom/` (`build.py` fetches, compiles and checks it; the
-  protocol is at the top of `pipe.c`), ~0.5 MB, under 1 ms a frame.
-  Today `DOOM` in `C:\GAMES` is a joke (`dos.DOOM_REFUSES`): keep it for
-  anyone without the program. Decided by the user: **green** (the PC's
-  phosphor), **low resolution**, and **finishing E1M1 gives you a
-  shotgun**. In order:
-  1. *Join it to the PC.* `DOOM` starts the program (as `client/
-     hosting.py` starts the server; no console window on Windows), with
-     `-iwad doom1.wad -warp 1 1 -nogui`, its folder a temporary one (it
-     writes settings and saves where it runs). Read frames on a thread,
-     not in the game loop; ask for one each 1/35 s. Pausing: stop asking.
-     Closing its stdin stops it. Keys: `doomkeys.h` codes (fire 0xa3,
-     use 0xa2), pressed and let go, so KEYUP too, and let all go on
-     leaving. Esc is Doom's own menu, so getting up needs another key
-     (F10 suggested), said on the bezel.
-  2. *Green and low*: a frame's brightness (blue, green, red, unused) to
-     the GREEN ramp's 16 shades; its 320 x 200 is the whole frame, so
-     shrink it into the glass (`deskpc.GLASS`), say every other pixel
-     doubled: 160 x 100, as Doom's own low detail [how low: to look at].
-  3. *The end of E1M1*: in `pipe.c`, `gamestate` (doomstat.h) leaving
-     GS_LEVEL for GS_INTERMISSION is the level finished (set there only,
-     G_DoCompleted), with `gamemap` 1: end with an exit code of its own
-     (say 42; 0 is only "stopped"). Cheats (IDCLEV, IDDQD) and Doom's
-     menu (another level, a load) count too unless stopped: `players[0]
-     .cheats` tells of some (an idea: "NICE TRY", and no shotgun).
-  4. *The shotgun*: the PC is the client's alone, so this is the part
-     that touches the server: a message ("finished E1M1": the protocol
-     version bumps), which it can only check for sense (you're beside a
-     lit PC, long enough, once a run each); trusting it is fine among
-     friends. There's no shotgun in the game yet: a proper
-     Doom-style pump-action (the user, 28 Dec 2026; not a hole punch), in
-     our own art and sound (Doom's aren't free to copy). It can be built
-     and tested before Doom's joined up. [Open: who may
-     hold it (Newb, both classes); its slot and ammo; solo and co-op
-     alike; deathmatch or not.]
-  5. *Packaging*: the program and `doom1.wad` in the builds, with the
-     licences and Doom's source offered (GPL); `play.sh`/`play.bat`
-     players need a public place to fetch them from (ask the user first).
-     Windows may warn of the unsigned program.
+- **The game on the boss's PC** (parked 28 Dec 2026, till after the floor
+  generator; the pretend DOS stays as it is). Typing its name in
+  `C:\GAMES` plays a tiny Doom-like level of our own, in our own engine,
+  on the monitor: green (the PC's phosphor) and low resolution. Finishing
+  it gives you a shotgun (all the user's decisions).
+  - *Why not real Doom.* It was tried and worked: doomgeneric compiled as
+    a windowless program, on Linux, Windows and macOS, ~0.5 MB, under
+    1 ms a frame. Dropped for what it would add (C to build on three
+    systems, files to ship and fetch, licences, no sound). It's in git's
+    history: `packaging/doom/` at commit 73f67bb.
+  - *Ours, not a copy.* The style is anyone's (a gun at the bottom
+    middle, a face in the status bar, techbase rooms, imps' sort of
+    monster); id's things aren't, credited or not: no E1M1 layout, no
+    sprites, textures, sounds, music, logo or monsters of theirs. Credit
+    id for the inspiration in ABOUT. Name: DOOMER.EXE proposed, so
+    `dos.DISK`'s DOOM.EXE, its README and `DOOM_REFUSES` change with it.
+  - *How* (not tried yet): a second session (`LocalSession`, a server in
+    the process) on a small map of its own, with a small `Renderer`
+    (160 x 100), its picture's brightness put on the GREEN ramp, drawn
+    in `deskpc.GLASS`. While you're at the screen the office needn't be
+    rendered, only simulated. Make the map's bakes at the loading
+    screen, not on sitting down. Being hurt in the office still has you
+    out of it. Esc: up from the desk, as now.
+  - *The prize* touches the server: a message ("finished it": the
+    protocol version bumps), checked only for sense (you're beside a lit
+    PC, long enough, once a run each); fine among friends, not for a
+    public server.
+  - *The shotgun*: a proper Doom-style pump-action (the user, 28 Dec
+    2026; not a hole punch), our own art and sound. It can be built and
+    tested first. [Open: who may hold it (Newb, both classes); its slot
+    and ammo; solo and co-op alike; deathmatch or not.]
 
 - **First sounds, to judge by ear** (`claude/audio`, 13 Dec 2026; made
   without being heard: the VM has no speakers). Most at risk: the
