@@ -513,6 +513,19 @@ means adding a module and registering it, not editing a dozen files.
   Who's playing is the scoreboard's (F2; Combat, step 10). Each game
   starts with "PRESS F1 FOR CONTROLS" (the help key, as bound) for 6 s.
   F12 is kept free for a screenshot key.
+- **The boss's PC** (27 Dec 2026, `claude/dos-pc`; `client/deskpc.py`,
+  `client/dos.py`): tap E at its lit screen, from its screen's side, and
+  the view leans in to it (0.35 s, the picture only), then the monitor
+  fills the frame: a pretend DOS (no emulator: a few commands over a dict
+  of files, `DISK`, where more jokes go). Esc or EXIT gets you up. The
+  client's alone, nothing on the wire: the server sees you standing
+  still, the game goes on, and being hurt, dying or being shoved off has
+  you out at once. A *tap* (E let go within 0.3 s), since holding E there
+  is the IT Guy's download. The painted screen is kept until its text or
+  cursor changes (~3 ms to paint, ~0.01 ms kept).
+  **A game on it** [planned, after the generator]: a mini-level in our
+  own engine, not real Doom (decided 28 Dec 2026, the user: real Doom
+  was too much complexity): Open work, "The game on the boss's PC".
 - **Network stats** (F3 in the game, with the fps; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps
@@ -735,8 +748,8 @@ milestone 3b. Choices still open are marked [open].
   the start floor. A hosted game (HOST GAME) starts there the same way;
   the dedicated server (the Pi) idles there.
 - **Joining.** The server waiting: you arrive on the start floor, and go
-  with the next lift. A run going on with others in it: you join it, on
-  their floor (below); you never restart it. A run going on with nobody
+  with the next lift. A run going on with others in it: you can't join it
+  (decided 28 Dec 2026, below), only rejoin if you were in it. A run going on with nobody
   left in it: it's abandoned, the server back on the start floor, so a
   newcomer to an empty server always starts fresh, after a grace of 30 s
   (someone whose Wi-Fi dropped can get back in: rejoin, built), the
@@ -753,54 +766,58 @@ milestone 3b. Choices still open are marked [open].
   So every client has the same floor, and a run is reproducible ("run
   41327, floor 3" replays exactly: bugs, and a seed of the week to
   compare). The boss floor can be hand-made, loaded the same way.
-- **Dying, and joining mid-run: one rule** (decided). You're back in the
+- **Dying, and rejoining: one rule** (decided). You're back in the
   run at the lobby of the floor the team's on (its arrival lift lobby,
-  its `coop_start`: where a newcomer already appears today), with full
-  health and your class's basic weapon. One world a run: the server keeps
-  a single floor's world, as now. A newcomer mid-run (no class yet:
-  classes are chosen on the start floor, below) plays the class from
-  their last run (decided; kept simple: a quick choice on joining may
-  come later). So the client remembers the last class played
-  (`client/settings.py`, as the name) and says it when joining (a field
-  in `Hello`: a protocol version bump); never having played: the Newb,
-  the default class (GAME.md, Player characters).
+  its `coop_start`), with full health and your weapons (below). One world
+  a run: the server keeps a single floor's world, as now.
 - **Shared lives** (decided 27 Dec 2026): the team has one pool for the
   run. Dying takes one and you're back in the lobby; with none left, the
   run's lost. The same rule alone or together (it replaces "the whole
-  team dead", which alone was your first death). Claude's numbers, to
-  tune in play: three, and one more for each boss beaten.
+  team dead", which alone was your first death). Three, and one more for
+  each boss beaten (agreed 28 Dec 2026; to tune in play).
 - **Alone: the Newb, and any weapon** (the user, 27 Dec 2026). SINGLE
   PLAYER (the menu's choice, not being alone on a server) has no classes:
   100 health, the plain walk, and every weapon you find is yours. Classes,
   their stats and weapons are co-op's: chosen on the ground floor, kept
-  for the run. [Open: the Newb's special, and his column in LEVELS.md,
-  "Supplies".]
+  for the run. The Newb has no special (agreed 28 Dec 2026; he has every
+  weapon instead). [Open: his column in LEVELS.md, "Supplies", with no
+  charge to count.]
 - **Finding a weapon again upgrades it** (the user, 27 Dec 2026), in both.
   Claude's proposal: three levels, changing how it behaves more than its
   damage (or every ammo box is worth more); in co-op each player takes
   their own.
+- **Solo: a boss offers two, you take one** (the user liked it, 28 Dec
+  2026). Alone you can hold every weapon, so the same number of pickups
+  would leave them all half upgraded: when a boss drops a weapon, two
+  lie there (new ones, or upgrades of what you hold), and taking one
+  removes the other. Needs first: a weapon you hold being drawn and
+  taken again (`session.lying_pickups` hides it now).
+- **Co-op: a boss drops one for each player** (agreed 28 Dec 2026): a
+  weapon or an upgrade for their own class, theirs alone to take, so
+  nobody competes for it.
 - **The run's schedule** (the user, 27 Dec 2026): broad rules for which
   weapons, how much ammo, coffee and health each of the ten floors has;
   each floor generated to them as it's needed. Claude's proposal: about
   one weapon or upgrade a floor, the main one dropped by the boss.
 - **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
   replacing "dying, you lose your heavy weapon", which is what's built);
-  it costs a shared life and some ammo [how much: open].
+  it costs a shared life and a quarter of each ammo you carry (agreed 28
+  Dec 2026).
 - **Weapon keys** go by kind: 1 melee, 2 the staple gun, 3 heavy, any new
   kind (traps, explosives) the next; pressed again, the next you hold of
   that kind (`weapons.in_slot`, built).
-- **Joining only on the ground floor** (the user's leaning, 27 Dec 2026;
-  it would replace joining mid-run, above): once the lift goes up, the
-  team's fixed. So classes, supplies and enemy numbers are set once, and
-  `Hello` needs no class. Claude's advice with it: someone in the run who
-  drops out may rejoin for as long as it lasts (30 s today), and the list
-  of games shows a run going on, and its floor.
+- **Joining only on the ground floor** (decided 28 Dec 2026, replacing
+  joining mid-run): once the lift goes up, the team's fixed. So classes,
+  supplies and enemy numbers are set once, and `Hello` needs no class.
+  Someone in the run who drops out may rejoin for as long as it lasts
+  (30 s today). Claude's advice with it: the list of games shows a run
+  going on, and its floor.
 - **The lift on generated floors.** Today it goes when *everyone* is in
   the car: one player far off or idle holds the team. Recommended: once
   most are aboard, a countdown (~10 s), then it goes, and anyone not
   aboard is carried along to the next floor anyway. "Most" is a majority:
   more than half the players on the floor (decided).
-- **What you start a floor with, new to the run:** full health and your
+- **What you start a run with:** full health and your
   class's basic starting weapon (decided; GAME.md, Player characters).
 - **Choosing a class**: on the start floor, by taking the class's melee
   weapon in the store cupboard (decided 22 Dec 2026, replacing the menu
@@ -809,7 +826,8 @@ milestone 3b. Choices still open are marked [open].
   floors 1-10 generated (only 1-2 while in development), floor 11 the
   boss floor, made. Each floor has a small boss of its own, holding the
   pass that sends the lift up (GAME.md, Enemies).
-- **Order of building**, when it comes: the run state and the start floor
+- **Order of building**, before the generator (the rules set how much a
+  floor needs): the run state and the start floor
   (its lift starting a run, back to it at the run's end, a fixed list
   of hand-made floors standing in for generated ones); then the
   join/respawn policy and the lift countdown; then the generator (with
@@ -2184,6 +2202,38 @@ Rules that have come out of it (details in the sections above):
 ## Open work
 
 Noted at the end of a session, to pick up next:
+
+- **The game on the boss's PC** (parked 28 Dec 2026, till after the floor
+  generator; the pretend DOS stays as it is). Typing its name in
+  `C:\GAMES` plays a tiny Doom-like level of our own, in our own engine,
+  on the monitor: green (the PC's phosphor) and low resolution. Finishing
+  it gives you a shotgun (all the user's decisions).
+  - *Why not real Doom.* It was tried and worked: doomgeneric compiled as
+    a windowless program, on Linux, Windows and macOS, ~0.5 MB, under
+    1 ms a frame. Dropped for what it would add (C to build on three
+    systems, files to ship and fetch, licences, no sound). It's in git's
+    history: `packaging/doom/` at commit 73f67bb.
+  - *Ours, not a copy.* The style is anyone's (a gun at the bottom
+    middle, a face in the status bar, techbase rooms, imps' sort of
+    monster); id's things aren't, credited or not: no E1M1 layout, no
+    sprites, textures, sounds, music, logo or monsters of theirs. Credit
+    id for the inspiration in ABOUT. Name: DOOMER.EXE proposed, so
+    `dos.DISK`'s DOOM.EXE, its README and `DOOM_REFUSES` change with it.
+  - *How* (not tried yet): a second session (`LocalSession`, a server in
+    the process) on a small map of its own, with a small `Renderer`
+    (160 x 100), its picture's brightness put on the GREEN ramp, drawn
+    in `deskpc.GLASS`. While you're at the screen the office needn't be
+    rendered, only simulated. Make the map's bakes at the loading
+    screen, not on sitting down. Being hurt in the office still has you
+    out of it. Esc: up from the desk, as now.
+  - *The prize* touches the server: a message ("finished it": the
+    protocol version bumps), checked only for sense (you're beside a lit
+    PC, long enough, once a run each); fine among friends, not for a
+    public server.
+  - *The shotgun*: a proper Doom-style pump-action (the user, 28 Dec
+    2026; not a hole punch), our own art and sound. It can be built and
+    tested first. [Open: who may hold it (Newb, both classes); its slot
+    and ammo; solo and co-op alike; deathmatch or not.]
 
 - **First sounds, to judge by ear** (`claude/audio`, 13 Dec 2026; made
   without being heard: the VM has no speakers). Most at risk: the

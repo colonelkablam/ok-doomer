@@ -17,6 +17,7 @@ from ok_doomer.client.bob import Bob
 from ok_doomer.client.chat import ChatLine
 from ok_doomer.client.config import ClientConfig, ControlsConfig
 from ok_doomer.client.console import Console
+from ok_doomer.client.deskpc import DeskPC, pc_at
 from ok_doomer.client.display import Display as Display
 from ok_doomer.client.display import view_rect as view_rect
 from ok_doomer.client.feedback import Feedback, draw_boost
@@ -30,7 +31,7 @@ from ok_doomer.client.hud import (
     draw_text,
     name_tags,
 )
-from ok_doomer.client.input import KeyboardMouseInput
+from ok_doomer.client.input import KeyboardMouseInput, compose_input
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
@@ -41,7 +42,7 @@ from ok_doomer.client.soundscape import Soundscape
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.tips import TIP_SECONDS, Tips
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
-from ok_doomer.shared.events import Fired, Shoved
+from ok_doomer.shared.events import Fired, Hurt, Shoved
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.weapons import WEAPONS
 
@@ -105,7 +106,10 @@ def _play(
     if greeting:
         hud.say(greeting, pygame.time.get_ticks() / 1000.0, GREETING_SECONDS)
     automap = Automap(session.game_map)
-    tips = Tips(" / ".join(key_name(k) for k in config.controls.boost) or "-")
+    tips = Tips(
+        " / ".join(key_name(k) for k in config.controls.boost) or "-",
+        " / ".join(key_name(k) for k in config.controls.use) or "-",
+    )
     classes = GAME_MODES[session.mode()].classes  # the campaign's tips only
     show_map = False
     show_scores = False  # F2: the scoreboard, top right (you can play with it up)
@@ -116,6 +120,7 @@ def _play(
     console_font = pygame.font.Font(None, 30)
     controls = KeyboardMouseInput(config.controls, start_angle, MAX_PITCH)
     chat = ChatLine()  # T: type to everyone
+    desk_pc = DeskPC()  # tap E at the boss's PC: its DOS prompt (client/deskpc.py)
     held = HeldWeapon(rc.view(), load_look())  # the weapon in your hands, in your look
     bob = Bob(rc.bob)  # the view's bob as you walk, and the weapon's sway
     firing = FirePrediction()  # your own shots shown on the click (client/firing.py)
@@ -163,6 +168,11 @@ def _play(
             elif event.type == pygame.KEYDOWN and chat.open:  # typing: keys are letters
                 if (said := chat.key(event.key, event.unicode)) is not None:
                     session.say(said)
+            elif event.type == pygame.KEYDOWN and desk_pc.using:  # its keyboard, not the game's
+                if event.key == pygame.K_ESCAPE:
+                    desk_pc.leave()
+                elif desk_pc.at_screen:
+                    desk_pc.dos.key(event.key, event.unicode)
             elif event.type == pygame.KEYDOWN and event.key in chat_keys:
                 chat.start()
             elif (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE) or (
@@ -191,7 +201,11 @@ def _play(
             elif event.type == pygame.KEYDOWN and event.key in _ZOOM_KEYS:
                 automap.change_zoom(_ZOOM_KEYS[event.key])
 
+        view = controls.angle, controls.pitch
         player_input = controls.poll(real_dt, keyboard=not chat.open and paused is None)
+        if desk_pc.using:  # at the boss's PC you stand still, facing as you were
+            controls.angle, controls.pitch = view
+            player_input = compose_input(frozenset(), *view)
         if (paused is not None) != was_paused:  # the sound stops with the game
             was_paused = paused is not None
             audio.pause(was_paused)
@@ -230,9 +244,16 @@ def _play(
             tips.arrive()
             log.info("arrived at %r", session.game_map.name)
 
+        you = session.you()
+        hurt = any(isinstance(e, Hurt) and e.player_id == session.me() for e in events)
+        if paused is None:
+            if not desk_pc.using:
+                near = you is not None and not you.dead and not chat.open
+                here = pc_at(session.game_map, you, session.power()) if near and you else None
+                desk_pc.use(player_input.use, real_dt, here, session.game_map)
+            desk_pc.update(real_dt, you, hurt)
         turn, lift = feedback.jolt(now)  # a flinch, a recoil: the view only, not your aim
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
-        you = session.you()
         alive = you is not None and not you.dead
         if classes:
             for tip in tips.update(session.game_map, you, session.power()):
@@ -254,6 +275,7 @@ def _play(
         used = player_input.use
         if alive:  # the eye bobs and dips (the picture only: aim and shots use `camera`'s)
             camera = replace(camera, z=camera.z + bob.offset())
+        camera = desk_pc.lean(camera)  # the picture only, too
         pixels = pygame.surfarray.pixels2d(frame)
         scene = pixels[:, :view_rows]  # the 3D view: what's drawn over it goes here
         scene[:] = renderer.render_indices(
@@ -288,7 +310,7 @@ def _play(
         if shoving.fire(now, pressed, shove, session.alt_ready_in()):
             held.shoved(now)  # predicted: the server's Shoved confirms it later
             sounds.shoved()
-        if you is not None and not you.dead and you.weapon:
+        if you is not None and not you.dead and you.weapon and not desk_pc.leaned:
             held.wear(you.look)  # as the server has it (the same, unless changed)
             light = renderer.light_at(you.x, you.y)
             held.draw(scene, you.weapon, now, light, bob.sway(), you.guarding)
@@ -316,6 +338,8 @@ def _play(
             corner += session.net_stats().lines()
         for i, text in enumerate(corner):  # top left, a line under another
             draw_text(scene, text, FONT_5X7, 3, 9 + i * 10, centre=False)
+        if desk_pc.at_screen:
+            desk_pc.draw(pixels)
         if show_help and paused is None:
             draw_help(pixels, config.controls)
         if paused is not None:
@@ -323,11 +347,11 @@ def _play(
         del pixels, scene  # unlock the surface
         # 8-bit frame -> window format, then nearest-neighbour scale into
         # the picture's place in the window (it may have been resized).
-        view = display.show(frame)
-        feedback.draw_pain(view, now)
+        shown = display.show(frame)
+        feedback.draw_pain(shown, now)
         if you is not None and you.boosting and not you.dead:
-            draw_boost(view, you.role, now)
-        console.draw(view, console_font)
+            draw_boost(shown, you.role, now)
+        console.draw(shown, console_font)
         pygame.display.flip()
 
 

@@ -11,13 +11,17 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: none until `claude/generator` starts (the 0.7.2 fixes:
-  bursts, messages, the coffee machine, on `claude/heavy-weapons` till it merges). Next, per the roadmap
-  (re-planned with the user 25 Dec 2026): `claude/generator` (7, 0.8: floors 1-10 generated, 1-2
+- Active branch: none until `claude/generator` starts (0.7.3, a pretend DOS on
+  the boss's PC, DESIGN.md, "The boss's PC", on `claude/dos-pc` till it merges). Next, per the roadmap
+  (re-planned with the user 25 and 28 Dec 2026): the run's rules first (shared lives,
+  solo as the Newb, upgrades, boss drops: agreed, DESIGN.md, "Runs"), on the
+  floors there are; then `claude/generator` (7, 0.8: floors 1-10 generated, 1-2
   while in development, each ending at a boss from the template;
   floor 11 a made boss floor). An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
-  over Tailscale). Parked: `claude/lighting` (8 Dec
+  over Tailscale). Before the generator the user is playing the classes, co-op
+  and solo to judge them (28 Dec 2026). Parked: a mini-level to play on the boss's PC, till after
+  the generator (DESIGN.md, Open work), `claude/lighting` (8 Dec
   2026: plant-room darkness, emergency lights, maybe coloured light;
   DESIGN.md, Visual fixes), internet play (likely UDP: DESIGN.md
   Networking, "Internet play"), a second audio pass (DESIGN.md, Sound,

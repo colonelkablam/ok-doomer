@@ -258,8 +258,9 @@ Decided with the user (20-22 Dec 2026):
   own [built 25 Dec 2026, "The heavy weapons" below]: the Caretaker's
   **nail gun** (automatic: the chaingun's role) and the IT Guy's
   **floppies**, fired from a disk drive (they burst into data that
-  freezes a crowd). **No shotgun** for now (a universal hole punch firing
-  steel chads is the idea, if play shows a gap).
+  freezes a crowd). **No shotgun** for now: a
+  Doom-style pump-action is planned as the prize for finishing the game on the boss's PC (DESIGN.md,
+  Open work). No hole punch in this game (the user, 28 Dec 2026).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later
   class, so the two classes don't play alike up close.
@@ -574,7 +575,7 @@ Passive decoration. **Blocking** things stop movement (and, later, shots).
 | Lifts: brushed steel doors, a call button (lit amber when called) and a floor indicator (lit with power); a steel car with a handrail behind | no | [built] |
 | Card readers by locked doors: stripe in the pass colour, red/green lamp | no | [built] |
 | Desk phone (box model, `phone`): brown 1980s plastic: on the left a raised cradle with the handset lying front to back (one solid box, its cups and narrower grip painted on: shaded beside the grip from above, a dark shadow under it from the side), on a low cradle, on the right a keypad and a column of amber line buttons; three boxes; on the boss's desk and reception's | no | [built] |
-| Late-80s business PC (box model, `pc`): pearly off-white, generic (no badge): a wide system unit lying flat (two 5.25" drives, lamps), a big CRT standing on it (deep bezel, the tube's housing behind), a green-phosphor spreadsheet screen that glows while there's power, a long heavy keyboard in front; five boxes, ~1.9x scale; on the boss's desk, turned a little towards the chair | no | [built] |
+| Late-80s business PC (box model, `pc`): pearly off-white, generic (no badge): a wide system unit lying flat (two 5.25" drives, lamps), a big CRT standing on it (deep bezel, the tube's housing behind), a green-phosphor spreadsheet screen that glows while there's power, a long heavy keyboard in front; five boxes, ~1.9x scale; on the boss's desk, turned a little towards the chair. Tap E at its screen (lit) to use it: a pretend DOS with memos to read, and a DOOM.EXE dated 1993 that wants more memory than it has (`claude/dos-pc`, 27 Dec 2026; DESIGN.md, "The boss's PC") | no | [built] |
 | Water cooler (box model: cream cabinet, hot and cold taps, an upturned 19-litre bottle nearly as wide as the cabinet, ~1.45 m to its top; faces its map angle). A health dispenser: use it (E) for 5 health, 25 a player (see Pickups) | yes | [built] |
 | Filing cabinet (box model: five steel drawers with pulls and label cards, ~1.5 m; faces its map angle). Things rest on its top: the odd mug left there, in reach from the floor; from a sofa you can jump onto one | yes | [built] |
 | Potted ficus (box model: octagonal terracotta pot, a single trunk, a crown of crossed see-through leaf cards drawn as individual drooping leaves in a ragged outline) | yes | [built] |
