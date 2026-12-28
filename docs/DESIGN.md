@@ -801,6 +801,12 @@ milestone 3b. Choices still open are marked [open].
   Claude's proposal: three levels, changing how it behaves more than its
   damage (or every ammo box is worth more); in co-op each player takes
   their own.
+- **Solo: a boss offers two, you take one** (the user liked it, 28 Dec
+  2026). Alone you can hold every weapon, so the same number of pickups
+  would leave them all half upgraded: when a boss drops a weapon, two
+  lie there (new ones, or upgrades of what you hold), and taking one
+  removes the other. Needs first: a weapon you hold being drawn and
+  taken again (`session.lying_pickups` hides it now).
 - **The run's schedule** (the user, 27 Dec 2026): broad rules for which
   weapons, how much ammo, coffee and health each of the ten floors has;
   each floor generated to them as it's needed. Claude's proposal: about
@@ -2230,15 +2236,19 @@ Noted at the end of a session, to pick up next:
      shrink it into the glass (`deskpc.GLASS`), say every other pixel
      doubled: 160 x 100, as Doom's own low detail [how low: to look at].
   3. *The end of E1M1*: in `pipe.c`, `gamestate` (doomstat.h) leaving
-     GS_LEVEL for GS_INTERMISSION is the level finished: end with an exit
-     code of its own (0 is only "stopped"). Cheats (IDCLEV, IDDQD) and
-     Doom's menu (another level, a load) count too unless stopped.
+     GS_LEVEL for GS_INTERMISSION is the level finished (set there only,
+     G_DoCompleted), with `gamemap` 1: end with an exit code of its own
+     (say 42; 0 is only "stopped"). Cheats (IDCLEV, IDDQD) and Doom's
+     menu (another level, a load) count too unless stopped: `players[0]
+     .cheats` tells of some (an idea: "NICE TRY", and no shotgun).
   4. *The shotgun*: the PC is the client's alone, so this is the part
      that touches the server: a message ("finished E1M1": the protocol
      version bumps), which it can only check for sense (you're beside a
      lit PC, long enough, once a run each); trusting it is fine among
-     friends. There's no shotgun in the game yet; it isn't to be a
-     hole punch (the user, 28 Dec 2026). [Open: how it looks; who may
+     friends. There's no shotgun in the game yet: a proper
+     Doom-style pump-action (the user, 28 Dec 2026; not a hole punch), in
+     our own art and sound (Doom's aren't free to copy). It can be built
+     and tested before Doom's joined up. [Open: who may
      hold it (Newb, both classes); its slot and ammo; solo and co-op
      alike; deathmatch or not.]
   5. *Packaging*: the program and `doom1.wad` in the builds, with the
