@@ -36,7 +36,7 @@ SHAREWARE = (  # a Debian package: doom1.wad (version 1.9), unmodified
 )
 FRAME = 320 * 200 * 4
 KEY_UP = 0xAD  # doomkeys.h
-CHECK_SECONDS = 60.0  # a hang is stopped after this
+CHECK_SECONDS = 20.0  # a hang is stopped after this
 
 
 def fetch(url: str, sha256: str) -> bytes:
@@ -87,6 +87,10 @@ def compile_doom(source: Path, program: Path) -> None:
     if sys.platform == "win32":
         compiler = "gcc"  # MinGW; -static: no DLLs of its own to ship
         link += ["-static", "-luser32"]
+        # doomtype.h's `#define strncasecmp _strnicmp` turns MinGW's inline
+        # strncasecmp (which calls _strnicmp) into one that calls itself for
+        # ever, at -O2: leave the inlines out.
+        flags += ["-D__CRT__NO_INLINE"]
     else:
         compiler = "cc"
         flags += ["-DNORMALUNIX", "-D_DEFAULT_SOURCE"]
@@ -114,7 +118,10 @@ def check(program: Path, wad: Path, folder: Path) -> None:
             frame = doom.stdout.read(FRAME)
             if len(frame) != FRAME:
                 said = (folder / "doom.log").read_text(errors="replace")[-2000:]
-                raise SystemExit(f"frame {tick}: {len(frame)} bytes, not {FRAME}. It said:\n{said}")
+                code = doom.wait(CHECK_SECONDS)
+                hung = time.perf_counter() - began >= CHECK_SECONDS
+                why = "it hung" if hung else f"it ended with {code}"
+                raise SystemExit(f"frame {tick}: {len(frame)} bytes; {why}. It said:\n{said}")
             frames.append(frame)
             keys = bytes([1, 1, KEY_UP]) if tick == 100 else bytes([0])
             doom.stdin.write(keys)

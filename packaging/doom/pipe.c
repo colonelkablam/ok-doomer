@@ -80,6 +80,7 @@ int main(int argc, char **argv)
     _setmode(_fileno(frames), _O_BINARY);
     _setmode(_fileno(stdin), _O_BINARY);
 #endif
+    setvbuf(stdout, NULL, _IONBF, 0);
     if (!frames)
         return 1;
     // doomgeneric's I_Quit returns and its I_Error loops for ever: both run
