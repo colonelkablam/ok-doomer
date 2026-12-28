@@ -100,15 +100,18 @@ def test_deathmatch_is_classless() -> None:
     assert set(ann.weapons.split(",")) == {"fists", "mop", "keyboard", "staple_gun"}
 
 
-def test_dying_you_come_back_with_your_class_weapon() -> None:
+def test_dying_you_come_back_with_every_weapon_and_less_ammo() -> None:
     world = _world()
     _walk_to(world, 8.0)
     ann = world.players[1]
+    held_before = ann.weapons, ann.weapon
+    ann.ammo = {"staples": 41, "nails": 3}
     hurt(world, ann, 500)
     world.tick = ann.respawn_at
     respawn_due(world)
     assert ann.role == "caretaker"
-    assert (ann.weapons, ann.weapon, ann.ammo) == ("mop,fists", "mop", {})
+    assert "staple_gun" in ann.weapons and (ann.weapons, ann.weapon) == held_before
+    assert ann.ammo == {"staples": 31, "nails": 3}  # a quarter gone, rounded down
 
 
 def test_a_newb_comes_back_with_fists() -> None:

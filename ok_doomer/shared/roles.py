@@ -9,10 +9,10 @@ once you're one class, the other's stay where they lie for you. Only in
 modes with classes (`GameMode.classes`: the campaign); deathmatch is
 classless, its mop anyone's.
 
-You keep your class for the run: dying, you're back with its melee
-weapon (`kit`), and up the lift it comes with you. Its heavy weapon (the
-nail gun, the disk drive) comes up the lift too, with its ammo
-(`carry_up`), but dying you lose it (the user, 25 Dec 2026). A class's ammo is
+You keep your class for the run. Its weapons (the heavy one too: the nail
+gun, the disk drive) come up the lift with you, with their ammo
+(`carry_up`). Dying, you keep every weapon you held, and lose a share of
+your ammo (`come_back`; the user, 28 Dec 2026). A class's ammo is
 its own too (`may_use`): nobody walks off with a box they can't fire.
 """
 
@@ -76,7 +76,7 @@ def may_use(role: str, ammo: str) -> bool:
 
 
 def kit(role: str) -> tuple[str, ...]:
-    """The weapons a class comes back with after dying, and up the lift."""
+    """The weapons a class starts a floor with, whatever it held."""
     return ROLES[role].kit if role in ROLES else ()
 
 
@@ -99,8 +99,17 @@ def become(player: PlayerState, role: str) -> None:
     player.health = max(1, round(player.health * max_health(role) / before))
 
 
+def come_back(player: PlayerState, death_ammo: float) -> None:
+    """Back from dying in the campaign: full health, no coffee, the weapons
+    they held, less `death_ammo` of each ammo (rounded down: the last
+    few aren't taken)."""
+    player.respawn_at = -1
+    player.health, player.coffee, player.ready_at = max_health(player.role), 0, 0
+    player.ammo = {ammo: n - int(n * death_ammo) for ammo, n in player.ammo.items()}
+
+
 def equip(player: PlayerState) -> None:
-    """Fresh weapons for a player starting over (back from dying, a new
+    """Fresh weapons for a player starting over (a deathmatch death, a new
     round, a new floor): their fists and their class's kit, the kit's best
     in hand; no ammo."""
     weapons = BARE_HANDS
@@ -114,8 +123,8 @@ def equip(player: PlayerState) -> None:
 def carry_up(before: PlayerState, player: PlayerState) -> None:
     """Up the lift: `player`, on the new floor, freshly `equip`ped, keeps
     what's their class's own of what they held `before`, and its ammo, and
-    has it in hand if they did. Not the dead: dying loses it."""
-    if before.dead or before.role not in ROLES:
+    has it in hand if they did."""
+    if before.role not in ROLES:
         return
     own = [w for w in held(before.weapons) if w in ROLES[before.role].weapons]
     for weapon in own:

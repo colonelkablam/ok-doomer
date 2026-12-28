@@ -339,8 +339,8 @@ made floors alike:
     power on), the Caretaker's (`bin_clinical` 50 each). Each class 100
     to 250 a floor, neither more than a third above the other. Spread
     out; reachable from the floor (E within a cell, facing it).
-  - **Weapons**: a staple gun and both heavy weapons, where you arrive:
-    dying costs you yours, and you come back there. Staples aren't
+  - **Weapons**: a staple gun and both heavy weapons, where you arrive,
+    for anyone without (dying no longer costs you yours). Staples aren't
     counted: they're the slack (a box or two).
   - **Where**: about a third of the boxes in or by the boss's room, the
     rest on the way. The IT Guy carries 25 floppies at most (1000), less

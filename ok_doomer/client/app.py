@@ -35,7 +35,7 @@ from ok_doomer.client.input import KeyboardMouseInput, compose_input
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
-from ok_doomer.client.scoreboard import draw_round_over, draw_scoreboard
+from ok_doomer.client.scoreboard import draw_round_over, draw_run_over, draw_scoreboard
 from ok_doomer.client.session import GameSession
 from ok_doomer.client.settings import load_look
 from ok_doomer.client.soundscape import Soundscape
@@ -322,15 +322,20 @@ def _play(
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
         draw_boss_bar(scene, session.boss(), rc.message_scale, session.boss_recharge())
-        over_in = session.round_over_in()  # deathmatch, between rounds
-        respawn_in = session.respawn_in() if over_in is None else None
-        hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())
-        status_bar.draw(pixels[:, view_rows:], session.you(), session.passes())
-        if over_in is not None:
+        over_in = session.round_over_in()  # between deathmatch rounds, or runs
+        respawn_in = session.respawn_in()
+        if over_in is None:  # (over: no crosshair through the words)
+            hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging(),
+                            session.lives())  # fmt: skip
+        status_bar.draw(pixels[:, view_rows:], session.you(), session.passes(), session.lives())
+        deathmatch = session.mode() == "deathmatch"
+        if over_in is not None and deathmatch:
             draw_round_over(scene, session.players(), session.me(), over_in, rc.message_scale)
-        if show_scores or over_in is not None:
+        elif over_in is not None:
+            draw_run_over(scene, hud.complete, over_in, rc.message_scale)
+        if show_scores or (over_in is not None and deathmatch):
             draw_scoreboard(scene, session.players(), session.me(),
-                            session.mode() == "deathmatch", session.frag_limit())  # fmt: skip
+                            deathmatch, session.frag_limit())  # fmt: skip
         feedback.draw_marker(scene, now)
         chat.draw(scene, rc.message_scale)
         corner = [f"{clock.get_fps():.0f} fps"] if rc.show_fps or show_net else []

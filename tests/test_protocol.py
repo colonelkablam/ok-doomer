@@ -253,6 +253,7 @@ SCHEMAS = {
     21: "e82a9c3eb778d6be",  # floor bosses: Enemy.max_health and .attack, Boss* events
     22: "58349fbc47058dce",  # right-click: block and shove (PlayerInput.alt, Shoved, Blocked...)
     23: "2eedaae152134453",  # the heavy weapons: Exploded, EnemyStunned
+    24: "b7ba7b843fee2672",  # runs: the team's lives, LifeGained
 }
 
 

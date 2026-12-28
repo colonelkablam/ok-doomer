@@ -123,6 +123,14 @@ def _special(px: U8Array, you: PlayerState) -> None:
     _text(px, name, sum(SPECIAL) / 2, h - 10, small=True, colour=colour)
 
 
+def _lives(px: U8Array, lives: int) -> None:
+    """In the bottom right corner of your face's window: X3 (red, the last)."""
+    mask = text_mask(f"X{lives}", FONT_3X5, 1)
+    left, top = FACE[1] - 2 - mask.shape[0], px.shape[1] - 4 - mask.shape[1]
+    px[left - 1 : FACE[1] - 1, top - 1 : px.shape[1] - 3] = WELL
+    blit(px, mask, left, top, LOW if lives <= 1 else DIGITS, *px.shape)
+
+
 def portrait(look_code: str) -> U8Array:
     """Your face, [column][row], GRID pixels square, on the windows' black."""
     c = Canvas()
@@ -157,8 +165,15 @@ class StatusBar:
             self._faces[look_code] = portrait(look_code)
         return self._faces[look_code]
 
-    def draw(self, px: U8Array, you: PlayerState | None, passes: Collection[str]) -> None:
-        """Into `px`, the bar's rows of the frame ([column][row])."""
+    def draw(
+        self,
+        px: U8Array,
+        you: PlayerState | None,
+        passes: Collection[str],
+        lives: int | None = None,
+    ) -> None:
+        """Into `px`, the bar's rows of the frame ([column][row]). `lives`:
+        the team's left, by your face (None: not counted, not shown)."""
         w, h = px.shape
         px[:] = PANEL
         _bevel(px, 0, 0, w, h, raised=True)
@@ -175,6 +190,8 @@ class StatusBar:
             face = COLORMAP[LIGHT_LEVELS // 4][face]
         top = (h - GRID) // 2
         px[FACE[0] + 3 : FACE[0] + 3 + GRID, top : top + GRID] = face
+        if lives is not None:
+            _lives(px, lives)
         weapon = WEAPONS.get(you.weapon)
         if weapon is not None and weapon.ammo:
             ammo = you.ammo.get(weapon.ammo, 0)

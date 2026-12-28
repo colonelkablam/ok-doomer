@@ -31,6 +31,8 @@ class GameMode:
     # makes you that class, and the other classes' are then not yours to
     # take (the campaign's; deathmatch is classless).
     classes: bool = False
+    # Played in runs, on shared lives (shared/runs.py): the campaign.
+    runs: bool = False
 
 
 GAME_MODES: dict[str, GameMode] = {}
@@ -68,7 +70,7 @@ def _dm_requirements(game_map: GameMap) -> list[str]:
 
 
 COOP = register_game_mode(
-    GameMode("coop", COOP_START.name, _coop_requirements, enemies=True, classes=True)
+    GameMode("coop", COOP_START.name, _coop_requirements, enemies=True, classes=True, runs=True)
 )
 DEATHMATCH = register_game_mode(
     GameMode("deathmatch", DM_SPAWN.name, _dm_requirements, all_passes=True, pickups_return=True)

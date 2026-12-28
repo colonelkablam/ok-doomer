@@ -160,7 +160,13 @@ class GameSession(Protocol):
         ...
 
     def round_over_in(self) -> float | None:
-        """Deathmatch, between rounds: seconds until the next starts; else None."""
+        """Between deathmatch rounds, or the campaign's runs: seconds until
+        the next starts; else None."""
+        ...
+
+    def lives(self) -> int | None:
+        """The team's lives left; None where they don't count (deathmatch,
+        and the start floor: shared/runs.py)."""
         ...
 
     def mode(self) -> str:

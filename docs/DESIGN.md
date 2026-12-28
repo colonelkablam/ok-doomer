@@ -727,11 +727,25 @@ means adding a module and registering it, not editing a dozen files.
   Build order: the data model now or with networking (so snapshots carry it
   from the start), damage and the HUD meters with weapons (3b).
 
-## Runs [planned]
+## Runs [partly built]
 
-How a game goes, from the network's side. Nothing here is built yet
-beyond what Networking describes; it shapes the floor generator and
-milestone 3b. Choices still open are marked [open].
+How a game goes, from the network's side; it shapes the floor generator.
+Choices still open are marked [open].
+
+**Built** (`claude/run-rules`, 28 Dec 2026; `shared/runs.py`, and
+`GameServer._new_run`): the shared lives, dying, and a run's end and
+restart, on the two floors there are. Lives count from the moment the lift
+leaves the ground floor: dying there takes none (it takes ammo, as
+anywhere), and a boss beaten there gives none. The third death ends the
+run for everyone, whoever's still standing; 8 s, then all are back on the
+ground floor as Newbs with nothing, their looks kept. Reaching the top of
+what's built does the same. The server empty for `rejoin_seconds` (30)
+starts a new run too, its log counting down. A map that isn't one of the
+building's floors restarts itself. Between runs `World.over_until` is set,
+as between deathmatch rounds: nobody moves or is hurt, the enemies and the
+lift stop. `World.lives` is in the snapshot (protocol 24). Rejoining on
+the same floor keeps your weapons and ammo; left while dead, you're back
+at its lobby, the ammo paid.
 
 - **A run** is one go at the game: the starting floor, then a number of
   floors generated fresh for the run, then a boss floor; it ends with the
@@ -770,7 +784,7 @@ milestone 3b. Choices still open are marked [open].
   run at the lobby of the floor the team's on (its arrival lift lobby,
   its `coop_start`), with full health and your weapons (below). One world
   a run: the server keeps a single floor's world, as now.
-- **Shared lives** (decided 27 Dec 2026): the team has one pool for the
+- **Shared lives** (decided 27 Dec 2026) [built]: the team has one pool for the
   run. Dying takes one and you're back in the lobby; with none left, the
   run's lost. The same rule alone or together (it replaces "the whole
   team dead", which alone was your first death). Three, and one more for
@@ -800,8 +814,7 @@ milestone 3b. Choices still open are marked [open].
   each floor generated to them as it's needed. Claude's proposal: about
   one weapon or upgrade a floor, the main one dropped by the boss.
 - **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
-  replacing "dying, you lose your heavy weapon", which is what's built);
-  it costs a shared life and a quarter of each ammo you carry (agreed 28
+  replacing "dying, you lose your heavy weapon") [built]; it costs a shared life and a quarter of each ammo you carry (agreed 28
   Dec 2026).
 - **Weapon keys** go by kind: 1 melee, 2 the staple gun, 3 heavy, any new
   kind (traps, explosives) the next; pressed again, the next you hold of

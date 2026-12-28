@@ -101,6 +101,7 @@ from ok_doomer.shared.protocol import (
     decode,
     encode,
 )
+from ok_doomer.shared.runs import in_run
 from ok_doomer.shared.sim import eye_height
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.timestep import FixedTimestep
@@ -676,6 +677,10 @@ class NetworkSession:
         if world.over_until < 0:
             return None
         return max(0.0, (world.over_until - world.tick) * self.mirror.config.dt)
+
+    def lives(self) -> int | None:
+        world = self.mirror.world
+        return world.lives if in_run(world) else None
 
     def boxes(self) -> list[PlacedBox]:
         return world_boxes(self.mirror.world)

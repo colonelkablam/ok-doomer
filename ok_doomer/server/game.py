@@ -30,13 +30,13 @@ from ok_doomer.server.config import ServerConfig
 from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.bots import Fighter, bot_names
-from ok_doomer.shared.building import arena_map_text, floor_map_text
+from ok_doomer.shared.building import FLOOR_MAPS, START_FLOOR, arena_map_text, floor_map_text
 from ok_doomer.shared.combat import check_match, respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
 from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.looks import random_look
 from ok_doomer.shared.mapfile import parse_map
-from ok_doomer.shared.modes import DEATHMATCH
+from ok_doomer.shared.modes import DEATHMATCH, GAME_MODES
 from ok_doomer.shared.password import check, derive, new_nonce, new_salt
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.protocol import (
@@ -55,6 +55,7 @@ from ok_doomer.shared.protocol import (
     Update,
     Welcome,
 )
+from ok_doomer.shared.runs import check_run, run_over, start_run
 from ok_doomer.shared.sim import idle_input, step
 from ok_doomer.shared.snapshot import Delta, Snapshot, capture, delta
 from ok_doomer.shared.spawn import arrive_on_floor, return_player, spawn_player
@@ -63,6 +64,7 @@ from ok_doomer.shared.world import World, drain_events, new_world
 log = logging.getLogger(__name__)
 
 MAX_NAME = 16
+EMPTY_LOG_SECONDS = 5  # an empty server's countdown to a new run, logged this often
 
 # What to send whom, after a tick: player id -> messages, in order.
 Outbox = dict[int, list[Message]]
@@ -155,6 +157,10 @@ class GameServer:
             deathmatch = self.config.mode == DEATHMATCH.name
             map_text = arena_map_text() if deathmatch else floor_map_text(self.config.storey)
         self.map_text = map_text
+        # Where a new run starts: the start floor; a map that isn't one of
+        # the building's (a test room), itself.
+        ours = any(map_text == floor_map_text(label) for label in FLOOR_MAPS)
+        self.start_text = floor_map_text(START_FLOOR) if ours else map_text
         self.world: World = new_world(
             parse_map(self.map_text), self.config.mode, self.config.sim, seed
         )
@@ -168,6 +174,9 @@ class GameServer:
         # Ticks since the server started: the world's tick starts again on
         # each floor, so timeouts count these.
         self.ticks = 0
+        # The tick the last player left at, the server empty; -1: it isn't,
+        # or nobody's been in since the run was new.
+        self.empty_since = -1
         # The last tick's snapshot, sent to everyone: the next delta's base.
         self.last_snapshot: Snapshot | None = None
         # The password stretched once, with a salt of this run's: each
@@ -218,6 +227,7 @@ class GameServer:
             spawn_player(self.world, player_id, name)
         self.world.players[player_id].look = parse_look(hello.look).code
         self.clients[player_id] = Client(player_id, name, last_heard=self.ticks)
+        self.empty_since = -1
         rejoined = back is not None
         self.world.events.append(PlayerJoined(self.world.tick, player_id, name, rejoined))
         log.info("%s %s as player %d", name, "rejoined" if rejoined else "joined", player_id)
@@ -330,6 +340,8 @@ class GameServer:
         if state is not None:  # kept a while, to rejoin
             self._forget_departed()
             self.departed[client.name.casefold()] = Departed(state, self.ticks)
+        if not self.clients:
+            self.empty_since = self.ticks
         self.world.events.append(PlayerLeft(self.world.tick, player_id, client.name, reason))
         log.info("%s (player %d) left: %s", client.name, player_id, reason)
 
@@ -351,13 +363,17 @@ class GameServer:
         resolve_attacks(self.world)  # what this tick's swings and shots hit
         check_match(self.world)  # deathmatch: won? the next round?
         respawn_due(self.world)  # the dead whose time's up: back in
-        think(self.world, self.world.events)  # enemies take in the tick (shared/ai.py)
+        check_run(self.world)  # the campaign: the top reached?
+        if not run_over(self.world):
+            think(self.world, self.world.events)  # enemies take in the tick (shared/ai.py)
         events = drain_events(self.world)
         arrived = next(
             (e.next_floor for e in events if isinstance(e, LevelComplete) and e.next_floor), None
         )
         if arrived is not None:
             events += self._new_floor(arrived, out)
+        elif self._run_due():
+            events += self._new_run(out)
         snapshot = capture(self.world)
         changes: Delta | None = None
         if self.last_snapshot is not None and not all(c.keyframe for c in self.clients.values()):
@@ -389,8 +405,32 @@ class GameServer:
     def _new_floor(self, storey: str, out: Outbox) -> list[Event]:
         """The lift's arrived: everyone on to the next floor. Clients get
         the map before the first Update of it."""
-        self.map_text = floor_map_text(storey)
-        self.world = arrive_on_floor(self.world, self.map_text)
+        map_text = floor_map_text(storey)
+        log.info("on to floor %s", storey)
+        return self._move_to(map_text, arrive_on_floor(self.world, map_text), out)
+
+    def _run_due(self) -> bool:
+        """Time for a new run? The last one's over and its pause up, or
+        everyone's gone, for longer than they've got to rejoin."""
+        if run_over(self.world):
+            return self.world.tick >= self.world.over_until
+        if self.empty_since < 0 or not GAME_MODES[self.world.mode].runs:
+            return False
+        rate = self.config.sim.tick_rate
+        left = round(self.config.rejoin_seconds * rate) - (self.ticks - self.empty_since)
+        if left > 0 and left % (EMPTY_LOG_SECONDS * rate) == 0:
+            log.info("nobody here: a new run in %d s", left // rate)
+        return left < 0
+
+    def _new_run(self, out: Outbox) -> list[Event]:
+        """Back to the start floor, everyone new to it (shared/runs.py)."""
+        log.info("a new run")
+        self.empty_since = -1
+        return self._move_to(self.start_text, start_run(self.world, self.start_text), out)
+
+    def _move_to(self, map_text: str, world: World, out: Outbox) -> list[Event]:
+        """Everyone's in `world` now, built from `map_text`."""
+        self.map_text, self.world = map_text, world
         self.departed.clear()  # where they were is on the floor below
         self.last_snapshot = None  # the old floor's: nothing to send a change from
         for pid, client in self.clients.items():
@@ -400,5 +440,4 @@ class GameServer:
             client.inputs.clear()
             client.ack = client.newest
             client.last_input, client.held_for = None, 0
-        log.info("on to floor %s", storey)
         return drain_events(self.world)

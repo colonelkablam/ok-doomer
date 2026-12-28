@@ -46,6 +46,7 @@ from ok_doomer.shared.events import (
     DoorLocked,
     Event,
     LevelComplete,
+    LifeGained,
     LiftCalled,
     LiftNoPower,
     PassPickedUp,
@@ -183,6 +184,8 @@ def message_for(event: Event) -> str | None:
         return WEAPONS[event.weapon].title.removeprefix("the ").capitalize()
     if isinstance(event, DoorLocked):
         return f"You need the {event.lock} pass"
+    if isinstance(event, LifeGained):
+        return f"A life for beating the boss: {event.lives} left"
     if isinstance(event, SwitchThrown) and event.flag == "power":
         return "The power is back on"
     if isinstance(event, CubicleDoorUsed) and event.engaged:
@@ -433,7 +436,7 @@ class Hud:
         self.max_messages = max_messages
         self._messages: list[tuple[str, float, int]] = []  # (text, until, colour), oldest first
         self._hints: list[tuple[str, float]] = []  # what to do: (text, until)
-        self.complete = False  # the top floor built is done: a banner until you quit
+        self.complete = False  # the top floor built is done: a banner until the next run
         self._storey = "G"
         self._title: tuple[str, str] | None = None  # a floor's name, on arrival
         self._title_until = 0.0
@@ -445,6 +448,7 @@ class Hud:
         self._title = (floor_name(game_map.storey), game_map.name)
         self._title_until = now + TITLE_SECONDS
         self._messages, self._hints = [], []
+        self.complete = False
 
     def handle(
         self,
@@ -496,7 +500,6 @@ class Hud:
             done = f"{floor_name(self._storey)} COMPLETE"
             draw_text(pixels, done, FONT_5X7, w / 2, mid - line // 2, big)
             draw_text(pixels, "More floors to come", FONT_5X7, w / 2, mid + line, scale)
-            draw_text(pixels, "Esc to quit", FONT_5X7, w / 2, mid + 2 * line + 2, scale)
         row = h // 6  # the top of what's next
         stack = TextStack(pixels)  # the title and messages: one shaded block
         if not self.complete and self._title is not None and now < self._title_until:
@@ -522,9 +525,11 @@ class Hud:
         respawn_in: float | None,
         scale: int = 1,
         rummaging: tuple[str, float] | None = None,
+        lives: int | None = None,
     ) -> None:
         """Over the 3D view (`pixels`): alive, a crosshair; dead, who
-        killed you and the countdown to coming back, across the middle.
+        killed you, the countdown to coming back, and the team's lives left
+        (None: not counted), across the middle.
         Your meters are on the status bar (client/statusbar.py)."""
         if you is None:
             return
@@ -544,5 +549,10 @@ class Hud:
             mid = h // 2
             title = f"KILLED BY {self.killed_by}" if self.killed_by else "YOU DIED"
             stack = TextStack(pixels)
-            stack.text(title, w / 2, mid, 2 * scale)
-            stack.text(f"BACK IN {max(1, math.ceil(respawn_in))}", w / 2, mid + line + 6, scale)
+            fits = text_width(title, FONT_5X7, 2 * scale) <= w  # (else it's cut at both ends)
+            stack.text(title, w / 2, mid, 2 * scale if fits else scale)
+            row = mid + line + 6
+            row += stack.text(f"BACK IN {max(1, math.ceil(respawn_in))}", w / 2, row, scale) + 1
+            if lives is not None:
+                left = "LAST LIFE" if lives == 1 else f"{lives} LIVES LEFT"
+                stack.text(left, w / 2, row, scale)

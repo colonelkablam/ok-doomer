@@ -215,7 +215,9 @@ OVERTIME, amber under 50 charge, green once there's enough to go, orange
 while it's on; greyed SPECIAL for the Newb [built 22 Dec 2026]), your own face in the middle, then what you carry (the ammo of
 the weapon in hand, "--" for the mop; the team's PASSES, three slots, each
 pass held shown as its own card). The face is drawn from the look you
-chose (see People); it greys when you die. Later it could react, as
+chose (see People); it greys when you die. In its corner, the team's lives
+left (X3; red, the last), once the lift's left the ground floor [built 28
+Dec 2026]. Later it could react, as
 Doom's does: glance towards whoever hit you, wince, look worse as your
 health drops.
 
@@ -285,7 +287,8 @@ Decided with the user (20-22 Dec 2026):
   the floppies his range is only the staple gun everyone has, so speed
   is what he has over the Caretaker). Becoming a class scales your
   health to its most (full stays full, half stays half); you come back
-  from dying with your class's full health, and the water cooler, the
+  from dying with your class's full health and every weapon you held, less
+  a quarter of your ammo (28 Dec 2026: "Lives", DESIGN.md, "Runs"), and the water cooler, the
   vending machine and the like fill you to it.
 - **Specials: charge from the office, spent going berserk** [built 22
   Dec 2026; the user's design, the numbers to balance in play; code in
@@ -399,12 +402,13 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
 - **Where**: floor 1's lift lobby, as you step out (the user, 25 Dec 2026):
   you play the ground floor with fists, your class's melee and the staple
   gun, take the lift, and there they are, their boxes along the way. As on
-  every boss's floor, where you arrive: dying costs you yours. (They were
+  every boss's floor, where you arrive. (They were
   in the ground-floor lobby in 0.7.0, for testing, where a Newb could take
   one and skip choosing a class.) `--loadout` gives a class its own, full.
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
-  its ammo too; dying, you lose both. The staple gun and staples are
-  still lost either way.
+  its ammo too. Dying, you keep every weapon, and lose a quarter of your
+  ammo (28 Dec 2026; before, dying lost it). The staple gun and staples are
+  still left behind by the lift.
 - Not in the arena, and bots there don't look for them.
 
 ### Specials [built 22 Dec 2026]

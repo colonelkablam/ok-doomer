@@ -66,7 +66,7 @@ ENEMY_FIELDS = tuple(f.name for f in dataclasses.fields(Enemy))
 WORLD_SENT = (
     "players", "tick", "doors", "pickups", "passes", "switches", "dispensers",
     "cubicle_doors", "flags", "ride", "complete", "projectiles", "over_until",
-    "enemies",
+    "enemies", "lives",
 )  # fmt: skip
 WORLD_NOT_SENT = {
     "map": "the client loads it from the map the server sent",
@@ -99,7 +99,8 @@ class Snapshot:
     ride: float
     complete: bool
     projectiles: tuple[Row, ...] = ()  # PROJECTILE_FIELDS values, by id
-    over_until: int = -1  # deathmatch: the next round's tick (between rounds)
+    over_until: int = -1  # the next round's, or run's, tick (between them)
+    lives: int = -1  # the team's (shared/runs.py)
     enemies: tuple[Row, ...] = ()  # ENEMY_FIELDS values, by id
 
 
@@ -129,6 +130,7 @@ def capture(world: World) -> Snapshot:
             for s in sorted(world.projectiles, key=lambda s: s.id)
         ),
         over_until=world.over_until,
+        lives=world.lives,
         enemies=tuple(tuple(_drawn(getattr(e, f)) for f in ENEMY_FIELDS) for e in world.enemies),
     )
 
@@ -160,6 +162,7 @@ def apply(world: World, snap: Snapshot) -> None:
     world.complete = snap.complete
     world.projectiles = [projectile_from_row(row) for row in snap.projectiles]
     world.over_until = snap.over_until
+    world.lives = snap.lives
     world.enemies = [enemy_from_row(row) for row in snap.enemies]
     place_drops(world)  # (not sent: by the bodies, which are)
 
@@ -260,7 +263,7 @@ POSITIONAL = ("doors", "cubicle_doors", "pickups", "switches", "dispensers")
 # Rows that come and go, `id` first.
 BY_ID = ("players", "projectiles", "enemies")
 # The rest: sent whole when changed.
-SCALARS = ("passes", "flags", "ride", "complete", "over_until")
+SCALARS = ("passes", "flags", "ride", "complete", "over_until", "lives")
 
 
 @dataclass(frozen=True, slots=True)
@@ -295,6 +298,7 @@ class Delta:
     ride: float | None = None
     complete: bool | None = None
     over_until: int | None = None
+    lives: int | None = None
 
 
 def delta(old: Snapshot, new: Snapshot) -> Delta:

@@ -88,7 +88,8 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
         apply_input(world, player, inputs.get(player_id) or idle_input(player))
     positions = [(p.x, p.y) for p in world.players.values()]
     power = POWER in world.flags
-    if world.ride < 0.0 and power and positions and _ready_to_ride(world, positions):
+    playing = world.over_until < 0  # (the lift stops too, the run lost)
+    if playing and world.ride < 0.0 and power and positions and _ready_to_ride(world, positions):
         world.ride = 0.0
         world.events.append(LiftDeparting(world.tick))
     # Doors open for (sliding) and don't shut on enemies either.
@@ -103,7 +104,7 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
         departing=world.ride >= 0.0,
     )
     update_cubicle_doors(world.cubicle_doors, world.config.dt, bodies, world.config.movement.radius)
-    if world.ride >= 0.0 and not world.complete:
+    if playing and world.ride >= 0.0 and not world.complete:
         _ride(world, positions)
     world.tick += 1
 
@@ -124,7 +125,7 @@ def _ride(world: World, positions: list[tuple[float, float]]) -> None:
 def apply_input(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     """One tick of a player's input: look, use, walk and jump, pick up,
     switch weapon and fire. The dead do nothing (shared/combat.py), nor
-    does anyone between deathmatch rounds (they look round, that's all)."""
+    does anyone between deathmatch rounds, or runs (they look round, that's all)."""
     if player.dead:
         return
     if world.over_until >= 0:

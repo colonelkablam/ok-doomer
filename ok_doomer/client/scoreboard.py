@@ -77,6 +77,22 @@ def winner(players: list[PlayerState]) -> PlayerState | None:
     return max(players, key=lambda p: (p.frags, -p.id), default=None)
 
 
+def draw_run_over(pixels: U8Array, won: bool, over_in: float, scale: int = 1) -> None:
+    """The campaign, the run over: lost (the team's lives gone), said across
+    the middle; won, the HUD's banner says so (Hud.complete); and under
+    either, when the next run starts."""
+    w, h = pixels.shape
+    line = 7 * scale
+    again = f"NEW RUN IN {max(1, math.ceil(over_in))}"
+    if won:
+        draw_text(pixels, again, FONT_5X7, w / 2, h // 2 + 2 * line + 2, scale)
+        return
+    stack = TextStack(pixels)
+    mid = h // 2 - 12
+    mid += stack.text("NO LIVES LEFT", w / 2, mid, 2 * scale) + 1
+    stack.text(again, w / 2, mid, scale)
+
+
 def draw_round_over(
     pixels: U8Array, players: list[PlayerState], me: int, over_in: float, scale: int = 1
 ) -> None:

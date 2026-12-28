@@ -143,6 +143,13 @@ class Died(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class LifeGained(Event):
+    """A boss beaten: the team has a life more, `lives` now."""
+
+    lives: int
+
+
+@dataclass(frozen=True, slots=True)
 class EnemyHurt(Event):
     """An enemy took a hit of `amount` from player `by`; `health` what's
     left (0: it's dead, and an EnemyDied follows). `shove`: how hard it
