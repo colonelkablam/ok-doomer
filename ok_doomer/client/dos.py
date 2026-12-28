@@ -211,6 +211,7 @@ class Dos:
             "DIR           LIST THE FILES HERE",
             "CD GAMES      GO TO A DIRECTORY (CD .. BACK)",
             "TYPE A.TXT    READ A FILE",
+            "DOOM          RUN A PROGRAM (.EXE) BY NAME",
             "CLS DATE VER  WHAT THEY SOUND LIKE",
             "EXIT          BACK TO WORK",
         )
