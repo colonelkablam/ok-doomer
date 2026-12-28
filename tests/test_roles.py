@@ -124,6 +124,7 @@ def test_class_look_and_weapon_go_up_the_lift_and_come_back_on_rejoining() -> No
     world = _world()
     ann = world.players[1]
     ann.role, ann.look = "it_guy", "abc"
+    ann.weapons, ann.weapon = "keyboard,fists", "keyboard"
     upstairs = arrive_on_floor(world, MAP)
     there = upstairs.players[1]
     assert (there.role, there.look, there.weapon) == ("it_guy", "abc", "keyboard")

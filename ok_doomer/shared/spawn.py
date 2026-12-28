@@ -11,7 +11,7 @@ from ok_doomer.shared.events import PlayerSpawned
 from ok_doomer.shared.mapfile import Thing, parse_map
 from ok_doomer.shared.modes import DEATHMATCH, GAME_MODES
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.roles import carry_up, come_back, equip
+from ok_doomer.shared.roles import come_back
 from ok_doomer.shared.runs import in_run, lives_for
 from ok_doomer.shared.sim import all_obstacles, move_player, standing_height
 from ok_doomer.shared.world import World, new_world
@@ -132,9 +132,7 @@ def arrive_on_floor(world: World, map_text: str) -> World:
     """The lift's arrived: a new world for the next floor (its map file's
     text: `building.floor_map_text`, as the server sends it), with
     every player in it (at its start, in the lift car they arrive in), each
-    keeping their health, coffee, class (with its weapons, the heavy one's
-    ammo too, the staple gun left behind; alone, every weapon and all
-    ammo: `roles.carry_up`) and charge
+    keeping their health, coffee, class, weapons and ammo, and charge
     (berserk going on). Passes are a floor's own: the new one starts
     without. The team's lives go up too. Anyone dead as it arrives is back
     from it there (`roles.come_back`)."""
@@ -142,7 +140,6 @@ def arrive_on_floor(world: World, map_text: str) -> World:
     arrived = new_world(parse_map(map_text), world.mode, world.config, seed)
     if GAME_MODES[world.mode].runs:  # setting off, the team's counted
         arrived.lives = world.lives if in_run(world) else lives_for(world)
-    classes = GAME_MODES[world.mode].classes
     for before in sorted(world.players.values(), key=lambda p: p.id):
         if before.dead:
             come_back(before, world.config.combat.death_ammo)
@@ -150,8 +147,8 @@ def arrive_on_floor(world: World, map_text: str) -> World:
         player.health, player.coffee, player.role = before.health, before.coffee, before.role
         player.look = before.look
         player.charge, player.boosting = before.charge, before.boosting  # the special, kept
-        equip(player)
-        carry_up(before, player, classes)
+        player.weapons, player.weapon = before.weapons, before.weapon
+        player.ammo = dict(before.ammo)
     return arrived
 
 

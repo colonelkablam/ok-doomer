@@ -411,10 +411,37 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
   one and skip choosing a class.) `--loadout` gives a class its own, full.
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
   its ammo too. Dying, you keep every weapon, and lose a quarter of your
-  ammo (28 Dec 2026; before, dying lost it). The staple gun and staples are
-  still left behind by the lift (not in SINGLE PLAYER, where all of it
-  comes).
+  ammo (28 Dec 2026; before, dying lost it). The staple gun and staples
+  come up too (the user, 28 Dec 2026; before, the lift left them behind).
 - Not in the arena, and bots there don't look for them.
+
+### Weapon levels [draft, 28 Dec 2026: Claude's, for the user to approve]
+
+Agreed (the user, 28 Dec 2026): a weapon found again goes up a level, to
+three, and a level changes how it behaves, not only its damage. The draft:
+
+| Weapon | Level 2 | Level 3 |
+|---|---|---|
+| **Staple gun** (11 damage a second) | fires faster: every 0.6 s, was 0.87 (17 a second) | two staples side by side for one of ammo (33 a second; the nail gun does 50) |
+| **Nail gun** | nails go through the first enemy and hit the next one behind | nails bounce once off walls (a bounced nail never hurts players) |
+| **Disk drive** | a bigger burst: 3 cells, was 2.25 | an enemy that dies frozen bursts too: splash 20 at its middle, freezing for 2 s |
+| **Mop** | the shove goes all round you and is ready in 2 s, was 3 | an enemy shoved into a wall or another enemy takes 30 (a Drone's whole health); so does the one it hits |
+| **Keyboard** | a blocked throw flies back at whoever threw it | a blocked blow freezes whoever struck it for 1 s (not a boss) |
+| **Fists** | none: they're never found, so never go up | |
+
+- Each is meant to sharpen what the weapon's for: the Caretaker's own
+  crowds, close in; the IT Guy's own control. None needs more ammo.
+- Kept for the run, through dying and the lift; a new run starts at 1.
+- **What counts as finding it again**: a boss's drop, or one placed as an
+  upgrade. A plain one lying on a floor only gives the weapon to someone
+  without it. Otherwise floor 1's staple gun would be a free level for
+  everyone who brought theirs up the lift.
+- At level 3 already: a boss doesn't offer it.
+- How many: a class has three weapons to raise, so 6 levels, plus its heavy
+  weapon to find; about one a floor over ten floors gets there. Alone,
+  five weapons take 10 levels, so with one pick a boss you finish some and
+  not others.
+- Shown on the status bar by the ammo, as STAPLES II.
 
 ### Specials [built 22 Dec 2026]
 

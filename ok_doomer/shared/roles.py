@@ -10,9 +10,9 @@ modes with classes (`GameMode.classes`: the campaign, together); deathmatch
 is classless, its mop anyone's, and so is the campaign alone (`modes.SOLO`:
 the Newb throughout, every weapon yours).
 
-You keep your class for the run. Its weapons (the heavy one too: the nail
-gun, the disk drive) come up the lift with you, with their ammo
-(`carry_up`). Dying, you keep every weapon you held, and lose a share of
+You keep your class for the run. Every weapon you hold comes up the lift
+with you, with its ammo (`spawn.arrive_on_floor`; the staple gun too, the
+user, 28 Dec 2026). Dying, you keep every weapon you held, and lose a share of
 your ammo (`come_back`; the user, 28 Dec 2026). A class's ammo is
 its own too (`may_use`): nobody walks off with a box they can't fire.
 """
@@ -77,7 +77,7 @@ def may_use(role: str, ammo: str) -> bool:
 
 
 def kit(role: str) -> tuple[str, ...]:
-    """The weapons a class starts a floor with, whatever it held."""
+    """The weapons a class starts over with (`equip`)."""
     return ROLES[role].kit if role in ROLES else ()
 
 
@@ -111,7 +111,7 @@ def come_back(player: PlayerState, death_ammo: float) -> None:
 
 def equip(player: PlayerState) -> None:
     """Fresh weapons for a player starting over (a deathmatch death, a new
-    round, a new floor): their fists and their class's kit, the kit's best
+    round): their fists and their class's kit, the kit's best
     in hand; no ammo."""
     weapons = BARE_HANDS
     for weapon in kit(player.role):
@@ -119,27 +119,6 @@ def equip(player: PlayerState) -> None:
     best = max(kit(player.role), key=lambda w: WEAPONS[w].rank, default=BARE_HANDS)
     player.weapons, player.weapon = weapons, best
     player.ready_at, player.ammo = 0, {}
-
-
-def carry_up(before: PlayerState, player: PlayerState, classes: bool = True) -> None:
-    """Up the lift: `player`, on the new floor, freshly `equip`ped, keeps
-    what's their class's own of what they held `before`, and its ammo, and
-    has it in hand if they did. Without `classes` (the campaign alone),
-    everything."""
-    if not classes:
-        player.weapons, player.weapon = before.weapons, before.weapon
-        player.ammo = dict(before.ammo)
-        return
-    if before.role not in ROLES:
-        return
-    own = [w for w in held(before.weapons) if w in ROLES[before.role].weapons]
-    for weapon in own:
-        player.weapons = holding(player.weapons, weapon)
-        ammo = WEAPONS[weapon].ammo
-        if ammo:
-            player.ammo[ammo] = before.ammo.get(ammo, 0)
-    if before.weapon in own:
-        player.weapon = before.weapon
 
 
 # The tank: tough, close range (GAME.md): half as much health again,

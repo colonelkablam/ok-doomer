@@ -138,17 +138,17 @@ def test_starting_over_you_have_your_melee_not_your_heavy() -> None:
     assert held(ann.weapons) == ["mop", "fists"] and ann.weapon == "mop" and ann.ammo == {}
 
 
-def test_up_the_lift_you_keep_your_heavy_and_its_ammo_dead_or_not() -> None:
+def test_up_the_lift_you_keep_every_weapon_and_its_ammo_dead_or_not() -> None:
     world, ann = _world()
     ann.role, ann.weapon = "it_guy", "disk_drive"
     ann.weapons = "keyboard,fists,staple_gun,disk_drive"
     ann.ammo = {"staples": 40, "floppies": 7}
     up = arrive_on_floor(world, floor_map_text("1")).players[1]
-    assert held(up.weapons) == ["keyboard", "fists", "disk_drive"]
-    assert up.weapon == "disk_drive" and up.ammo == {"floppies": 7}
+    assert up.weapons == ann.weapons
+    assert up.weapon == "disk_drive" and up.ammo == {"staples": 40, "floppies": 7}
     ann.respawn_at, ann.health = world.tick + 60, 0  # dead as the lift arrives: back, there
     up = arrive_on_floor(world, floor_map_text("1")).players[1]
-    assert held(up.weapons) == ["keyboard", "fists", "disk_drive"] and up.ammo == {"floppies": 6}
+    assert up.weapons == ann.weapons and up.ammo == {"staples": 30, "floppies": 6}
     assert not up.dead and up.health == 80
 
 
