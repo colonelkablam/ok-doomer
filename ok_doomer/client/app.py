@@ -109,8 +109,9 @@ def _play(
     tips = Tips(
         " / ".join(key_name(k) for k in config.controls.boost) or "-",
         " / ".join(key_name(k) for k in config.controls.use) or "-",
+        GAME_MODES[session.mode()].classes,
     )
-    classes = GAME_MODES[session.mode()].classes  # the campaign's tips only
+    campaign = GAME_MODES[session.mode()].runs  # tips are the campaign's only
     show_map = False
     show_scores = False  # F2: the scoreboard, top right (you can play with it up)
     show_net = False  # F3: fps and the connection's stats
@@ -255,7 +256,7 @@ def _play(
         turn, lift = feedback.jolt(now)  # a flinch, a recoil: the view only, not your aim
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
         alive = you is not None and not you.dead
-        if classes:
+        if campaign:
             for tip in tips.update(session.game_map, you, session.power()):
                 hud.say(tip, now, TIP_SECONDS)
         bob.update(

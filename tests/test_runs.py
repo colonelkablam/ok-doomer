@@ -24,6 +24,7 @@ from ok_doomer.shared.protocol import (
 )
 from ok_doomer.shared.runs import in_run
 from ok_doomer.shared.sim import RIDE_SECONDS, step
+from ok_doomer.shared.spawn import arrive_on_floor
 from ok_doomer.shared.world import new_world
 
 SIM = SimConfig(combat=CombatConfig(respawn_seconds=0.1, intermission_seconds=0.5))
@@ -119,10 +120,21 @@ def test_a_lift_going_up_stops_when_the_runs_lost() -> None:
 def test_lives_go_up_the_lift_with_you() -> None:
     server = _server("G")
     _join(server, "ann")
-    server.world.lives = 5
     server.world.ride = RIDE_SECONDS - server.world.config.dt / 2
     _tick(server, 1)
-    assert server.world.map.storey == "1" and server.world.lives == 5
+    assert server.world.map.storey == "1" and server.world.lives == 3  # alone
+    server.world.lives = 5
+    up = arrive_on_floor(server.world, floor_map_text("1"))  # (there's no floor 2 yet)
+    assert up.lives == 5
+
+
+def test_a_life_more_for_each_player_past_the_first() -> None:
+    server = _server("G")
+    for name in ("ann", "bob", "cat", "dan"):
+        _join(server, name)
+    server.world.ride = RIDE_SECONDS - server.world.config.dt / 2
+    _tick(server, 1)
+    assert server.world.map.storey == "1" and server.world.lives == 6
 
 
 def test_a_boss_beaten_is_a_life_more() -> None:

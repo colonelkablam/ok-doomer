@@ -1,6 +1,6 @@
 """Play: python -m ok_doomer.client for the start screen (single player,
 join a game, your name). Straight in, for testing: a map path for
-single-player on it (--mode coop|deathmatch; --loadout caretaker|it_guy|newb
+single-player on it (--mode solo|coop|deathmatch; --loadout caretaker|it_guy|newb
 to start fully armed), or --connect HOST:PORT."""
 
 import argparse
@@ -22,7 +22,11 @@ from ok_doomer.shared.password import ENVIRONMENT
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ok_doomer.client", description=__doc__)
     parser.add_argument("map", nargs="?", type=Path, help="play this map, no start screen")
-    parser.add_argument("--mode", help="coop or deathmatch (default: first the map supports)")
+    parser.add_argument(
+        "--mode",
+        help="solo, coop (alone, with classes) or deathmatch "
+        "(default: solo; coop with a class's --loadout)",
+    )
     parser.add_argument("--name", help="your name (default: the last you used)")
     parser.add_argument("--config", type=Path, help="TOML file overriding client settings")
     parser.add_argument("--seed", type=int, default=0)
@@ -87,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     from ok_doomer.client.session import GameSession
     from ok_doomer.client.settings import load_name
     from ok_doomer.shared.mapfile import MapError, parse_map
-    from ok_doomer.shared.modes import supported_modes
+    from ok_doomer.shared.modes import COOP, GAME_MODES, SOLO, supported_modes
     from ok_doomer.shared.world import ModeNotSupported
 
     name = args.name or load_name()
@@ -102,12 +106,15 @@ def main(argv: list[str] | None = None) -> int:
         else:
             map_text = args.map.read_text(encoding="utf-8")
             modes = supported_modes(parse_map(map_text))
-            mode = args.mode or (modes[0] if modes else "coop")
+            mode = args.mode or (modes[0] if modes else COOP.name)
+            if not args.mode and mode == COOP.name and args.loadout in (None, "newb"):
+                mode = SOLO.name  # alone, there are no classes: unless asked for
             session = LocalSession(map_text, name, mode, args.seed)
             if args.loadout is not None:
                 from ok_doomer.shared.roles import loadout
 
-                loadout(session.player, "" if args.loadout == "newb" else args.loadout)
+                role = "" if args.loadout == "newb" else args.loadout
+                loadout(session.player, role, GAME_MODES[mode].classes)
     except (OSError, MapError, ConfigError, ModeNotSupported, JoinFailed, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

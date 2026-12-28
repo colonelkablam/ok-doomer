@@ -244,11 +244,16 @@ Healing in co-op: the Tea Trolley can also hand a cuppa directly to a team
 mate (a short-range heal on a cooldown), so the healer is useful even when
 the team is spread out.
 
-The default, **the Newb** [planned]: no characteristics of its own, the
-base of everything (what that means exactly: to be filled in). It's who
-you are before choosing a class on the start floor, and who a first-time
-player joining a run mid-way plays (otherwise you play your last run's
-class: DESIGN.md, Runs).
+The default, **the Newb**: no characteristics of its own, the base of
+everything: 100 health, the plain walk, no special. It's who you are
+before choosing a class on the start floor, and who you are throughout in
+SINGLE PLAYER [built 28 Dec 2026, `modes.SOLO`]: no classes there, and
+every weapon you find is yours, its ammo too, both classes' melee and
+heavy weapons in the same hands. Number keys go round what you hold of a
+kind: 1 the keyboard, the mop, fists; 3 the disk drive, the nail gun. All
+of it comes up the lift with you, the staple gun too. With nothing to
+charge, the PCs, servers and clinical bins do nothing for him (the boss's
+PC still has its DOS).
 
 ### Building the two classes [being built, claude/classes: the choosing and the keyboard built 22 Dec 2026]
 
@@ -279,7 +284,6 @@ Decided with the user (20-22 Dec 2026):
   and the boss's office as the Newb (fists only). The staple gun, the
   staples and the red pass are in there too, so nobody passes it by.
 - **Deathmatch stays classless**: the mop is anyone's there, as now.
-- **Joining mid-run**: the class of your last run (DESIGN.md, Runs).
 - **Health and speed** [built 22 Dec 2026, to tune in play; data in
   `shared/roles.py`]: the Newb 100 health at the plain walk (3.5 cells a
   second); the **Caretaker 150**, at 0.9 of it; the **IT Guy 80**, at 1.1
@@ -408,7 +412,8 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
   its ammo too. Dying, you keep every weapon, and lose a quarter of your
   ammo (28 Dec 2026; before, dying lost it). The staple gun and staples are
-  still left behind by the lift.
+  still left behind by the lift (not in SINGLE PLAYER, where all of it
+  comes).
 - Not in the arena, and bots there don't look for them.
 
 ### Specials [built 22 Dec 2026]

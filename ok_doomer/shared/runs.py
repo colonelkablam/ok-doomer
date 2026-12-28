@@ -2,24 +2,30 @@
 
 A run starts as the lift leaves the start floor, and ends with the team out
 of lives, or at the top of what's built. The team shares its lives
-(`World.lives`): each death takes one, and with none left the run's lost,
+(`World.lives`: three, and one for each player past the first, counted as
+the lift leaves): each death takes one, and with none left the run's lost,
 whoever's still standing; a boss beaten gives one. On the start floor, before the
 run, neither counts. Over, everyone stops where they are (`World.over_until`,
 as between deathmatch rounds) and the server then starts the next run
-(server/game.py): the start floor again, everyone new to it (`start_run`).
+(server/game.py): the start floor again, everyone new to it
+(`spawn.start_run`).
 """
 
 from ok_doomer.shared.building import START_FLOOR, next_floor
 from ok_doomer.shared.events import LifeGained
-from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.modes import GAME_MODES
-from ok_doomer.shared.spawn import spawn_player
-from ok_doomer.shared.world import World, new_world
+from ok_doomer.shared.world import World
 
 
 def in_run(world: World) -> bool:
     """Do lives count here: the campaign, past the start floor?"""
     return GAME_MODES[world.mode].runs and world.map.storey != START_FLOOR
+
+
+def lives_for(world: World) -> int:
+    """What the team in `world` sets off with."""
+    combat = world.config.combat
+    return combat.lives + combat.lives_per_player * max(0, len(world.players) - 1)
 
 
 def run_over(world: World) -> bool:
@@ -57,13 +63,3 @@ def check_run(world: World) -> None:
 def _end(world: World) -> None:
     pause = round(world.config.combat.intermission_seconds * world.config.tick_rate)
     world.over_until = world.tick + max(1, pause)
-
-
-def start_run(world: World, map_text: str) -> World:
-    """A new run on the start floor (`map_text`): a new world with everyone
-    in it, keeping only who they are (id, name, look)."""
-    seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
-    fresh = new_world(parse_map(map_text), world.mode, world.config, seed)
-    for before in sorted(world.players.values(), key=lambda p: p.id):
-        spawn_player(fresh, before.id, before.name).look = before.look
-    return fresh

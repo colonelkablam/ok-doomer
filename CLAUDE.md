@@ -13,7 +13,7 @@ the [built]/[planned] markers in GAME.md).
   request, so it always holds the last finished milestone.
 - Active branch: `claude/run-rules` (0.8.0.dev0): the run's rules, agreed 28
   Dec 2026 (DESIGN.md, "Runs"), on the floors there are, a step at a time:
-  shared lives and dying [built]; solo as the Newb; upgrades and boss drops;
+  shared lives and dying [built]; solo as the Newb [built]; upgrades and boss drops;
   co-op (joining only on the ground floor, enemies by team size). Next, per
   the roadmap (re-planned with the user 25 and 28 Dec 2026):
   `claude/generator` (7, 0.9: floors 1-10 generated, 1-2

@@ -9,9 +9,10 @@ import math
 
 from ok_doomer.shared.events import PlayerSpawned
 from ok_doomer.shared.mapfile import Thing, parse_map
-from ok_doomer.shared.modes import GAME_MODES
+from ok_doomer.shared.modes import DEATHMATCH, GAME_MODES
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import carry_up, come_back, equip
+from ok_doomer.shared.runs import in_run, lives_for
 from ok_doomer.shared.sim import all_obstacles, move_player, standing_height
 from ok_doomer.shared.world import World, new_world
 
@@ -36,7 +37,7 @@ def place_player(world: World, player: PlayerState) -> None:
     the way there, beside it (as far as walls and furniture allow); if
     there's no room anywhere near, on it anyway."""
     spawns = world.map.things_of_type(GAME_MODES[world.mode].spawn_thing)
-    if world.mode == "coop":
+    if world.mode != DEATHMATCH.name:
         spot = spawns[0]
     else:
         others = [p for p in world.players.values() if p is not player and not p.dead]
@@ -132,13 +133,16 @@ def arrive_on_floor(world: World, map_text: str) -> World:
     text: `building.floor_map_text`, as the server sends it), with
     every player in it (at its start, in the lift car they arrive in), each
     keeping their health, coffee, class (with its weapons, the heavy one's
-    ammo too: `roles.carry_up`; the staple gun is left behind) and charge
+    ammo too, the staple gun left behind; alone, every weapon and all
+    ammo: `roles.carry_up`) and charge
     (berserk going on). Passes are a floor's own: the new one starts
     without. The team's lives go up too. Anyone dead as it arrives is back
     from it there (`roles.come_back`)."""
     seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
     arrived = new_world(parse_map(map_text), world.mode, world.config, seed)
-    arrived.lives = world.lives
+    if GAME_MODES[world.mode].runs:  # setting off, the team's counted
+        arrived.lives = world.lives if in_run(world) else lives_for(world)
+    classes = GAME_MODES[world.mode].classes
     for before in sorted(world.players.values(), key=lambda p: p.id):
         if before.dead:
             come_back(before, world.config.combat.death_ammo)
@@ -147,5 +151,15 @@ def arrive_on_floor(world: World, map_text: str) -> World:
         player.look = before.look
         player.charge, player.boosting = before.charge, before.boosting  # the special, kept
         equip(player)
-        carry_up(before, player)
+        carry_up(before, player, classes)
     return arrived
+
+
+def start_run(world: World, map_text: str) -> World:
+    """A new run on the start floor (`map_text`): a new world with everyone
+    in it, keeping only who they are (id, name, look)."""
+    seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
+    fresh = new_world(parse_map(map_text), world.mode, world.config, seed)
+    for before in sorted(world.players.values(), key=lambda p: p.id):
+        spawn_player(fresh, before.id, before.name).look = before.look
+    return fresh

@@ -80,11 +80,12 @@ a game you joined, or left it? REJOIN on the start screen, under LAST GAME,
 puts you back where you were, for as long as its countdown runs (30 s).
 
 Options: a map path as the first argument plays it straight away (no start
-screen), as does `--connect HOST:PORT`; `--mode coop|deathmatch`, `--name`,
+screen), as does `--connect HOST:PORT`; `--mode solo|coop|deathmatch`, `--name`,
 `--config client.toml` (see `client.example.toml`). For testing, with a map:
 `--loadout caretaker|it_guy|newb` starts you as that class with every weapon
 you may hold and full ammo, health, coffee and charge (e.g.
-`maps/floor1.map --mode coop --loadout caretaker`).
+`maps/floor1.map --loadout caretaker`; `newb` plays it as SINGLE PLAYER
+does, no classes and every weapon yours).
 
 ## Play (Windows)
 

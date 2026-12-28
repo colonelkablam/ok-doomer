@@ -5,8 +5,8 @@ A player holds weapons (`PlayerState.weapons`, picked up by walking over
 them: shared/sim.py), has one in hand (`weapon`), and fires it while the
 fire button's held, once each cooldown (`ready_at`, a world tick).
 Switching (a number key) costs SWITCH_SECONDS before it fires. You spawn
-with your fists (BARE_HANDS), in hand; dying, you lose what you held but
-them (11 Dec 2026: "a default punch"). Two weapons can share a number key,
+with your fists (BARE_HANDS), in hand; dying in deathmatch, you lose what
+you held but them (11 Dec 2026: "a default punch"). Two weapons can share a number key,
 as Doom's fist and chainsaw do: the key takes the better (`rank`), pressed
 again the other.
 
@@ -165,7 +165,7 @@ KEYBOARD = register_weapon(
         arc=25.0,
         sweep=(0.2, 0.7),
         title="the keyboard",
-        rank=2,  # key 1 takes it before your fists (nobody holds it and the mop)
+        rank=2,  # key 1 takes it before your fists (held with the mop: only alone)
         # Right-click, held: a block (the user, 23 Dec 2026), the keyboard up
         # in front of you: 70% of a blow, all of a thrown thing.
         alt="block",
@@ -238,7 +238,7 @@ DISK_DRIVE = register_weapon(
         splash=20,
         blast=2.25,
         stun=2.0,
-        rank=1,  # (nobody holds both, but a slot's ranks differ)
+        rank=1,  # (both held, alone: key 3 takes it first)
     )
 )
 

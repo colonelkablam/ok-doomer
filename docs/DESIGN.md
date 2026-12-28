@@ -735,15 +735,16 @@ Choices still open are marked [open].
 **Built** (`claude/run-rules`, 28 Dec 2026; `shared/runs.py`, and
 `GameServer._new_run`): the shared lives, dying, and a run's end and
 restart, on the two floors there are. Lives count from the moment the lift
-leaves the ground floor: dying there takes none (it takes ammo, as
-anywhere), and a boss beaten there gives none. The third death ends the
-run for everyone, whoever's still standing; 8 s, then all are back on the
+leaves the ground floor, the team counted then: three, and one more for
+each player past the first (`lives_per_player`; the user, 28 Dec 2026).
+Dying on the ground floor takes none (it takes ammo, as anywhere), and a
+boss beaten there gives none. The last life lost ends the run for everyone, whoever's still standing; 8 s, then all are back on the
 ground floor as Newbs with nothing, their looks kept. Reaching the top of
 what's built does the same. The server empty for `rejoin_seconds` (30)
 starts a new run too, its log counting down. A map that isn't one of the
 building's floors restarts itself. Between runs `World.over_until` is set,
 as between deathmatch rounds: nobody moves or is hurt, the enemies and the
-lift stop. `World.lives` is in the snapshot (protocol 24). Rejoining on
+lift stop. `World.lives` is in the snapshot. Rejoining on
 the same floor keeps your weapons and ammo; left while dead, you're back
 at its lobby, the ammo paid.
 
@@ -787,9 +788,11 @@ at its lobby, the ammo paid.
 - **Shared lives** (decided 27 Dec 2026) [built]: the team has one pool for the
   run. Dying takes one and you're back in the lobby; with none left, the
   run's lost. The same rule alone or together (it replaces "the whole
-  team dead", which alone was your first death). Three, and one more for
-  each boss beaten (agreed 28 Dec 2026; to tune in play).
-- **Alone: the Newb, and any weapon** (the user, 27 Dec 2026). SINGLE
+  team dead", which alone was your first death). Three, one more for each
+  player past the first, and one more for each boss beaten (agreed 28 Dec 2026; to tune in play).
+- **Alone: the Newb, and any weapon** (the user, 27 Dec 2026) [built 28 Dec
+  2026: a mode of its own, `modes.SOLO`, never hosted; `--mode coop` with a
+  map still plays alone with classes, for testing]. SINGLE
   PLAYER (the menu's choice, not being alone on a server) has no classes:
   100 health, the plain walk, and every weapon you find is yours. Classes,
   their stats and weapons are co-op's: chosen on the ground floor, kept

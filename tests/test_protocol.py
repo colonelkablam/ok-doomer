@@ -254,6 +254,7 @@ SCHEMAS = {
     22: "58349fbc47058dce",  # right-click: block and shove (PlayerInput.alt, Shoved, Blocked...)
     23: "2eedaae152134453",  # the heavy weapons: Exploded, EnemyStunned
     24: "b7ba7b843fee2672",  # runs: the team's lives, LifeGained
+    25: "853638ece93f1f19",  # lives_per_player
 }
 
 

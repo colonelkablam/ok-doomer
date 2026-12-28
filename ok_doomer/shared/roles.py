@@ -6,8 +6,9 @@ universal weapons) and becomes a class by picking up its weapon: the mop
 makes you the Caretaker, the keyboard the IT Guy (the ground floor's store
 cupboard holds both: decided 22 Dec 2026). A class's weapons are its own:
 once you're one class, the other's stay where they lie for you. Only in
-modes with classes (`GameMode.classes`: the campaign); deathmatch is
-classless, its mop anyone's.
+modes with classes (`GameMode.classes`: the campaign, together); deathmatch
+is classless, its mop anyone's, and so is the campaign alone (`modes.SOLO`:
+the Newb throughout, every weapon yours).
 
 You keep your class for the run. Its weapons (the heavy one too: the nail
 gun, the disk drive) come up the lift with you, with their ammo
@@ -120,10 +121,15 @@ def equip(player: PlayerState) -> None:
     player.ready_at, player.ammo = 0, {}
 
 
-def carry_up(before: PlayerState, player: PlayerState) -> None:
+def carry_up(before: PlayerState, player: PlayerState, classes: bool = True) -> None:
     """Up the lift: `player`, on the new floor, freshly `equip`ped, keeps
     what's their class's own of what they held `before`, and its ammo, and
-    has it in hand if they did."""
+    has it in hand if they did. Without `classes` (the campaign alone),
+    everything."""
+    if not classes:
+        player.weapons, player.weapon = before.weapons, before.weapon
+        player.ammo = dict(before.ammo)
+        return
     if before.role not in ROLES:
         return
     own = [w for w in held(before.weapons) if w in ROLES[before.role].weapons]
@@ -165,10 +171,10 @@ IT_GUY = register_role(
 )
 
 
-def loadout(player: PlayerState, role: str) -> None:
+def loadout(player: PlayerState, role: str, classes: bool = True) -> None:
     """For testing (the user, 23 Dec 2026: "go to level 1 fully loaded"):
     make a player `role` ("" the Newb) with every weapon they may hold (the
-    class's and anyone's), full ammo, health, coffee and charge. Single
+    class's and anyone's; without `classes`, the lot), full ammo, health, coffee and charge. Single
     player only (`python -m ok_doomer.client MAP --loadout ROLE`): a server
     has no way to ask for it."""
     if role and role not in ROLES:
@@ -176,11 +182,13 @@ def loadout(player: PlayerState, role: str) -> None:
     player.role = role
     weapons = BARE_HANDS
     for name in WEAPONS:
-        if role_of(name) in (None, role or None):
+        if not classes or role_of(name) in (None, role or None):
             weapons = holding(weapons, name)
     player.weapons = weapons
     player.weapon = max(held(weapons), key=lambda n: WEAPONS[n].rank)
-    player.ammo = {ammo: most for ammo, most in AMMO_MAX.items() if may_use(role, ammo)}
+    player.ammo = {
+        ammo: most for ammo, most in AMMO_MAX.items() if not classes or may_use(role, ammo)
+    }
     player.health = max_health(role)
     player.coffee = MAX_COFFEE
     player.charge = MAX_CHARGE if role else 0

@@ -55,10 +55,10 @@ from ok_doomer.shared.protocol import (
     Update,
     Welcome,
 )
-from ok_doomer.shared.runs import check_run, run_over, start_run
+from ok_doomer.shared.runs import check_run, run_over
 from ok_doomer.shared.sim import idle_input, step
 from ok_doomer.shared.snapshot import Delta, Snapshot, capture, delta
-from ok_doomer.shared.spawn import arrive_on_floor, return_player, spawn_player
+from ok_doomer.shared.spawn import arrive_on_floor, return_player, spawn_player, start_run
 from ok_doomer.shared.world import World, drain_events, new_world
 
 log = logging.getLogger(__name__)

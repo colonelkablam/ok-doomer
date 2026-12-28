@@ -345,6 +345,11 @@ made floors alike:
   - **Where**: about a third of the boxes in or by the boss's room, the
     rest on the way. The IT Guy carries 25 floppies at most (1000), less
     than a boss of 600 needs, so some must be there.
+  - **The Newb, alone** [open]: he takes both classes' boxes and has no
+    charge. On floor 1 that's 2600 damage of ammo, against the 1190 (the
+    Caretaker's count) to 1490 (the IT Guy's) he'd need: about twice, where
+    the rule is 1 to 1.5. Left so till it's been played; if it's too easy,
+    fewer boxes alone.
   - Not solved: two players of one class share its boxes, and a boss has
     300 more health for each player past the first. The generator should
     count the players when it places them.

@@ -45,7 +45,7 @@ def _keys(menu: Menu, *keys: int | str) -> object:
 
 
 def test_single_player_and_quit() -> None:
-    assert _keys(Menu("ann"), pygame.K_RETURN, pygame.K_RETURN) == SinglePlayer("coop")
+    assert _keys(Menu("ann"), pygame.K_RETURN, pygame.K_RETURN) == SinglePlayer("solo")
     assert _keys(Menu("ann"), pygame.K_UP, pygame.K_RETURN) == Quit()  # round the top
     assert _keys(Menu("ann"), pygame.K_ESCAPE) == Quit()
 

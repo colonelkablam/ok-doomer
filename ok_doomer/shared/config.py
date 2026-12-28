@@ -51,9 +51,11 @@ class CombatConfig:
     """Damage, death and scoring (shared/combat.py)."""
 
     respawn_seconds: float = 3.0  # dead this long, then back in
-    # The campaign's runs (shared/runs.py): the team's shared lives, and the
-    # share of each ammo that dying costs.
+    # The campaign's runs (shared/runs.py): the team's shared lives,
+    # and more for each player past the first; the share of each ammo that
+    # dying costs.
     lives: int = 3
+    lives_per_player: int = 1
     death_ammo: float = 0.25
     frag_limit: int = 10  # deathmatch: first to this many wins
     # A deathmatch round won, or a run over: this long before the next.

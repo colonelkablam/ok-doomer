@@ -45,6 +45,7 @@ from ok_doomer.shared.building import arena_map_text, floor_map_text
 from ok_doomer.shared.looks import DEFAULT as DEFAULT_LOOK
 from ok_doomer.shared.looks import OPTIONS, Look
 from ok_doomer.shared.looks import parse as parse_look
+from ok_doomer.shared.modes import SOLO
 from ok_doomer.shared.protocol import DISCOVERY_PORT
 from ok_doomer.version import VERSION
 
@@ -79,7 +80,7 @@ INDENT = 12  # REJOIN, under its heading
 
 @dataclass(frozen=True, slots=True)
 class SinglePlayer:
-    mode: str = "coop"  # the campaign (shared/modes.py names it co-op)
+    mode: str = SOLO.name  # the campaign, alone (shared/modes.py)
     bots: int = 0  # deathmatch: how many bots play (shared/bots.py)
 
 
@@ -352,7 +353,7 @@ class Menu:
                 self.go("bots")
                 return None
             if self.screen == "single":
-                return SinglePlayer(mode)
+                return SinglePlayer(SOLO.name)  # (the campaign: classes are co-op's)
             return HostGame(mode, password=self.host_password)
         if action.startswith("bots "):
             bots = int(action.split()[1])
