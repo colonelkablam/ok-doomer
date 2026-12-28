@@ -828,10 +828,18 @@ at its lobby, the ammo paid.
 - **The run's schedule** (the user, 27 Dec 2026): broad rules for which
   weapons, how much ammo, coffee and health each of the ten floors has;
   each floor generated to them as it's needed. Claude's proposal: about
-  one weapon or upgrade a floor, the main one dropped by the boss.
+  one weapon or upgrade a floor, the main one dropped by the boss. From
+  another plan agreed the same day (`claude/solo-upgrades`, never merged:
+  its levels, its half of your ammo on dying and its fixed table of which
+  weapon on which floor gave way to what's built): a *new* weapon lies
+  before the floor's boss, to use on them, an *upgrade* comes from the
+  boss; and a floor has ammo only for weapons you could have by then,
+  alone sharing what it needs between nails and floppies, not doubling it.
 - **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
   replacing "dying, you lose your heavy weapon") [built]; it costs a shared life and a quarter of each ammo you carry (agreed 28
-  Dec 2026).
+  Dec 2026), but you come back with at least a box's worth for each gun
+  you hold (20 staples, 40 nails, 5 floppies; the user, 28 Dec 2026)
+  [built: `roles.come_back`].
 - **Weapon keys** go by kind: 1 melee, 2 the staple gun, 3 heavy, any new
   kind (traps, explosives) the next; pressed again, the next you hold of
   that kind (`weapons.in_slot`, built).
@@ -850,7 +858,9 @@ at its lobby, the ammo paid.
   class's basic starting weapon (decided; GAME.md, Player characters).
 - **Choosing a class**: on the start floor, by taking the class's melee
   weapon in the store cupboard (decided 22 Dec 2026, replacing the menu
-  choice of 20 Dec: GAME.md, Player characters).
+  choice of 20 Dec: GAME.md, Player characters). The lift waits until
+  everyone has one (28 Dec 2026) [built: `sim._classless`, the event
+  `LiftWaiting`, protocol 27; only where the map has a class weapon].
 - **The run's floors** (decided 20 Dec 2026): the ground floor (made),
   floors 1-10 generated (only 1-2 while in development), floor 11 the
   boss floor, made. Each floor has a small boss of its own, holding the

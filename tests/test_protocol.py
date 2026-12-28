@@ -256,6 +256,7 @@ SCHEMAS = {
     24: "b7ba7b843fee2672",  # runs: the team's lives, LifeGained
     25: "853638ece93f1f19",  # lives_per_player
     26: "e407b3319c07be63",  # weapon levels, what bosses drop
+    27: "b636c9354736460c",  # the lift waiting for classes
 }
 
 

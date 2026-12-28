@@ -275,6 +275,14 @@ Decided with the user (20-22 Dec 2026):
   mop, only the IT Guy the keyboard; the same for the nail gun and the
   disk drive, and in the campaign for their ammo: nobody walks off with
   a box they can't fire).
+- **Playing alone** there are no classes, so the store cupboard has only
+  the mop, unlabelled; the keyboard's in the server room, in a spotlight
+  (the user, 28 Dec 2026) [built]: something to find each side of the red
+  door.
+- **The lift waits for classes** (the user, 28 Dec 2026) [built]: in co-op
+  it won't leave the ground floor until everyone has one. Everyone aboard
+  is told who it's waiting for, every 5 s. Two of the same class are
+  allowed.
 - **Choosing your class: in the store cupboard** [built] (22 Dec 2026, replacing
   the menu choice of 20 Dec): the ground floor's print room is now the
   store cupboard, behind the green pass. The mop and the keyboard hang
@@ -292,7 +300,8 @@ Decided with the user (20-22 Dec 2026):
   is what he has over the Caretaker). Becoming a class scales your
   health to its most (full stays full, half stays half); you come back
   from dying with your class's full health and every weapon you held, less
-  a quarter of your ammo (28 Dec 2026: "Lives", DESIGN.md, "Runs"), and the water cooler, the
+  a quarter of your ammo, but with at least a box's worth for each gun (28
+  Dec 2026: "Lives", DESIGN.md, "Runs"), and the water cooler, the
   vending machine and the like fill you to it.
 - **Specials: charge from the office, spent going berserk** [built 22
   Dec 2026; the user's design, the numbers to balance in play; code in
@@ -411,7 +420,7 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
   one and skip choosing a class.) `--loadout` gives a class its own, full.
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
   its ammo too. Dying, you keep every weapon, and lose a quarter of your
-  ammo (28 Dec 2026; before, dying lost it). The staple gun and staples
+  ammo (never below a box's worth for each gun; 28 Dec 2026; before, dying lost it). The staple gun and staples
   come up too (the user, 28 Dec 2026; before, the lift left them behind).
 - Not in the arena, and bots there don't look for them.
 

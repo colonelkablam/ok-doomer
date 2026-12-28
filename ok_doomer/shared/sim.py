@@ -13,7 +13,7 @@ and bump your head on ceilings.
 import math
 from collections.abc import Iterable, Mapping
 
-from ok_doomer.shared.building import next_floor
+from ok_doomer.shared.building import START_FLOOR, next_floor
 from ok_doomer.shared.collision import (
     Obstacle,
     ThinWall,
@@ -41,6 +41,7 @@ from ok_doomer.shared.events import (
     LiftCalled,
     LiftDeparting,
     LiftNoPower,
+    LiftWaiting,
     PassPickedUp,
     Refreshed,
     RummageStarted,
@@ -76,6 +77,7 @@ from ok_doomer.shared.weapons import (
 from ok_doomer.shared.world import World
 
 TAU = math.tau
+TELL_AGAIN = 5.0  # seconds between saying who the lift's waiting for
 RIDE_SECONDS = 2.5  # the lift ride up a floor, doors shut
 PICKUP_RETURN_SECONDS = 30.0  # deathmatch: a taken ammo box or coffee is back this long after
 _EPS = 1e-9
@@ -94,8 +96,13 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
     power = POWER in world.flags
     playing = world.over_until < 0  # (the lift stops too, the run lost)
     if playing and world.ride < 0.0 and power and positions and _ready_to_ride(world, positions):
-        world.ride = 0.0
-        world.events.append(LiftDeparting(world.tick))
+        waiting = _classless(world)
+        if not waiting:
+            world.ride = 0.0
+            world.events.append(LiftDeparting(world.tick))
+        elif world.tick >= world.tell_waiting:
+            world.tell_waiting = world.tick + round(TELL_AGAIN * world.config.tick_rate)
+            world.events.append(LiftWaiting(world.tick, waiting))
     # Doors open for (sliding) and don't shut on enemies either.
     bodies = positions + [(e.x, e.y) for e in world.enemies if not e.dead]
     update_doors(
@@ -507,6 +514,15 @@ def _ready_to_ride(world: World, positions: list[tuple[float, float]]) -> bool:
         and door.unlocked_by(world.passes)
     }
     return all((math.floor(x), math.floor(y)) in ready for x, y in positions)
+
+
+def _classless(world: World) -> tuple[str, ...]:
+    """Who the lift waits for on the start floor: with classes, whoever
+    hasn't one yet (the user, 28 Dec 2026), if there are any to be had."""
+    here = world.map.storey == START_FLOOR and GAME_MODES[world.mode].classes
+    if not here or all(p.weapon is None or role_of(p.weapon) is None for p in world.pickups):
+        return ()
+    return tuple(p.name for p in world.players.values() if p.role == NEWB)
 
 
 def body_height(player: PlayerState, move: MovementConfig) -> float:

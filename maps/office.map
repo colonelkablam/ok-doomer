@@ -350,15 +350,16 @@ poster          26.5  3.17  0     kind=store at=e
 # own spotlight (on a battery: lit in the dark before the power's back),
 # the mop under CARETAKER and the keyboard under IT GUY, either side of
 # the way in; take one and you're that class for the run (the other's then
-# not yours: shared/roles.py). Filing cabinets along the north wall, three
+# not yours: shared/roles.py). Playing alone there are no classes: only the
+# mop's here, unlabelled, and the keyboard's by the servers. Filing cabinets along the north wall, three
 # boxes of staples on them; on the south wall's, the facilities (red)
 # pass. A mop bucket, a bin.
 spotlight       30.55 1.5   0
 mop             30.55 1.5   0
-poster          30.5  1.5   0     kind=caretaker at=e
-spotlight       30.55 3.5   0
-keyboard        30.55 3.5   180
-poster          30.5  3.5   0     kind=it_guy at=e
+poster          30.5  1.5   0     kind=caretaker at=e alone=no
+spotlight       30.55 3.5   0     alone=no
+keyboard        30.55 3.5   180   alone=no
+poster          30.5  3.5   0     kind=it_guy at=e alone=no
 filing_cabinet  28.32 1.5   0     at=n
 filing_cabinet  28.66 1.5   0     at=n
 filing_cabinet  29.0  1.5   0     at=n
@@ -568,6 +569,9 @@ server          30.5  15.87 0     kind=disk at=e
 server          30.5  16.25 0     kind=tape at=e
 server          30.5  16.63 0     kind=disk at=e
 server          30.5  17.01 0     kind=tape at=e
+# Playing alone, the keyboard's here, spotlit in front of the servers (28 Dec 2026)
+spotlight       29.5  15.7  0     alone=yes
+keyboard        29.5  15.7  180   alone=yes
 poster          25.17 14.5  0     kind=accident at=n
 ceiling_light   27.5  15.5  0
 exit_sign       29.5  19.02 90

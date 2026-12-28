@@ -56,6 +56,11 @@ units at most). Anything higher with no stairs is unreachable.
 
 ## Things
 
+Any thing can say `alone=yes` (there only when playing alone) or `alone=no`
+(never then), for a floor that differs with classes and without
+(`world.for_mode`; the ground floor's keyboard, 28 Dec 2026). The map
+checker walks such a floor both ways.
+
 | Thing | Purpose | Rules |
 |---|---|---|
 | `coop_start` | Where co-op players arrive | Exactly 1 for co-op. On open floor or a raised floor, never in a full wall. The first player stands on it, the others beside it as walls allow (`shared/spawn.py`), so leave a body width (half a cell) clear round it. In a lift car there's no room beside: arriving players share the spot (harmless while players don't collide; a wider car if that changes) |

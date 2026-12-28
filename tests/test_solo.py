@@ -4,16 +4,19 @@ throughout, and every weapon and ammo box is yours, kept up the lift."""
 import subprocess
 import sys
 
+import pytest
+
 from ok_doomer.client.local import LocalSession
 from ok_doomer.client.tips import Tips
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.combat import hurt, respawn_due
-from ok_doomer.shared.mapfile import load_map, parse_map
+from ok_doomer.shared.mapfile import GameMap, MapError, format_map, load_map, parse_map
 from ok_doomer.shared.modes import SOLO, supported_modes
 from ok_doomer.shared.player import PlayerInput, PlayerState
-from ok_doomer.shared.roles import NEWB, loadout
+from ok_doomer.shared.roles import NEWB, come_back, loadout
 from ok_doomer.shared.sim import step
 from ok_doomer.shared.spawn import arrive_on_floor, spawn_player
+from ok_doomer.shared.validate import check_map
 from ok_doomer.shared.weapons import AMMO_MAX, WEAPONS, held
 from ok_doomer.shared.world import World, new_world
 
@@ -101,3 +104,64 @@ def test_tips_name_no_class_but_do_say_what_right_click_does() -> None:
     assert tips.update(office, you, power=True) == ["RIGHT CLICK: BLOCK WITH THE KEYBOARD"]
     you.weapon = "mop"
     assert tips.update(office, you, power=True) == []
+
+
+def test_alone_the_cupboard_has_only_the_mop_and_the_servers_the_keyboard() -> None:
+    office = load_map("maps/office.map")
+    solo, coop = (new_world(office, mode).map for mode in (SOLO.name, "coop"))
+    labels = {"caretaker", "it_guy"}
+
+    def there(game_map: GameMap) -> tuple[list[float], list[float], set[str | None]]:
+        mops, keyboards = (
+            [t.x for t in game_map.things if t.type == k] for k in ("mop", "keyboard")
+        )
+        return mops, keyboards, {t.prop("kind") for t in game_map.things_of_type("poster")} & labels
+
+    assert there(coop) == ([30.55], [30.55], labels)
+    assert there(solo) == ([30.55], [29.5], set())
+    (keyboard,) = solo.things_of_type("keyboard")
+    assert keyboard.y > 14  # the server room
+    for game_map in (solo, coop):  # each lit
+        for thing in (*game_map.things_of_type("mop"), *game_map.things_of_type("keyboard")):
+            spots = [(s.x, s.y) for s in game_map.things_of_type("spotlight")]
+            assert (thing.x, thing.y) in spots
+        assert len(spots) == 2
+    assert new_world(office, "deathmatch").map.things == coop.things
+
+
+def test_both_ends_play_the_same_things() -> None:
+    session = LocalSession(floor_map_text("G"), "ann", SOLO.name)
+    assert session.game_map.things == session.world.map.things
+    assert session.game_map.things_of_type("keyboard")[0].x == 29.5
+
+
+def test_a_map_says_yes_or_no_and_keeps_it() -> None:
+    text = ROOM + "\nmop 2.5 1.5 0 alone=yes\n"
+    assert format_map(parse_map(text)).count("alone=yes") == 1
+    with pytest.raises(MapError, match="expected yes or no"):
+        parse_map(ROOM + "\nmop 2.5 1.5 0 alone=maybe\n")
+
+
+def test_the_checker_checks_a_floor_alone_too() -> None:
+    lost = ROOM.replace("exit 12.5 1.5 0", "exit 12.5 1.5 0 alone=no")
+    assert any(p.startswith("solo: ") for p in check_map(parse_map(lost)))
+    assert not any(p.startswith("coop: ") for p in check_map(parse_map(lost)))
+
+
+@pytest.mark.parametrize(
+    "ammo, after",
+    [
+        ({}, {"staples": 20, "nails": 40, "floppies": 5}),
+        ({"staples": 21, "nails": 41, "floppies": 8}, {"staples": 20, "nails": 40, "floppies": 6}),
+        ({"staples": 40, "nails": 80, "floppies": 2}, {"staples": 30, "nails": 60, "floppies": 5}),
+    ],
+)
+def test_back_from_dying_theres_a_box_at_least_for_each_gun(
+    ammo: dict[str, int], after: dict[str, int]
+) -> None:
+    you = PlayerState(1, "ann", 0.0, 0.0, 0.0, weapons=",".join(WEAPONS), ammo=dict(ammo))
+    come_back(you, 0.25)
+    assert you.ammo == after
+    bare = PlayerState(1, "ann", 0.0, 0.0, 0.0, weapons="fists,mop")
+    come_back(bare, 0.25)
+    assert not bare.ammo  # no gun, no box

@@ -21,7 +21,15 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.pickups import MAX_CHARGE, MAX_COFFEE
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.weapons import AMMO_MAX, BARE_HANDS, LEVELS, WEAPONS, held, holding
+from ok_doomer.shared.weapons import (
+    AMMO_MAX,
+    AMMO_PICKUPS,
+    BARE_HANDS,
+    LEVELS,
+    WEAPONS,
+    held,
+    holding,
+)
 
 NEWB = ""  # no class yet
 NEWB_HEALTH = 100  # the Newb's most health, and the measure of the rest
@@ -103,10 +111,14 @@ def become(player: PlayerState, role: str) -> None:
 def come_back(player: PlayerState, death_ammo: float) -> None:
     """Back from dying in the campaign: full health, no coffee, the weapons
     they held, less `death_ammo` of each ammo (rounded down: the last
-    few aren't taken)."""
+    few aren't taken), but at least a box's worth for each gun (the user,
+    28 Dec 2026), so nobody's back in a fight with nothing to fire."""
     player.respawn_at = -1
     player.health, player.coffee, player.ready_at = max_health(player.role), 0, 0
     player.ammo = {ammo: n - int(n * death_ammo) for ammo, n in player.ammo.items()}
+    for ammo, box in AMMO_PICKUPS.values():
+        if any(WEAPONS[w].ammo == ammo for w in held(player.weapons)):
+            player.ammo[ammo] = max(box, player.ammo.get(ammo, 0))
 
 
 def equip(player: PlayerState) -> None:

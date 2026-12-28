@@ -81,6 +81,7 @@ WORLD_NOT_SENT = {
     "next_id": "the server's alone: it numbers what comes and goes",
     "returns": "the server's alone: when taken pickups come back",
     "aftermath": "the server's alone: done with by the next tick",
+    "tell_waiting": "the server's alone: its event is what's sent",
     "minds": "the server's alone: what enemies know (what they do about it is sent)",
     "routes": "the server's alone: where enemies' ways go (worked out from the map)",
     "obstacle_cells": "a lookup made from the map's furniture (by each end itself)",

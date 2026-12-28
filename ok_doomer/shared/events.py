@@ -83,6 +83,14 @@ class SwitchThrown(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class LiftWaiting(Event):
+    """Everyone's aboard, but the lift won't leave the start floor until
+    these players have a class."""
+
+    names: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class LiftNoPower(Event):
     """A player pressed a lift's call button with the power off."""
 

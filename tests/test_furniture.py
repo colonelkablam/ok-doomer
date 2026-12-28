@@ -137,8 +137,9 @@ def test_the_red_pass_on_the_store_cupboards_cabinet_can_be_reached_from_the_fro
 def test_the_store_cupboard_shows_each_class_weapon_spotlit_under_its_label() -> None:
     from ok_doomer.shared.mapfile import load_map
     from ok_doomer.shared.roles import ROLES
+    from ok_doomer.shared.world import for_mode
 
-    office = load_map("maps/office.map")
+    office = for_mode(load_map("maps/office.map"), "coop")
     labels = {t.prop("kind"): t for t in office.things_of_type("poster")}
     spots = office.things_of_type("spotlight")
     for role in ROLES.values():

@@ -468,6 +468,11 @@ def _parse_props(lineno: int, type_name: str, tokens: list[str]) -> tuple[tuple[
                 )
             props.append((key, value))
             continue
+        if key == "alone":  # any thing: only playing alone, or never (`for_mode`)
+            if value not in ("yes", "no"):
+                raise MapError(f"line {lineno}: {type_name} alone={value!r}: expected yes or no")
+            props.append((key, value))
+            continue
         if key not in allowed:
             known = ", ".join(sorted(allowed)) or "none"
             raise MapError(f"line {lineno}: {type_name} has no property {key!r} (has: {known})")

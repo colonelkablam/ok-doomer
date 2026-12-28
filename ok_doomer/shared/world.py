@@ -1,7 +1,7 @@
 """The World: everything that changes during play, plus the static map."""
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ok_doomer.shared.collision import Obstacle
 from ok_doomer.shared.config import SimConfig
@@ -86,15 +86,26 @@ class World:
     # What the enemies' own moves did to them, for the next tick's hits
     # (attacks.resolve_attacks): (enemy id, by player, damage, seconds frozen).
     aftermath: list[tuple[int, int, int, float]] = field(default_factory=list)
+    # When everyone may next be told who the lift's waiting for (sim.py).
+    tell_waiting: int = 0
 
 
 class ModeNotSupported(ValueError):
     pass
 
 
+def for_mode(game_map: GameMap, mode: str) -> GameMap:
+    """The map as `mode` plays it: without what's only there playing alone
+    (`alone=yes`), or, alone, what isn't (`alone=no`)."""
+    unwanted = "no" if GAME_MODES[mode].single else "yes"
+    things = tuple(t for t in game_map.things if t.prop("alone") != unwanted)
+    return game_map if len(things) == len(game_map.things) else replace(game_map, things=things)
+
+
 def new_world(
     game_map: GameMap, mode: str, config: SimConfig | None = None, seed: int = 0
 ) -> World:
+    game_map = for_mode(game_map, mode)
     missing = missing_requirements(game_map, mode)
     if missing:
         raise ModeNotSupported(f"{game_map.name!r} can't be played as {mode}: {', '.join(missing)}")

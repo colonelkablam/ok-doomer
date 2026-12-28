@@ -53,7 +53,7 @@ class CombatConfig:
     respawn_seconds: float = 3.0  # dead this long, then back in
     # The campaign's runs (shared/runs.py): the team's shared lives,
     # and more for each player past the first; the share of each ammo that
-    # dying costs.
+    # dying costs (never below a box's worth for each gun: roles.come_back).
     lives: int = 3
     lives_per_player: int = 1
     death_ammo: float = 0.25

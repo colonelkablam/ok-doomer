@@ -49,6 +49,7 @@ from ok_doomer.shared.events import (
     LifeGained,
     LiftCalled,
     LiftNoPower,
+    LiftWaiting,
     PassPickedUp,
     PlayerJoined,
     PlayerLeft,
@@ -195,6 +196,9 @@ def message_for(event: Event) -> str | None:
         return "Engaged: someone's in there"
     if isinstance(event, LiftNoPower):
         return "The lift has no power"
+    if isinstance(event, LiftWaiting):
+        need = "needs" if len(event.names) == 1 else "need"
+        return f"The lift's waiting: {', '.join(event.names)} {need} a class"
     if isinstance(event, LiftCalled):
         return "The lift's on its way"
     if isinstance(event, Chat):
@@ -214,7 +218,7 @@ def refusal(event: Event) -> bool:
     """Is it the game telling you no (locked, empty, full, no power)?"""
     if isinstance(event, Dispensed):
         return not event.amount
-    return isinstance(event, DoorLocked | LiftNoPower | BoostRefused)
+    return isinstance(event, DoorLocked | LiftNoPower | LiftWaiting | BoostRefused)
 
 
 # How someone left, as the HUD says it.
