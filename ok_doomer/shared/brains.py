@@ -64,7 +64,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ok_doomer.shared.attacks import in_reach
-from ok_doomer.shared.combat import hurt
+from ok_doomer.shared.combat import blocked, hurt
 from ok_doomer.shared.enemies import (
     ENEMY_ATTACKS,
     Enemy,
@@ -79,6 +79,7 @@ from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.projectiles import throw
 from ok_doomer.shared.sim import body_height
 from ok_doomer.shared.steering import ARRIVE, face, move_by, routes, strafe, veer, walk_to
+from ok_doomer.shared.weapons import in_hand
 from ok_doomer.shared.world import World
 
 STICK = 0.1  # the goal it has scores this much more
@@ -186,7 +187,7 @@ def crash_ticks(kind: EnemyType, seconds: float, tick_rate: int) -> tuple[int, i
     return round(frozen * tick_rate), round(immune * tick_rate)
 
 
-def crash(world: World, enemy: Enemy, mind: Mind, seconds: float) -> None:
+def crash(world: World, enemy: Enemy, mind: Mind, seconds: float, chain_by: int = 0) -> None:
     """A data burst (WeaponType.stun) froze it (`crash_ticks`), any move but
     a boss's charge broken off (it's braced, as for a shove); not again
     until a while after it comes round, so nobody's held for good."""
@@ -197,6 +198,7 @@ def crash(world: World, enemy: Enemy, mind: Mind, seconds: float) -> None:
     if enemy.kind.boss and enemy.swing_at >= 0 and swing is not None and swing.kind == "charge":
         return
     mind.crashed_until = world.tick + frozen
+    mind.chain_by = chain_by
 
 
 def _weight(enemy: Enemy, name: str) -> float:
@@ -382,7 +384,11 @@ def _strike(world: World, enemy: Enemy, attack: EnemyAttack) -> None:
     heights = (enemy.z + attack.sweep[0], enemy.z + attack.sweep[1])
     for victim in in_reach(world, enemy, attack.reach, attack.arc, heights, enemies=False):
         if isinstance(victim, PlayerState):
-            hurt(world, victim, attack.damage, what=enemy.kind.title, source=(enemy.x, enemy.y))
+            weapon, source = in_hand(victim.weapon, victim.levels), (enemy.x, enemy.y)
+            freezes = weapon is not None and weapon.counter and not enemy.kind.boss
+            if weapon and freezes and blocked(victim, attack.damage, source, thrown=False):
+                world.aftermath.append((enemy.id, victim.id, 0, weapon.counter))
+            hurt(world, victim, attack.damage, what=enemy.kind.title, source=source)
 
 
 def _throw(

@@ -801,17 +801,30 @@ at its lobby, the ammo paid.
   charge to count.]
 - **Finding a weapon again upgrades it** (the user, 27 Dec 2026), in both.
   Three levels, changing how it behaves, not only its damage (agreed 28
-  Dec 2026; what each does, a draft to approve: GAME.md, "Weapon levels");
-  in co-op each player takes their own.
+  Dec 2026; what each does: GAME.md, "Weapon levels") [built 28 Dec 2026];
+  in co-op each player takes their own. What a level changes is data
+  (`weapons.LEVELS`: fields replaced, each level on top of the last), and
+  everything asks `at_level(name, level)` for the weapon as it is; a
+  player's are `PlayerState.levels`, a shot carries its own
+  (`Projectile.level`), so a floppy in the air keeps what it was fired
+  with. Shots fly by one function, `projectiles.travel` (through one enemy,
+  off one wall), on the server and in the client's stand-ins. What an
+  enemy's own move does to it (shoved into a wall, its blow blocked) waits
+  in `World.aftermath` for the next tick's hits. Protocol 26.
 - **Solo: a boss offers two, you take one** (the user liked it, 28 Dec
   2026). Alone you can hold every weapon, so the same number of pickups
   would leave them all half upgraded: when a boss drops a weapon, two
   lie there (new ones, or upgrades of what you hold), and taking one
-  removes the other. Needs first: a weapon you hold being drawn and
-  taken again (`session.lying_pickups` hides it now).
-- **Co-op: a boss drops one for each player** (agreed 28 Dec 2026): a
-  weapon or an upgrade for their own class, theirs alone to take, so
-  nobody competes for it.
+  removes the other. [built 28 Dec 2026, for both: `shared/loot.py`. The
+  drops are `World.loot`, each with its owner, sent in snapshots as they
+  come and go (the map's own pickups are a fixed list both ends know);
+  what's dropped is picked at random from what that player could use, less
+  what they have at level 3. Going up the lift leaves behind any not
+  taken; someone who rejoins still has theirs.]
+- **Co-op: a boss drops one for each player** (agreed 28 Dec 2026)
+  [built]: a weapon or an upgrade for their own class, theirs alone to
+  take, so nobody competes for it (they don't see each other's). One they
+  haven't got comes before an upgrade.
 - **The run's schedule** (the user, 27 Dec 2026): broad rules for which
   weapons, how much ammo, coffee and health each of the ten floors has;
   each floor generated to them as it's needed. Claude's proposal: about

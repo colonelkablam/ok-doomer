@@ -415,10 +415,11 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
   come up too (the user, 28 Dec 2026; before, the lift left them behind).
 - Not in the arena, and bots there don't look for them.
 
-### Weapon levels [draft, 28 Dec 2026: Claude's, for the user to approve]
+### Weapon levels [built 28 Dec 2026]
 
 Agreed (the user, 28 Dec 2026): a weapon found again goes up a level, to
-three, and a level changes how it behaves, not only its damage. The draft:
+three, and a level changes how it behaves, not only its damage. Drafted by
+Claude, approved by the user as it stands; not yet played:
 
 | Weapon | Level 2 | Level 3 |
 |---|---|---|
@@ -441,7 +442,18 @@ three, and a level changes how it behaves, not only its damage. The draft:
   weapon to find; about one a floor over ten floors gets there. Alone,
   five weapons take 10 levels, so with one pick a boss you finish some and
   not others.
-- Shown on the status bar by the ammo, as STAPLES II.
+- Shown on the status bar by the ammo, as STAPLES II (a melee weapon, which
+  takes none: MOP II).
+- **Taking one**: what a boss leaves turns slowly by its body. Look at it
+  close up and the screen says what it is and does; E takes it. Not by
+  walking over it, as other pickups are: alone, that would choose for you.
+- In scripted fights (standing still, aim perfect; 8 of each, 40 for the
+  disk drive against managers) every weapon kills sooner at each level. Ten
+  Drones, seconds at levels 1, 2, 3: staple gun 26, 19, 13; nail gun 8.7,
+  7.8, 7.0; disk drive 8.6, 7.4, 6.0. Five Middle Managers with the disk
+  drive: 16, 12, 11. Its chain set off up to 7 bursts in one tick, on ten
+  Drones bunched up.
+- To try them: `--loadout CLASS --level 2` (or 3), with a map.
 
 ### Specials [built 22 Dec 2026]
 

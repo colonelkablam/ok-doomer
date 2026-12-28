@@ -60,6 +60,19 @@ class Pickup:
         return self.type.removeprefix(PASS_PREFIX) if self.type.startswith(PASS_PREFIX) else None
 
 
+@dataclass(slots=True)
+class Loot:
+    """A weapon a boss dropped for one player (shared/loot.py)."""
+
+    id: int  # from World.next_id
+    owner: int  # the player it's for
+    weapon: str
+    level: int  # what they'd have, taking it
+    x: float
+    y: float
+    z: float
+
+
 def pickups_from_map(game_map: GameMap) -> list[Pickup]:
     out: list[Pickup] = []
     for t in game_map.things:

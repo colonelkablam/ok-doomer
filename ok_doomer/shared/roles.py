@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.pickups import MAX_CHARGE, MAX_COFFEE
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.weapons import AMMO_MAX, BARE_HANDS, WEAPONS, held, holding
+from ok_doomer.shared.weapons import AMMO_MAX, BARE_HANDS, LEVELS, WEAPONS, held, holding
 
 NEWB = ""  # no class yet
 NEWB_HEALTH = 100  # the Newb's most health, and the measure of the rest
@@ -118,7 +118,7 @@ def equip(player: PlayerState) -> None:
         weapons = holding(weapons, weapon)
     best = max(kit(player.role), key=lambda w: WEAPONS[w].rank, default=BARE_HANDS)
     player.weapons, player.weapon = weapons, best
-    player.ready_at, player.ammo = 0, {}
+    player.ready_at, player.ammo, player.levels = 0, {}, {}
 
 
 # The tank: tough, close range (GAME.md): half as much health again,
@@ -150,12 +150,13 @@ IT_GUY = register_role(
 )
 
 
-def loadout(player: PlayerState, role: str, classes: bool = True) -> None:
+def loadout(player: PlayerState, role: str, classes: bool = True, level: int = 1) -> None:
     """For testing (the user, 23 Dec 2026: "go to level 1 fully loaded"):
     make a player `role` ("" the Newb) with every weapon they may hold (the
-    class's and anyone's; without `classes`, the lot), full ammo, health, coffee and charge. Single
-    player only (`python -m ok_doomer.client MAP --loadout ROLE`): a server
-    has no way to ask for it."""
+    class's and anyone's; without `classes`, the lot), all at `level`, full
+    ammo, health, coffee and charge. Single player only (`python -m
+    ok_doomer.client MAP --loadout ROLE --level N`): a server has no way to
+    ask for it."""
     if role and role not in ROLES:
         raise ValueError(f"no such class {role!r} (one of: {', '.join(ROLES)})")
     player.role = role
@@ -164,6 +165,7 @@ def loadout(player: PlayerState, role: str, classes: bool = True) -> None:
         if not classes or role_of(name) in (None, role or None):
             weapons = holding(weapons, name)
     player.weapons = weapons
+    player.levels = {w: level for w in held(weapons) if w in LEVELS and level > 1}
     player.weapon = max(held(weapons), key=lambda n: WEAPONS[n].rank)
     player.ammo = {
         ammo: most for ammo, most in AMMO_MAX.items() if not classes or may_use(role, ammo)

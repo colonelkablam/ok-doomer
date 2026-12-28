@@ -16,6 +16,10 @@ class Projectile:
     vy: float
     vz: float
     born: int  # the world tick it was fired
+    level: int = 1  # its weapon's (weapons.LEVELS)
+    passed: int = 0  # the enemy it's gone through (0: none)
+    # Off a wall, or thrown back by a block: it goes through players now.
+    bounced: bool = False
 
 
 def enemy_owner(enemy_id: int) -> int:

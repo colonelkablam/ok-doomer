@@ -83,8 +83,12 @@ def return_player(world: World, player_id: int, before: PlayerState) -> PlayerSt
         weapons=before.weapons,
         weapon=before.weapon,
         ammo=dict(before.ammo),
+        levels=dict(before.levels),
     )
     world.players[player_id] = player
+    for item in world.loot:  # what a boss left them, still theirs
+        if item.owner == before.id:
+            item.owner = player_id
     if before.dead:
         come_back(player, world.config.combat.death_ammo)
         place_player(world, player)
@@ -148,7 +152,7 @@ def arrive_on_floor(world: World, map_text: str) -> World:
         player.look = before.look
         player.charge, player.boosting = before.charge, before.boosting  # the special, kept
         player.weapons, player.weapon = before.weapons, before.weapon
-        player.ammo = dict(before.ammo)
+        player.ammo, player.levels = dict(before.ammo), dict(before.levels)
     return arrived
 
 

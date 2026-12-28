@@ -1,7 +1,8 @@
 """Play: python -m ok_doomer.client for the start screen (single player,
 join a game, your name). Straight in, for testing: a map path for
 single-player on it (--mode solo|coop|deathmatch; --loadout caretaker|it_guy|newb
-to start fully armed), or --connect HOST:PORT."""
+to start fully armed,
+--level 2 or 3 with it), or --connect HOST:PORT."""
 
 import argparse
 import logging
@@ -13,6 +14,7 @@ from ok_doomer.client.config import ClientConfig
 from ok_doomer.client.discovery import find
 from ok_doomer.shared.config import ConfigError, load_toml
 from ok_doomer.shared.password import ENVIRONMENT
+from ok_doomer.shared.weapons import MAX_LEVEL
 
 # The rest of the game is imported inside main(), after the window's open:
 # importing it bakes sprites and paints textures (seconds, the first run),
@@ -35,6 +37,13 @@ def main(argv: list[str] | None = None) -> int:
         metavar="CLASS",
         help="with a map, for testing: start as caretaker, it_guy or newb, "
         "with every weapon you may hold, full ammo, health, coffee and charge",
+    )
+    parser.add_argument(
+        "--level",
+        type=int,
+        choices=range(1, MAX_LEVEL + 1),
+        default=1,
+        help="with --loadout, the level of every weapon",
     )
     parser.add_argument("--connect", metavar="HOST:PORT", help="join a server instead")
     parser.add_argument(
@@ -114,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
                 from ok_doomer.shared.roles import loadout
 
                 role = "" if args.loadout == "newb" else args.loadout
-                loadout(session.player, role, GAME_MODES[mode].classes)
+                loadout(session.player, role, GAME_MODES[mode].classes, args.level)
     except (OSError, MapError, ConfigError, ModeNotSupported, JoinFailed, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

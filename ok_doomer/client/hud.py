@@ -58,10 +58,11 @@ from ok_doomer.shared.events import (
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.pickups import Loot
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.specials import BOOST_MIN
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import at_level, called
 
 MESSAGE_SECONDS = 3.0
 CHAT_SECONDS = 8.0  # chat stays longer: it's read, not glanced at
@@ -181,7 +182,9 @@ def message_for(event: Event) -> str | None:
     if isinstance(event, WeaponPickedUp):
         if event.became:
             return f"You're {ROLES[event.became].title} now"
-        return WEAPONS[event.weapon].title.removeprefix("the ").capitalize()
+        name = called(event.weapon, event.level)  # Nail gun II: goes through one into ...
+        about = at_level(event.weapon, event.level).blurb.lower()
+        return name[0].upper() + name[1:] + (f": {about}" if about else "")
     if isinstance(event, DoorLocked):
         return f"You need the {event.lock} pass"
     if isinstance(event, LifeGained):
@@ -305,6 +308,19 @@ def draw_boss_bar(
     pixels[left - 1 : left + width + 1, row : row + scale + 1] = NAME_BACK
     pixels[left : left + width, row : row + scale] = BOSS_BAR_EMPTY
     pixels[left : left + round(width * min(1.0, recharge)), row : row + scale] = BOSS_FREEZE
+
+
+def draw_offer(pixels: U8Array, item: Loot | None, use_keys: str, scale: int = 1) -> None:
+    """Facing a weapon a boss left you: what it is, what it does, and how
+    to take it, over the middle of the view (it's on the floor, under it)."""
+    if item is None:
+        return
+    w, h = pixels.shape
+    lines = [called(item.weapon, item.level).upper(), f"{use_keys}: TAKE IT"]
+    if blurb := at_level(item.weapon, item.level).blurb:
+        lines.insert(1, blurb)
+    for i, line in enumerate(reversed(lines)):
+        draw_text(pixels, line, FONT_5X7, w / 2, h * 2 // 5 - i * 9 * scale, scale)
 
 
 def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) -> None:

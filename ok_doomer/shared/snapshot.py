@@ -29,10 +29,11 @@ from ok_doomer.shared.cubicles import CubicleDoor
 from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import Door
 from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy
-from ok_doomer.shared.pickups import Pickup
+from ok_doomer.shared.pickups import Loot, Pickup
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.switches import Switch
+from ok_doomer.shared.weapons import WEAPONS
 from ok_doomer.shared.world import World, place_drops
 
 # A field's value as sent: JSON-able scalars (a dict, a dispenser's `used`
@@ -60,13 +61,14 @@ FIXED: dict[type, tuple[str, ...]] = {
 # and go: their ids say which is which).
 PLAYER_FIELDS = tuple(f.name for f in dataclasses.fields(PlayerState))
 PROJECTILE_FIELDS = tuple(f.name for f in dataclasses.fields(Projectile))
+LOOT_FIELDS = tuple(f.name for f in dataclasses.fields(Loot))
 ENEMY_FIELDS = tuple(f.name for f in dataclasses.fields(Enemy))
 
 # The World's own fields: in the snapshot, or not (and why).
 WORLD_SENT = (
     "players", "tick", "doors", "pickups", "passes", "switches", "dispensers",
     "cubicle_doors", "flags", "ride", "complete", "projectiles", "over_until",
-    "enemies", "lives",
+    "enemies", "lives", "loot",
 )  # fmt: skip
 WORLD_NOT_SENT = {
     "map": "the client loads it from the map the server sent",
@@ -78,6 +80,7 @@ WORLD_NOT_SENT = {
     "screens": "fixed by the map",
     "next_id": "the server's alone: it numbers what comes and goes",
     "returns": "the server's alone: when taken pickups come back",
+    "aftermath": "the server's alone: done with by the next tick",
     "minds": "the server's alone: what enemies know (what they do about it is sent)",
     "routes": "the server's alone: where enemies' ways go (worked out from the map)",
     "obstacle_cells": "a lookup made from the map's furniture (by each end itself)",
@@ -102,6 +105,7 @@ class Snapshot:
     over_until: int = -1  # the next round's, or run's, tick (between them)
     lives: int = -1  # the team's (shared/runs.py)
     enemies: tuple[Row, ...] = ()  # ENEMY_FIELDS values, by id
+    loot: tuple[Row, ...] = ()  # LOOT_FIELDS values, by id
 
 
 class SnapshotMismatch(ValueError):
@@ -132,6 +136,7 @@ def capture(world: World) -> Snapshot:
         over_until=world.over_until,
         lives=world.lives,
         enemies=tuple(tuple(_drawn(getattr(e, f)) for f in ENEMY_FIELDS) for e in world.enemies),
+        loot=tuple(tuple(_out(getattr(i, f)) for f in LOOT_FIELDS) for i in world.loot),
     )
 
 
@@ -164,6 +169,7 @@ def apply(world: World, snap: Snapshot) -> None:
     world.over_until = snap.over_until
     world.lives = snap.lives
     world.enemies = [enemy_from_row(row) for row in snap.enemies]
+    world.loot = [loot_from_row(row) for row in snap.loot]
     place_drops(world)  # (not sent: by the bodies, which are)
 
 
@@ -174,10 +180,11 @@ def player_from_row(row: Row) -> PlayerState:
     values: dict[str, Any] = dict(zip(PLAYER_FIELDS, row, strict=True))
     if not isinstance(values["id"], int):
         raise SnapshotMismatch(f"player id {values['id']!r}")
-    ammo = values["ammo"]
-    if not isinstance(ammo, tuple):
-        raise SnapshotMismatch(f"ammo {ammo!r}")
-    values["ammo"] = {str(k): int(v) for k, v in ammo}
+    for name in ("ammo", "levels"):
+        pairs = values[name]
+        if not isinstance(pairs, tuple):
+            raise SnapshotMismatch(f"{name} {pairs!r}")
+        values[name] = {str(k): int(v) for k, v in pairs}
     return PlayerState(**values)
 
 
@@ -187,6 +194,16 @@ def projectile_from_row(row: Row) -> Projectile:
         raise SnapshotMismatch(f"a projectile has {len(row)} fields")
     values: dict[str, Any] = dict(zip(PROJECTILE_FIELDS, row, strict=True))
     return Projectile(**values)
+
+
+def loot_from_row(row: Row) -> Loot:
+    """A boss's drop as a snapshot sent it (LOOT_FIELDS values)."""
+    if len(row) != len(LOOT_FIELDS):
+        raise SnapshotMismatch(f"a drop has {len(row)} fields")
+    values: dict[str, Any] = dict(zip(LOOT_FIELDS, row, strict=True))
+    if values["weapon"] not in WEAPONS:
+        raise SnapshotMismatch(f"weapon {values['weapon']!r}")
+    return Loot(**values)
 
 
 def enemy_from_row(row: Row) -> Enemy:
@@ -261,7 +278,7 @@ Edit = tuple[Value, ...]
 # Rows in a fixed order, fixed by the map: the same count on both sides.
 POSITIONAL = ("doors", "cubicle_doors", "pickups", "switches", "dispensers")
 # Rows that come and go, `id` first.
-BY_ID = ("players", "projectiles", "enemies")
+BY_ID = ("players", "projectiles", "enemies", "loot")
 # The rest: sent whole when changed.
 SCALARS = ("passes", "flags", "ride", "complete", "over_until", "lives")
 
@@ -293,6 +310,7 @@ class Delta:
     dispensers: Rows | None = None
     projectiles: Rows | None = None
     enemies: Rows | None = None
+    loot: Rows | None = None
     passes: tuple[str, ...] | None = None
     flags: tuple[str, ...] | None = None
     ride: float | None = None

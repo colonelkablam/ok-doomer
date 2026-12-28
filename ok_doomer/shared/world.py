@@ -13,7 +13,7 @@ from ok_doomer.shared.events import Event
 from ok_doomer.shared.furniture import footprint_obstacles
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.modes import GAME_MODES, missing_requirements
-from ok_doomer.shared.pickups import Pickup, pickups_from_map
+from ok_doomer.shared.pickups import Loot, Pickup, pickups_from_map
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.routes import Routes
 from ok_doomer.shared.screens import Screen, desk_screens
@@ -81,6 +81,11 @@ class World:
     # fell (combat.hurt_enemy). Where that is isn't sent: each end puts it by
     # the body (`place_drops`), which is.
     drops: dict[int, int] = field(default_factory=dict)
+    # Weapons a boss dropped, each one player's (shared/loot.py), by id.
+    loot: list[Loot] = field(default_factory=list)
+    # What the enemies' own moves did to them, for the next tick's hits
+    # (attacks.resolve_attacks): (enemy id, by player, damage, seconds frozen).
+    aftermath: list[tuple[int, int, int, float]] = field(default_factory=list)
 
 
 class ModeNotSupported(ValueError):

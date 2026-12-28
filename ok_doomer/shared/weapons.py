@@ -18,7 +18,9 @@ boxes, which are taken (and come back, in deathmatch); a use takes
 one that needs none (the mop), if you hold one.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
 SWITCH_SECONDS = 0.3  # from a number key to firing the weapon switched to
 
@@ -86,6 +88,17 @@ class WeaponType:
     alt_reach: float = 0.0
     alt_arc: float = 0.0
     alt_cooldown: float = 0.0
+    # Its level (LEVELS below, which gives the rest of these their values),
+    # and what's new at it, in a few words (offered it: client/tips.py).
+    level: int = 1
+    blurb: str = ""
+    count: int = 1  # projectiles a shot, side by side (for one `per_use`)
+    pierce: bool = False  # a shot goes through the first enemy it hits
+    bounce: bool = False  # and off the first wall (then harmless to players)
+    chain: bool = False  # an enemy that dies frozen by it bursts too
+    slam: int = 0  # shoved into a wall or another enemy: this hurt, both
+    reflect: bool = False  # a throw it blocks flies back at the thrower
+    counter: float = 0.0  # a blow it blocks freezes the striker, seconds
 
 
 WEAPONS: dict[str, WeaponType] = {}
@@ -241,6 +254,66 @@ DISK_DRIVE = register_weapon(
         rank=1,  # (both held, alone: key 3 takes it first)
     )
 )
+
+# Weapon levels (GAME.md, "Weapon levels"; agreed with the user 28 Dec
+# 2026): got from what bosses drop (shared/loot.py), kept for the run
+# (`PlayerState.levels`). What changes at each, on top of the one before.
+# Fists are never found, so stay as they are.
+MAX_LEVEL = 3
+LEVELS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
+    STAPLE_GUN.name: (
+        {"cooldown": 0.6, "blurb": "FIRES FASTER"},
+        {"count": 2, "blurb": "TWO AT A TIME"},
+    ),
+    NAIL_GUN.name: (
+        {"pierce": True, "blurb": "GOES THROUGH ONE INTO THE NEXT"},
+        {"bounce": True, "blurb": "BOUNCES OFF WALLS"},
+    ),
+    DISK_DRIVE.name: (
+        {"blast": 3.0, "blurb": "BIGGER BURST"},
+        {"chain": True, "blurb": "KILL THE FROZEN: THEY BURST TOO"},
+    ),
+    MOP.name: (
+        {"alt_arc": 180.0, "alt_cooldown": 2.0, "blurb": "SHOVES ALL ROUND YOU"},
+        {"slam": 30, "blurb": "SHOVING INTO THINGS HURTS"},
+    ),
+    KEYBOARD.name: (
+        {"reflect": True, "blurb": "BLOCKED THROWS FLY BACK"},
+        {"counter": 1.0, "blurb": "BLOCKED BLOWS FREEZE THEM"},
+    ),
+}
+
+
+def _levelled() -> dict[tuple[str, int], WeaponType]:
+    out = {(w.name, 1): w for w in WEAPONS.values()}
+    for name, changes in LEVELS.items():
+        for level, change in enumerate(changes, start=2):
+            out[name, level] = replace(out[name, level - 1], level=level, **change)
+    return out
+
+
+_AT_LEVEL = _levelled()
+
+
+def at_level(name: str, level: int = 1) -> WeaponType:
+    """A weapon as it is at `level`."""
+    return _AT_LEVEL.get((name, level)) or WEAPONS[name]
+
+
+def in_hand(weapon: str, levels: Mapping[str, int]) -> WeaponType | None:
+    """A player's weapon at their level of it (None: nothing in hand)."""
+    return at_level(weapon, levels.get(weapon, 1)) if weapon in WEAPONS else None
+
+
+def called(name: str, level: int) -> str:
+    """A weapon in words, with its level: "nail gun II"."""
+    return WEAPONS[name].title.removeprefix("the ") + numeral(level)
+
+
+def numeral(level: int) -> str:
+    """ " II" (level 1: nothing)."""
+    return " " + "I" * level if level > 1 else ""
+
 
 # Ammo: the most of each a player carries.
 AMMO_MAX: dict[str, int] = {"staples": 100, "nails": 200, "floppies": 25}

@@ -48,6 +48,7 @@ from ok_doomer.shared.events import (
     SwitchThrown,
     WeaponPickedUp,
 )
+from ok_doomer.shared.loot import in_reach, next_level
 from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
@@ -63,10 +64,13 @@ from ok_doomer.shared.weapons import (
     AMMO_MAX,
     AMMO_PICKUPS,
     GUARD_PACE,
+    MAX_LEVEL,
     SWITCH_SECONDS,
     WEAPONS,
+    at_level,
     held,
     holding,
+    in_hand,
     in_slot,
 )
 from ok_doomer.shared.world import World
@@ -162,7 +166,14 @@ def _steer(world: World, player: PlayerState, player_input: PlayerInput) -> None
 
 def _use(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     _rummage(world, player, player_input)
-    if player_input.use and not player.use_held:  # a press, not a hold
+    found = None
+    if player_input.use and not player.use_held:  # a boss's drop, before all else
+        found = in_reach(world.loot, player)
+    if found is not None:  # theirs; what else it left them goes
+        level = next_level(player.weapons, player.levels, found.weapon)
+        world.loot = [item for item in world.loot if item.owner != player.id]
+        _gain(world, player, found.weapon, min(MAX_LEVEL, level))
+    elif player_input.use and not player.use_held:  # a press, not a hold
         thrown = try_switch(world.switches, player.x, player.y, player.angle)
         power = POWER in world.flags
         role = player.role if GAME_MODES[world.mode].classes else None
@@ -256,7 +267,7 @@ def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     if player.guarding:
         return  # the keyboard's up: no attacking behind it
     if player_input.fire and player.weapon and world.tick >= player.ready_at:
-        weapon = WEAPONS[player.weapon]
+        weapon = at_level(player.weapon, player.levels.get(player.weapon, 1))
         if weapon.ammo and player.ammo.get(weapon.ammo, 0) < weapon.per_use:
             _out_of_ammo(world, player)
             return
@@ -270,7 +281,7 @@ def _alt(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     """Right-click with the weapon in hand (shared/weapons.py, GUARD_ARC):
     held, a block; pressed, a shove (a Shoved event, worked out by the
     server: shared/attacks.py), once each `alt_cooldown`."""
-    weapon = WEAPONS.get(player.weapon)
+    weapon = in_hand(player.weapon, player.levels)
     alt = weapon.alt if weapon is not None else ""
     player.guarding = alt == "block" and player_input.alt
     pressed = player_input.alt and not player.alt_held
@@ -316,17 +327,7 @@ def _pick_up(world: World, player: PlayerState) -> None:
 
     for pickup in take_pickups(world.pickups, player.x, player.y, player.z, wants):
         if pickup.weapon is not None:
-            player.weapons = holding(player.weapons, pickup.weapon)
-            _take_in_hand(world, player, pickup.weapon)  # a new weapon: in hand
-            weapon = WEAPONS[pickup.weapon]
-            if weapon.ammo:
-                _add_ammo(player, weapon.ammo, weapon.given)
-            became = ""
-            owner = role_of(pickup.weapon)
-            if classes and owner is not None and player.role == NEWB:
-                become(player, owner)  # the mop: you're the Caretaker now
-                became = owner
-            world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon, became))
+            _gain(world, player, pickup.weapon, 1)
             continue
         if pickup.type in AMMO_PICKUPS:
             ammo, amount = AMMO_PICKUPS[pickup.type]
@@ -347,6 +348,24 @@ def _pick_up(world: World, player: PlayerState) -> None:
             world.events.append(
                 Refreshed(world.tick, player.id, pickup.type, meter, after - before)
             )
+
+
+def _gain(world: World, player: PlayerState, name: str, level: int) -> None:
+    """A weapon's theirs, at `level`, with the ammo that comes with it, and
+    in hand."""
+    player.weapons = holding(player.weapons, name)
+    if level > 1:
+        player.levels[name] = level
+    _take_in_hand(world, player, name)
+    weapon = WEAPONS[name]
+    if weapon.ammo:
+        _add_ammo(player, weapon.ammo, weapon.given)
+    became = ""
+    owner = role_of(name)
+    if GAME_MODES[world.mode].classes and owner is not None and player.role == NEWB:
+        become(player, owner)  # the mop: you're the Caretaker now
+        became = owner
+    world.events.append(WeaponPickedUp(world.tick, player.id, name, became, level))
 
 
 def _comes_back(world: World, pickup: Pickup) -> None:

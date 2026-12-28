@@ -173,6 +173,7 @@ class EnemyStunned(Event):
     enemy: str  # its type
     by: int
     seconds: float
+    chain: bool = False  # frozen by this, it bursts if it dies (WeaponType.chain)
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,6 +245,7 @@ class WeaponPickedUp(Event):
     player_id: int
     weapon: str
     became: str = ""
+    level: int = 1  # what it is now (a boss's drop, of one they had: one more)
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +265,7 @@ class EnemyShoved(Event):
     enemy: str
     by: int
     push: float
+    slam: int = 0  # what running into something on the way does (WeaponType.slam)
 
 
 @dataclass(frozen=True, slots=True)

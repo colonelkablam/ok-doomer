@@ -8,6 +8,7 @@
   once a game, as the next is;
 - holding a weapon with a right-click: what it does (block, shove), once
   for each;
+- a boss has left you weapons (shared/loot.py): take one with E;
 - beside a PC you can use (client/deskpc.py): tap E; once a game;
 - a class with enough charge to go berserk: press Q (your binding).
 
@@ -37,11 +38,14 @@ class Tips:
     said: set[str] = field(default_factory=set)  # by kind
 
     def arrive(self) -> None:
-        """A new floor: its power tip may be said again."""
-        self.said.discard("power")
+        """A new floor: what's said once a floor may be again."""
+        self.said -= {"power", "loot"}
 
-    def update(self, game_map: GameMap, you: PlayerState | None, power: bool) -> list[str]:
-        """The tips to say now, each once (see above). The campaign's:
+    def update(
+        self, game_map: GameMap, you: PlayerState | None, power: bool, loot: int = 0
+    ) -> list[str]:
+        """The tips to say now, each once (see above); `loot`, how many
+        weapons a boss has left you. The campaign's:
         the game loop asks only there."""
         out: list[str] = []
 
@@ -54,6 +58,9 @@ class Tips:
             say("power", "POWER'S OFF: TURN IT ON TO USE THE LIFT")
         if you is None or you.dead:
             return out
+        if loot:
+            what = "WEAPONS: TAKE ONE" if loot > 1 else "A WEAPON: TAKE IT"
+            say("loot", f"THE BOSS LEFT YOU {what} WITH {self.use_keys}")
         if self.classes and you.role == NEWB and _near_class_weapon(game_map, you):
             weapons = (w for role in ROLES.values() for w in role.weapons[:1])
             names = " OR THE ".join(w.upper() for w in weapons)  # the signs name the classes

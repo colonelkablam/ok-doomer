@@ -26,6 +26,8 @@ class PlayerState:
     weapon: str = "fists"
     ready_at: int = 0
     ammo: dict[str, int] = field(default_factory=dict)  # by type: {"staples": 30}
+    # The levels of those past their first (weapons.LEVELS): {"mop": 2}.
+    levels: dict[str, int] = field(default_factory=dict)
     look: str = ""  # how they look (shared/looks.py: a code; "": the default)
     role: str = ""  # their class (shared/roles.py; "": the Newb, none yet)
     # Their class's special (shared/specials.py): charge, 0..MAX_CHARGE;

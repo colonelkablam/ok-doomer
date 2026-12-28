@@ -376,6 +376,7 @@ class Mind:
     goal_since: int = 0
     pain_until: int = -1
     crashed_until: int = -1  # by a data burst (shared/brains.py, `crash`)
+    chain_by: int = 0  # by this player's, of a kind that bursts it if it dies (0: no)
     search_until: int = -1
     search_at: tuple[float, float] = (0.0, 0.0)
     search_spot: tuple[float, float] | None = None
@@ -402,6 +403,11 @@ class Mind:
     # who it's hit (shared/ai.py spreads it).
     rest_until: int = -1
     shoved_until: int = -1  # shoved (right-click): a wall it slides into dazes a boss
+    # Shoved so hard (WeaponType.slam) that what it runs into, until a tick,
+    # hurts them both: how much, and whose shove.
+    slam_until: int = -1
+    slam: int = 0
+    slam_by: int = 0
     last_move: str = ""
     rush: float = 0.0
     rushed_into: bool = False

@@ -37,7 +37,7 @@ from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.specials import BOOST_MIN
 from ok_doomer.shared.things import PASS_COLOURS
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import WEAPONS, numeral
 
 PANEL = colour_index(GREY, 5)
 PANEL_LIGHT = colour_index(GREY, 8)  # bevels: lit from the top left
@@ -193,11 +193,12 @@ class StatusBar:
         if lives is not None:
             _lives(px, lives)
         weapon = WEAPONS.get(you.weapon)
+        level = numeral(you.levels.get(you.weapon, 1))  # STAPLES II
         if weapon is not None and weapon.ammo:
             ammo = you.ammo.get(weapon.ammo, 0)
-            _number(px, AMMO, f"{ammo}", weapon.ammo.upper(), DIGITS)
+            _number(px, AMMO, f"{ammo}", weapon.ammo.upper() + level, DIGITS)
         else:  # nothing in hand, or it takes none (the mop, fists)
-            _number(px, AMMO, "--", "AMMO", GREYED)
+            _number(px, AMMO, "--", you.weapon.upper() + level if level else "AMMO", GREYED)
         _well(px, *PASSES)
         for i, colour in enumerate(PASS_ORDER):
             x = card_left(i)

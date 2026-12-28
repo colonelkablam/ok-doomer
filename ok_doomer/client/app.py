@@ -28,6 +28,7 @@ from ok_doomer.client.hud import (
     console_line,
     draw_boss_bar,
     draw_name_tags,
+    draw_offer,
     draw_text,
     name_tags,
 )
@@ -43,8 +44,9 @@ from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.tips import TIP_SECONDS, Tips
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.shared.events import Fired, Hurt, Shoved
+from ok_doomer.shared.loot import in_reach
 from ok_doomer.shared.modes import GAME_MODES
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import WEAPONS, at_level, in_hand
 
 log = logging.getLogger(__name__)
 
@@ -106,9 +108,10 @@ def _play(
     if greeting:
         hud.say(greeting, pygame.time.get_ticks() / 1000.0, GREETING_SECONDS)
     automap = Automap(session.game_map)
+    use_keys = " / ".join(key_name(k) for k in config.controls.use) or "-"
     tips = Tips(
         " / ".join(key_name(k) for k in config.controls.boost) or "-",
-        " / ".join(key_name(k) for k in config.controls.use) or "-",
+        use_keys,
         GAME_MODES[session.mode()].classes,
     )
     campaign = GAME_MODES[session.mode()].runs  # tips are the campaign's only
@@ -257,7 +260,7 @@ def _play(
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
         alive = you is not None and not you.dead
         if campaign:
-            for tip in tips.update(session.game_map, you, session.power()):
+            for tip in tips.update(session.game_map, you, session.power(), len(session.loot())):
                 hud.say(tip, now, TIP_SECONDS)
         bob.update(
             camera.x,
@@ -293,7 +296,7 @@ def _play(
         draw_name_tags(scene, tags, rc.name_scale, rc.name_panel)
         cooldown = 0.0  # 0: nothing to fire (no weapon, dead, out of ammo)
         if you is not None and not you.dead and you.weapon in WEAPONS:
-            weapon = WEAPONS[you.weapon]
+            weapon = at_level(you.weapon, you.levels.get(you.weapon, 1))
             if not weapon.ammo or you.ammo.get(weapon.ammo, 0) >= weapon.per_use:
                 cooldown = weapon.cooldown
         if firing.fire(now, player_input.fire, cooldown, session.weapon_ready_in()):
@@ -304,7 +307,7 @@ def _play(
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 aim = session.camera(controls.angle, controls.pitch)
                 session.shoot(aim, out, unconfirmed=len(firing.pending))
-        alt = WEAPONS[you.weapon] if you is not None and you.weapon in WEAPONS else None
+        alt = in_hand(you.weapon, you.levels) if you is not None else None
         shove = alt.alt_cooldown if alt is not None and alt.alt == "shove" and alive else 0.0
         pressed = player_input.alt and not alt_was
         alt_was = player_input.alt
@@ -322,6 +325,8 @@ def _play(
         if show_ai:
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
+        if you is not None:
+            draw_offer(scene, in_reach(session.loot(), you), use_keys, rc.message_scale)
         draw_boss_bar(scene, session.boss(), rc.message_scale, session.boss_recharge())
         over_in = session.round_over_in()  # between deathmatch rounds, or runs
         respawn_in = session.respawn_in()

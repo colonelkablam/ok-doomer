@@ -85,7 +85,8 @@ screen), as does `--connect HOST:PORT`; `--mode solo|coop|deathmatch`, `--name`,
 `--loadout caretaker|it_guy|newb` starts you as that class with every weapon
 you may hold and full ammo, health, coffee and charge (e.g.
 `maps/floor1.map --loadout caretaker`; `newb` plays it as SINGLE PLAYER
-does, no classes and every weapon yours).
+does, no classes and every weapon yours); `--level 2` or `3` with it
+starts every weapon at that level.
 
 ## Play (Windows)
 

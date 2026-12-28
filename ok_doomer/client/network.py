@@ -79,6 +79,7 @@ from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.password import derive, proof
+from ok_doomer.shared.pickups import Loot
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.prediction import Predictor
 from ok_doomer.shared.protocol import (
@@ -105,7 +106,7 @@ from ok_doomer.shared.runs import in_run
 from ok_doomer.shared.sim import eye_height
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.timestep import FixedTimestep
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import WEAPONS, at_level
 
 log = logging.getLogger(__name__)
 
@@ -565,7 +566,7 @@ class NetworkSession:
         for gone in set(self._gaits) - {e.id for e in world.enemies}:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
-        lying = lying_pickups(world, self.mirror.player_id)
+        lying = lying_pickups(world, self.mirror.player_id, self._clock)
         tags = charge_tags(world, self.mirror.player_id, tag_name, TAG_POSES, self._clock)
         self._waves = [w for w in self._waves if not w.gone(self._clock)]
         rings = slam_rings(world, self._waves, self._clock)
@@ -588,11 +589,12 @@ class NetworkSession:
         now = world.tick * self.mirror.config.dt + ahead
         out = []
         for s in world.projectiles:
-            if s.owner == self.mirror.player_id:
+            thrown = s.kind in ENEMY_ATTACKS
+            if s.owner == self.mirror.player_id and not thrown:
                 continue  # yours: the stand-ins (client/standin.py)
             x, y, z = s.x + s.vx * ahead, s.y + s.vy * ahead, s.z + s.vz * ahead
             heading = math.atan2(s.vy, s.vx)
-            if s.owner < 0:  # an enemy's: a memo, a brochure (a memo if it's none of its own)
+            if thrown:  # an enemy's, or sent back by a block (no sprite of its own: a memo)
                 name, middle = THROWN.get(s.kind, THROWN[MEMO_SPRITE])
                 out.append(SpriteInstance(name, x, y, z - middle / ART_SIZE, heading))
             else:
@@ -628,10 +630,13 @@ class NetworkSession:
         me = self.mirror.player
         if me is None or me.weapon not in WEAPONS or WEAPONS[me.weapon].kind != "projectile":
             return
-        weapon = WEAPONS[me.weapon]
+        weapon = at_level(me.weapon, me.levels.get(me.weapon, 1))
         world = self.mirror.world
         left = me.ammo.get(weapon.ammo, 0) - unconfirmed
         self.standins.launch(world, self.mirror.player_id, camera, muzzle, weapon, left)
+
+    def loot(self) -> list[Loot]:
+        return [item for item in self.mirror.world.loot if item.owner == self.mirror.player_id]
 
     def weapon_ready_in(self) -> float:
         me = self.mirror.player

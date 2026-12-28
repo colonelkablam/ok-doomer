@@ -238,9 +238,10 @@ def test_every_player_field_arrives() -> None:
     world = _played_world()
     p = world.players[2]
     for name in PLAYER_FIELDS:
-        if name not in ("id", "name", "ammo"):
+        if name not in ("id", "name", "ammo", "levels"):
             setattr(p, name, _changed(getattr(p, name)))
     p.name = "renamed"
+    p.levels = {"mop": 2}
     p.ammo = {"staples": 42}  # (by ammo type, not id: _changed's {9: 9} won't do)
     fresh = new_world(parse_map(OFFICE), "coop")
     apply(fresh, capture(world))

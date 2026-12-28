@@ -34,13 +34,13 @@ one (a floppy) goes off there (shared/attacks.py).
 
 import math
 
-from ok_doomer.shared.collision import crosses
+from ok_doomer.shared.collision import ThinWall, crosses
 from ok_doomer.shared.enemies import Enemy, EnemyAttack, jitter
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.rounding import kept
-from ok_doomer.shared.shots import Projectile, enemy_owner
+from ok_doomer.shared.shots import Projectile, enemy_owner, thrower
 from ok_doomer.shared.sim import door_panels, eye_height, hit_span, obstacles_near
-from ok_doomer.shared.weapons import WeaponType
+from ok_doomer.shared.weapons import WEAPONS, WeaponType, at_level
 from ok_doomer.shared.world import World
 
 SUBSTEP = 0.1  # cells (or walls) at most between collision tests
@@ -82,18 +82,30 @@ def scatter(weapon: WeaponType, shooter: int, left: int, angle: float) -> float:
     return angle + math.radians(weapon.spread) * off
 
 
-def fire(world: World, shooter: PlayerState, weapon: WeaponType) -> Projectile:
-    """A projectile from `shooter`'s eye, the way they face and look, give
-    or take the weapon's spread."""
+ABREAST = 0.12  # cells between shots fired together
+
+
+def abreast(count: int, angle: float) -> list[tuple[float, float]]:
+    """How far (x, y) each of `count` shots fired together at `angle` starts
+    from the eye's line: side by side (one: on it)."""
+    out = [(i - (count - 1) / 2) * ABREAST for i in range(count)]
+    return [(-math.sin(angle) * off, math.cos(angle) * off) for off in out]
+
+
+def fire(world: World, shooter: PlayerState, weapon: WeaponType) -> None:
+    """A shot from `shooter`'s eye, the way they face and look, give or
+    take the weapon's spread: its `count` projectiles."""
     move = world.config.movement
     eye = shooter.z + eye_height(shooter, move)
     left = shooter.ammo.get(weapon.ammo, 0)
     angle = scatter(weapon, shooter.id, left, shooter.angle)
-    start = launch(shooter.x, shooter.y, eye, angle, shooter.pitch, weapon.speed, move.radius)
-    shot = Projectile(world.next_id, weapon.name, shooter.id, *start, world.tick)
-    world.next_id += 1
-    world.projectiles.append(shot)
-    return shot
+    for dx, dy in abreast(weapon.count, angle):
+        x, y = shooter.x + dx, shooter.y + dy
+        start = launch(x, y, eye, angle, shooter.pitch, weapon.speed, move.radius)
+        world.projectiles.append(
+            Projectile(world.next_id, weapon.name, shooter.id, *start, world.tick, weapon.level)
+        )
+        world.next_id += 1
 
 
 HAND = 0.8  # of an enemy's height: where a throw leaves its hand
@@ -118,11 +130,10 @@ def throw(
 
 
 def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy | None]]:
-    """Move every projectile one tick; those that hit something are gone.
-    The ones that stopped, and the body (a player's or an enemy's) each
-    hit; None: a wall, the floor, furniture, or its time was up. One stopped
-    by something solid is left just short of it, on the side it came from."""
-    dt = world.config.dt
+    """Move every projectile one tick; those that stopped are gone. Each
+    that hit something, and the body (a player's or an enemy's) it hit;
+    None: a wall, the floor, furniture, or its time was up. One stopped by
+    something solid is left just short of it, on the side it came from."""
     life = round(LIFE_SECONDS * world.config.tick_rate)
     hits: list[tuple[Projectile, PlayerState | Enemy | None]] = []
     flying = []
@@ -131,29 +142,84 @@ def flight(world: World) -> list[tuple[Projectile, PlayerState | Enemy | None]]:
         if world.tick - shot.born >= life:
             hits.append((shot, None))
             continue
-        speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
-        steps = max(1, math.ceil(speed * dt / SUBSTEP))
-        stopped = False
-        for _ in range(steps):
-            x0, y0, z0 = shot.x, shot.y, shot.z
-            shot.x += shot.vx * dt / steps
-            shot.y += shot.vy * dt / steps
-            shot.z += shot.vz * dt / steps
-            victim = body_hit(world, shot)
-            if victim is not None:
-                hits.append((shot, victim))
-                stopped = True
-                break
-            if solid(world, shot) or crosses(doors, x0, y0, shot.x, shot.y):
-                shot.x, shot.y, shot.z = x0, y0, z0
-                hits.append((shot, None))
-                stopped = True
-                break
+        struck, stopped = travel(world, doors, shot, world.config.dt)
+        hits += [(shot, body) for body in struck]
         if not stopped:
             shot.x, shot.y, shot.z = kept(shot.x), kept(shot.y), kept(shot.z)  # (rounding.py)
             flying.append(shot)
     world.projectiles = flying
     return hits
+
+
+def travel(
+    world: World, doors: list[ThinWall], shot: Projectile, dt: float
+) -> tuple[list[PlayerState | Enemy | None], bool]:
+    """Fly `shot` on by `dt`, in sub-steps: the bodies it hits on the way
+    (None: something solid stopped it), and whether it's stopped. Its
+    weapon's level (weapons.LEVELS) may take it through the first enemy
+    (`pierce`), and off the first solid thing (`bounce`). A client's
+    stand-ins fly by this too (client/standin.py)."""
+    weapon = None if shot.kind not in WEAPONS else at_level(shot.kind, shot.level)
+    struck: list[PlayerState | Enemy | None] = []
+    speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
+    steps = max(1, math.ceil(speed * dt / SUBSTEP))
+    for _ in range(steps):
+        x0, y0, z0 = shot.x, shot.y, shot.z
+        shot.x += shot.vx * dt / steps
+        shot.y += shot.vy * dt / steps
+        shot.z += shot.vz * dt / steps
+        victim = body_hit(world, shot)
+        if victim is not None:
+            struck.append(victim)
+            if not (weapon and weapon.pierce and not shot.passed and isinstance(victim, Enemy)):
+                return struck, True
+            shot.passed = victim.id
+        elif solid(world, shot) or crosses(doors, x0, y0, shot.x, shot.y):
+            shot.x, shot.y, shot.z = x0, y0, z0
+            if not (weapon and weapon.bounce and not shot.bounced):
+                struck.append(None)
+                return struck, True
+            _bounce(world, doors, shot, dt / steps)
+    return struck, False
+
+
+def _bounce(world: World, doors: list[ThinWall], shot: Projectile, dt: float) -> None:
+    """Off whatever it would meet in `dt`: back the way it came, along each
+    axis that's blocked by itself (a corner met dead on: straight back)."""
+    x0, y0, z0 = shot.x, shot.y, shot.z
+
+    def blocked(x: float, y: float, z: float) -> bool:
+        shot.x, shot.y, shot.z = x, y, z
+        hit = solid(world, shot) or crosses(doors, x0, y0, x, y)
+        shot.x, shot.y, shot.z = x0, y0, z0
+        return hit
+
+    across = blocked(x0 + shot.vx * dt, y0, z0)
+    along = blocked(x0, y0 + shot.vy * dt, z0)
+    up = blocked(x0, y0, z0 + shot.vz * dt)
+    corner = not (across or along or up)
+    shot.vx *= -1.0 if across or corner else 1.0
+    shot.vy *= -1.0 if along or corner else 1.0
+    shot.vz *= -1.0 if up else 1.0
+    shot.bounced = True
+
+
+def turn_back(world: World, shot: Projectile, blocker: PlayerState) -> None:
+    """`blocker` knocks an enemy's throw back (WeaponType.reflect): theirs
+    now, at the middle of whoever threw it, or, that one dead, the way it
+    came."""
+    speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
+    by = next((e for e in world.enemies if e.id == thrower(shot) and not e.dead), None)
+    dx, dy, dz = -shot.vx, -shot.vy, -shot.vz
+    if by is not None:
+        dx, dy, dz = by.x - shot.x, by.y - shot.y, by.z + by.kind.height / 2 - shot.z
+    scale = speed / max(1e-6, math.sqrt(dx**2 + dy**2 + dz**2))
+    velocity = kept(dx * scale), kept(dy * scale), kept(dz * scale)
+    at = kept(shot.x), kept(shot.y), kept(shot.z)
+    world.projectiles.append(
+        Projectile(world.next_id, shot.kind, blocker.id, *at, *velocity, world.tick, bounced=True)
+    )
+    world.next_id += 1
 
 
 def solid(world: World, shot: Projectile) -> bool:
@@ -175,7 +241,7 @@ def body_hit(world: World, shot: Projectile) -> PlayerState | Enemy | None:
     players first, each by id."""
     move = world.config.movement
     for p in sorted(world.players.values(), key=lambda p: p.id):
-        if p.id == shot.owner or p.dead:
+        if p.id == shot.owner or p.dead or shot.bounced:
             continue
         if math.hypot(p.x - shot.x, p.y - shot.y) > move.radius:
             continue
@@ -183,7 +249,7 @@ def body_hit(world: World, shot: Projectile) -> PlayerState | Enemy | None:
         if p.z + bottom <= shot.z <= p.z + top:
             return p
     for e in world.enemies:
-        if e.dead:
+        if e.dead or e.id == shot.passed:
             continue
         kind = e.kind
         if math.hypot(e.x - shot.x, e.y - shot.y) <= kind.radius and (
