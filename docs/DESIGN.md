@@ -523,7 +523,8 @@ means adding a module and registering it, not editing a dozen files.
   you out at once. A *tap* (E let go within 0.3 s), since holding E there
   is the IT Guy's download. The painted screen is kept until its text or
   cursor changes (~3 ms to paint, ~0.01 ms kept).
-  **Real Doom on it** [planned, after the generator; a trial only]:
+  **Real Doom on it** [parked 28 Dec 2026 till after the generator (the
+  user); a trial only; what's left: Open work, "Doom on the boss's PC"]:
   `packaging/doom/` compiles doomgeneric (GPL 2 or later) as a program
   with no window, frames out of its stdout and keys in by stdin, in
   lockstep (one answer, one 1/35 s tick), so a crash or `exit` in it
@@ -532,10 +533,8 @@ means adding a module and registering it, not editing a dozen files.
   shareware's E1M1 for 350 ticks; it uploads nothing. The source and
   `doom1.wad` are fetched by checksum, never in this repository. The
   shareware's terms: unmodified, and nothing charged for it (so not in a
-  copy that's sold); Freedoom's data is the free alternative. Still to
-  do: joining it to the PC, stopping at the level's end, packaging with
-  the licences and source, a public place for `play.sh`/`play.bat`
-  players to fetch it from (the user's OK first). No sound in it.
+  copy that's sold); Freedoom's data is the free alternative. No sound
+  in it.
 - **Network stats** (F3 in the game, with the fps; `NetworkSession.net_stats`): round
   trip (an input sent to the update confirming it, median of 60: wire,
   plus the waits for a tick at each end), jitter (spread of the gaps
@@ -2207,6 +2206,45 @@ Rules that have come out of it (details in the sections above):
 ## Open work
 
 Noted at the end of a session, to pick up next:
+
+- **Doom on the boss's PC** (parked 28 Dec 2026, till after the floor
+  generator; the pretend DOS stays as it is). Built and passing on
+  Linux, Windows and macOS (arm64): Doom as a windowless program,
+  `packaging/doom/` (`build.py` fetches, compiles and checks it; the
+  protocol is at the top of `pipe.c`), ~0.5 MB, under 1 ms a frame.
+  Today `DOOM` in `C:\GAMES` is a joke (`dos.DOOM_REFUSES`): keep it for
+  anyone without the program. Decided by the user: **green** (the PC's
+  phosphor), **low resolution**, and **finishing E1M1 gives you a
+  shotgun**. In order:
+  1. *Join it to the PC.* `DOOM` starts the program (as `client/
+     hosting.py` starts the server; no console window on Windows), with
+     `-iwad doom1.wad -warp 1 1 -nogui`, its folder a temporary one (it
+     writes settings and saves where it runs). Read frames on a thread,
+     not in the game loop; ask for one each 1/35 s. Pausing: stop asking.
+     Closing its stdin stops it. Keys: `doomkeys.h` codes (fire 0xa3,
+     use 0xa2), pressed and let go, so KEYUP too, and let all go on
+     leaving. Esc is Doom's own menu, so getting up needs another key
+     (F10 suggested), said on the bezel.
+  2. *Green and low*: a frame's brightness (blue, green, red, unused) to
+     the GREEN ramp's 16 shades; its 320 x 200 is the whole frame, so
+     shrink it into the glass (`deskpc.GLASS`), say every other pixel
+     doubled: 160 x 100, as Doom's own low detail [how low: to look at].
+  3. *The end of E1M1*: in `pipe.c`, `gamestate` (doomstat.h) leaving
+     GS_LEVEL for GS_INTERMISSION is the level finished: end with an exit
+     code of its own (0 is only "stopped"). Cheats (IDCLEV, IDDQD) and
+     Doom's menu (another level, a load) count too unless stopped.
+  4. *The shotgun*: the PC is the client's alone, so this is the part
+     that touches the server: a message ("finished E1M1": the protocol
+     version bumps), which it can only check for sense (you're beside a
+     lit PC, long enough, once a run each); trusting it is fine among
+     friends. There's no shotgun yet: GAME.md had "no shotgun for now",
+     the hole punch firing confetti being the office one. [Open: that or
+     Doom's own joke; who may hold it (Newb, both classes); its slot and
+     ammo; solo and co-op alike; deathmatch or not.]
+  5. *Packaging*: the program and `doom1.wad` in the builds, with the
+     licences and Doom's source offered (GPL); `play.sh`/`play.bat`
+     players need a public place to fetch them from (ask the user first).
+     Windows may warn of the unsigned program.
 
 - **First sounds, to judge by ear** (`claude/audio`, 13 Dec 2026; made
   without being heard: the VM has no speakers). Most at risk: the

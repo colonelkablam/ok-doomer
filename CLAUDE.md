@@ -17,7 +17,9 @@ the [built]/[planned] markers in GAME.md).
   while in development, each ending at a boss from the template;
   floor 11 a made boss floor). An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
-  over Tailscale). Parked: `claude/lighting` (8 Dec
+  over Tailscale). Before the generator the user is playing the classes, co-op
+  and solo to judge them (28 Dec 2026). Parked: real Doom on the boss's PC, till after
+  the generator (DESIGN.md, Open work), `claude/lighting` (8 Dec
   2026: plant-room darkness, emergency lights, maybe coloured light;
   DESIGN.md, Visual fixes), internet play (likely UDP: DESIGN.md
   Networking, "Internet play"), a second audio pass (DESIGN.md, Sound,

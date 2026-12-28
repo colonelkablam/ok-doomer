@@ -258,7 +258,7 @@ Decided with the user (20-22 Dec 2026):
   own [built 25 Dec 2026, "The heavy weapons" below]: the Caretaker's
   **nail gun** (automatic: the chaingun's role) and the IT Guy's
   **floppies**, fired from a disk drive (they burst into data that
-  freezes a crowd). **No shotgun** for now (a universal hole punch firing
+  freezes a crowd). **No shotgun** for now (one is planned as the prize for finishing Doom on the boss's PC: DESIGN.md, Open work) (a universal hole punch firing
   steel chads is the idea, if play shows a gap).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later
