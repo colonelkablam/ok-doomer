@@ -2238,7 +2238,7 @@ Noted at the end of a session, to pick up next:
      version bumps), which it can only check for sense (you're beside a
      lit PC, long enough, once a run each); trusting it is fine among
      friends. There's no shotgun yet: GAME.md had "no shotgun for now",
-     the hole punch firing confetti being the office one. [Open: that or
+     the hole punch firing steel chads being the office one. [Open: that or
      Doom's own joke; who may hold it (Newb, both classes); its slot and
      ammo; solo and co-op alike; deathmatch or not.]
   5. *Packaging*: the program and `doom1.wad` in the builds, with the
