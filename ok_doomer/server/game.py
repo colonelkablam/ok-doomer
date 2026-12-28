@@ -30,7 +30,13 @@ from ok_doomer.server.config import ServerConfig
 from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.bots import Fighter, bot_names
-from ok_doomer.shared.building import FLOOR_MAPS, START_FLOOR, arena_map_text, floor_map_text
+from ok_doomer.shared.building import (
+    FLOOR_MAPS,
+    START_FLOOR,
+    arena_map_text,
+    floor_map_text,
+    floor_name,
+)
 from ok_doomer.shared.combat import check_match, respawn_due
 from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
 from ok_doomer.shared.looks import parse as parse_look
@@ -55,6 +61,7 @@ from ok_doomer.shared.protocol import (
     Update,
     Welcome,
 )
+from ok_doomer.shared.roles import NEWB
 from ok_doomer.shared.runs import check_run, run_over
 from ok_doomer.shared.sim import idle_input, step
 from ok_doomer.shared.snapshot import Delta, Snapshot, capture, delta
@@ -94,6 +101,7 @@ class Departed:
 
     state: PlayerState
     left: int  # GameServer.ticks when they went
+    moved: bool = False  # the team's gone up a floor since
 
 
 def numbered(name: str, number: int) -> str:
@@ -166,6 +174,9 @@ class GameServer:
         )
         self.clients: dict[int, Client] = {}
         self.departed: dict[str, Departed] = {}  # by name, casefolded
+        # Who's in the run going on, by name (casefolded): fixed as the lift
+        # leaves the start floor. Empty: anyone may join.
+        self.team: set[str] = set()
         self._next_id = 1
         # Bots (deathmatch): players with no connection, a brain each.
         self.bots: dict[int, Fighter] = {}
@@ -218,11 +229,14 @@ class GameServer:
         if len(self.clients) >= self.config.max_players:
             return Reject(f"the server's full ({self.config.max_players} players)")
         name = self._unique(name)
+        if self.team and name.casefold() not in self.team:
+            floor = floor_name(self.world.map.storey).lower()
+            return Reject(f"a run's going on ({floor}): join when it's over")
         player_id = self._next_id
         self._next_id += 1  # ids aren't reused: a late message can't reach a newcomer
         back = self._departed(name)
         if back is not None:
-            return_player(self.world, player_id, back.state)
+            return_player(self.world, player_id, back.state, back.moved)
         else:
             spawn_player(self.world, player_id, name)
         self.world.players[player_id].look = parse_look(hello.look).code
@@ -276,11 +290,14 @@ class GameServer:
         return numbered(name, number)
 
     def _departed(self, name: str) -> Departed | None:
-        """Their player, if they left recently enough to have it back."""
+        """Their player, if they left recently enough to have it back (in a
+        run: at any time in it)."""
         self._forget_departed()
         return self.departed.pop(name.casefold(), None)
 
     def _forget_departed(self) -> None:
+        if self.team:
+            return  # kept as long as the run
         window = round(self.config.rejoin_seconds * self.config.sim.tick_rate)
         for key in [k for k, d in self.departed.items() if self.ticks - d.left > window]:
             del self.departed[key]
@@ -407,7 +424,22 @@ class GameServer:
         the map before the first Update of it."""
         map_text = floor_map_text(storey)
         log.info("on to floor %s", storey)
+        if not self.team and GAME_MODES[self.world.mode].runs:
+            self._set_off()
+        for gone in self.departed.values():
+            gone.moved = True
         return self._move_to(map_text, arrive_on_floor(self.world, map_text), out)
+
+    def _set_off(self) -> None:
+        """The team's fixed, for the run: everyone aboard, and anyone who
+        dropped out moments ago and had a class (if there are any)."""
+        self._forget_departed()
+        classes = GAME_MODES[self.world.mode].classes
+        self.departed = {
+            name: d for name, d in self.departed.items() if d.state.role != NEWB or not classes
+        }
+        self.team = {c.name.casefold() for c in self.clients.values()} | set(self.departed)
+        log.info("the team: %s", ", ".join(sorted(self.team)))
 
     def _run_due(self) -> bool:
         """Time for a new run? The last one's over and its pause up, or
@@ -426,12 +458,13 @@ class GameServer:
         """Back to the start floor, everyone new to it (shared/runs.py)."""
         log.info("a new run")
         self.empty_since = -1
+        self.team.clear()
+        self.departed.clear()
         return self._move_to(self.start_text, start_run(self.world, self.start_text), out)
 
     def _move_to(self, map_text: str, world: World, out: Outbox) -> list[Event]:
         """Everyone's in `world` now, built from `map_text`."""
         self.map_text, self.world = map_text, world
-        self.departed.clear()  # where they were is on the floor below
         self.last_snapshot = None  # the old floor's: nothing to send a change from
         for pid, client in self.clients.items():
             out[pid].append(NewFloor(self.map_text))

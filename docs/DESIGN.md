@@ -843,12 +843,19 @@ at its lobby, the ammo paid.
 - **Weapon keys** go by kind: 1 melee, 2 the staple gun, 3 heavy, any new
   kind (traps, explosives) the next; pressed again, the next you hold of
   that kind (`weapons.in_slot`, built).
-- **Joining only on the ground floor** (decided 28 Dec 2026, replacing
-  joining mid-run): once the lift goes up, the team's fixed. So classes,
+- **Joining only on the ground floor** [built 28 Dec 2026] (decided 28 Dec
+  2026, replacing joining mid-run): once the lift goes up, the team's fixed. So classes,
   supplies and enemy numbers are set once, and `Hello` needs no class.
   Someone in the run who drops out may rejoin for as long as it lasts
-  (30 s today). Claude's advice with it: the list of games shows a run
-  going on, and its floor.
+  (30 s before). The list of games shows a run going on, and its floor.
+  Built: `GameServer.team`, names, fixed in `_set_off` as the lift arrives
+  on floor 1: everyone aboard, and anyone with a class who dropped out in
+  the 30 s before. Anyone else is refused, and told why. Those who go are
+  kept (`departed`) till the run ends; back on a later floor, they start
+  at its lobby with all they had. Everyone gone for 30 s still ends the
+  run. They miss what a boss leaves while they're away. The name is all
+  that says who you are. A server started on a higher floor (`--storey`,
+  for testing) lets anyone in until its first lift. Protocol 28.
 - **The lift on generated floors.** Today it goes when *everyone* is in
   the car: one player far off or idle holds the team. Recommended: once
   most are aboard, a countdown (~10 s), then it goes, and anyone not
@@ -2606,11 +2613,11 @@ Noted at the end of a session, to pick up next:
      someone's there now), under a new id (ids aren't reused, so a late
      message from the old connection can't reach the new one); HUD: "ANN
      REJOINED". The server keeps who left (`GameServer.departed`, by name)
-     until then, or a new floor. Back before the old connection's timed
+     until then, or for the whole of a run (28 Dec 2026: Runs). Back before the old connection's timed
      out (a Wi-Fi blip: it's only gone quiet): a join with the name of
      someone silent for 1 s replaces them (`PlayerLeft` "reconnected", not
      news). The start screen offers REJOIN for the 30 s after a game
-     joined, in a block of its own at the top ("LAST GAME: address - 26
+     joined (from a run, for good, with no countdown), in a block of its own at the top ("LAST GAME: address - 26
      S", counting down; selected, with why, if you dropped; not after the
      server shut down). The name is the key: fine on a LAN; over the internet, with
      the password and TLS (5 below), a token from the server instead.

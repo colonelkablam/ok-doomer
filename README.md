@@ -77,7 +77,9 @@ all these keys can be rebound (`[controls]` in `client.example.toml`).
 Tap E at the boss's PC, once the power's on, to use it (Esc gets you up).
 T to chat: type, Enter sends it to everyone (Esc drops it). Dropped out of
 a game you joined, or left it? REJOIN on the start screen, under LAST GAME,
-puts you back where you were, for as long as its countdown runs (30 s).
+puts you back where you were, for as long as its countdown runs (30 s), or in
+the campaign, once the lift's left the ground floor, for as long as that run
+lasts. Nobody new can join a run: they wait for the next.
 
 Options: a map path as the first argument plays it straight away (no start
 screen), as does `--connect HOST:PORT`; `--mode solo|coop|deathmatch`, `--name`,

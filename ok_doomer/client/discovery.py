@@ -63,8 +63,9 @@ class FoundGame:
                 f"{self.name}  (needs updating: version {self.version}, this is {PROTOCOL_VERSION})"
             )
         i = self.info
+        run = " (a run going on)" if i.running else ""
         return (
-            f"{i.name}  {i.floor}  {i.players}/{i.max_players} players  "
+            f"{i.name}  {i.floor}{run}  {i.players}/{i.max_players} players  "
             f"{self.ping_ms:.0f} ms  {self.address}:{i.port}"
         )
 

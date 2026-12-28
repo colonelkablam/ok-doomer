@@ -91,14 +91,6 @@ def test_too_late_or_someone_else_and_its_a_fresh_start() -> None:
     assert late.x < 3.5 and late.health == 100  # at the start (beside bob, on it)
 
 
-def test_a_new_floor_forgets_who_left() -> None:
-    server, ann = _setup()
-    _join(server, "bob")
-    server.leave(ann, "left")
-    server._new_floor("1", {pid: [] for pid in server.clients})
-    assert not server.departed
-
-
 def test_back_before_the_old_connection_timed_out_replaces_it() -> None:
     """A Wi-Fi blip: the server hasn't noticed the old connection's dead
     (it's only gone quiet) when ann joins again."""
@@ -204,6 +196,9 @@ def test_after_a_game_joined_the_menu_offers_rejoin(monkeypatch: pytest.MonkeyPa
 
         def ended(self) -> str:
             return self.reason
+
+        def in_run(self) -> bool:
+            return False
 
         def renamed(self) -> None:
             return None

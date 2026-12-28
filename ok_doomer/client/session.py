@@ -148,6 +148,10 @@ class GameSession(Protocol):
         """The same for right-click's shove."""
         ...
 
+    def in_run(self) -> bool:
+        """Is it a run, past the ground floor (shared/runs.py)?"""
+        ...
+
     def solo(self) -> bool:
         """Is the game yours alone (single-player)? Then it can pause."""
         ...
@@ -211,6 +215,7 @@ def lying_pickups(world: World, me: int, now: float = 0.0) -> list[SpriteInstanc
     """Pickups lying about, as player `me` sees them: a weapon stays for
     the next player (shared/pickups.py), but not for one who has it (the
     user, 20 Dec 2026): it's back if they lose it (deathmatch's death).
+    Nor a box of their class's ammo they've had.
     And what a boss left for them (shared/loot.py), held or not,
     turning by the clock (`now`) so they stand out."""
     you = world.players.get(me)
@@ -220,7 +225,7 @@ def lying_pickups(world: World, me: int, now: float = 0.0) -> list[SpriteInstanc
     return left + [
         SpriteInstance(p.type, p.x, p.y, p.z, p.angle)
         for p in world.pickups
-        if not p.taken and p.weapon not in have
+        if not p.taken and p.weapon not in have and me not in p.had
     ]
 
 

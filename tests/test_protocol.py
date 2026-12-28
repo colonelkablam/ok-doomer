@@ -257,6 +257,7 @@ SCHEMAS = {
     25: "853638ece93f1f19",  # lives_per_player
     26: "e407b3319c07be63",  # weapon levels, what bosses drop
     27: "b636c9354736460c",  # the lift waiting for classes
+    28: "47ac6a315e9b7c79",  # a run going on; a class's ammo, a box each
 }
 
 

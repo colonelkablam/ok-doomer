@@ -46,7 +46,7 @@ Row = tuple[Value, ...]
 STATE: dict[type, tuple[str, ...]] = {
     Door: ("open", "opening", "car_floor", "called", "arrive_in"),
     CubicleDoor: ("open", "opening"),
-    Pickup: ("taken",),
+    Pickup: ("taken", "had"),
     Switch: ("on",),
     Dispenser: ("used",),
 }

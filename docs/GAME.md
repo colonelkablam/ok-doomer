@@ -581,7 +581,7 @@ slam: jump), and `register_boss` gives every number a default: a boss
 is a name, a title and what it throws, and whatever it does differently
 (its health, speed, the charge's reach, the volley's count and fan, the
 slam's reach, when it enrages). Its health scales with the players: 600,
-and 300 more for each past the first, counted when it first acts on
+and 600 more (300 until 28 Dec 2026) for each past the first, counted when it first acts on
 someone (hits don't stun it). Its look is a `BossLook` (client/people.py:
 suit or shirtsleeves, tie, braces, what it carries), and its voice the
 bosses' own (a big man's, lower than the Manager's), unless it has its

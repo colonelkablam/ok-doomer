@@ -140,6 +140,8 @@ def game_line(game: FoundGame) -> str:
         return f"{game.name}  (needs updating)"
     i = game.info
     where = i.floor if i.mode == "coop" else i.map_name
+    if i.running:  # (only those in it can join: again)
+        where += " - RUN ON"
     locked = "  PASSWORD" if i.password else ""
     return f"{i.name}  {where}  {i.players}/{i.max_players}  {game.ping_ms:.0f} MS{locked}"
 
@@ -198,11 +200,15 @@ class Menu:
         self.passwords: dict[tuple[str, int], str] = {}
         self.asking: JoinGame | None = None  # the game the password screen's for
 
-    def offer_rejoin(self, game: JoinGame, dropped: str | None, now: float) -> None:
-        """You've just left `game`: REJOIN GAME, at the top, for a while.
+    def offer_rejoin(
+        self, game: JoinGame, dropped: str | None, now: float, in_run: bool = False
+    ) -> None:
+        """You've just left `game`: REJOIN GAME, at the top, for a while,
+        or, from a run (`in_run`), for good: it's yours as long as it lasts.
         `dropped`: why, if you didn't choose to (then it's selected, and
         said)."""
-        self.rejoin, self.rejoin_until, self.now = game, now + REJOIN_SECONDS, now
+        self.rejoin, self.now = game, now
+        self.rejoin_until = math.inf if in_run else now + REJOIN_SECONDS
         self.go("main")
         if dropped:
             self.message = self._rejoin_message = dropped  # the countdown says the rest
@@ -276,8 +282,10 @@ class Menu:
     def last_game(self) -> str:
         """REJOIN's heading: where, and how long the server keeps you."""
         assert self.rejoin is not None
-        left = max(0, math.ceil(self.rejoin_until - self.now))
-        return f"LAST GAME: {self.rejoin.host}:{self.rejoin.port} - {left} S"
+        where = f"LAST GAME: {self.rejoin.host}:{self.rejoin.port}"
+        if math.isinf(self.rejoin_until):
+            return where
+        return f"{where} - {max(0, math.ceil(self.rejoin_until - self.now))} S"
 
     def title(self) -> str:
         return {
@@ -716,7 +724,7 @@ def start(
             try:
                 angle = session.spawn_angle()
                 quit_all = play(display, session, config, angle, greeting, hosting=host is not None)
-                dropped = session.ended()
+                dropped, in_run = session.ended(), session.in_run()
             finally:
                 session.close()
                 if host is not None:
@@ -724,7 +732,7 @@ def start(
             if quit_all:
                 return
             if isinstance(choice, JoinGame) and dropped != SHUTTING_DOWN:
-                menu.offer_rejoin(choice, dropped, pygame.time.get_ticks() / 1000.0)
+                menu.offer_rejoin(choice, dropped, pygame.time.get_ticks() / 1000.0, in_run)
             else:
                 if isinstance(choice, JoinGame):
                     menu.rejoin = None  # that game's over: nothing to rejoin

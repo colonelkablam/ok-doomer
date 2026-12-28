@@ -618,6 +618,9 @@ class NetworkSession:
     def say(self, text: str) -> None:
         self.connection.send(Say(text))
 
+    def in_run(self) -> bool:
+        return in_run(self.mirror.world)
+
     def solo(self) -> bool:
         return False
 

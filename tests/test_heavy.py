@@ -118,7 +118,7 @@ def test_another_classs_ammo_is_left_for_them_in_the_campaign() -> None:
     ann.role = "it_guy"
     _play(world, 60, walk=1.0)
     assert ann.ammo == {"floppies": AMMO_PICKUPS["floppies"][1]}
-    assert [p.type for p in world.pickups if not p.taken] == ["nails"]
+    assert [p.type for p in world.pickups if p.had] == ["floppies"]  # (one there for each IT Guy)
     world, ann = _world(boxes, "deathmatch")  # classless: anyone's
     _play(world, 60, walk=1.0)
     assert set(ann.ammo) == {"nails", "floppies"}

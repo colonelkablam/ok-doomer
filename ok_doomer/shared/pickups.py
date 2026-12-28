@@ -12,7 +12,7 @@ own it.
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ok_doomer.shared.furniture import resting_height
 from ok_doomer.shared.mapfile import GameMap
@@ -43,6 +43,9 @@ class Pickup:
     y: float
     z: float  # the surface it lies on
     taken: bool = False
+    # Who's had it (player id -> 1), of one that's there for each of them:
+    # a class's ammo, in co-op (sim._pick_up).
+    had: dict[int, int] = field(default_factory=dict)
     angle: float = 0.0  # which way it's turned (a cup's handle)
 
     @property

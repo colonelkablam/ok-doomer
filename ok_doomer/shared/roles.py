@@ -78,6 +78,11 @@ def may_take(role: str, weapon: str) -> bool:
     return owner is None or role in (NEWB, owner)
 
 
+def class_ammo(ammo: str) -> bool:
+    """Is it for a weapon that's a class's own (nails, floppies)?"""
+    return any(WEAPONS[w].ammo == ammo for role in ROLES.values() for w in role.weapons)
+
+
 def may_use(role: str, ammo: str) -> bool:
     """Does `role` take this ammo, in a mode with classes? Only what one of
     its weapons, or anyone's, fires (the Newb: staples, not nails)."""
