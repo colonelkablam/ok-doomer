@@ -856,8 +856,36 @@ at its lobby, the ammo paid.
   next floor's lobby has it for whoever missed it. Secrets hold extras.
   Ammo is counted from the health of all that's on the floor, whatever
   you carry, so saving it pays. Health: about a full bar a player a floor,
-  less higher up. [Open: alone, which heavy: the run's choice or yours;
-  a life for every boss, up to 13 by floor 11, or every other.]
+  less higher up. [Open: alone, which heavy: the run's choice or yours.]
+
+  **Tried on paper** (31 Dec 2026; `docs/prototypes/run_model.py`, 1,500
+  runs a row): sums on what scripted fights measured, not the game played.
+  Guessed: what traps, the CRT and most levels add; that each player's
+  losses don't depend on the others; and how much worse a person is than
+  the script (below, losing twice the health, unless said). So it's for
+  comparing rules, not for saying how often you'd win. Runs won:
+
+  | | Alone | Two | Four |
+  |---|---|---|---|
+  | A life a boss, for the team (as agreed) | 94% | 79% | 10% |
+  | A life every other boss, for the team | 68% | 24% | 0% |
+  | A life a boss for *each player* | 94% | 97% | 98% |
+  | **A life every other boss for each player** | 68% | 74% | 73% |
+  | Enemies' health 1.5 times floor 1's by floor 10 | 96% | 93% | 63% |
+  | 2 times (the rows above) | 94% | 79% | 10% |
+  | 3 times | 75% | 14% | 0% |
+  | Level 3 costing two tokens | 94% | 72% | 5% |
+
+  - **Lives must grow with the team.** Everyone dies about as often as
+    they would alone, from one pool, so one life a boss starves a team of
+    four. [Proposed: every other boss, one for each player.]
+  - **Enemies' health can't much more than double** by floor 10: with all
+    the levels, traps and the CRT you kill only about twice as fast.
+  - **1.1 times the ammo needed is too little**: by floor 10 the average
+    player runs dry on 73% of floors. Falling to 1.3, 30%; level at 1.5,
+    8%. [Proposed: 1.5 falling to 1.3, instead of the table's.]
+  - **What level 3 costs** hardly changes the difficulty: choose it for
+    the choices it gives. [Proposed: two.]
 - **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
   replacing "dying, you lose your heavy weapon") [built]; it costs a shared life and a quarter of each ammo you carry (agreed 28
   Dec 2026), but you come back with at least a box's worth for each gun

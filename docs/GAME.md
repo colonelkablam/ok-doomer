@@ -476,7 +476,7 @@ differently; everyone's are the basics anyone may need.
 | 2 | Basic, everyone's | staple gun [built] | the same | the same |
 | 2 again | The prize, everyone's | shotgun | the same | the same |
 | 3 | Heavy, class only | nail gun [built] | disk drive [built] | teapot |
-| 4 | Trap [open] | pack of biscuits | the same | the same |
+| 4 | Trap, class only | mop bucket | extension block | pack of biscuits |
 | 5 | Big hit, everyone's | CRT monitor | the same | the same |
 | Q | Special | OVERTIME [built] | TURBO [built] | Tea Break |
 
@@ -489,12 +489,23 @@ differently; everyone's are the basics anyone may need.
 - **No team can need a healer**: floors have the health for a team without.
 - **Tea Break**: the trolley parked: heals those near it, and is cover.
 - **The CRT monitor** (one big hit for everyone, not one a class): lobbed
-  over desks, implodes and pulls enemies in. Few of them.
-- **The trap** [open; the user isn't sure of traps]: a **pack of
-  biscuits**, a decoy that draws ordinary enemies to it (the user's idea).
-  Claude's proposal: one for everyone first, as it works with every other
-  weapon; a class's own (the Caretaker's mop bucket, enemies slip; the IT
-  Guy's live cable) only if it proves itself in scripted fights.
+  over desks, implodes and pulls enemies in. It does take ammo, scarce: three carried
+  at most, one or two a floor from floor 5.
+- **Traps, a class's own** (the user, 31 Dec 2026), dropped on the floor,
+  working on enemies near for a while, never hurting the team:
+  - the **mop bucket**: a puddle. Enemies skid on the way they were going
+    and can't attack till they're up. No damage.
+  - the **overloaded extension block**: sparks for about 6 s, zapping what
+    comes near: a little damage, a short stun. By a puddle, the whole
+    puddle's live.
+  - the **pack of biscuits**: a decoy (the user's idea): ordinary enemies
+    go to it.
+
+  **No ammo: a timer** (the user, 31 Dec 2026). You carry one, with one out
+  at a time, ready again after about 30 s (to try in scripted fights). So
+  they're used, not saved up, and ammo's sums are only for guns. Damage
+  stays low, or waiting about would clear a floor for nothing. Levels, a
+  draft: 2, two out at once; 3, each stronger.
 - **The shotgun**: Doom's pump-action, the prize for the game on the
   boss's PC: one player finishes it, and the whole team has it (the user),
   whoever's dropped out too, on rejoining. A tighter spread than the
@@ -502,8 +513,8 @@ differently; everyone's are the basics anyone may need.
   the ground floor: it comes with a few shells, more are stocked only for
   a team that's earned it, inside the ammo budget, not on top; and it has
   no levels.
-- **Alone, the Newb**: both melee weapons and everyone's, and one heavy a
-  run from any class.
+- **Alone, the Newb**: both melee weapons and everyone's, and one heavy
+  and one trap a run, from any class.
 
 **Upgrade tokens** (the user's idea, 30 Dec 2026) replace the weapons a
 boss leaves (built 28 Dec 2026, there till this is): one for each player,
