@@ -4,12 +4,14 @@ scaled for the players and its rage (shared/combat.py)."""
 
 import math
 
+import pytest
+
 from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.bosses import BOSS_TYPES, SALES_MANAGER, register_boss
 from ok_doomer.shared.brains import BRAINS, GOALS
 from ok_doomer.shared.combat import hurt_enemy
-from ok_doomer.shared.enemies import ENEMY_ATTACKS, ENEMY_TYPES, Enemy
+from ok_doomer.shared.enemies import ENEMY_ATTACKS, ENEMY_TYPES, Enemy, Mind
 from ok_doomer.shared.events import (
     BossDazed,
     BossEnraged,
@@ -21,6 +23,7 @@ from ok_doomer.shared.events import (
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.sim import step
+from ok_doomer.shared.steering import walk_to
 from ok_doomer.shared.world import World, drain_events, new_world
 
 RATE = 60
@@ -193,3 +196,47 @@ def test_below_half_it_is_enraged_quicker() -> None:
     assert sum(isinstance(e, BossEnraged) for e in drain_events(world)) == 1
     hurt_enemy(world, boss, 10)
     assert not any(isinstance(e, BossEnraged) for e in drain_events(world))
+
+
+DOORWAY = """\
+[walls]
+###############
+#.....###.....#
+#.....###.....#
+#.............#
+#.....###.....#
+#.....###.....#
+###############
+
+[ceiling]
+ggggggg88888888
+ggggggg88888888
+ggggggg88888888
+ggggggg68888888
+ggggggg88888888
+ggggggg88888888
+ggggggg88888888
+
+[things]
+coop_start 13.5 1.5 0
+exit 13.5 5.5 0
+sales_manager 2.5 2.5 0
+"""
+
+
+@pytest.mark.parametrize("door", ["", "door_double", "door_hinged"])
+def test_he_ducks_and_turns_sideways_through_doorways(door: str) -> None:
+    """0.8 of a wall tall and 0.68 wide; a doorway's 0.75 high, and a single
+    door's opening 0.6 (he stood jammed at his own until 31 Dec 2026)."""
+    text = DOORWAY
+    if door:
+        text += f"{door} 7.5 3.5 0\n"
+    world = new_world(parse_map(text), "coop")
+    boss = _boss(world)
+    mind = world.minds[boss.id] = Mind()
+    for there in ((11.5, 4.5), (2.5, 4.5)):
+        for _ in range(12 * RATE):
+            step(world, {})
+            if walk_to(world, boss, mind, *there):
+                break
+        assert math.dist((boss.x, boss.y), there) < 0.3

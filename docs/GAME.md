@@ -658,7 +658,11 @@ own. A boss with neither, a generated one, wears the template's grey suit
 and speaks with that voice, so the generator can make a boss with
 nothing but numbers and a title (milestone 7: one per floor, for its
 theme: the Facilities Manager, the Head of HR, the IT Manager, the Finance
-Director were the user's and Claude's ideas, 22 Dec 2026). The health bar
+Director were the user's and Claude's ideas, 22 Dec 2026). He's taller
+than a doorway and broader than a single door, so he ducks and turns
+sideways (`steering.clearance`, `_girth`): wherever a standing player fits,
+he follows. (Until 31 Dec 2026 he jammed in his own doorway, and could be shot
+from the corridor.) The health bar
 across the top of the view, with its title, shows once it's after you or
 hurt. [Planned: its own room on each floor; names ("Gary from Sales")
 and varied looks for generated ones; a line or two of speech.]

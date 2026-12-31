@@ -32,15 +32,17 @@ brains.py) say where to go; this gets them there, a tick at a time.
 import math
 
 from ok_doomer.shared.collision import Obstacle, ThinWall, move_box, obstacles_in_the_way
+from ok_doomer.shared.config import MovementConfig
 from ok_doomer.shared.cubicles import cubicle_door_walls
 from ok_doomer.shared.doors import DOUBLE, HINGED, USE_REACH, door_walls
-from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy, Mind
+from ok_doomer.shared.enemies import ENEMY_TYPES, Enemy, EnemyType, Mind
 from ok_doomer.shared.routes import Routes
 from ok_doomer.shared.sim import cell_blocks, obstacles_near, support_height
 from ok_doomer.shared.world import World
 
 ARRIVE = 0.2  # cells: this near where it's going, it's there
 STUCK_SECONDS = 0.4  # getting under STUCK_SHARE of the way it means to, this long: stuck
+SQUEEZE = 0.15  # cells before a single door (past its own radius) it turns sideways
 STUCK_SHARE = 0.25
 SIDESTEP_SECONDS = 0.6
 KEEP_APART = 0.3  # cells between bodies it keeps from others of its kind
@@ -224,6 +226,30 @@ def _open_doors(world: World, enemy: Enemy, heading: float) -> None:
             door.opening = True
 
 
+def clearance(kind: EnemyType, move: MovementConfig) -> float:
+    """The headroom it needs to walk: a standing player's at most. A taller
+    one ducks: a boss is 0.8 of a wall, a doorway 0.75, and he'd stand
+    jammed against his own while you shot him through it."""
+    return min(kind.height, move.height)
+
+
+def _girth(world: World, enemy: Enemy) -> float:
+    """Its radius as it moves: its own, but no more than a player's in a
+    single door's opening (0.6 of a cell): a broad one turns sideways."""
+    wide, slim = enemy.kind.radius, world.config.movement.radius
+    if wide <= slim:
+        return wide
+    for door in world.doors:
+        if door.kind != HINGED:
+            continue
+        across, along = enemy.x - door.plane, enemy.y - door.y
+        if not door.across_x:
+            across, along = enemy.y - door.plane, enemy.x - door.x
+        if abs(across) <= wide + SQUEEZE and abs(along) < 0.5:
+            return slim
+    return wide
+
+
 def move_by(world: World, enemy: Enemy, dx: float, dy: float) -> None:
     """Move it by (dx, dy), stopped as a player is; its feet on what's under
     it (following stairs)."""
@@ -258,10 +284,10 @@ def move_by(world: World, enemy: Enemy, dx: float, dy: float) -> None:
     walls += cubicle_door_walls(
         [d for d in world.cubicle_doors if math.dist(d.centre(), (x, y)) <= NEAR + 1.0]
     )
-    game_map, step = world.map, move.step_height
+    game_map, step, body = world.map, move.step_height, clearance(kind, move)
 
     def blocked(cx: int, cy: int) -> bool:
-        if cell_blocks(game_map, cx, cy, z, kind.height, step, x, y):
+        if cell_blocks(game_map, cx, cy, z, body, step, x, y):
             return True
         floor = game_map.floor_at(
             min(max(x, cx + 1e-6), cx + 1 - 1e-6), min(max(y, cy + 1e-6), cy + 1 - 1e-6)
@@ -274,7 +300,7 @@ def move_by(world: World, enemy: Enemy, dx: float, dy: float) -> None:
         y,
         dx,
         dy,
-        kind.radius,
+        _girth(world, enemy),
         obstacles_in_the_way(obstacles, z, step),
         blocked,
         walls,

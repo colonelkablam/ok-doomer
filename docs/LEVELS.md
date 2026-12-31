@@ -161,7 +161,9 @@ and an `exit`; **deathmatch** needs at least 4 `dm_spawn`s.
   keyboard turns with the Mac and would reach past the desk's edge. Every
   corner of the Mac, keyboard and mouse should stay ~0.05 inside the cell.
 - **Counters**: wall type `2`, height 3: too high to jump onto (cover).
-- **Tall spaces**: `[ceiling]` `g` (16) for two storeys. Walls get their
+- **Tall spaces**: `[ceiling]` `g` (16) for two storeys. Generated floors:
+  the boss's room (`build.TALL`; the user, 31 Dec 2026). It costs about 4 ms
+  a frame there (9.4 to 13.2 ms, worst view 17.8, on the cloud VM). Walls get their
   upper-storey texture above one storey; a bulkhead face appears where the
   ceiling drops.
 - **Two-storey glazing**: `f` (curtain wall); main doors `g`.

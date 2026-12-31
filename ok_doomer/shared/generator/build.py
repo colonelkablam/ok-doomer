@@ -35,6 +35,8 @@ from ok_doomer.shared.mapfile import OFFICE as OFFICE_AREA
 
 WINDOW = 4  # wall types ([walls] characters: GAME.md, "Walls")
 CAR_WALL = 20
+TWO_STOREYS = 16  # units: the ceiling of `TALL` rooms
+TALL = (BOSS,)
 LINTEL = 6  # units: a doorway's ceiling, and a lift car's
 AREAS = {
     LOBBY: LOBBY_AREA,
@@ -109,6 +111,8 @@ def draw(plan: Plan, storey: str, name: str) -> Sheet:
         for x, y in room.rect.cells():
             sheet.walls[y][x] = EMPTY
             sheet.areas[y][x] = AREAS.get(room.use, OFFICE_AREA)
+            if room.use in TALL:
+                sheet.ceiling[y][x] = TWO_STOREYS
         if room.use not in UNLIT:
             _windows(sheet, room.rect.cells())
         for doorway in room.doorways:

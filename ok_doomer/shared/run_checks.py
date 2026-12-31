@@ -22,7 +22,7 @@ from ok_doomer.shared.modes import COOP
 from ok_doomer.shared.pickups import CONTRACT
 from ok_doomer.shared.reinforce import reinforce
 from ok_doomer.shared.routes import Cell, Routes
-from ok_doomer.shared.steering import routes
+from ok_doomer.shared.steering import clearance, routes
 from ok_doomer.shared.validate import State, explore, open_panels, route_problems
 from ok_doomer.shared.walking import SPACING, Walker
 from ok_doomer.shared.world import ModeNotSupported, World, new_world
@@ -68,8 +68,12 @@ def _enemy_problems(world: World, state: State, from_lift: dict[Cell, int]) -> l
     # side it's the same walk (no drops, no jumps).
     ordinary = [e for e in world.enemies if not e.kind.boss]  # (he: `_boss_problems`)
     if ordinary:
+        move = world.config.movement
         start = world.map.things_of_type("coop_start")[0]
-        size = (max(e.kind.radius for e in ordinary), max(e.kind.height for e in ordinary))
+        size = (
+            max(e.kind.radius for e in ordinary),
+            max(clearance(e.kind, move) for e in ordinary),
+        )
         spots = Walker(world, *size, falls=False).flood(
             open_panels(world, state), start.x, start.y, jumps=False
         )
@@ -119,7 +123,9 @@ def _boss_problems(
     cover = sum(world.map.is_solid(*c) for c in inside)
     if cover < BOSS_COVER:
         out.append(f"{where} has {cover} cells of cover in the room, should be {BOSS_COVER}")
-    walker = Walker(world, boss.kind.radius, boss.kind.height, falls=False)
+    walker = Walker(
+        world, boss.kind.radius, clearance(boss.kind, world.config.movement), falls=False
+    )
     spots = walker.flood(open_panels(world, state), boss.x, boss.y, jumps=False)
     roamed = {cell_at(x, y) for x, y, _ in spots} & set(inside)
     if len(roamed) < BOSS_ROAM * (len(inside) - cover):
