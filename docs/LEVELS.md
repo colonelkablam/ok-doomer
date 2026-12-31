@@ -320,7 +320,7 @@ power cut planned]:
    past that: Macs are slow to draw. Cells by a doorway stay clear, and so
    do pillars. The floor's theme picks the mix [planned].
 6. Enemies, the boss and supplies (`stock.py`), by the run's schedule
-   (`schedule.py`; DESIGN.md, Runs). Three Drones are in the boss's room;
+   (`schedule.py`; DESIGN.md, Runs). Four Drones are in the boss's room;
    the red pass is on an office's or the meeting room's table, a Manager by
    it. The team changes only which weapons and boxes lie about: walls,
    furniture and enemies are the same for the same seed.
@@ -433,7 +433,7 @@ made floors alike:
     rest on the way. The IT Guy carries 25 floppies at most (1000), less
     than a boss of 600 needs, so some must be there.
   - **Generated floors** (agreed 31 Dec 2026) [built]: the schedule's
-    figure (1.5 on floors 1 and 2) give or take 0.15, as a box is worth
+    figure (1.3 on floors 1 and 2) give or take 0.15, as a box is worth
     200 and can't be split; so the checker's most is 1.65, not 1.5. Only
     the team's classes are counted and stocked. Alone, the run picks one
     heavy weapon; its ammo's counted without charge, which the Newb can't

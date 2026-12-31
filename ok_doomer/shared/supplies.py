@@ -25,7 +25,7 @@ BOSS_NEED = {"caretaker": 1.5, "it_guy": 2.0}
 # 100 charge did as much in a boss fight as 300 damage of ammo, for both.
 CHARGE_WORTH = 3
 # Times the need: more, and running out is never a worry. (The schedule's
-# most is 1.5, give or take: a box is worth 200, and can't be split.)
+# most was 1.5, give or take: a box is worth 200, and can't be split.)
 MOST = 1.65
 CHARGE_BAND = (100, 250)  # each class's charge on a floor
 CHARGE_APART = 4 / 3  # neither class's more than this times the other's

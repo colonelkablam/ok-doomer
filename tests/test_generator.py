@@ -158,7 +158,7 @@ def test_every_floor_has_what_the_schedule_says(floors: list[Floor]) -> None:
     health = {k: float(e.health) for k, e in ENEMY_TYPES.items() if not e.boss}
     for floor in floors:
         m = floor.game_map
-        assert _worth(m, health) == 450
+        assert _worth(m, health) == 560
         assert _worth(m, healing) == 140
         assert charge_by_role(m) == {"it_guy": 120, "caretaker": 100}
         assert [t.prop("drops") for t in m.things_of_type("sales_manager")] == ["pass_gold"]
@@ -172,12 +172,12 @@ def test_ammo_is_the_schedules_share_of_whats_needed(floors: list[Floor]) -> Non
     both = [f.game_map for f in floors[:60]] + [_drawn(s, "2").game_map for s in range(60)]
     for m in both:
         for role in ("caretaker", "it_guy"):
-            assert 1.35 <= supplied(m, role) / need(m, role) <= 1.65
+            assert 1.15 <= supplied(m, role) / need(m, role) <= 1.45
     for seed in range(20):  # alone: no charge, one heavy weapon's ammo
         m = _drawn(seed, team=Team(())).game_map
         role = "caretaker" if m.things_of_type("nails") else "it_guy"
         boxes = len(m.things_of_type("nails")) + len(m.things_of_type("floppies"))
-        assert 1.35 <= boxes * 200 / need(m, role) <= 1.65
+        assert 1.15 <= boxes * 200 / need(m, role) <= 1.45
 
 
 def _apart_from_supplies(m: GameMap) -> list[Thing]:

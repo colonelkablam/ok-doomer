@@ -21,11 +21,12 @@ class FloorRules:
     contracts: int = 0  # lives (GAME.md, Pickups)
 
 
-# 450 health of ordinary enemies, then 480 (the user, 31 Dec 2026: more
-# than the made floor 1's 290, on floors three quarters bigger).
+# 560 health of ordinary enemies, then 590, and ammo for 1.3 times the need.
+# (The made floor 1 has 290, on a floor much smaller. The user played 450
+# with 1.5 times on 31 Dec 2026: too few enemies, too much to pick up.)
 SCHEDULE: dict[str, FloorRules] = {
-    "1": FloorRules("Sales", "sales_manager", 6, 5, 3, 1.5, heavy=True),
-    "2": FloorRules("Accounts", "sales_manager", 6, 6, 3, 1.5, contracts=1),
+    "1": FloorRules("Sales", "sales_manager", 7, 7, 4, 1.3, heavy=True),
+    "2": FloorRules("Accounts", "sales_manager", 7, 8, 4, 1.3, contracts=1),
 }
 
 

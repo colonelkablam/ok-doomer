@@ -849,8 +849,8 @@ at its lobby, the ammo paid.
   | Floor | New weapon | Ammo, to what's needed |
   |---|---|---|
   | Ground | melee, staple gun | plenty |
-  | 1 | heavy | 1.5 |
-  | 2 | none; lives | 1.5 |
+  | 1 | heavy | 1.3 (was 1.5) |
+  | 2 | none; lives | 1.3 (was 1.5) |
   | 3 | trap | 1.45 |
   | 4 | none; lives | 1.45 |
   | 5 | big hit | 1.4 |
@@ -861,8 +861,12 @@ at its lobby, the ammo paid.
   next floor's lobby has it for whoever missed it. Except floor 1's heavy
   (agreed 31 Dec 2026): in the first room on the way, as the ammo counts
   on your having it. Floors 1 and 2 while in development [built:
-  `shared/generator/schedule.py`]: 450 and 480 health of ordinary enemies
-  for one player (6 Middle Managers, and 5 then 6 Office Drones). It was to
+  `shared/generator/schedule.py`]: 560 and 590 health of ordinary enemies
+  for one player (7 Middle Managers, and 7 then 8 Office Drones). The user
+  played floor 1 at 450 and ammo for 1.5 times the need (31 Dec 2026):
+  too few enemies, too much to pick up; so more, and 1.3. The later
+  floors' ammo [open]: 1.45 falling to 1.3 was meant to come down from
+  1.5, so it wants looking at again when they're built. It was to
   be 290, as on `floor1.map`, and about 320; but generated floors have
   about three quarters more room than that map, so they'd have felt empty
   (the user, 31 Dec 2026: more enemies, not smaller floors). The ammo goes
