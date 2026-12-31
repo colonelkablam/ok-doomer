@@ -90,10 +90,12 @@ def _text(px: U8Array, text: str, middle: float, top: int, small: bool, colour: 
     blit(px, mask, round(middle - mask.shape[0] / 2), top, colour, *px.shape)
 
 
-def _number(px: U8Array, x: tuple[int, int], value: str, label: str, colour: int) -> None:
+def _number(
+    px: U8Array, x: tuple[int, int], value: str, label: str, colour: int, shift: int = 0
+) -> None:
     _well(px, *x)
     middle = (x[0] + x[1]) / 2
-    _text(px, value, middle, 6, small=False, colour=colour)
+    _text(px, value, middle - shift, 6, small=False, colour=colour)
     _text(px, label, middle, px.shape[1] - 10, small=True, colour=LABEL)
 
 
@@ -131,18 +133,38 @@ def _lives(px: U8Array, lives: int) -> None:
     blit(px, mask, left, top, LOW if lives <= 1 else DIGITS, *px.shape)
 
 
-_COIN = ("..#..", ".#.#.", "#...#", "##.##", "##.##", ".###.")  # an arrow up, cut in it
+# An upgrade token: a round gold coin, darker at its foot, an arrow up in it.
+# (Room for the arrow's shaft: at 5 x 6 it was a blob, the user, 31 Dec 2026.)
+_COIN = (
+    "   LLLLL   ",
+    " LLLLLLLLL ",
+    " LLLL#LLLL ",
+    "LLLL###LLLL",
+    "LLL#####LLL",
+    "LL#######LL",
+    "LLLL###LLLL",
+    "gLLL###LLLg",
+    " ggg###ggg ",
+    " ggggggggg ",
+    "   ggggg   ",
+)
+_COIN_INK = {
+    "L": colour_index(OCHRE, 14),
+    "g": colour_index(OCHRE, 11),
+    "#": colour_index(OCHRE, 3),
+}
+COIN_ROOM = 6  # columns the ammo's number moves left, tokens in hand
 
 
 def _tokens(px: U8Array, tokens: int) -> None:
-    """Upgrade tokens to spend, in the top right corner of the window of
-    what they'd be spent on: a gold coin, and how many under it."""
-    middle = AMMO[1] - 5
-    for row, line in enumerate(_COIN):
-        for column, dot in enumerate(line):
-            if dot == "#":
-                px[middle - 2 + column, 5 + row] = CHARGING
-    _text(px, f"{tokens}", middle + 0.5, 13, small=True, colour=CHARGING)
+    """Upgrade tokens to spend, at the right of the window of what they'd
+    be spent on: a gold coin, and how many under it."""
+    left = AMMO[1] - 3 - len(_COIN[0])
+    for row, line in enumerate(_COIN, 4):
+        for column, ink in enumerate(line, left):
+            if ink in _COIN_INK:
+                px[column, row] = _COIN_INK[ink]
+    _text(px, f"{tokens}", left + len(_COIN[0]) / 2, 16, small=True, colour=CHARGING)
 
 
 def portrait(look_code: str) -> U8Array:
@@ -207,12 +229,13 @@ class StatusBar:
         if lives is not None:
             _lives(px, lives)
         weapon = WEAPONS.get(you.weapon)
+        shift = COIN_ROOM if you.tokens else 0
         level = numeral(you.levels.get(you.weapon, 1))  # STAPLES II
         if weapon is not None and weapon.ammo:
             ammo = you.ammo.get(weapon.ammo, 0)
-            _number(px, AMMO, f"{ammo}", weapon.ammo.upper() + level, DIGITS)
+            _number(px, AMMO, f"{ammo}", weapon.ammo.upper() + level, DIGITS, shift)
         else:  # nothing in hand, or it takes none (the mop, fists)
-            _number(px, AMMO, "--", you.weapon.upper() + level if level else "AMMO", GREYED)
+            _number(px, AMMO, "--", you.weapon.upper() + level if level else "AMMO", GREYED, shift)
         if you.tokens:
             _tokens(px, you.tokens)
         _well(px, *PASSES)
