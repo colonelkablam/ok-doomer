@@ -513,8 +513,10 @@ differently; everyone's are the basics anyone may need.
 one, straight away: nothing to pick up, or miss. Spent on the weapon in
 hand with **U**: a first press shows what the next level does and costs, a
 second within 5 s buys it (they can't be had back). Or kept for a weapon
-you haven't found yet. Yours are the gold coin by your ammo. Kept through dying and the lift,
-gone with the run. Someone away when the boss died gets theirs on
+you haven't found yet. Yours are the gold coin by your ammo. An
+upgraded weapon wears them in your hands: one at level 2, two at level 3
+(the user, 31 Dec 2026; `viewmodel.COIN_SPOTS`; others don't see them yet).
+Kept through dying and the lift, gone with the run. Someone away when the boss died gets theirs on
 rejoining. Level 2 costs one, **level 3 two** (the user, 31 Dec 2026): ten
 bosses are ten tokens, enough for three weapons at level 3 and one at 2,
 so you choose; at one a level everyone would end with the same.

@@ -330,7 +330,8 @@ def _play(
         if you is not None and not you.dead and you.weapon and not desk_pc.leaned:
             held.wear(you.look)  # as the server has it (the same, unless changed)
             light = renderer.light_at(you.x, you.y)
-            held.draw(scene, you.weapon, now, light, bob.sway(), you.guarding)
+            level = you.levels.get(you.weapon, 1)
+            held.draw(scene, you.weapon, now, light, bob.sway(), you.guarding, level)
         if show_map or show_ai:
             automap.draw(
                 scene, camera.x, camera.y, camera.angle, show_ai, AI_SIZE if show_ai else SIZE

@@ -43,7 +43,15 @@ from ok_doomer.client.boxes import (
 )
 from ok_doomer.client.boxes.pickups import NAIL_GRIP
 from ok_doomer.client.config import RenderConfig
-from ok_doomer.client.palette import COLORMAP, STEEL, U8Array, light_level
+from ok_doomer.client.palette import (
+    COLORMAP,
+    GREY,
+    OCHRE,
+    STEEL,
+    U8Array,
+    colour_index,
+    light_level,
+)
 from ok_doomer.client.people import SKINS, TOPS
 from ok_doomer.client.pixelart import BoolArray, Canvas
 from ok_doomer.client.render import Camera, Renderer
@@ -63,6 +71,7 @@ class HeldFrame:
     opaque: BoolArray
     left: int
     top: int
+    coins: tuple[tuple[int, int], ...] = ()  # where its upgrades' coins go (middles, on the frame)
 
 
 # --- hands (boxes, as the weapons are) -----------------------------------------------
@@ -367,6 +376,17 @@ class _Baker:
         # the user saw it on the staple gun, 22 Dec 2026).
         return frame, self.renderer.zbuffer < self.empty_depth - 1e-6
 
+    def spot(
+        self, at: "Spot", forward: float, right: float, below: float, turn: float
+    ) -> tuple[float, float]:
+        """Where a point on a model shows (column, row), the model placed as
+        for `shot`: the middle of a small cube there."""
+        x, y, z = at
+        h = 0.012 * forward  # a few pixels across, however far off
+        cube = Box((x - h, x + h), (y - h, y + h), (z - h, z + h), (_plain(STEEL, 8.0),) * 5)
+        cols, rows = np.nonzero(self.shot((cube,), forward, right, below, turn)[1])
+        return float(cols.mean()), float(rows.mean())
+
 
 def _cropped(index: U8Array, where: BoolArray, dx: int = 0, dy: int = 0) -> HeldFrame:
     cols, rows = np.nonzero(where.any(axis=1))[0], np.nonzero(where.any(axis=0))[0]
@@ -400,6 +420,22 @@ def _turned(
     sc, sr = np.clip(src_c, 0, w - 1), np.clip(src_r, 0, h - 1)
     out_where = inside & where[sc, sr]
     return np.where(out_where, index[sc, sr], 0).astype(np.uint8), out_where
+
+
+def _moved(
+    at: tuple[float, float],
+    degrees: float,
+    pivot: tuple[float, float],
+    to: tuple[float, float],
+    scale: float,
+) -> tuple[int, int]:
+    """Where `_turned` takes a point of the picture."""
+    a = math.radians(degrees)
+    dx, dy = at[0] - pivot[0], at[1] - pivot[1]
+    return (
+        round(to[0] + scale * (dx * math.cos(a) + dy * math.sin(a))),
+        round(to[1] + scale * (dy * math.cos(a) - dx * math.sin(a))),
+    )
 
 
 # The staple gun (held as a gun): forward of the eye, to the right, its
@@ -437,6 +473,44 @@ def muzzle(weapon: str, pitch: float) -> tuple[float, float, float] | None:
         return None
     forward, right, below, _ = GUN_AT
     return forward, right, GUN_MUZZLE_UP - below + math.tan(pitch) * forward
+
+
+# A weapon past its first level wears a small gold token for each level
+# gained (the user, 31 Dec 2026): one at II, two at III. Where on each model
+# (x, y, z; the staple gun's and keyboard's pitched, as they're held), the
+# first one first. Only the places are baked: the coins are drawn on the
+# picture, whole and the same size, as boxes this small would be a smudge.
+Spot = tuple[float, float, float]
+_KEYS = _KEYBOARD_UP[0]
+_KEYS_GAP = _KEYS.y[0] + 0.715 * (_KEYS.y[1] - _KEYS.y[0])  # bare case, left of the number pad
+COIN_SPOTS: dict[str, tuple[Spot, Spot]] = {
+    "staple_gun": ((-0.078, -0.007, 0.066), (-0.078, 0.007, 0.066)),  # the back of its nose
+    "nail_gun": ((-0.078, -0.009, 0.108), (-0.078, 0.009, 0.108)),  # its end cap
+    "disk_drive": ((0.02, -0.022, 0.106), (0.02, 0.012, 0.106)),  # its lid
+    "mop": ((0.0, 0.0, 0.21), (0.0, 0.0, 0.255)),  # the clamp, then the handle
+    "keyboard": tuple(  # type: ignore[dict-item]
+        (_KEYS.x[0], _KEYS_GAP, _KEYS.z[0] + up * (_KEYS.z[1] - _KEYS.z[0])) for up in (0.72, 0.42)
+    ),
+}
+# A token, as the status bar's: gold, an arrow up in it, a dark edge.
+# (A space: not drawn. Any smaller, its arrow looked like a screw's cross.)
+_TOKEN = (
+    "  ooooo  ",
+    " oLLLLLo ",
+    "oLLL.LLLo",
+    "oLL...LLo",
+    "oL.....Lo",
+    "ogg...ggo",
+    "ogg...ggo",
+    " ogggggo ",
+    "  ooooo  ",
+)
+_TOKEN_INK = {
+    "o": colour_index(GREY, 1),
+    "L": colour_index(OCHRE, 15),
+    "g": colour_index(OCHRE, 12),
+    ".": colour_index(OCHRE, 4),
+}
 
 
 # The mop: rendered side on, then turned and enlarged on screen. Its pose
@@ -534,15 +608,24 @@ def bake_held(
     Fists: at rest, then a jab."""
     config = config or RenderConfig()
     baker = _Baker(config)
+
+    def coined(frame: HeldFrame, name: str, *place: float) -> HeldFrame:
+        spots = (baker.spot(at, *place) for at in COIN_SPOTS[name])
+        return replace(frame, coins=tuple((round(c), round(r)) for c, r in spots))
+
     forward, right, below, turn = GUN_AT
     rest = _cropped(*baker.shot(staple_gun_in_hand(False, dress), forward, right, below, turn))
+    rest = coined(rest, "staple_gun", forward, right, below, turn)
     # Firing, it kicks up: rendered higher (shifting the picture up instead
     # would leave a gap along the bottom of the view).
     pressed = staple_gun_in_hand(True, dress)
     fired = _cropped(*baker.shot(pressed, forward, right, below - KICK, turn))
+    fired = coined(fired, "staple_gun", forward, right, below - KICK, turn)
     # The mop: side on (from its left), far enough off to be all in view,
     # its middle at eye height.
-    index, where = baker.shot(mop_in_hands(dress), 1.2, 0.0, 0.3, -math.pi / 2)
+    side_on = (1.2, 0.0, 0.3, -math.pi / 2)
+    index, where = baker.shot(mop_in_hands(dress), *side_on)
+    m_coins = [baker.spot(at, *side_on) for at in COIN_SPOTS["mop"]]
     w, h = config.width, config.height
     rows = np.nonzero(where.any(axis=0))[0]
     lowest, highest = float(rows[-1]), float(rows[0])  # the strings' ends, the handle's
@@ -552,25 +635,24 @@ def bake_held(
 
     def mop_pose(head: float, to: tuple[float, float], length: float) -> HeldFrame:
         # Side on, the head points straight down the screen (270 degrees).
-        turned, shown = _turned(
-            index, where, head - 270.0, pivot, (to[0] * w, to[1] * h), MOP_SCALE * length
-        )
-        return _cropped(turned, shown)
+        move = (head - 270.0, pivot, (to[0] * w, to[1] * h), MOP_SCALE * length)
+        frame = _cropped(*_turned(index, where, *move))
+        return replace(frame, coins=tuple(_moved(at, *move) for at in m_coins))
 
     mop = tuple(mop_pose(*pose) for pose in mop_poses())
     mop_shove = tuple(mop_pose(*pose) for pose in mop_shove_poses())
     # The keyboard: from in front, its middle at eye height, far enough off
     # to be all in view; then placed and turned on screen.
     k_index, k_where = baker.shot(keyboard_in_hands(dress), 1.2, 0.0, 0.0, 0.0)
+    k_coins = [baker.spot(at, 1.2, 0.0, 0.0, 0.0) for at in COIN_SPOTS["keyboard"]]
     _, case_where = baker.shot((_KEYBOARD_UP[0],), 1.2, 0.0, 0.0, 0.0)  # the case alone
     cols, rows = np.nonzero(case_where.any(axis=1))[0], np.nonzero(case_where.any(axis=0))[0]
     k_mid = ((cols[0] + cols[-1]) / 2, (rows[0] + rows[-1]) / 2)
 
     def keyboard_pose(angle: float, to: tuple[float, float], size: float) -> HeldFrame:
-        turned, shown = _turned(
-            k_index, k_where, angle, k_mid, (to[0] * w, to[1] * h), KEYBOARD_SCALE * size
-        )
-        return _cropped(turned, shown)
+        move = (angle, k_mid, (to[0] * w, to[1] * h), KEYBOARD_SCALE * size)
+        frame = _cropped(*_turned(k_index, k_where, *move))
+        return replace(frame, coins=tuple(_moved(at, *move) for at in k_coins))
 
     keyboard = tuple(keyboard_pose(*pose) for pose in keyboard_poses())
     keyboard_guard = (keyboard_pose(*KEYBOARD_GUARD),)
@@ -582,14 +664,13 @@ def bake_held(
     def heavy(name: str, model: Callable[[bool, Dress], tuple[Box, ...]]) -> tuple[HeldFrame, ...]:
         """At rest, then jolted back and settling."""
         ahead, right, below, turn = HEAVY_AT[name]
-        shots = [baker.shot(model(False, dress), ahead, right, below, turn)]
-        shots += [
-            baker.shot(
-                model(k == 0 or name == "disk_drive", dress), ahead - back, right, below - up, turn
-            )
-            for k, (back, up) in enumerate(HEAVY_KICK[name])
-        ]
-        return tuple(_cropped(*shot) for shot in shots)
+        places = [(ahead, right, below, turn)]
+        places += [(ahead - back, right, below - up, turn) for back, up in HEAVY_KICK[name]]
+        lit = [False] + [k == 0 or name == "disk_drive" for k in range(len(places) - 1)]
+        return tuple(
+            coined(_cropped(*baker.shot(model(fired, dress), *place)), name, *place)
+            for fired, place in zip(lit, places, strict=True)
+        )
 
     return {
         "nail_gun": heavy("nail_gun", nail_gun_in_hand),
@@ -605,10 +686,15 @@ def bake_held(
 
 
 def draw_held(
-    pixels: U8Array, frame: HeldFrame, light: float = 1.0, bob: tuple[int, int] = (0, 0)
+    pixels: U8Array,
+    frame: HeldFrame,
+    light: float = 1.0,
+    bob: tuple[int, int] = (0, 0),
+    level: int = 1,
 ) -> None:
     """Draw a weapon's frame over the view (`pixels`, [column][row]),
-    shaded by `light` (0..1, the light where you stand), moved by `bob`."""
+    shaded by `light` (0..1, the light where you stand), moved by `bob`,
+    with a token on it for each `level` past its first."""
     w, h = pixels.shape
     left, top = frame.left + bob[0], frame.top + bob[1]
     fw, fh = frame.index.shape
@@ -616,11 +702,16 @@ def draw_held(
     c1, r1 = min(fw, w - left), min(fh, h - top)
     if c0 >= c1 or r0 >= r1:
         return
-    level = int(light_level(np.array(min(1.0, max(0.0, light)))))
-    shaded = COLORMAP[level][frame.index[c0:c1, r0:r1]]
+    level_of_light = int(light_level(np.array(min(1.0, max(0.0, light)))))
+    shaded = COLORMAP[level_of_light][frame.index[c0:c1, r0:r1]]
     region = pixels[left + c0 : left + c1, top + r0 : top + r1]
     show = frame.opaque[c0:c1, r0:r1]
     region[show] = shaded[show]
+    for column, row in frame.coins[: level - 1]:
+        for r, line in enumerate(_TOKEN, row + bob[1] - len(_TOKEN) // 2):
+            for c, ink in enumerate(line, column + bob[0] - len(line) // 2):
+                if ink in _TOKEN_INK and 0 <= c < w and 0 <= r < h:
+                    pixels[c, r] = COLORMAP[level_of_light][_TOKEN_INK[ink]]
 
 
 # --- in the game ------------------------------------------------------------------------
@@ -644,6 +735,7 @@ def frames_to_arrays(held: dict[str, tuple[HeldFrame, ...]]) -> Arrays:
         for k, f in enumerate(frames):
             out[f"{name}/{k}/index"], out[f"{name}/{k}/opaque"] = f.index, f.opaque
             out[f"{name}/{k}/at"] = np.array([f.left, f.top])
+            out[f"{name}/{k}/coins"] = np.array(f.coins, dtype=np.int64).reshape(-1, 2)
     return out
 
 
@@ -652,9 +744,10 @@ def frames_from_arrays(arrays: Arrays) -> dict[str, tuple[HeldFrame, ...]]:
     for key in (k for k in arrays if k.endswith("/index")):
         name, k, _ = key.split("/")
         left, top = (int(v) for v in arrays[f"{name}/{k}/at"])
+        coins = tuple((int(c), int(r)) for c, r in arrays[f"{name}/{k}/coins"])
         index = arrays[key].astype(np.uint8)
         opaque = arrays[f"{name}/{k}/opaque"].astype(np.bool_)
-        held.setdefault(name, {})[int(k)] = HeldFrame(index, opaque, left, top)
+        held.setdefault(name, {})[int(k)] = HeldFrame(index, opaque, left, top, coins)
     return {name: tuple(fs[k] for k in sorted(fs)) for name, fs in held.items()}
 
 
@@ -727,9 +820,11 @@ class HeldWeapon:
         light: float,
         sway: tuple[int, int] = (0, 0),
         guarding: bool = False,
+        level: int = 1,
     ) -> None:
-        """Draw it, moved by `sway` (Bob.sway) at rest: swinging, it doesn't
+        """Draw it at its `level`, moved by `sway` (Bob.sway) at rest: swinging, it doesn't
         sway (the swing's own motion is enough)."""
         frame = self.frame(weapon, now, guarding)
         if frame is not None:
-            draw_held(pixels, frame, light, sway if frame is self.frames[weapon][0] else (0, 0))
+            resting = frame is self.frames[weapon][0]
+            draw_held(pixels, frame, light, sway if resting else (0, 0), level)

@@ -207,3 +207,27 @@ def test_held_weapons_follow_a_change_of_look() -> None:
     hands.wear(look.code)
     assert hands.dress == dress_of(look.code) == Dress("brown", "green")
     assert hands.frames is not first
+
+
+def test_a_token_on_it_for_each_level_gained(held: dict[str, tuple[HeldFrame, ...]]) -> None:
+    from ok_doomer.shared.weapons import WEAPONS
+
+    for weapon in ("mop", "keyboard", "staple_gun", "nail_gun", "disk_drive"):
+        assert weapon in WEAPONS
+        rest = held[weapon][0]
+        for frame in held[weapon]:
+            assert len(frame.coins) == 2, weapon
+        drawn = []
+        for level in (1, 2, 3):
+            pixels = np.zeros((CFG.width, CFG.height), dtype=np.uint8)
+            draw_held(pixels, rest, level=level)
+            drawn.append(pixels)
+        for k, (column, row) in enumerate(rest.coins):  # on the weapon, in view, one a level
+            assert rest.opaque[column - rest.left, row - rest.top], weapon
+            around = np.s_[column - 4 : column + 5, row - 4 : row + 5]
+            assert (drawn[k + 1][around] != drawn[k][around]).sum() > 40, weapon
+        assert (drawn[2] != drawn[0]).sum() <= 2 * 69, weapon  # and nothing else changed
+
+
+def test_fists_have_no_tokens(held: dict[str, tuple[HeldFrame, ...]]) -> None:
+    assert not any(frame.coins for frame in held["fists"])

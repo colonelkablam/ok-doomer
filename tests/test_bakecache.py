@@ -85,4 +85,5 @@ def test_sprites_and_held_frames_survive_the_round_trip() -> None:
     again = frames_from_arrays(frames_to_arrays(held))
     assert [len(again[n]) for n in held] == [len(held[n]) for n in held]
     assert again["mop"][3].left == held["mop"][3].left
+    assert again["mop"][3].coins == held["mop"][3].coins != ()
     assert np.array_equal(again["staple_gun"][1].index, held["staple_gun"][1].index)
