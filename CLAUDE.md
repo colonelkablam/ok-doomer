@@ -17,8 +17,9 @@ the [built]/[planned] markers in GAME.md).
   boss floor (milestone 8). The plan was agreed 31 Dec 2026 (LEVELS.md, "How
   a floor's laid out"; DESIGN.md, Runs). Its order: 1 the checker, a run's
   checks and seed (built); 2 corridors, rooms and doors, and a tool that
-  draws floors; 3 furniture and lights; 4 enemies, boss, supplies; 5 into
-  the runs; 6 floor 2; 7 scripted fights, benchmarks, the user's play. An internet
+  draws floors, `python -m ok_doomer.client.floorplan --seed 1 --count 12`
+  (built); 3 furniture and lights; 4 enemies, boss, supplies; 5 into the
+  runs; 6 floor 2; 7 scripted fights, benchmarks, the user's play. An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
   over Tailscale). Parked: a mini-level to play on the boss's PC, till after
   the generator (DESIGN.md, Open work), `claude/lighting` (8 Dec

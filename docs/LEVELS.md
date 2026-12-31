@@ -298,16 +298,20 @@ handles, and the networking plan already sends the map to clients on join:
 the server generates a floor from a seed and sends it (or just the seed and
 generator version, if generation is deterministic).
 
-**How a floor's laid out** (agreed 31 Dec 2026) [planned: `claude/generator`]:
+**How a floor's laid out** (agreed 31 Dec 2026) [1-4 built:
+`shared/generator/`, `generate(seed, storey)`; the rest planned]:
 
-1. A plate of about 40 x 28 cells.
-2. The corridors first: a spine, an L, a T or a ring, mirrored at random, two
-   cells wide.
-3. What's left is cut into rooms, each touching a corridor; some get a
-   second door, so a fight can go round.
-4. Rooms get their uses: the lift lobby at one end; the boss's room far
-   from it by walking; the biggest left is the work area; then the break
-   room, washrooms, offices and a supply room.
+1. A plate of 36-40 x 24-28 cells, or on its side.
+2. The corridors first, two cells wide: a spine, an L, a T or a ring
+   (`plan.SHAPES`), the whole floor then mirrored and turned at random.
+3. What's left is cut into rooms, each touching a corridor; the ones to
+   fight through get a doorway on each corridor they touch, two on a long
+   wall, so a fight can go round.
+4. Rooms get their uses: the lift lobby at one end; the boss's room at the
+   other, 11-13 cells wide, its double door locked (red); the big ones left
+   are the work area and a meeting room; then a break room, Gents and
+   Ladies, a supply room and offices. Lobby doors slide; the work area and
+   the break room are open doorways.
 5. Each is furnished by a function for its use, fitted to its size; the
    floor's theme picks the mix.
 6. Enemies, the boss and supplies, by the run's schedule (DESIGN.md, Runs).
@@ -319,6 +323,12 @@ the first sketch here) gives rooms opening off rooms and no real corridors;
 fixed templates look familiar after a few runs. It writes ordinary map
 text. Each stage draws from random numbers of its own (`shared/seeds.py`),
 so changing where ammo goes doesn't move the walls.
+
+To look at some (`client/floorplan.py`; `--text` writes the map file too):
+
+```bash
+python -m ok_doomer.client.floorplan --seed 1 --count 12 --out out/floors.png
+```
 
 **B. Endless crawl**: an open map generated in chunks as players move, to a
 final boss. Much more work: the map stops being a fixed object (the renderer,
