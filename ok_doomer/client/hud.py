@@ -169,6 +169,18 @@ def draw_crosshair(pixels: U8Array) -> None:
             pixels[x, y] = NAME_COLOUR
 
 
+def draw_recharge(pixels: U8Array, done: float | None, scale: int = 1) -> None:
+    """Under the crosshair, a thin strip filling (0 to 1) until right-click's
+    shove is ready again, then gone (None)."""
+    if done is None:
+        return
+    w, h = pixels.shape
+    width, row = 20 * scale, h // 2 + CROSSHAIR + 3
+    left = w // 2 - width // 2
+    pixels[left - 1 : left + width + 1, row - 1 : row + scale + 1] = NAME_BACK
+    pixels[left : left + round(width * min(1.0, done)), row : row + scale] = NAME_COLOUR
+
+
 def message_for(event: Event) -> str | None:
     if isinstance(event, Dispensed):
         name = DISPENSERS[event.dispenser].name

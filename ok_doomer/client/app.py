@@ -29,6 +29,7 @@ from ok_doomer.client.hud import (
     draw_boss_bar,
     draw_name_tags,
     draw_offer,
+    draw_recharge,
     draw_text,
     name_tags,
 )
@@ -346,6 +347,8 @@ def _play(
         if over_in is None:  # (over: no crosshair through the words)
             hud.draw_status(scene, session.you(), respawn_in, rc.message_scale,
                             swap.holding(now) or session.rummaging(), session.lives())  # fmt: skip
+            draw_recharge(scene, shoving.recharge(now, shove, session.alt_ready_in()),
+                          rc.message_scale)  # fmt: skip
         status_bar.draw(pixels[:, view_rows:], session.you(), session.passes(), session.lives())
         deathmatch = session.mode() == "deathmatch"
         if over_in is not None and deathmatch:

@@ -514,8 +514,10 @@ one, straight away: nothing to pick up, or miss. Spent on the weapon in
 hand with **U**: a first press shows what the next level does and costs, a
 second within 5 s buys it (they can't be had back). Or kept for a weapon
 you haven't found yet. Yours are the gold coin by your ammo. An
-upgraded weapon wears them in your hands: one at level 2, two at level 3
-(the user, 31 Dec 2026; `viewmodel.COIN_SPOTS`; others don't see them yet).
+upgraded weapon shows it in your hands, one mark at level 2, two at level
+3 (the user, 31 Dec 2026; others don't see them yet): small gold tokens on
+the guns (`viewmodel.COIN_SPOTS`), gold bands round the mop's handle, the
+keyboard and the disk drive (`viewmodel.bands`), where tokens looked clunky.
 Kept through dying and the lift, gone with the run. Someone away when the boss died gets theirs on
 rejoining. Level 2 costs one, **level 3 two** (the user, 31 Dec 2026): ten
 bosses are ten tokens, enough for three weapons at level 3 and one at 2,
@@ -910,7 +912,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   thing (a memo, a brochure, a staple), but not a slam's ring along the
   floor (jump that). Blocking you walk at half speed and can't attack:
   the IT Guy's 80 health gets an answer of skill, not more numbers. The
-  **mop's shove**, a press, every 3 s: the mop head jabbed out at them,
+  **mop's shove**, a press, every 3 s (a thin strip under the crosshair
+  fills till it's ready: the user, 31 Dec 2026): the mop head jabbed out at them,
   no damage; the enemies within a cell (45 degrees either side) are
   pushed back 1.5 cells (a Middle Manager 1.2: `EnemyType.heft`) and
   stopped in their tracks 0.6 s, a swing they'd started cancelled. Room
