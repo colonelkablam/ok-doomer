@@ -28,23 +28,27 @@ from ok_doomer.client.hud import (
     console_line,
     draw_boss_bar,
     draw_name_tags,
+    draw_offer,
+    draw_recharge,
     draw_text,
     name_tags,
 )
 from ok_doomer.client.input import KeyboardMouseInput, compose_input
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
+from ok_doomer.client.quickswap import QuickSwap
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
-from ok_doomer.client.scoreboard import draw_round_over, draw_scoreboard
+from ok_doomer.client.scoreboard import draw_round_over, draw_run_over, draw_scoreboard
 from ok_doomer.client.session import GameSession
 from ok_doomer.client.settings import load_look
 from ok_doomer.client.soundscape import Soundscape
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.tips import TIP_SECONDS, Tips
+from ok_doomer.client.upgrade import Upgrading
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.shared.events import Fired, Hurt, Shoved
 from ok_doomer.shared.modes import GAME_MODES
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import WEAPONS, at_level, in_hand
 
 log = logging.getLogger(__name__)
 
@@ -106,11 +110,16 @@ def _play(
     if greeting:
         hud.say(greeting, pygame.time.get_ticks() / 1000.0, GREETING_SECONDS)
     automap = Automap(session.game_map)
+    use_keys = " / ".join(key_name(k) for k in config.controls.use) or "-"
     tips = Tips(
         " / ".join(key_name(k) for k in config.controls.boost) or "-",
-        " / ".join(key_name(k) for k in config.controls.use) or "-",
+        use_keys,
+        GAME_MODES[session.mode()].classes,
+        " / ".join(key_name(k) for k in config.controls.upgrade) or "-",
     )
-    classes = GAME_MODES[session.mode()].classes  # the campaign's tips only
+    upgrading = Upgrading(tips.upgrade_keys)  # U: what a token would do; again, spend it
+    swap = QuickSwap()  # R: between two weapons (client/quickswap.py)
+    campaign = GAME_MODES[session.mode()].runs  # tips are the campaign's only
     show_map = False
     show_scores = False  # F2: the scoreboard, top right (you can play with it up)
     show_net = False  # F3: fps and the connection's stats
@@ -206,10 +215,19 @@ def _play(
         if desk_pc.using:  # at the boss's PC you stand still, facing as you were
             controls.angle, controls.pitch = view
             player_input = compose_input(frozenset(), *view)
+        now = pygame.time.get_ticks() / 1000.0
+        if chat.open or paused is not None or desk_pc.using:
+            swap.cancel()
+        else:
+            you = session.you()
+            take = swap.update(now, controls.swap, you, other=player_input.weapon > 0)
+            buy = campaign and upgrading.update(now, player_input.upgrade, you)
+            player_input = replace(player_input, take=take, upgrade=buy)
+            if said := swap.news():
+                hud.say(said, now)
         if (paused is not None) != was_paused:  # the sound stops with the game
             was_paused = paused is not None
             audio.pause(was_paused)
-        now = pygame.time.get_ticks() / 1000.0
         floor = session.game_map
         if paused is not None and session.solo():
             events = []  # paused: no inputs sent, so its server doesn't tick
@@ -255,8 +273,8 @@ def _play(
         turn, lift = feedback.jolt(now)  # a flinch, a recoil: the view only, not your aim
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
         alive = you is not None and not you.dead
-        if classes:
-            for tip in tips.update(session.game_map, you, session.power()):
+        if campaign:
+            for tip in tips.update(session.game_map, you, session.power(), session.contract()):
                 hud.say(tip, now, TIP_SECONDS)
         bob.update(
             camera.x,
@@ -292,7 +310,7 @@ def _play(
         draw_name_tags(scene, tags, rc.name_scale, rc.name_panel)
         cooldown = 0.0  # 0: nothing to fire (no weapon, dead, out of ammo)
         if you is not None and not you.dead and you.weapon in WEAPONS:
-            weapon = WEAPONS[you.weapon]
+            weapon = at_level(you.weapon, you.levels.get(you.weapon, 1))
             if not weapon.ammo or you.ammo.get(weapon.ammo, 0) >= weapon.per_use:
                 cooldown = weapon.cooldown
         if firing.fire(now, player_input.fire, cooldown, session.weapon_ready_in()):
@@ -303,7 +321,7 @@ def _play(
             if you is not None and (out := muzzle(you.weapon, controls.pitch)) is not None:
                 aim = session.camera(controls.angle, controls.pitch)
                 session.shoot(aim, out, unconfirmed=len(firing.pending))
-        alt = WEAPONS[you.weapon] if you is not None and you.weapon in WEAPONS else None
+        alt = in_hand(you.weapon, you.levels) if you is not None else None
         shove = alt.alt_cooldown if alt is not None and alt.alt == "shove" and alive else 0.0
         pressed = player_input.alt and not alt_was
         alt_was = player_input.alt
@@ -313,7 +331,8 @@ def _play(
         if you is not None and not you.dead and you.weapon and not desk_pc.leaned:
             held.wear(you.look)  # as the server has it (the same, unless changed)
             light = renderer.light_at(you.x, you.y)
-            held.draw(scene, you.weapon, now, light, bob.sway(), you.guarding)
+            level = you.levels.get(you.weapon, 1)
+            held.draw(scene, you.weapon, now, light, bob.sway(), you.guarding, level)
         if show_map or show_ai:
             automap.draw(
                 scene, camera.x, camera.y, camera.angle, show_ai, AI_SIZE if show_ai else SIZE
@@ -321,16 +340,24 @@ def _play(
         if show_ai:
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
+        draw_offer(scene, upgrading.lines(now, you), rc.message_scale)
         draw_boss_bar(scene, session.boss(), rc.message_scale, session.boss_recharge())
-        over_in = session.round_over_in()  # deathmatch, between rounds
-        respawn_in = session.respawn_in() if over_in is None else None
-        hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging())
-        status_bar.draw(pixels[:, view_rows:], session.you(), session.passes())
-        if over_in is not None:
+        over_in = session.round_over_in()  # between deathmatch rounds, or runs
+        respawn_in = session.respawn_in()
+        if over_in is None:  # (over: no crosshair through the words)
+            hud.draw_status(scene, session.you(), respawn_in, rc.message_scale,
+                            swap.holding(now) or session.rummaging(), session.lives())  # fmt: skip
+            draw_recharge(scene, shoving.recharge(now, shove, session.alt_ready_in()),
+                          rc.message_scale)  # fmt: skip
+        status_bar.draw(pixels[:, view_rows:], session.you(), session.passes(), session.lives())
+        deathmatch = session.mode() == "deathmatch"
+        if over_in is not None and deathmatch:
             draw_round_over(scene, session.players(), session.me(), over_in, rc.message_scale)
-        if show_scores or over_in is not None:
+        elif over_in is not None:
+            draw_run_over(scene, hud.complete, over_in, rc.message_scale)
+        if show_scores or (over_in is not None and deathmatch):
             draw_scoreboard(scene, session.players(), session.me(),
-                            session.mode() == "deathmatch", session.frag_limit())  # fmt: skip
+                            deathmatch, session.frag_limit())  # fmt: skip
         feedback.draw_marker(scene, now)
         chat.draw(scene, rc.message_scale)
         corner = [f"{clock.get_fps():.0f} fps"] if rc.show_fps or show_net else []

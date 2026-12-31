@@ -22,6 +22,7 @@ from ok_doomer.server.game import GameServer
 from ok_doomer.server.net import TcpServer
 from ok_doomer.shared.config import ConfigError, load_toml
 from ok_doomer.shared.mapfile import MapError, parse_map
+from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.password import ENVIRONMENT
 from ok_doomer.shared.world import ModeNotSupported
 
@@ -62,6 +63,10 @@ def main(argv: list[str] | None = None) -> int:
         config = dataclasses.replace(
             config, **{k: v for k, v in overrides.items() if v is not None}
         )
+        if config.mode in GAME_MODES and GAME_MODES[config.mode].single:
+            raise ConfigError(
+                f"{config.mode!r} is single player's: a server plays coop or deathmatch"
+            )
         map_text = args.map.read_text(encoding="utf-8") if args.map else None
         if map_text is not None:
             parse_map(map_text)  # fail here, not on the first join

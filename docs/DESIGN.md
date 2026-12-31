@@ -727,11 +727,25 @@ means adding a module and registering it, not editing a dozen files.
   Build order: the data model now or with networking (so snapshots carry it
   from the start), damage and the HUD meters with weapons (3b).
 
-## Runs [planned]
+## Runs [partly built]
 
-How a game goes, from the network's side. Nothing here is built yet
-beyond what Networking describes; it shapes the floor generator and
-milestone 3b. Choices still open are marked [open].
+How a game goes, from the network's side; it shapes the floor generator.
+Choices still open are marked [open].
+
+**Built** (`claude/run-rules`, 28 Dec 2026; `shared/runs.py`, and
+`GameServer._new_run`): the shared lives, dying, and a run's end and
+restart, on the two floors there are. Lives count from the moment the lift
+leaves the ground floor, the team counted then: three, and one more for
+each player past the first (`lives_per_player`; the user, 28 Dec 2026).
+Dying on the ground floor takes none (it takes ammo, as anywhere). The last life lost ends the run for everyone, whoever's still standing; 8 s, then all are back on the
+ground floor as Newbs with nothing, their looks kept. Reaching the top of
+what's built does the same. The server empty for `rejoin_seconds` (30)
+starts a new run too, its log counting down. A map that isn't one of the
+building's floors restarts itself. Between runs `World.over_until` is set,
+as between deathmatch rounds: nobody moves or is hurt, the enemies and the
+lift stop. `World.lives` is in the snapshot. Rejoining on
+the same floor keeps your weapons and ammo; left while dead, you're back
+at its lobby, the ammo paid.
 
 - **A run** is one go at the game: the starting floor, then a number of
   floors generated fresh for the run, then a boss floor; it ends with the
@@ -770,48 +784,129 @@ milestone 3b. Choices still open are marked [open].
   run at the lobby of the floor the team's on (its arrival lift lobby,
   its `coop_start`), with full health and your weapons (below). One world
   a run: the server keeps a single floor's world, as now.
-- **Shared lives** (decided 27 Dec 2026): the team has one pool for the
+- **Shared lives** (decided 27 Dec 2026) [built]: the team has one pool for the
   run. Dying takes one and you're back in the lobby; with none left, the
   run's lost. The same rule alone or together (it replaces "the whole
-  team dead", which alone was your first death). Three, and one more for
-  each boss beaten (agreed 28 Dec 2026; to tune in play).
-- **Alone: the Newb, and any weapon** (the user, 27 Dec 2026). SINGLE
+  team dead", which alone was your first death). Three, one more for each
+  player past the first, and one more for each boss beaten (agreed 28 Dec 2026; to tune in play).
+  **The boss's life is gone** [built; the user, 31 Dec 2026]: instead, each
+  even floor (2, 4, 6, 8, 10) has lives to find, in its supply room or the
+  like: a temp's contract, taken once for the team, worth one life for each
+  player in the game then [the pickup built, `runs.gain_lives`; the floors
+  come with the generator]. Off the main route, never secret. Why: "Tried on paper", below.
+- **Alone: the Newb, and any weapon** (the user, 27 Dec 2026) [built 28 Dec
+  2026: a mode of its own, `modes.SOLO`, never hosted; `--mode coop` with a
+  map still plays alone with classes, for testing]. SINGLE
   PLAYER (the menu's choice, not being alone on a server) has no classes:
   100 health, the plain walk, and every weapon you find is yours. Classes,
   their stats and weapons are co-op's: chosen on the ground floor, kept
   for the run. The Newb has no special (agreed 28 Dec 2026; he has every
   weapon instead). [Open: his column in LEVELS.md, "Supplies", with no
   charge to count.]
-- **Finding a weapon again upgrades it** (the user, 27 Dec 2026), in both.
-  Claude's proposal: three levels, changing how it behaves more than its
-  damage (or every ammo box is worth more); in co-op each player takes
-  their own.
-- **Solo: a boss offers two, you take one** (the user liked it, 28 Dec
-  2026). Alone you can hold every weapon, so the same number of pickups
-  would leave them all half upgraded: when a boss drops a weapon, two
-  lie there (new ones, or upgrades of what you hold), and taking one
-  removes the other. Needs first: a weapon you hold being drawn and
-  taken again (`session.lying_pickups` hides it now).
-- **Co-op: a boss drops one for each player** (agreed 28 Dec 2026): a
-  weapon or an upgrade for their own class, theirs alone to take, so
-  nobody competes for it.
+- **Weapons have levels** (the user, 27 Dec 2026), in both; bought with
+  tokens (30 Dec 2026; below). Three levels, changing how it behaves, not only its damage (agreed 28
+  Dec 2026; what each does: GAME.md, "Weapon levels") [built 28 Dec 2026];
+  What a level changes is data
+  (`weapons.LEVELS`: fields replaced, each level on top of the last), and
+  everything asks `at_level(name, level)` for the weapon as it is; a
+  player's are `PlayerState.levels`, a shot carries its own
+  (`Projectile.level`), so a floppy in the air keeps what it was fired
+  with. Shots fly by one function, `projectiles.travel` (through one enemy,
+  off one wall), on the server and in the client's stand-ins. What an
+  enemy's own move does to it (shoved into a wall, its blow blocked) waits
+  in `World.aftermath` for the next tick's hits. Protocol 26.
+- **A boss gives everyone a token** (the user, 30 Dec 2026) [built 31 Dec
+  2026: `shared/tokens.py`, `PlayerState.tokens`, protocol 29], in both,
+  replacing the weapons bosses dropped (one each in co-op, a choice of two
+  alone: built 28 Dec, taken out with `World.loot`). Level 2 costs one,
+  level 3 two. Those who'd dropped out get theirs too (`GameServer.tick`,
+  on `TokensGained`). How it's spent: GAME.md, "The whole set of weapons".
 - **The run's schedule** (the user, 27 Dec 2026): broad rules for which
   weapons, how much ammo, coffee and health each of the ten floors has;
   each floor generated to them as it's needed. Claude's proposal: about
-  one weapon or upgrade a floor, the main one dropped by the boss.
+  one weapon or upgrade a floor, the main one dropped by the boss. From
+  another plan agreed the same day (`claude/solo-upgrades`, never merged:
+  its levels, its half of your ammo on dying and its fixed table of which
+  weapon on which floor gave way to what's built): a *new* weapon lies
+  before the floor's boss, to use on them, an *upgrade* comes from the
+  boss; and a floor has ammo only for weapons you could have by then,
+  alone sharing what it needs between nails and floppies, not doubling it.
+  **Where it's got to** (30-31 Dec 2026): one set of rules for solo and
+  co-op, asked who's playing, which floor it is, and what they should have
+  by then. A target for floor 11: every kind of weapon and ten tokens
+  (GAME.md, "The whole set of weapons"). Tried on paper
+  (below), then agreed (the user, 31 Dec 2026), to tune in play:
+
+  | Floor | New weapon | Ammo, to what's needed |
+  |---|---|---|
+  | Ground | melee, staple gun | plenty |
+  | 1 | heavy | 1.5 |
+  | 2 | none; lives | 1.5 |
+  | 3 | trap | 1.45 |
+  | 4 | none; lives | 1.45 |
+  | 5 | big hit | 1.4 |
+  | 6-10 | none; lives on 6, 8, 10 | falling to 1.3 |
+  | 11 | none | a full restock before the CEO |
+
+  A new weapon is off the main route, before the boss, never secret; the
+  next floor's lobby has it for whoever missed it. Secrets hold extras.
+  Ammo is counted from the health of all that's on the floor, whatever
+  you carry, so saving it pays. Health: about a full bar a player a floor,
+  less higher up. Alone, the run picks your heavy and your trap at random,
+  from any class, and stocks ammo for those: runs differ, and tokens are
+  where you choose.
+
+  **Tried on paper** (31 Dec 2026; `docs/prototypes/run_model.py`, 1,500
+  runs a row): sums on what scripted fights measured, not the game played.
+  Guessed: what traps, the CRT and most levels add; that each player's
+  losses don't depend on the others; and how much worse a person is than
+  the script (below, losing twice the health, unless said). So it's for
+  comparing rules, not for saying how often you'd win. Runs won:
+
+  | | Alone | Two | Four |
+  |---|---|---|---|
+  | A life a boss, for the team (as agreed) | 94% | 79% | 10% |
+  | A life every other boss, for the team | 68% | 24% | 0% |
+  | A life a boss for *each player* | 94% | 97% | 98% |
+  | **A life every other boss for each player** | 68% | 74% | 73% |
+  | Enemies' health 1.5 times floor 1's by floor 10 | 96% | 93% | 63% |
+  | 2 times (the rows above) | 94% | 79% | 10% |
+  | 3 times | 75% | 14% | 0% |
+  | Level 3 costing two tokens | 94% | 72% | 5% |
+
+  - **Lives must grow with the team.** Everyone dies about as often as
+    they would alone, from one pool, so one life a boss starves a team of
+    four. Agreed: one for each player, every other floor (found on it, not
+    from its boss: a little kinder than the row, being there before the
+    boss, but only if it's found).
+  - **Enemies' health can't much more than double** by floor 10: with all
+    the levels, traps and the CRT you kill only about twice as fast.
+  - **1.1 times the ammo needed is too little**: by floor 10 the average
+    player runs dry on 73% of floors. Falling to 1.3, 30%; level at 1.5,
+    8%. Agreed: 1.5 falling to 1.3.
+  - **What level 3 costs** hardly changes the difficulty: choose it for
+    the choices it gives. Agreed: two.
 - **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
-  replacing "dying, you lose your heavy weapon", which is what's built);
-  it costs a shared life and a quarter of each ammo you carry (agreed 28
-  Dec 2026).
+  replacing "dying, you lose your heavy weapon") [built]; it costs a shared life and a quarter of each ammo you carry (agreed 28
+  Dec 2026), but you come back with at least a box's worth for each gun
+  you hold (20 staples, 40 nails, 5 floppies; the user, 28 Dec 2026)
+  [built: `roles.come_back`].
 - **Weapon keys** go by kind: 1 melee, 2 the staple gun, 3 heavy, any new
   kind (traps, explosives) the next; pressed again, the next you hold of
   that kind (`weapons.in_slot`, built).
-- **Joining only on the ground floor** (decided 28 Dec 2026, replacing
-  joining mid-run): once the lift goes up, the team's fixed. So classes,
+- **Joining only on the ground floor** [built 28 Dec 2026] (decided 28 Dec
+  2026, replacing joining mid-run): once the lift goes up, the team's fixed. So classes,
   supplies and enemy numbers are set once, and `Hello` needs no class.
   Someone in the run who drops out may rejoin for as long as it lasts
-  (30 s today). Claude's advice with it: the list of games shows a run
-  going on, and its floor.
+  (30 s before). The list of games shows a run going on, and its floor.
+  Built: `GameServer.team`, names, fixed in `_set_off` as the lift arrives
+  on floor 1: everyone aboard, and anyone with a class who dropped out in
+  the 30 s before. Anyone else is refused, and told why. Those who go are
+  kept (`departed`) till the run ends; back on a later floor, they start
+  at its lobby with all they had. Everyone gone for 30 s still ends the
+  run. A boss beaten while they're away is a token for them too. The name is all
+  that says who you are. A server started on a higher floor (`--storey`,
+  for testing) lets anyone in until its first lift. Protocol 28.
 - **The lift on generated floors.** Today it goes when *everyone* is in
   the car: one player far off or idle holds the team. Recommended: once
   most are aboard, a countdown (~10 s), then it goes, and anyone not
@@ -821,7 +916,9 @@ milestone 3b. Choices still open are marked [open].
   class's basic starting weapon (decided; GAME.md, Player characters).
 - **Choosing a class**: on the start floor, by taking the class's melee
   weapon in the store cupboard (decided 22 Dec 2026, replacing the menu
-  choice of 20 Dec: GAME.md, Player characters).
+  choice of 20 Dec: GAME.md, Player characters). The lift waits until
+  everyone has one (28 Dec 2026) [built: `sim._classless`, the event
+  `LiftWaiting`, protocol 27; only where the map has a class weapon].
 - **The run's floors** (decided 20 Dec 2026): the ground floor (made),
   floors 1-10 generated (only 1-2 while in development), floor 11 the
   boss floor, made. Each floor has a small boss of its own, holding the
@@ -2105,7 +2202,7 @@ order. Each is a `claude/<topic>` branch and a minor version (CLAUDE.md).
 | 4b ✅ | **A ranged enemy** (`claude/ranged`, 0.4): enemy projectiles, and the Middle Manager (GAME.md, Enemies): keeps a range, throws memos, steps aside after a throw, barks lines. Built (20 Dec 2026): `EnemyAttack` kind "throw" (`speed`, `aim_spread`), thrown by `projectiles.throw` from its hand; an enemy's projectile is owned by minus its id (`shots.enemy_owner`, `thrower`), hurts players only (stopped, harmless, by other enemies), and the death message names its type; the "soldier" brain (`shared/brains.py`): the grunt's goals with the chase stopping at `keep_range`, the throw, a step aside (`steering.strafe`) in its recovery, and **back_off** within `too_close`, cornered against a wall it throws anyway; protocol 18 (no new fields: the new type and owners below 0 are a change of meaning). Client: its voxel model and poses (`people.manager`), a memo sprite, `manager_*` and `hit_memo` sounds. Then (20 Dec 2026, after the user's look at the ground floor): enemy toughness measured in staple-gun hits (GAME.md, Enemies, "How tough each is"); the staple gun one shot a second, with a view-only recoil (`feedback.Feedback.recoil`); no re-stun for `PAIN_IMMUNE_SECONDS` after a stun; the stationery (green) pass; an enemy can carry a pass (`drops=`, `World.drops`): its pickup's taken until it dies, then each end puts it by the body (`world.place_drops`), so nothing new is sent; a weapon you hold is gone from where it lay, for you only (client side: `session.lying_pickups`); the ground floor rebuilt as a build-up (unarmed start, the Manager in the boss's office with the green pass, a print room behind the east office with the staple gun, fewer staples); a solid wet-floor A-frame and a mop bucket. Then (21 Dec 2026): falling dead in three frames before lying (players and enemies, timed from the death, nothing sent); see-through rows filled in baked sprites; searching enemies follow the way you went and stop to look round at each spot (8 s, was 5); the Drone sees 9 cells, 2 in the dark (were 12 and 3); someone in each ENGAGED cubicle, seen under a higher door. Not yet: spoken lines (a first try at our own speech synthesiser, parked: Sound, "Not yet"), cover | Co-op on floor 1 against Middle Managers (the ground floor keeps its Drones); dodging memos matters |
 | 3c | **Two classes** (`claude/classes`, 0.5): the Caretaker (tank) and the IT Guy (ranged), chosen by taking the mop or the keyboard in the ground floor's store cupboard (22 Dec 2026); each a melee weapon of its own and the universal staple gun first, a heavy weapon (nail gun, floppies), a special and its bar later (GAME.md, Player characters, "Building the two classes"). Built (22 Dec 2026): `shared/roles.py` (a `Role` registry: its title and weapons; `PlayerState.role`, "" the Newb), `GameMode.classes` (co-op): the first class weapon you take makes you that class (`WeaponPickedUp.became`), another class's stays where it lies for you; dying, a new floor or rejoining you're `equip`ped with your class's weapon; protocol 19. The keyboard (`weapons.KEYBOARD`; its pickup, view frames and held model, sounds); the print room rebuilt as the store cupboard with display spotlights (`spotlight`: Rendering, Lighting) and exhibit labels (wide posters); the staple gun moved to the secretary's desk; a `store` bench view. Then a class's health and walking speed (`Role.health`, `Role.speed`; `roles.become` scales your health on choosing; the meters' caps per player in `sim._cap`). Then the specials (`shared/specials.py`, GAME.md "Specials": charge got by holding E at a class's sources, which are dispensers of `charge` with a `role` and a `hold`; Q to go berserk, protocol 20; the gauge, tags over sources, the glow, the sounds; the clinical waste bin). Then tips for new players (`client/tips.py`). Merged 22 Dec 2026 (0.5.0). Heavy weapons: 4d | Two players in co-op, one of each, play differently against the same enemies |
 | 4c | **Floor bosses** (`claude/floor-boss`, 0.6): a head of department on each floor, from one template (GAME.md, Enemies: The Boss), holding the floor's lift pass; a boss health bar. Started 22 Dec 2026; the plan agreed with the user: health scaled by the players (~600, +300 each more), each attack answered by a move (a telegraphed charge that stuns it against a wall; a fanned memo volley to sidestep; a floor shockwave to jump), quicker and wider when enraged at half health, no locked doors (co-op players walk back in), a health bar across the top once the fight starts. While it's developed, floor 1's boss waits in the break room (the user); its own big room with cover and charge sources later. Built (23 Dec 2026): the base (`shared/bosses.py`, `register_boss`: a boss from a name, a title and its thrown thing, every number defaulted; GAME.md, Enemies, "Bosses from one template"); attack kinds "charge" and "slam" and a throw's volley (`EnemyAttack.count`, `fan`, `enraged_count`, `start_beyond`, `daze`, `wave_speed`); `EnemyType.health_per_player`, `enrage_at`, `enraged_pace`, `enraged_haste`, `boss`; `Enemy.max_health` and `Enemy.attack` (which of several attacks a swing is); the "boss" brain's `move` and `dazed` goals (shared/brains.py); the slam's ring spread by the server (`ai._spread`, players on the ground under it hurt), drawn by the client from `BossSlammed`; `BossDazed`, `BossEnraged`; protocol 21. Client: `people.boss` from a `BossLook` (a default for generated bosses), scaled up (`people.scaled`), its moves' poses (`EnemyArt.moves`, `dazed`); the brochure; the slam's dust ring (`session.slam_rings`); the health bar (`hud.draw_boss_bar`); the bosses' voice and sounds, any boss's falling back to them (`soundscape.voice`, `hit_sound`, `call_for`). Floor 1: the Sales Manager with the gold pass, first in the break room, then (it was too cramped, the user found in play) in his own sales conference room off the corridor's east end; more coffee and health on the floor; a test loadout (`--loadout CLASS`: `roles.loadout`). Then right-click (GAME.md, Player characters, "Right-click"): `WeaponType.alt` ("block", "shove") and its numbers, `PlayerInput.alt`, `PlayerState.guarding` and `alt_ready_at`, `combat.blocked` (a hit's `source` and `thrown`), `attacks.shove`, `EnemyShoved` handled in `ai._shoved` (`steering.push`; a boss shoved into a wall dazed: `ai._slid_into`), `EnemyType.heft`; `Shoved`, `EnemyShoved`, `Blocked`; protocol 22; the held frames `keyboard_guard` and `mop_shove`, sounds `shove`, `shove_hit`, `block`, a tip and a help line (and others see a raised keyboard; the keyboard held across, not like a club; your shove shown on the click). Merged 24 Dec 2026 (0.6.0). Not yet: tuning the boss and right-click by play; bosses on generated floors (milestone 7) | Floor 1's boss, fought by both classes, drops the pass to go up |
-| 4d | **Heavy weapons** (`claude/heavy-weapons`, 0.7): the nail gun and the disk drive (GAME.md, "The heavy weapons"), on floor 1 where you arrive (in the ground-floor lobby, for testing, until 0.7.1). Started 25 Dec 2026. Built: `weapons.NAIL_GUN`, `DISK_DRIVE` (slot 3; `WeaponType.splash`, `blast`, `stun`); `Role.kit` (what a class comes back with, its melee; its heavy comes up the lift too: `roles.carry_up`) apart from `Role.weapons` (all that's its own); `roles.may_use` (ammo); `projectiles.flight` says where every shot stopped, hit or not, and `attacks.explode` sets a floppy off there (`Exploded`, protocol 23); its data freezes enemies (`EnemyStunned`, the "crashed" goal: `brains.crash`; drawn through the `CRASH_GREEN` table, as a hit's red is; how long's left the client works out itself, `animation.Crashes`, from the same `crash_ticks`), BLAST_BACK short of a wall: rounded for the wire it could land just inside one, and the blast then went through; blasts heard where they go off (`ai.NOISES["blast"]`). Client: `standin.in_flight` draws a shot by its weapon; `session.blast_sprites`; `viewmodel.HEAVY_AT`, `HEAVY_KICK`. The nail gun's scatter (`projectiles.scatter`) is worked out from the shooter's id and the ammo they've left, not the world's random numbers, so the nails drawn on the click go where the server's do, with nothing sent. Click prediction needed nothing for ten shots a second: as many shown as fired, up to 120 ms round trip in a simulation (from 60 ms their rhythm goes uneven). Held fire is ~15 KiB/s a client before zlib (staples ~10, standing still ~6). Balanced by scripted fights (GAME.md); a rule for a boss's floor's ammo and charge (`shared/supplies.py`, in the map checker: LEVELS.md, "Supplies"), and floor 1 stocked by it. Finished 25 Dec 2026 (0.7.0). Not yet: tuning by play and by ear; full explosives as something else; a floor's boxes counted by its players | Both classes' fights feel different at range, and neither outclasses the other |
+| 4d | **Heavy weapons** (`claude/heavy-weapons`, 0.7): the nail gun and the disk drive (GAME.md, "The heavy weapons"), on floor 1 where you arrive (in the ground-floor lobby, for testing, until 0.7.1). Started 25 Dec 2026. Built: `weapons.NAIL_GUN`, `DISK_DRIVE` (slot 3; `WeaponType.splash`, `blast`, `stun`); `Role.kit` (what a class comes back with, its melee; its heavy comes up the lift too; since 28 Dec 2026, everything does) apart from `Role.weapons` (all that's its own); `roles.may_use` (ammo); `projectiles.flight` says where every shot stopped, hit or not, and `attacks.explode` sets a floppy off there (`Exploded`, protocol 23); its data freezes enemies (`EnemyStunned`, the "crashed" goal: `brains.crash`; drawn through the `CRASH_GREEN` table, as a hit's red is; how long's left the client works out itself, `animation.Crashes`, from the same `crash_ticks`), BLAST_BACK short of a wall: rounded for the wire it could land just inside one, and the blast then went through; blasts heard where they go off (`ai.NOISES["blast"]`). Client: `standin.in_flight` draws a shot by its weapon; `session.blast_sprites`; `viewmodel.HEAVY_AT`, `HEAVY_KICK`. The nail gun's scatter (`projectiles.scatter`) is worked out from the shooter's id and the ammo they've left, not the world's random numbers, so the nails drawn on the click go where the server's do, with nothing sent. Click prediction needed nothing for ten shots a second: as many shown as fired, up to 120 ms round trip in a simulation (from 60 ms their rhythm goes uneven). Held fire is ~15 KiB/s a client before zlib (staples ~10, standing still ~6). Balanced by scripted fights (GAME.md); a rule for a boss's floor's ammo and charge (`shared/supplies.py`, in the map checker: LEVELS.md, "Supplies"), and floor 1 stocked by it. Finished 25 Dec 2026 (0.7.0). Not yet: tuning by play and by ear; full explosives as something else; a floor's boxes counted by its players | Both classes' fights feel different at range, and neither outclasses the other |
 | 7 | **Generated floors** (`claude/generator`, 0.8): floors from LEVELS.md's rules, generated on the server from a run's seed (Runs); 1-2 floors first, each ending at its boss | A run: the ground floor, two generated floors, each new every run |
 | 8 | Floors up to 10, more enemy types and themes (GAME.md, floor order), the boss floor 11 (made, as the ground floor is) and the CEO | The whole climb, the CEO beaten: 1.0 |
 | 6 | Ramp cells (sloped floors) for proper-looking stairs and full-storey mezzanines | A storey-high mezzanine reached by a ramp/stair |
@@ -2232,8 +2329,9 @@ Noted at the end of a session, to pick up next:
     public server.
   - *The shotgun*: a proper Doom-style pump-action (the user, 28 Dec
     2026; not a hole punch), our own art and sound. It can be built and
-    tested first. [Open: who may hold it (Newb, both classes); its slot
-    and ammo; solo and co-op alike; deathmatch or not.]
+    tested first. Everyone's, and one player's finishing gives it to the
+    whole team (the user, 31 Dec 2026; the rest: GAME.md, "The whole set
+    of weapons"). [Open: deathmatch or not.]
 
 - **First sounds, to judge by ear** (`claude/audio`, 13 Dec 2026; made
   without being heard: the VM has no speakers). Most at risk: the
@@ -2567,11 +2665,11 @@ Noted at the end of a session, to pick up next:
      someone's there now), under a new id (ids aren't reused, so a late
      message from the old connection can't reach the new one); HUD: "ANN
      REJOINED". The server keeps who left (`GameServer.departed`, by name)
-     until then, or a new floor. Back before the old connection's timed
+     until then, or for the whole of a run (28 Dec 2026: Runs). Back before the old connection's timed
      out (a Wi-Fi blip: it's only gone quiet): a join with the name of
      someone silent for 1 s replaces them (`PlayerLeft` "reconnected", not
      news). The start screen offers REJOIN for the 30 s after a game
-     joined, in a block of its own at the top ("LAST GAME: address - 26
+     joined (from a run, for good, with no countdown), in a block of its own at the top ("LAST GAME: address - 26
      S", counting down; selected, with why, if you dropped; not after the
      server shut down). The name is the key: fine on a LAN; over the internet, with
      the password and TLS (5 below), a token from the server instead.

@@ -37,7 +37,7 @@ from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.specials import BOOST_MIN
 from ok_doomer.shared.things import PASS_COLOURS
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import WEAPONS, numeral
 
 PANEL = colour_index(GREY, 5)
 PANEL_LIGHT = colour_index(GREY, 8)  # bevels: lit from the top left
@@ -90,10 +90,12 @@ def _text(px: U8Array, text: str, middle: float, top: int, small: bool, colour: 
     blit(px, mask, round(middle - mask.shape[0] / 2), top, colour, *px.shape)
 
 
-def _number(px: U8Array, x: tuple[int, int], value: str, label: str, colour: int) -> None:
+def _number(
+    px: U8Array, x: tuple[int, int], value: str, label: str, colour: int, shift: int = 0
+) -> None:
     _well(px, *x)
     middle = (x[0] + x[1]) / 2
-    _text(px, value, middle, 6, small=False, colour=colour)
+    _text(px, value, middle - shift, 6, small=False, colour=colour)
     _text(px, label, middle, px.shape[1] - 10, small=True, colour=LABEL)
 
 
@@ -121,6 +123,48 @@ def _special(px: U8Array, you: PlayerState) -> None:
         px[x : x + 2, 8:20] = GREYED if colour < 0 else colour
     name, colour = (role.special, LABEL) if role else ("SPECIAL", GREYED)
     _text(px, name, sum(SPECIAL) / 2, h - 10, small=True, colour=colour)
+
+
+def _lives(px: U8Array, lives: int) -> None:
+    """In the bottom right corner of your face's window: X3 (red, the last)."""
+    mask = text_mask(f"X{lives}", FONT_3X5, 1)
+    left, top = FACE[1] - 2 - mask.shape[0], px.shape[1] - 4 - mask.shape[1]
+    px[left - 1 : FACE[1] - 1, top - 1 : px.shape[1] - 3] = WELL
+    blit(px, mask, left, top, LOW if lives <= 1 else DIGITS, *px.shape)
+
+
+# An upgrade token: a round gold coin, darker at its foot, an arrow up in it.
+# (Room for the arrow's shaft: at 5 x 6 it was a blob, the user, 31 Dec 2026.)
+_COIN = (
+    "   LLLLL   ",
+    " LLLLLLLLL ",
+    " LLLL#LLLL ",
+    "LLLL###LLLL",
+    "LLL#####LLL",
+    "LL#######LL",
+    "LLLL###LLLL",
+    "gLLL###LLLg",
+    " ggg###ggg ",
+    " ggggggggg ",
+    "   ggggg   ",
+)
+_COIN_INK = {
+    "L": colour_index(OCHRE, 14),
+    "g": colour_index(OCHRE, 11),
+    "#": colour_index(OCHRE, 3),
+}
+COIN_ROOM = 6  # columns the ammo's number moves left, tokens in hand
+
+
+def _tokens(px: U8Array, tokens: int) -> None:
+    """Upgrade tokens to spend, at the right of the window of what they'd
+    be spent on: a gold coin, and how many under it."""
+    left = AMMO[1] - 3 - len(_COIN[0])
+    for row, line in enumerate(_COIN, 4):
+        for column, ink in enumerate(line, left):
+            if ink in _COIN_INK:
+                px[column, row] = _COIN_INK[ink]
+    _text(px, f"{tokens}", left + len(_COIN[0]) / 2, 16, small=True, colour=CHARGING)
 
 
 def portrait(look_code: str) -> U8Array:
@@ -157,8 +201,15 @@ class StatusBar:
             self._faces[look_code] = portrait(look_code)
         return self._faces[look_code]
 
-    def draw(self, px: U8Array, you: PlayerState | None, passes: Collection[str]) -> None:
-        """Into `px`, the bar's rows of the frame ([column][row])."""
+    def draw(
+        self,
+        px: U8Array,
+        you: PlayerState | None,
+        passes: Collection[str],
+        lives: int | None = None,
+    ) -> None:
+        """Into `px`, the bar's rows of the frame ([column][row]). `lives`:
+        the team's left, by your face (None: not counted, not shown)."""
         w, h = px.shape
         px[:] = PANEL
         _bevel(px, 0, 0, w, h, raised=True)
@@ -175,12 +226,18 @@ class StatusBar:
             face = COLORMAP[LIGHT_LEVELS // 4][face]
         top = (h - GRID) // 2
         px[FACE[0] + 3 : FACE[0] + 3 + GRID, top : top + GRID] = face
+        if lives is not None:
+            _lives(px, lives)
         weapon = WEAPONS.get(you.weapon)
+        shift = COIN_ROOM if you.tokens else 0
+        level = numeral(you.levels.get(you.weapon, 1))  # STAPLES II
         if weapon is not None and weapon.ammo:
             ammo = you.ammo.get(weapon.ammo, 0)
-            _number(px, AMMO, f"{ammo}", weapon.ammo.upper(), DIGITS)
+            _number(px, AMMO, f"{ammo}", weapon.ammo.upper() + level, DIGITS, shift)
         else:  # nothing in hand, or it takes none (the mop, fists)
-            _number(px, AMMO, "--", "AMMO", GREYED)
+            _number(px, AMMO, "--", you.weapon.upper() + level if level else "AMMO", GREYED, shift)
+        if you.tokens:
+            _tokens(px, you.tokens)
         _well(px, *PASSES)
         for i, colour in enumerate(PASS_ORDER):
             x = card_left(i)

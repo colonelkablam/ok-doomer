@@ -51,8 +51,15 @@ class CombatConfig:
     """Damage, death and scoring (shared/combat.py)."""
 
     respawn_seconds: float = 3.0  # dead this long, then back in
+    # The campaign's runs (shared/runs.py): the team's shared lives,
+    # and more for each player past the first; the share of each ammo that
+    # dying costs (never below a box's worth for each gun: roles.come_back).
+    lives: int = 3
+    lives_per_player: int = 1
+    death_ammo: float = 0.25
     frag_limit: int = 10  # deathmatch: first to this many wins
-    intermission_seconds: float = 8.0  # deathmatch: won, then this long before the next round
+    # A deathmatch round won, or a run over: this long before the next.
+    intermission_seconds: float = 8.0
     # The share of each hit coffee soaks up, while there's coffee (GAME.md).
     coffee_soaks: float = 1 / 3
     # What can be hit of a player, cells above their feet, as they're drawn

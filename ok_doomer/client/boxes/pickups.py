@@ -165,6 +165,35 @@ SPINNING: dict[str, tuple[float, float]] = {
 PASS_MODELS = {f"pass_{colour}": _pass(colour, ramp) for colour, ramp in _PASS_RAMPS.items()}
 
 
+# --- A temp's contract: lives for the team ----------------------------------------------
+# A sheet on a clipboard, upright and spinning like the passes, bigger:
+# TEMP in red across the top, small print, a signature and a stamp.
+
+
+def contract_front() -> int:
+    c = Canvas()
+    c.paint(c.rect(0, 64, 0, 64), WOOD, 7.0)  # the board
+    c.paint(c.rect(6, 61, 4, 60), CREAM, 15.0)
+    c.paint(c.rect(2, 9, 22, 42), STEEL, 11.0)  # the clip
+    c.text("TEMP", 13, 17, BRICK, 10.0, scale=2, scale_u=2)
+    for v0 in (30, 35, 40):
+        c.paint(c.rect(v0, v0 + 2, 9, 55), GREY, 7.0)
+    c.paint(c.rect(53, 55, 9, 32), BLUE, 6.0)  # signed
+    c.paint(c.ellipse(51, 46, 7, 9), BRICK, 9.0)  # and stamped
+    return _texture(c)
+
+
+def _contract() -> tuple[Box, ...]:
+    edge = _plain_texture(WOOD, 6.0)
+    front = contract_front()
+    faces = (front, edge, front, edge, edge)  # both sides: it's never a plain board
+    return (Box((-0.005, 0.005), (-0.065, 0.065), (PASS_HOVER, 0.2), faces, glow=True),)
+
+
+CONTRACT_MODEL = _contract()
+SPINNING["contract"] = (PASS_SPIN, PASS_BOB)
+
+
 # --- Weapons: the staple gun, the mop, a box of staples (pickups) ------------------
 # Pickups spin (SPINNING) like the passes: motion says "pick me up". The
 # same models, drawn once from behind at start-up, are the weapon in your

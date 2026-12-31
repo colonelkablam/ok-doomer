@@ -54,6 +54,7 @@ from ok_doomer.client.boxes.furniture import (
 )
 from ok_doomer.client.boxes.lobby import _reception_desk, _welcome_sign
 from ok_doomer.client.boxes.pickups import (
+    CONTRACT_MODEL,
     DISK_DRIVE,
     DISK_DRIVE_FIRED,
     KEYBOARD,
@@ -135,6 +136,7 @@ BOX_MODELS: dict[str, tuple[Box, ...]] = {
     "vending_machine": _vending_machine(),
     "coffee_machine": _coffee_machine(),
     **SERVER_MODELS,
+    "contract": CONTRACT_MODEL,
     **PASS_MODELS,
     **WEAPON_MODELS,
     **{f"poster:{k}": _poster(*v) for k, v in _POSTER_KINDS.items()},

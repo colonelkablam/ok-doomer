@@ -47,6 +47,7 @@ from ok_doomer.client.session import (
     Wave,
     blast_sprites,
     charge_tags,
+    contract_left,
     ease_eye,
     fighting_boss,
     lying_pickups,
@@ -101,10 +102,11 @@ from ok_doomer.shared.protocol import (
     decode,
     encode,
 )
+from ok_doomer.shared.runs import in_run
 from ok_doomer.shared.sim import eye_height
 from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.timestep import FixedTimestep
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import WEAPONS, at_level
 
 log = logging.getLogger(__name__)
 
@@ -587,11 +589,12 @@ class NetworkSession:
         now = world.tick * self.mirror.config.dt + ahead
         out = []
         for s in world.projectiles:
-            if s.owner == self.mirror.player_id:
+            thrown = s.kind in ENEMY_ATTACKS
+            if s.owner == self.mirror.player_id and not thrown:
                 continue  # yours: the stand-ins (client/standin.py)
             x, y, z = s.x + s.vx * ahead, s.y + s.vy * ahead, s.z + s.vz * ahead
             heading = math.atan2(s.vy, s.vx)
-            if s.owner < 0:  # an enemy's: a memo, a brochure (a memo if it's none of its own)
+            if thrown:  # an enemy's, or sent back by a block (no sprite of its own: a memo)
                 name, middle = THROWN.get(s.kind, THROWN[MEMO_SPRITE])
                 out.append(SpriteInstance(name, x, y, z - middle / ART_SIZE, heading))
             else:
@@ -615,6 +618,9 @@ class NetworkSession:
     def say(self, text: str) -> None:
         self.connection.send(Say(text))
 
+    def in_run(self) -> bool:
+        return in_run(self.mirror.world)
+
     def solo(self) -> bool:
         return False
 
@@ -627,10 +633,13 @@ class NetworkSession:
         me = self.mirror.player
         if me is None or me.weapon not in WEAPONS or WEAPONS[me.weapon].kind != "projectile":
             return
-        weapon = WEAPONS[me.weapon]
+        weapon = at_level(me.weapon, me.levels.get(me.weapon, 1))
         world = self.mirror.world
         left = me.ammo.get(weapon.ammo, 0) - unconfirmed
         self.standins.launch(world, self.mirror.player_id, camera, muzzle, weapon, left)
+
+    def contract(self) -> bool:
+        return in_run(self.mirror.world) and contract_left(self.mirror.world)
 
     def weapon_ready_in(self) -> float:
         me = self.mirror.player
@@ -676,6 +685,10 @@ class NetworkSession:
         if world.over_until < 0:
             return None
         return max(0.0, (world.over_until - world.tick) * self.mirror.config.dt)
+
+    def lives(self) -> int | None:
+        world = self.mirror.world
+        return world.lives if in_run(world) else None
 
     def boxes(self) -> list[PlacedBox]:
         return world_boxes(self.mirror.world)

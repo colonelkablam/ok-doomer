@@ -75,16 +75,23 @@ scoreboard (deathmatch: first to 10 frags); F3 the fps and network stats; the
 backquote key (`) a console of everything that happens. F1 lists the controls;
 all these keys can be rebound (`[controls]` in `client.example.toml`).
 Tap E at the boss's PC, once the power's on, to use it (Esc gets you up).
+R swaps between two weapons: hold it to put the one in your hand on it, tap
+it to switch. Beating a boss gives everyone an upgrade token: U shows what
+one would do for the weapon in your hand, U again spends it.
 T to chat: type, Enter sends it to everyone (Esc drops it). Dropped out of
 a game you joined, or left it? REJOIN on the start screen, under LAST GAME,
-puts you back where you were, for as long as its countdown runs (30 s).
+puts you back where you were, for as long as its countdown runs (30 s), or in
+the campaign, once the lift's left the ground floor, for as long as that run
+lasts. Nobody new can join a run: they wait for the next.
 
 Options: a map path as the first argument plays it straight away (no start
-screen), as does `--connect HOST:PORT`; `--mode coop|deathmatch`, `--name`,
+screen), as does `--connect HOST:PORT`; `--mode solo|coop|deathmatch`, `--name`,
 `--config client.toml` (see `client.example.toml`). For testing, with a map:
 `--loadout caretaker|it_guy|newb` starts you as that class with every weapon
 you may hold and full ammo, health, coffee and charge (e.g.
-`maps/floor1.map --mode coop --loadout caretaker`).
+`maps/floor1.map --loadout caretaker`; `newb` plays it as SINGLE PLAYER
+does, no classes and every weapon yours); `--level 2` or `3` with it
+starts every weapon at that level.
 
 ## Play (Windows)
 

@@ -83,6 +83,14 @@ class SwitchThrown(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class LiftWaiting(Event):
+    """Everyone's aboard, but the lift won't leave the start floor until
+    these players have a class."""
+
+    names: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class LiftNoPower(Event):
     """A player pressed a lift's call button with the power off."""
 
@@ -143,6 +151,30 @@ class Died(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class LifeGained(Event):
+    """A player found a temp's contract: the team has `gained` lives more,
+    `lives` now."""
+
+    player_id: int
+    lives: int
+    gained: int
+
+
+@dataclass(frozen=True, slots=True)
+class TokensGained(Event):
+    """A boss beaten: everyone has an upgrade token more (shared/tokens.py)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Upgraded(Event):
+    """A player spent tokens: `weapon` is at `level` now."""
+
+    player_id: int
+    weapon: str
+    level: int
+
+
+@dataclass(frozen=True, slots=True)
 class EnemyHurt(Event):
     """An enemy took a hit of `amount` from player `by`; `health` what's
     left (0: it's dead, and an EnemyDied follows). `shove`: how hard it
@@ -166,6 +198,7 @@ class EnemyStunned(Event):
     enemy: str  # its type
     by: int
     seconds: float
+    chain: bool = False  # frozen by this, it bursts if it dies (WeaponType.chain)
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,6 +289,7 @@ class EnemyShoved(Event):
     enemy: str
     by: int
     push: float
+    slam: int = 0  # what running into something on the way does (WeaponType.slam)
 
 
 @dataclass(frozen=True, slots=True)

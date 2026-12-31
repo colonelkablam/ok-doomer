@@ -62,7 +62,7 @@ from ok_doomer.shared.snapshot import BY_ID, POSITIONAL, Delta, Edit, Row, Rows,
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 23
+PROTOCOL_VERSION = 29
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
 # Reject reasons a client acts on (the rest it just shows).
@@ -201,6 +201,7 @@ class GameInfo:
     max_players: int
     port: int
     password: bool = False  # joining it needs one
+    running: bool = False  # a run's going on: only those in it may join (again)
 
 
 DISCOVERY_PORT = 5028  # UDP: Seek and GameInfo; the game itself is TCP (5029)
@@ -417,6 +418,7 @@ def _message_from_dict(kind: type[Message], d: dict[str, Any]) -> Message:
             _int(d["max_players"]),
             _int(d["port"]),
             _bool(d.get("password", False)),
+            _bool(d.get("running", False)),
         )
     raise ProtocolError(f"no decoder for {kind.TYPE}")  # pragma: no cover
 
@@ -439,6 +441,8 @@ def input_from_dict(d: dict[str, Any]) -> PlayerInput:
             values[name] = _bool(value)
         elif hint in (int, "int"):
             values[name] = _int(value)
+        elif hint in (str, "str"):
+            values[name] = _str(value)
         else:
             values[name] = _float(value)
     return PlayerInput(**values)
@@ -477,6 +481,7 @@ def snapshot_from_dict(d: Any) -> Snapshot:
     values["ride"] = _float(d["ride"])
     values["complete"] = _bool(d["complete"])
     values["over_until"] = _int(d["over_until"])
+    values["lives"] = _int(d["lives"])
     return Snapshot(**values)
 
 
@@ -518,6 +523,8 @@ def delta_from_dict(d: Any) -> Delta:
         values["complete"] = _bool(d["complete"])
     if "over_until" in d:
         values["over_until"] = _int(d["over_until"])
+    if "lives" in d:
+        values["lives"] = _int(d["lives"])
     return Delta(**values)
 
 

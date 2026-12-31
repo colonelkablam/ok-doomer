@@ -12,7 +12,7 @@ own it.
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ok_doomer.shared.furniture import resting_height
 from ok_doomer.shared.mapfile import GameMap
@@ -26,6 +26,9 @@ METER_MAX = {"coffee": MAX_COFFEE, "health": 100, "charge": MAX_CHARGE}
 # What a meter pickup gives, by thing type: {meter: amount}. A player whose
 # meter is full leaves it lying (for whoever needs it).
 PICKUP_EFFECTS: dict[str, dict[str, int]] = {"coffee_cup": {"coffee": 5}}
+# Lives for the team, one for each player: the agency sends a replacement
+# (runs.gain_lives; the user, 31 Dec 2026).
+CONTRACT = "contract"
 # Cells, centre to centre: the player's box (0.25) plus about an arm (0.5), so
 # you can take a pass from just inside a counter's edge (you're stopped at the
 # edge; anything deeper in is out of reach). Maps put passes near the edge.
@@ -43,6 +46,9 @@ class Pickup:
     y: float
     z: float  # the surface it lies on
     taken: bool = False
+    # Who's had it (player id -> 1), of one that's there for each of them:
+    # a class's ammo, in co-op (sim._pick_up).
+    had: dict[int, int] = field(default_factory=dict)
     angle: float = 0.0  # which way it's turned (a cup's handle)
 
     @property
@@ -63,7 +69,7 @@ class Pickup:
 def pickups_from_map(game_map: GameMap) -> list[Pickup]:
     out: list[Pickup] = []
     for t in game_map.things:
-        kinds = (PICKUP_EFFECTS, WEAPONS, AMMO_PICKUPS)
+        kinds = (PICKUP_EFFECTS, WEAPONS, AMMO_PICKUPS, (CONTRACT,))
         if t.type.startswith(PASS_PREFIX) or any(t.type in kind for kind in kinds):
             z = resting_height(game_map, t)
             out.append(Pickup(len(out), t.type, t.x, t.y, z, angle=t.angle))

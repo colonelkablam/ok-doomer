@@ -1331,6 +1331,44 @@ def _pickup_pass(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
     return np.asarray(0.35 * flick + chime)
 
 
+def _chimes(rate: int, seconds: float, notes: tuple[tuple[float, float], ...]) -> F64Array:
+    """Soft bell notes: (when, pitch) each."""
+    t = _time(rate, seconds)
+    out = np.zeros(len(t))
+    for at, pitch in notes:
+        s = np.maximum(t - at, 0.0)
+        for ratio, a, tau in ((1.0, 1.0, 0.25), (2.0, 0.3, 0.12), (3.0, 0.1, 0.06)):
+            out += a * np.sin(2 * np.pi * pitch * ratio * s) * _decay(t, 0.002, tau, at)
+    return out
+
+
+@sound("pickup_token", loudness=0.55)
+def _pickup_token(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A token each: a coin rung, then three notes up a chord (C5, E5, G5)."""
+    coin = _chimes(rate, 0.8, ((0.0, 2637.0), (0.05, 3136.0)))
+    return np.asarray(0.3 * coin + _chimes(rate, 0.8, ((0.1, 523.3), (0.2, 659.3), (0.3, 784.0))))
+
+
+@sound("upgrade", loudness=0.55)
+def _upgrade(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A weapon improved: three turns of a ratchet, then a note a fifth up
+    from another."""
+    t = _time(rate, 0.8)
+    ratchet = sum(_click(rate, rng, t, 0.03 * i, 1800 + 150 * i) for i in range(8))
+    return np.asarray(0.5 * ratchet + _chimes(rate, 0.8, ((0.28, 587.3), (0.4, 880.0))))
+
+
+@sound("pickup_contract", loudness=0.55)
+def _pickup_contract(rate: int, rng: np.random.Generator, variant: int) -> F64Array:
+    """A temp's contract: paper snatched up, a rubber stamp, a hopeful
+    pair of notes."""
+    t = _time(rate, 0.9)
+    paper = _unit(_band(_noise(rng, len(t)), rate, 2000, 6000) * _decay(t, 0.02, 0.05))
+    stamp = _unit(_band(_noise(rng, len(t)), rate, 80, 500) * _decay(t, 0.001, 0.03, 0.2))
+    notes = _chimes(rate, 0.9, ((0.34, 523.3), (0.46, 698.5)))
+    return np.asarray(0.3 * paper + 0.8 * stamp + notes)
+
+
 # -- dispensers -----------------------------------------------------------
 
 

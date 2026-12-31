@@ -9,9 +9,11 @@ import math
 
 from ok_doomer.shared.events import PlayerSpawned
 from ok_doomer.shared.mapfile import Thing, parse_map
-from ok_doomer.shared.modes import GAME_MODES
+from ok_doomer.shared.modes import DEATHMATCH, GAME_MODES
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.roles import carry_up, equip
+from ok_doomer.shared.reinforce import reinforce
+from ok_doomer.shared.roles import come_back
+from ok_doomer.shared.runs import in_run, lives_for
 from ok_doomer.shared.sim import all_obstacles, move_player, standing_height
 from ok_doomer.shared.world import World, new_world
 
@@ -36,7 +38,7 @@ def place_player(world: World, player: PlayerState) -> None:
     the way there, beside it (as far as walls and furniture allow); if
     there's no room anywhere near, on it anyway."""
     spawns = world.map.things_of_type(GAME_MODES[world.mode].spawn_thing)
-    if world.mode == "coop":
+    if world.mode != DEATHMATCH.name:
         spot = spawns[0]
     else:
         others = [p for p in world.players.values() if p is not player and not p.dead]
@@ -53,11 +55,16 @@ def place_player(world: World, player: PlayerState) -> None:
     world.events.append(PlayerSpawned(world.tick, player.id, player.x, player.y))
 
 
-def return_player(world: World, player_id: int, before: PlayerState) -> PlayerState:
+def return_player(
+    world: World, player_id: int, before: PlayerState, moved: bool = False
+) -> PlayerState:
     """A player who left a moment ago, back where they were (as `before`,
-    their state when they left), under a new id: health, coffee and all;
-    only motion (a jump, a crouch, a button held) starts afresh. If someone's
-    now standing there, beside it."""
+    their state when they left), under a new id: health, coffee, weapons and
+    all; only motion (a jump, a crouch, a button held) starts afresh. If
+    someone's now standing there, beside it. Left while dead: back at the
+    start, as anyone who dies (the life's already gone); the team `moved` on
+    a floor since: at the new one's start. What they've had from the floor
+    (its dispensers, its boxes) they've still had."""
     player = PlayerState(
         player_id,
         before.name,
@@ -77,10 +84,25 @@ def return_player(world: World, player_id: int, before: PlayerState) -> PlayerSt
         health=before.health,
         coffee=before.coffee,
         role=before.role,
+        look=before.look,
+        weapons=before.weapons,
+        weapon=before.weapon,
+        ammo=dict(before.ammo),
+        levels=dict(before.levels),
+        tokens=before.tokens,
+        charge=before.charge,
+        boosting=before.boosting,
     )
-    equip(player)  # their class's weapon (what else they held isn't kept)
-    _make_room(world, player)
     world.players[player_id] = player
+    for had in (*(d.used for d in world.dispensers), *(p.had for p in world.pickups)):
+        if before.id in had:
+            had[player_id] = had.pop(before.id)
+    if before.dead:
+        come_back(player, world.config.combat.death_ammo)
+    if before.dead or moved:
+        place_player(world, player)
+        return player
+    _make_room(world, player)
     world.events.append(PlayerSpawned(world.tick, player_id, player.x, player.y))
     return player
 
@@ -123,17 +145,35 @@ def arrive_on_floor(world: World, map_text: str) -> World:
     """The lift's arrived: a new world for the next floor (its map file's
     text: `building.floor_map_text`, as the server sends it), with
     every player in it (at its start, in the lift car they arrive in), each
-    keeping their health, coffee, class (with its weapons, the heavy one's
-    ammo too: `roles.carry_up`; the staple gun is left behind) and charge
+    keeping their health, coffee, class, weapons and ammo, and charge
     (berserk going on). Passes are a floor's own: the new one starts
-    without."""
+    without. The team's lives go up too. Anyone dead as it arrives is back
+    from it there (`roles.come_back`). In a run, there are enemies for as
+    many as they are (shared/reinforce.py)."""
     seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
     arrived = new_world(parse_map(map_text), world.mode, world.config, seed)
+    if GAME_MODES[world.mode].runs:  # setting off, the team's counted
+        arrived.lives = world.lives if in_run(world) else lives_for(world)
     for before in sorted(world.players.values(), key=lambda p: p.id):
+        if before.dead:
+            come_back(before, world.config.combat.death_ammo)
         player = spawn_player(arrived, before.id, before.name)
         player.health, player.coffee, player.role = before.health, before.coffee, before.role
         player.look = before.look
         player.charge, player.boosting = before.charge, before.boosting  # the special, kept
-        equip(player)
-        carry_up(before, player)
+        player.weapons, player.weapon = before.weapons, before.weapon
+        player.ammo, player.levels = dict(before.ammo), dict(before.levels)
+        player.tokens = before.tokens
+    if in_run(arrived) and GAME_MODES[world.mode].enemies:
+        reinforce(arrived, len(world.players) - 1)
     return arrived
+
+
+def start_run(world: World, map_text: str) -> World:
+    """A new run on the start floor (`map_text`): a new world with everyone
+    in it, keeping only who they are (id, name, look)."""
+    seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
+    fresh = new_world(parse_map(map_text), world.mode, world.config, seed)
+    for before in sorted(world.players.values(), key=lambda p: p.id):
+        spawn_player(fresh, before.id, before.name).look = before.look
+    return fresh

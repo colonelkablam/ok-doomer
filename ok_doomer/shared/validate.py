@@ -40,7 +40,7 @@ from ok_doomer.shared.collision import Obstacle, ThinWall, move_box, obstacles_i
 from ok_doomer.shared.config import MovementConfig, SimConfig
 from ok_doomer.shared.doors import LIFT, Door, door_walls
 from ok_doomer.shared.mapfile import GameMap
-from ok_doomer.shared.modes import supported_modes
+from ok_doomer.shared.modes import COOP, SOLO, supported_modes
 from ok_doomer.shared.pickups import HEIGHT_REACH, REACH, Pickup
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
@@ -76,10 +76,12 @@ class _State:
     power: bool
 
 
-def check_floor(game_map: GameMap, config: SimConfig | None = None) -> Report:
-    """Check a co-op floor: see the module docstring."""
+def check_floor(
+    game_map: GameMap, config: SimConfig | None = None, mode: str = COOP.name
+) -> Report:
+    """Check a campaign floor, as `mode` plays it: see the module docstring."""
     try:
-        world = new_world(game_map, "coop", config)
+        world = new_world(game_map, mode, config)
     except ModeNotSupported as e:
         return Report((str(e),), frozenset(), False, frozenset())
     start = game_map.things_of_type("coop_start")[0]
@@ -93,7 +95,8 @@ def check_floor(game_map: GameMap, config: SimConfig | None = None) -> Report:
         state = _State(state.passes | passes, power)
     problems = _problems(world, state, spots, start.x, start.y)
     problems += out_of_reach(world.pickups, spots)
-    problems += check_supplies(game_map)
+    if mode == COOP.name:  # (alone: no rule for it yet, LEVELS.md, "Supplies")
+        problems += check_supplies(world.map)
     cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
     return Report(tuple(problems), frozenset(state.passes), state.power, cells)
 
@@ -131,7 +134,11 @@ def check_map(game_map: GameMap, config: SimConfig | None = None) -> list[str]:
     mode); a map that supports none is checked as a co-op floor."""
     checks = {"coop": check_floor, "deathmatch": check_arena}
     modes = [m for m in supported_modes(game_map) if m in checks] or ["coop"]
-    return [f"{mode}: {p}" for mode in modes for p in checks[mode](game_map, config).problems]
+    out = [f"{mode}: {p}" for mode in modes for p in checks[mode](game_map, config).problems]
+    if "coop" in modes and any(t.prop("alone") for t in game_map.things):  # it differs, alone
+        alone = check_floor(game_map, config, SOLO.name).problems
+        out += [f"solo: {p}" for p in alone]
+    return out
 
 
 def _problems(

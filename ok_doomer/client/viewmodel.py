@@ -19,6 +19,7 @@ look's skin and top (a `Dress`): baked for each, and kept.
 """
 
 import functools
+import itertools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -41,9 +42,17 @@ from ok_doomer.client.boxes import (
     _texture,
     quarter_turned,
 )
-from ok_doomer.client.boxes.pickups import NAIL_GRIP
+from ok_doomer.client.boxes.pickups import DRIVE_CASE, NAIL_GRIP
 from ok_doomer.client.config import RenderConfig
-from ok_doomer.client.palette import COLORMAP, STEEL, U8Array, light_level
+from ok_doomer.client.palette import (
+    COLORMAP,
+    GREY,
+    OCHRE,
+    STEEL,
+    U8Array,
+    colour_index,
+    light_level,
+)
 from ok_doomer.client.people import SKINS, TOPS
 from ok_doomer.client.pixelart import BoolArray, Canvas
 from ok_doomer.client.render import Camera, Renderer
@@ -63,6 +72,8 @@ class HeldFrame:
     opaque: BoolArray
     left: int
     top: int
+    coins: tuple[tuple[int, int], ...] = ()  # where its upgrades' tokens go (middles, on the frame)
+    bands: tuple["HeldFrame", ...] = ()  # or its gold bands, pictures over this one
 
 
 # --- hands (boxes, as the weapons are) -----------------------------------------------
@@ -367,6 +378,30 @@ class _Baker:
         # the user saw it on the staple gun, 22 Dec 2026).
         return frame, self.renderer.zbuffer < self.empty_depth - 1e-6
 
+    def banded(
+        self, weapon: str, model: tuple[Box, ...], *place: float
+    ) -> list[tuple[U8Array, BoolArray]]:
+        """The weapon's gold bands, each as `shot` gives it: only where it
+        shows, the weapon in the way of the rest."""
+        self.shot(model, *place)
+        alone = self.renderer.zbuffer.copy()
+        shots = []
+        for band in bands(weapon):
+            frame, _ = self.shot((*model, *band), *place)
+            shots.append((frame, self.renderer.zbuffer < alone - 1e-6))
+        return shots
+
+    def spot(
+        self, at: "Spot", forward: float, right: float, below: float, turn: float
+    ) -> tuple[float, float]:
+        """Where a point on a model shows (column, row), the model placed as
+        for `shot`: the middle of a small cube there."""
+        x, y, z = at
+        h = 0.012 * forward  # a few pixels across, however far off
+        cube = Box((x - h, x + h), (y - h, y + h), (z - h, z + h), (_plain(STEEL, 8.0),) * 5)
+        cols, rows = np.nonzero(self.shot((cube,), forward, right, below, turn)[1])
+        return float(cols.mean()), float(rows.mean())
+
 
 def _cropped(index: U8Array, where: BoolArray, dx: int = 0, dy: int = 0) -> HeldFrame:
     cols, rows = np.nonzero(where.any(axis=1))[0], np.nonzero(where.any(axis=0))[0]
@@ -437,6 +472,72 @@ def muzzle(weapon: str, pitch: float) -> tuple[float, float, float] | None:
         return None
     forward, right, below, _ = GUN_AT
     return forward, right, GUN_MUZZLE_UP - below + math.tan(pitch) * forward
+
+
+# A weapon past its first level shows it in gold (the user, 31 Dec 2026):
+# one mark at II, two at III. The guns wear small tokens: where on each
+# model (x, y, z; the staple gun's pitched, as it's held), the first one
+# first. Only the places are baked: the tokens are drawn on the picture,
+# whole and the same size, as boxes this small would be a smudge.
+Spot = tuple[float, float, float]
+COIN_SPOTS: dict[str, tuple[Spot, Spot]] = {
+    "staple_gun": ((-0.078, -0.007, 0.066), (-0.078, 0.007, 0.066)),  # the back of its nose
+    "nail_gun": ((-0.078, -0.009, 0.108), (-0.078, 0.009, 0.108)),  # its end cap
+}
+
+
+# The rest have gold bands round them (tokens looked clunky on them: the
+# user, the same day): boxes, a hair bigger than what they're round, so
+# they turn and hide as the weapon does. Baked as pictures of their own.
+def _band(
+    x: tuple[float, float], y: tuple[float, float], z: tuple[float, float], side: float = 10.0
+) -> tuple[Box, ...]:
+    gold, shaded, lit = (_plain(OCHRE, shade) for shade in (13.0, side, 15.0))
+    return (Box(x, y, z, (gold, shaded, gold, shaded, lit)),)
+
+
+@functools.cache
+def bands(weapon: str) -> tuple[tuple[Box, ...], ...]:
+    """A weapon's gold bands, on its model: level 2's, then level 3's."""
+    if weapon == "mop":  # round the handle, above the clamp
+        r = (-0.0145, 0.0145)
+        return tuple(_band(r, r, z, side=14.0) for z in ((0.242, 0.262), (0.28, 0.3)))
+    if weapon == "keyboard":  # down the bare case left of the number pad
+        x, y, z = _KEYBOARD_UP[0].x, _KEYBOARD_UP[0].y, _KEYBOARD_UP[0].z
+        gap = y[0] + 0.715 * (y[1] - y[0])
+        around = (x[0] - 0.001, x[1] + 0.001), (z[0] - 0.001, z[1] + 0.001)
+        return tuple(
+            _band(around[0], (gap + at - 0.0045, gap + at + 0.0045), around[1])
+            for at in (-0.009, 0.009)
+        )
+    if weapon == "disk_drive":  # over the lid and down its sides
+        _, half, tall = DRIVE_CASE
+        return tuple(
+            _band(x, (-half - 0.001, half + 0.001), (tall[0], tall[1] + 0.001))
+            for x in ((0.024, 0.036), (0.0, 0.012))
+        )
+    return ()
+
+
+# A token, as the status bar's: gold, an arrow up in it, a dark edge.
+# (A space: not drawn. Any smaller, its arrow looked like a screw's cross.)
+_TOKEN = (
+    "  ooooo  ",
+    " oLLLLLo ",
+    "oLLL.LLLo",
+    "oLL...LLo",
+    "oL.....Lo",
+    "ogg...ggo",
+    "ogg...ggo",
+    " ogggggo ",
+    "  ooooo  ",
+)
+_TOKEN_INK = {
+    "o": colour_index(GREY, 1),
+    "L": colour_index(OCHRE, 15),
+    "g": colour_index(OCHRE, 12),
+    ".": colour_index(OCHRE, 4),
+}
 
 
 # The mop: rendered side on, then turned and enlarged on screen. Its pose
@@ -534,15 +635,24 @@ def bake_held(
     Fists: at rest, then a jab."""
     config = config or RenderConfig()
     baker = _Baker(config)
+
+    def coined(frame: HeldFrame, name: str, *place: float) -> HeldFrame:
+        spots = (baker.spot(at, *place) for at in COIN_SPOTS.get(name, ()))
+        return replace(frame, coins=tuple((round(c), round(r)) for c, r in spots))
+
     forward, right, below, turn = GUN_AT
     rest = _cropped(*baker.shot(staple_gun_in_hand(False, dress), forward, right, below, turn))
+    rest = coined(rest, "staple_gun", forward, right, below, turn)
     # Firing, it kicks up: rendered higher (shifting the picture up instead
     # would leave a gap along the bottom of the view).
     pressed = staple_gun_in_hand(True, dress)
     fired = _cropped(*baker.shot(pressed, forward, right, below - KICK, turn))
+    fired = coined(fired, "staple_gun", forward, right, below - KICK, turn)
     # The mop: side on (from its left), far enough off to be all in view,
     # its middle at eye height.
-    index, where = baker.shot(mop_in_hands(dress), 1.2, 0.0, 0.3, -math.pi / 2)
+    side_on = (1.2, 0.0, 0.3, -math.pi / 2)
+    index, where = baker.shot(mop_in_hands(dress), *side_on)
+    m_bands = baker.banded("mop", mop_in_hands(dress), *side_on)
     w, h = config.width, config.height
     rows = np.nonzero(where.any(axis=0))[0]
     lowest, highest = float(rows[-1]), float(rows[0])  # the strings' ends, the handle's
@@ -551,26 +661,29 @@ def bake_held(
     pivot = (w / 2, lowest - hand)
 
     def mop_pose(head: float, to: tuple[float, float], length: float) -> HeldFrame:
-        # Side on, the head points straight down the screen (270 degrees).
-        turned, shown = _turned(
-            index, where, head - 270.0, pivot, (to[0] * w, to[1] * h), MOP_SCALE * length
-        )
-        return _cropped(turned, shown)
+        def turned(index: U8Array, where: BoolArray) -> HeldFrame:
+            # Side on, the head points straight down the screen (270 degrees).
+            at = (to[0] * w, to[1] * h)
+            return _cropped(*_turned(index, where, head - 270.0, pivot, at, MOP_SCALE * length))
+
+        return replace(turned(index, where), bands=tuple(turned(*b) for b in m_bands))
 
     mop = tuple(mop_pose(*pose) for pose in mop_poses())
     mop_shove = tuple(mop_pose(*pose) for pose in mop_shove_poses())
     # The keyboard: from in front, its middle at eye height, far enough off
     # to be all in view; then placed and turned on screen.
     k_index, k_where = baker.shot(keyboard_in_hands(dress), 1.2, 0.0, 0.0, 0.0)
+    k_bands = baker.banded("keyboard", keyboard_in_hands(dress), 1.2, 0.0, 0.0, 0.0)
     _, case_where = baker.shot((_KEYBOARD_UP[0],), 1.2, 0.0, 0.0, 0.0)  # the case alone
     cols, rows = np.nonzero(case_where.any(axis=1))[0], np.nonzero(case_where.any(axis=0))[0]
     k_mid = ((cols[0] + cols[-1]) / 2, (rows[0] + rows[-1]) / 2)
 
     def keyboard_pose(angle: float, to: tuple[float, float], size: float) -> HeldFrame:
-        turned, shown = _turned(
-            k_index, k_where, angle, k_mid, (to[0] * w, to[1] * h), KEYBOARD_SCALE * size
-        )
-        return _cropped(turned, shown)
+        def turned(index: U8Array, where: BoolArray) -> HeldFrame:
+            at = (to[0] * w, to[1] * h)
+            return _cropped(*_turned(index, where, angle, k_mid, at, KEYBOARD_SCALE * size))
+
+        return replace(turned(k_index, k_where), bands=tuple(turned(*b) for b in k_bands))
 
     keyboard = tuple(keyboard_pose(*pose) for pose in keyboard_poses())
     keyboard_guard = (keyboard_pose(*KEYBOARD_GUARD),)
@@ -582,14 +695,16 @@ def bake_held(
     def heavy(name: str, model: Callable[[bool, Dress], tuple[Box, ...]]) -> tuple[HeldFrame, ...]:
         """At rest, then jolted back and settling."""
         ahead, right, below, turn = HEAVY_AT[name]
-        shots = [baker.shot(model(False, dress), ahead, right, below, turn)]
-        shots += [
-            baker.shot(
-                model(k == 0 or name == "disk_drive", dress), ahead - back, right, below - up, turn
-            )
-            for k, (back, up) in enumerate(HEAVY_KICK[name])
-        ]
-        return tuple(_cropped(*shot) for shot in shots)
+        places = [(ahead, right, below, turn)]
+        places += [(ahead - back, right, below - up, turn) for back, up in HEAVY_KICK[name]]
+        lit = [False] + [k == 0 or name == "disk_drive" for k in range(len(places) - 1)]
+        frames = []
+        for fired, place in zip(lit, places, strict=True):
+            boxes = model(fired, dress)
+            frame = coined(_cropped(*baker.shot(boxes, *place)), name, *place)
+            round_it = tuple(_cropped(*b) for b in baker.banded(name, boxes, *place))
+            frames.append(replace(frame, bands=round_it))
+        return tuple(frames)
 
     return {
         "nail_gun": heavy("nail_gun", nail_gun_in_hand),
@@ -605,10 +720,15 @@ def bake_held(
 
 
 def draw_held(
-    pixels: U8Array, frame: HeldFrame, light: float = 1.0, bob: tuple[int, int] = (0, 0)
+    pixels: U8Array,
+    frame: HeldFrame,
+    light: float = 1.0,
+    bob: tuple[int, int] = (0, 0),
+    level: int = 1,
 ) -> None:
     """Draw a weapon's frame over the view (`pixels`, [column][row]),
-    shaded by `light` (0..1, the light where you stand), moved by `bob`."""
+    shaded by `light` (0..1, the light where you stand), moved by `bob`,
+    with a gold band or token on it for each `level` past its first."""
     w, h = pixels.shape
     left, top = frame.left + bob[0], frame.top + bob[1]
     fw, fh = frame.index.shape
@@ -616,11 +736,18 @@ def draw_held(
     c1, r1 = min(fw, w - left), min(fh, h - top)
     if c0 >= c1 or r0 >= r1:
         return
-    level = int(light_level(np.array(min(1.0, max(0.0, light)))))
-    shaded = COLORMAP[level][frame.index[c0:c1, r0:r1]]
+    level_of_light = int(light_level(np.array(min(1.0, max(0.0, light)))))
+    shaded = COLORMAP[level_of_light][frame.index[c0:c1, r0:r1]]
     region = pixels[left + c0 : left + c1, top + r0 : top + r1]
     show = frame.opaque[c0:c1, r0:r1]
     region[show] = shaded[show]
+    for band in frame.bands[: level - 1]:
+        draw_held(pixels, band, light, bob)
+    for column, row in frame.coins[: level - 1]:
+        for r, line in enumerate(_TOKEN, row + bob[1] - len(_TOKEN) // 2):
+            for c, ink in enumerate(line, column + bob[0] - len(line) // 2):
+                if ink in _TOKEN_INK and 0 <= c < w and 0 <= r < h:
+                    pixels[c, r] = COLORMAP[level_of_light][_TOKEN_INK[ink]]
 
 
 # --- in the game ------------------------------------------------------------------------
@@ -640,21 +767,35 @@ USE_FRAME_SECONDS = {
 def frames_to_arrays(held: dict[str, tuple[HeldFrame, ...]]) -> Arrays:
     """Every weapon's frames as named arrays (to keep: bakecache, heldview)."""
     out: Arrays = {}
+
+    def put(key: str, f: HeldFrame) -> None:
+        out[f"{key}/index"], out[f"{key}/opaque"] = f.index, f.opaque
+        out[f"{key}/at"] = np.array([f.left, f.top])
+        out[f"{key}/coins"] = np.array(f.coins, dtype=np.int64).reshape(-1, 2)
+
     for name, frames in held.items():
         for k, f in enumerate(frames):
-            out[f"{name}/{k}/index"], out[f"{name}/{k}/opaque"] = f.index, f.opaque
-            out[f"{name}/{k}/at"] = np.array([f.left, f.top])
+            put(f"{name}/{k}", f)
+            for b, band in enumerate(f.bands):
+                put(f"{name}/{k}/band{b}", band)
     return out
 
 
 def frames_from_arrays(arrays: Arrays) -> dict[str, tuple[HeldFrame, ...]]:
+    def get(key: str) -> HeldFrame:
+        left, top = (int(v) for v in arrays[f"{key}/at"])
+        coins = tuple((int(c), int(r)) for c, r in arrays[f"{key}/coins"])
+        index = arrays[f"{key}/index"].astype(np.uint8)
+        opaque = arrays[f"{key}/opaque"].astype(np.bool_)
+        found = itertools.takewhile(
+            lambda band: f"{band}/index" in arrays, (f"{key}/band{b}" for b in itertools.count())
+        )
+        return HeldFrame(index, opaque, left, top, coins, tuple(get(band) for band in found))
+
     held: dict[str, dict[int, HeldFrame]] = {}
-    for key in (k for k in arrays if k.endswith("/index")):
+    for key in (k for k in arrays if k.endswith("/index") and k.count("/") == 2):
         name, k, _ = key.split("/")
-        left, top = (int(v) for v in arrays[f"{name}/{k}/at"])
-        index = arrays[key].astype(np.uint8)
-        opaque = arrays[f"{name}/{k}/opaque"].astype(np.bool_)
-        held.setdefault(name, {})[int(k)] = HeldFrame(index, opaque, left, top)
+        held.setdefault(name, {})[int(k)] = get(f"{name}/{k}")
     return {name: tuple(fs[k] for k in sorted(fs)) for name, fs in held.items()}
 
 
@@ -727,9 +868,11 @@ class HeldWeapon:
         light: float,
         sway: tuple[int, int] = (0, 0),
         guarding: bool = False,
+        level: int = 1,
     ) -> None:
-        """Draw it, moved by `sway` (Bob.sway) at rest: swinging, it doesn't
+        """Draw it at its `level`, moved by `sway` (Bob.sway) at rest: swinging, it doesn't
         sway (the swing's own motion is enough)."""
         frame = self.frame(weapon, now, guarding)
         if frame is not None:
-            draw_held(pixels, frame, light, sway if frame is self.frames[weapon][0] else (0, 0))
+            resting = frame is self.frames[weapon][0]
+            draw_held(pixels, frame, light, sway if resting else (0, 0), level)

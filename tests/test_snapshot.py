@@ -13,6 +13,7 @@ from ok_doomer.shared.building import floor_map_path
 from ok_doomer.shared.doors import LIFT
 from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.mapfile import load_map, parse_map
+from ok_doomer.shared.pickups import Pickup
 from ok_doomer.shared.player import PlayerInput
 from ok_doomer.shared.sim import step
 from ok_doomer.shared.snapshot import (
@@ -138,6 +139,7 @@ def _fields_seen_changing(world: World) -> dict[type, set[str]]:
     world.players[1].health = 50  # so the cooler has something to give
     for x, y in targets:
         _use_at(world, x, y, note)
+    world.players[1].role = "caretaker"
     for pickup in world.pickups:  # walk over each one
         world.players[1].x, world.players[1].y = pickup.x, pickup.y
         step(world, {})
@@ -153,7 +155,9 @@ def test_what_changes_in_play_is_what_is_sent(kind: type) -> None:
     """Every field that play changes must be sent (one marked fixed by
     mistake would leave clients stale). And every sent field is seen
     changing, so the run really covers it."""
-    seen = _fields_seen_changing(_played_world())[kind]
+    world = _played_world()
+    world.pickups.append(Pickup(len(world.pickups), "nails", 2.5, 5.0, 0.0))  # a class's ammo
+    seen = _fields_seen_changing(world)[kind]
     assert seen <= set(STATE[kind]), f"send {sorted(seen - set(STATE[kind]))}"
     assert set(STATE[kind]) <= seen, f"never saw {sorted(set(STATE[kind]) - seen)} change"
 
@@ -238,9 +242,10 @@ def test_every_player_field_arrives() -> None:
     world = _played_world()
     p = world.players[2]
     for name in PLAYER_FIELDS:
-        if name not in ("id", "name", "ammo"):
+        if name not in ("id", "name", "ammo", "levels"):
             setattr(p, name, _changed(getattr(p, name)))
     p.name = "renamed"
+    p.levels = {"mop": 2}
     p.ammo = {"staples": 42}  # (by ammo type, not id: _changed's {9: 9} won't do)
     fresh = new_world(parse_map(OFFICE), "coop")
     apply(fresh, capture(world))

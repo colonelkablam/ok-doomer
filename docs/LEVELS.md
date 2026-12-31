@@ -56,6 +56,11 @@ units at most). Anything higher with no stairs is unreachable.
 
 ## Things
 
+Any thing can say `alone=yes` (there only when playing alone) or `alone=no`
+(never then), for a floor that differs with classes and without
+(`world.for_mode`; the ground floor's keyboard, 28 Dec 2026). The map
+checker walks such a floor both ways.
+
 | Thing | Purpose | Rules |
 |---|---|---|
 | `coop_start` | Where co-op players arrive | Exactly 1 for co-op. On open floor or a raised floor, never in a full wall. The first player stands on it, the others beside it as walls allow (`shared/spawn.py`), so leave a body width (half a cell) clear round it. In a lift car there's no room beside: arriving players share the spot (harmless while players don't collide; a wider car if that changes) |
@@ -306,15 +311,25 @@ made floors alike:
   weapons, their ammo) only for the classes in the team. Coffee and
   staples are the team's: one pickup, whoever takes it. The team
   is fixed once the lift goes up (28 Dec 2026), so place only theirs.
-- **Enemies by team size** (agreed 28 Dec 2026, to tune in play): as many
-  ordinary enemies again for each extra player, and 600 more boss health
-  for each (300 as built: `health_per_player`, shared/bosses.py). Scripted fights (27 Dec 2026; one room,
+- **Lives** (the user, 31 Dec 2026): on each even floor, one `contract` in the
+  supply room or the like, worth a life for each player in the team. Off
+  the main route, before the boss, never secret: the run's balance counts
+  on it being found (DESIGN.md, Runs, "The run's schedule").
+- **Enemies by team size** (agreed 28 Dec 2026, to tune in play) [built 28
+  Dec 2026]: as many ordinary enemies again for each extra player, and 600
+  more boss health for each (`health_per_player`, shared/bosses.py; it was
+  300). A map has one player's worth: the rest are put beside each as the
+  lift arrives (`shared/reinforce.py`), up to 3 cells off, so leave room
+  round them. Not on the ground floor: people are still joining. Floor 1
+  has 8 enemies alone, 57 for eight players; a tick of the server then took
+  1.6 ms, 3.3 at worst in a hundred (of 16.7), on Claude's cloud machine,
+  not the Pi. Scripted fights (27 Dec 2026; one room,
   heavy weapons, 4 Drones + 2 Managers for one player; 20-40 fights a row),
   health lost a player: alone 7% (Caretaker) and 12% (IT Guy); two
   against 1.5 times as many 5-8%, twice 7-12%, two and a half times
   13-19%; three against three times 9%. So as many again for each extra
   player is as hard as alone. The boss: alone 37-47%; two at 300 more
-  health (as built) 18-28%, 600 more 29-43%, 900 more 41-64%. So 300 is
+  health 18-28%, 600 more 29-43%, 900 more 41-64%. So 300 is
   too soft for two.
 - **Supplies: ammo and charge on a boss's floor** [built 25 Dec 2026:
   `shared/supplies.py`, run by the map checker; the user: balance levels
@@ -339,14 +354,21 @@ made floors alike:
     power on), the Caretaker's (`bin_clinical` 50 each). Each class 100
     to 250 a floor, neither more than a third above the other. Spread
     out; reachable from the floor (E within a cell, facing it).
-  - **Weapons**: a staple gun and both heavy weapons, where you arrive:
-    dying costs you yours, and you come back there. Staples aren't
+  - **Weapons**: a staple gun and both heavy weapons, where you arrive,
+    for anyone without (dying no longer costs you yours). Staples aren't
     counted: they're the slack (a box or two).
   - **Where**: about a third of the boxes in or by the boss's room, the
     rest on the way. The IT Guy carries 25 floppies at most (1000), less
     than a boss of 600 needs, so some must be there.
-  - Not solved: two players of one class share its boxes, and a boss has
-    300 more health for each player past the first. The generator should
-    count the players when it places them.
+  - **The Newb, alone** [open]: he takes both classes' boxes and has no
+    charge. On floor 1 that's 2600 damage of ammo, against the 1190 (the
+    Caretaker's count) to 1490 (the IT Guy's) he'd need: about twice, where
+    the rule is 1 to 1.5. Left so till it's been played; if it's too easy,
+    fewer boxes alone.
+  - **Together**, a box of nails or floppies is there for each player of its
+    class, once (`Pickup.had`) [built 28 Dec 2026], as charge already was:
+    the enemies grow with the team, and two Caretakers sharing one's boxes
+    would run dry. So the count above, for one player, holds for each.
+    Staples and coffee stay the team's: one box, whoever takes it.
   - A floor without a boss isn't held to it. The ground floor's charge
     (180 and 150) has its own test.

@@ -21,6 +21,7 @@ from ok_doomer.shared.doors import Door
 from ok_doomer.shared.enemies import Enemy, EnemyAttack
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.pickups import CONTRACT
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.sim import door_panels, eye_height, obstacles_near
@@ -134,6 +135,10 @@ class GameSession(Protocol):
         ammo as last sent doesn't count them)."""
         ...
 
+    def contract(self) -> bool:
+        """Is there a temp's contract (lives) still to find on this floor?"""
+        ...
+
     def weapon_ready_in(self) -> float:
         """Seconds until the server says your weapon can next fire (0 if it
         can now), as of its last snapshot."""
@@ -141,6 +146,10 @@ class GameSession(Protocol):
 
     def alt_ready_in(self) -> float:
         """The same for right-click's shove."""
+        ...
+
+    def in_run(self) -> bool:
+        """Is it a run, past the ground floor (shared/runs.py)?"""
         ...
 
     def solo(self) -> bool:
@@ -160,7 +169,13 @@ class GameSession(Protocol):
         ...
 
     def round_over_in(self) -> float | None:
-        """Deathmatch, between rounds: seconds until the next starts; else None."""
+        """Between deathmatch rounds, or the campaign's runs: seconds until
+        the next starts; else None."""
+        ...
+
+    def lives(self) -> int | None:
+        """The team's lives left; None where they don't count (deathmatch,
+        and the start floor: shared/runs.py)."""
         ...
 
     def mode(self) -> str:
@@ -196,14 +211,19 @@ def static_sprites(world: World) -> list[SpriteInstance]:
 def lying_pickups(world: World, me: int) -> list[SpriteInstance]:
     """Pickups lying about, as player `me` sees them: a weapon stays for
     the next player (shared/pickups.py), but not for one who has it (the
-    user, 20 Dec 2026): it's back if they lose it (deathmatch's death)."""
+    user, 20 Dec 2026): it's back if they lose it (deathmatch's death).
+    Nor a box of their class's ammo they've had."""
     you = world.players.get(me)
     have = set(held(you.weapons)) if you is not None else set()
     return [
         SpriteInstance(p.type, p.x, p.y, p.z, p.angle)
         for p in world.pickups
-        if not p.taken and p.weapon not in have
+        if not p.taken and p.weapon not in have and me not in p.had
     ]
+
+
+def contract_left(world: World) -> bool:
+    return any(p.type == CONTRACT and not p.taken for p in world.pickups)
 
 
 # Tags over charge sources (GAME.md, "Specials"): seen within TAG_RANGE

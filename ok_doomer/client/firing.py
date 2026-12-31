@@ -40,6 +40,11 @@ class FirePrediction:
         self.pending.append(now)
         return True
 
+    def recharge(self, now: float, cooldown: float, ready_in: float) -> float | None:
+        """How far (0..1) to when it's ready again; None: it is."""
+        left = max(self.ready_at - now, ready_in)
+        return None if left <= 0.0 or cooldown <= 0.0 else max(0.0, 1.0 - left / cooldown)
+
     def confirmed(self) -> bool:
         """Your `Fired` came from the server. True: it was predicted (and
         shown); False: show it now."""

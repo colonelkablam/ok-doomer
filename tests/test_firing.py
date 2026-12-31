@@ -74,3 +74,15 @@ def test_in_a_game_each_swing_shows_once_the_first_on_the_click() -> None:
     assert fired == 4  # 0, 0.6, 1.2, 1.8 s
     assert shown == fired  # each once
     assert first_shown == 0.0  # on the click, not a round trip later
+
+
+def test_how_far_to_the_next() -> None:
+    """The strip under the crosshair: from the click, not a round trip later."""
+    shove = FirePrediction()
+    assert shove.recharge(10.0, 3.0, 0.0) is None
+    assert shove.fire(10.0, True, 3.0, 0.0)
+    assert shove.recharge(10.0, 3.0, 0.0) == 0.0
+    assert shove.recharge(11.5, 3.0, 0.0) == 0.5
+    assert shove.recharge(13.0, 3.0, 0.0) is None
+    assert shove.recharge(13.0, 3.0, 1.5) == 0.5  # the server says not yet
+    assert shove.recharge(11.5, 0.0, 0.0) is None  # nothing in hand that shoves

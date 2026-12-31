@@ -26,6 +26,10 @@ class PlayerState:
     weapon: str = "fists"
     ready_at: int = 0
     ammo: dict[str, int] = field(default_factory=dict)  # by type: {"staples": 30}
+    # The levels of those past their first (weapons.LEVELS): {"mop": 2}.
+    levels: dict[str, int] = field(default_factory=dict)
+    tokens: int = 0  # to spend on levels (shared/tokens.py)
+    upgrade_held: bool = False  # last tick's upgrade key: one press, one level
     look: str = ""  # how they look (shared/looks.py: a code; "": the default)
     role: str = ""  # their class (shared/roles.py; "": the Newb, none yet)
     # Their class's special (shared/specials.py): charge, 0..MAX_CHARGE;
@@ -68,3 +72,5 @@ class PlayerInput:
     weapon: int = 0  # switch to the weapon in this slot
     boost: bool = False  # go berserk (Q), held: a press counts
     alt: bool = False  # right-click, held: block (the keyboard), shove (the mop: a press)
+    upgrade: bool = False  # spend tokens on the weapon in hand (a press)
+    take: str = ""  # take this weapon in hand, by name, if held (quick swap)

@@ -4,14 +4,17 @@ up, and arriving."""
 
 import math
 
+from ok_doomer.client.hud import message_for
 from ok_doomer.shared.building import floor_index
 from ok_doomer.shared.doors import ARRIVE_SECONDS, FLOOR_SECONDS, LIFT, OPEN_SECONDS
 from ok_doomer.shared.events import (
     DoorLocked,
+    Event,
     LevelComplete,
     LiftCalled,
     LiftDeparting,
     LiftNoPower,
+    LiftWaiting,
 )
 from ok_doomer.shared.mapfile import parse_map
 from ok_doomer.shared.player import PlayerInput, PlayerState
@@ -243,7 +246,7 @@ def test_ride_from_the_ground_floor_to_floor_1() -> None:
     session = LocalSession(floor_map_path("G").read_text(), "p")
     world, p = session.world, session.player
     world.flags.add(POWER)  # the breaker's thrown
-    p.health = 63
+    p.role, p.health = "caretaker", 63  # (no class, and it would wait)
     door = next(d for d in world.doors if d.kind == LIFT)
     out = SOUTH  # into the car
     p.x, p.y = door.x, door.y - 1.1
@@ -268,3 +271,34 @@ def test_ride_from_the_ground_floor_to_floor_1() -> None:
     assert (math.floor(session.player.x), math.floor(session.player.y)) == arrival.car
     tick(ARRIVE_SECONDS + SETTLE)
     assert arrival.open == 1.0  # out you go
+
+
+def test_on_the_ground_floor_it_waits_until_everyone_has_a_class() -> None:
+    def ride(world: World, seconds: float) -> list[Event]:
+        out: list[Event] = []
+        for _ in range(round(seconds * 60)):
+            step(world, {})
+            out += drain_events(world)
+        return out
+
+    def aboard(mode: str, things: str = "mop 1.5 1.5 0\n", storey: str = "") -> World:
+        world = new_world(parse_map(storey + LOBBY.format(props="") + things), mode)
+        world.flags.add(POWER)
+        (door,) = world.doors
+        door.car_floor = door.here
+        for i, name in enumerate(("ann", "bob"), start=1):
+            p = spawn_player(world, i, name)
+            p.x, p.y = door.x, door.y
+        world.players[1].role = "caretaker" if mode == "coop" else ""
+        drain_events(world)
+        return world
+
+    world = aboard("coop")
+    events = ride(world, 6)
+    waits = [e for e in events if isinstance(e, LiftWaiting)]
+    assert world.ride < 0 and [e.names for e in waits] == [("bob",)] * 2  # said again after 5 s
+    assert message_for(waits[0]) == "The lift's waiting: bob needs a class"
+    world.players[2].role = "it_guy"
+    assert any(isinstance(e, LiftDeparting) for e in ride(world, 0.1))
+    for other in (aboard("solo"), aboard("coop", ""), aboard("coop", storey="storey: 1\n")):
+        assert any(isinstance(e, LiftDeparting) for e in ride(other, 0.1))

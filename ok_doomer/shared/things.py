@@ -165,6 +165,9 @@ DISK_DRIVE = register_thing_type(
     ThingType("disk_drive", "Disk drive that fires floppies: the IT Guy's heavy weapon")
 )
 FLOPPIES = register_thing_type(ThingType("floppies", "Box of floppy disks: disk drive ammo"))
+CONTRACT = register_thing_type(
+    ThingType("contract", "A temp's contract: a life for each player, for the team")
+)
 FERN = register_thing_type(ThingType("fern", "A small fern in a copper bowl"))
 
 # A poster or picture on a wall (drawn as a box by ok_doomer/client/boxes/),

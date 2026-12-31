@@ -13,7 +13,7 @@ and bump your head on ceilings.
 import math
 from collections.abc import Iterable, Mapping
 
-from ok_doomer.shared.building import next_floor
+from ok_doomer.shared.building import START_FLOOR, next_floor
 from ok_doomer.shared.collision import (
     Obstacle,
     ThinWall,
@@ -41,6 +41,7 @@ from ok_doomer.shared.events import (
     LiftCalled,
     LiftDeparting,
     LiftNoPower,
+    LiftWaiting,
     PassPickedUp,
     Refreshed,
     RummageStarted,
@@ -50,28 +51,33 @@ from ok_doomer.shared.events import (
 )
 from ok_doomer.shared.mapfile import RAIL_HEIGHT, RAILING_WALL_TYPE, GameMap
 from ok_doomer.shared.modes import GAME_MODES
-from ok_doomer.shared.pickups import METER_MAX, Pickup, take_pickups
+from ok_doomer.shared.pickups import CONTRACT, METER_MAX, Pickup, take_pickups
 from ok_doomer.shared.player import PlayerInput, PlayerState
-from ok_doomer.shared.roles import NEWB, become, max_health, may_take, may_use, role_of
+from ok_doomer.shared.roles import NEWB, become, class_ammo, max_health, may_take, may_use, role_of
 from ok_doomer.shared.roles import speed as class_speed
 from ok_doomer.shared.rounding import kept
+from ok_doomer.shared.runs import gain_lives, in_run
 from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
 from ok_doomer.shared.specials import boost, hold_ticks
 from ok_doomer.shared.switches import POWER, try_switch
 from ok_doomer.shared.things import CUBICLE_WIDTH
+from ok_doomer.shared.tokens import upgrade
 from ok_doomer.shared.weapons import (
     AMMO_MAX,
     AMMO_PICKUPS,
     GUARD_PACE,
     SWITCH_SECONDS,
     WEAPONS,
+    at_level,
     held,
     holding,
+    in_hand,
     in_slot,
 )
 from ok_doomer.shared.world import World
 
 TAU = math.tau
+TELL_AGAIN = 5.0  # seconds between saying who the lift's waiting for
 RIDE_SECONDS = 2.5  # the lift ride up a floor, doors shut
 PICKUP_RETURN_SECONDS = 30.0  # deathmatch: a taken ammo box or coffee is back this long after
 _EPS = 1e-9
@@ -88,9 +94,15 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
         apply_input(world, player, inputs.get(player_id) or idle_input(player))
     positions = [(p.x, p.y) for p in world.players.values()]
     power = POWER in world.flags
-    if world.ride < 0.0 and power and positions and _ready_to_ride(world, positions):
-        world.ride = 0.0
-        world.events.append(LiftDeparting(world.tick))
+    playing = world.over_until < 0  # (the lift stops too, the run lost)
+    if playing and world.ride < 0.0 and power and positions and _ready_to_ride(world, positions):
+        waiting = _classless(world)
+        if not waiting:
+            world.ride = 0.0
+            world.events.append(LiftDeparting(world.tick))
+        elif world.tick >= world.tell_waiting:
+            world.tell_waiting = world.tick + round(TELL_AGAIN * world.config.tick_rate)
+            world.events.append(LiftWaiting(world.tick, waiting))
     # Doors open for (sliding) and don't shut on enemies either.
     bodies = positions + [(e.x, e.y) for e in world.enemies if not e.dead]
     update_doors(
@@ -103,7 +115,7 @@ def step(world: World, inputs: Mapping[int, PlayerInput]) -> None:
         departing=world.ride >= 0.0,
     )
     update_cubicle_doors(world.cubicle_doors, world.config.dt, bodies, world.config.movement.radius)
-    if world.ride >= 0.0 and not world.complete:
+    if playing and world.ride >= 0.0 and not world.complete:
         _ride(world, positions)
     world.tick += 1
 
@@ -124,7 +136,7 @@ def _ride(world: World, positions: list[tuple[float, float]]) -> None:
 def apply_input(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     """One tick of a player's input: look, use, walk and jump, pick up,
     switch weapon and fire. The dead do nothing (shared/combat.py), nor
-    does anyone between deathmatch rounds (they look round, that's all)."""
+    does anyone between deathmatch rounds, or runs (they look round, that's all)."""
     if player.dead:
         return
     if world.over_until >= 0:
@@ -135,6 +147,7 @@ def apply_input(world: World, player: PlayerState, player_input: PlayerInput) ->
     _walk(world, player, player_input)
     _pick_up(world, player)
     boost(world, player, player_input)
+    upgrade(world, player, player_input)
     _alt(world, player, player_input)
     _arm(world, player, player_input)
 
@@ -252,10 +265,13 @@ def _arm(world: World, player: PlayerState, player_input: PlayerInput) -> None:
         if name is not None and name != player.weapon:
             _take_in_hand(world, player, name)
     player.weapon_held = player_input.weapon
+    # By name (quick swap): safe to ask for again each tick till it's there.
+    if player_input.take != player.weapon and player_input.take in held(player.weapons):
+        _take_in_hand(world, player, player_input.take)
     if player.guarding:
         return  # the keyboard's up: no attacking behind it
     if player_input.fire and player.weapon and world.tick >= player.ready_at:
-        weapon = WEAPONS[player.weapon]
+        weapon = at_level(player.weapon, player.levels.get(player.weapon, 1))
         if weapon.ammo and player.ammo.get(weapon.ammo, 0) < weapon.per_use:
             _out_of_ammo(world, player)
             return
@@ -269,7 +285,7 @@ def _alt(world: World, player: PlayerState, player_input: PlayerInput) -> None:
     """Right-click with the weapon in hand (shared/weapons.py, GUARD_ARC):
     held, a block; pressed, a shove (a Shoved event, worked out by the
     server: shared/attacks.py), once each `alt_cooldown`."""
-    weapon = WEAPONS.get(player.weapon)
+    weapon = in_hand(player.weapon, player.levels)
     alt = weapon.alt if weapon is not None else ""
     player.guarding = alt == "block" and player_input.alt
     pressed = player_input.alt and not player.alt_held
@@ -310,28 +326,26 @@ def _pick_up(world: World, player: PlayerState) -> None:
             ammo = AMMO_PICKUPS[pickup.type][0]
             if classes and not may_use(player.role, ammo):
                 return False  # another class's: left for them
-            return player.ammo.get(ammo, 0) < AMMO_MAX[ammo]
+            return player.id not in pickup.had and player.ammo.get(ammo, 0) < AMMO_MAX[ammo]
+        if pickup.type == CONTRACT:
+            return in_run(world)
         return all(_meter(player, m) < _cap(player, m) for m in pickup.effects)
 
     for pickup in take_pickups(world.pickups, player.x, player.y, player.z, wants):
         if pickup.weapon is not None:
-            player.weapons = holding(player.weapons, pickup.weapon)
-            _take_in_hand(world, player, pickup.weapon)  # a new weapon: in hand
-            weapon = WEAPONS[pickup.weapon]
-            if weapon.ammo:
-                _add_ammo(player, weapon.ammo, weapon.given)
-            became = ""
-            owner = role_of(pickup.weapon)
-            if classes and owner is not None and player.role == NEWB:
-                become(player, owner)  # the mop: you're the Caretaker now
-                became = owner
-            world.events.append(WeaponPickedUp(world.tick, player.id, pickup.weapon, became))
+            _gain(world, player, pickup.weapon)
             continue
         if pickup.type in AMMO_PICKUPS:
             ammo, amount = AMMO_PICKUPS[pickup.type]
             added = _add_ammo(player, ammo, amount)
+            if classes and class_ammo(ammo):  # one there for each of the class
+                pickup.taken = False
+                pickup.had[player.id] = 1
             _comes_back(world, pickup)
             world.events.append(Refreshed(world.tick, player.id, pickup.type, ammo, added))
+            continue
+        if pickup.type == CONTRACT:
+            gain_lives(world, player.id)
             continue
         colour = pickup.pass_colour
         if colour is not None and colour not in world.passes:
@@ -346,6 +360,21 @@ def _pick_up(world: World, player: PlayerState) -> None:
             world.events.append(
                 Refreshed(world.tick, player.id, pickup.type, meter, after - before)
             )
+
+
+def _gain(world: World, player: PlayerState, name: str) -> None:
+    """A weapon's theirs, with the ammo that comes with it, and in hand."""
+    player.weapons = holding(player.weapons, name)
+    _take_in_hand(world, player, name)
+    weapon = WEAPONS[name]
+    if weapon.ammo:
+        _add_ammo(player, weapon.ammo, weapon.given)
+    became = ""
+    owner = role_of(name)
+    if GAME_MODES[world.mode].classes and owner is not None and player.role == NEWB:
+        become(player, owner)  # the mop: you're the Caretaker now
+        became = owner
+    world.events.append(WeaponPickedUp(world.tick, player.id, name, became))
 
 
 def _comes_back(world: World, pickup: Pickup) -> None:
@@ -487,6 +516,15 @@ def _ready_to_ride(world: World, positions: list[tuple[float, float]]) -> bool:
         and door.unlocked_by(world.passes)
     }
     return all((math.floor(x), math.floor(y)) in ready for x, y in positions)
+
+
+def _classless(world: World) -> tuple[str, ...]:
+    """Who the lift waits for on the start floor: with classes, whoever
+    hasn't one yet (the user, 28 Dec 2026), if there are any to be had."""
+    here = world.map.storey == START_FLOOR and GAME_MODES[world.mode].classes
+    if not here or all(p.weapon is None or role_of(p.weapon) is None for p in world.pickups):
+        return ()
+    return tuple(p.name for p in world.players.values() if p.role == NEWB)
 
 
 def body_height(player: PlayerState, move: MovementConfig) -> float:

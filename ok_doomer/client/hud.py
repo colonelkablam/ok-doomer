@@ -7,7 +7,7 @@ without a display; Hud only keeps messages on screen for a while and draws.
 
 import dataclasses
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -46,21 +46,25 @@ from ok_doomer.shared.events import (
     DoorLocked,
     Event,
     LevelComplete,
+    LifeGained,
     LiftCalled,
     LiftNoPower,
+    LiftWaiting,
     PassPickedUp,
     PlayerJoined,
     PlayerLeft,
     PlayersHere,
     Refreshed,
     SwitchThrown,
+    TokensGained,
+    Upgraded,
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.specials import BOOST_MIN
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import at_level, called
 
 MESSAGE_SECONDS = 3.0
 CHAT_SECONDS = 8.0  # chat stays longer: it's read, not glanced at
@@ -80,6 +84,7 @@ PERSONAL = (
     LiftNoPower,
     LiftCalled,
     WeaponPickedUp,
+    Upgraded,
 )
 
 
@@ -91,6 +96,9 @@ def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
     who = getattr(event, "player_id", None)
     if isinstance(event, PassPickedUp) and who != me:
         return f"{names.get(event.player_id, 'Someone')} got the {event.colour} pass"
+    if isinstance(event, LifeGained) and who != me:
+        name = names.get(event.player_id, "Someone")
+        return f"{name} got a temp's contract: {_more(event)}"
     if isinstance(event, PERSONAL) and who != me:
         return None
     if isinstance(event, PlayerLeft) and event.reason == "reconnected":
@@ -98,6 +106,11 @@ def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
     if isinstance(event, Died):
         return death_news(event, me)
     return message_for(event)
+
+
+def _more(event: LifeGained) -> str:
+    lives = "life" if event.gained == 1 else "lives"
+    return f"{event.gained} more {lives}, {event.lives} left"
 
 
 def death_news(event: Died, me: int) -> str:
@@ -156,6 +169,18 @@ def draw_crosshair(pixels: U8Array) -> None:
             pixels[x, y] = NAME_COLOUR
 
 
+def draw_recharge(pixels: U8Array, done: float | None, scale: int = 1) -> None:
+    """Under the crosshair, a thin strip filling (0 to 1) until right-click's
+    shove is ready again, then gone (None)."""
+    if done is None:
+        return
+    w, h = pixels.shape
+    width, row = 20 * scale, h // 2 + CROSSHAIR + 3
+    left = w // 2 - width // 2
+    pixels[left - 1 : left + width + 1, row - 1 : row + scale + 1] = NAME_BACK
+    pixels[left : left + round(width * min(1.0, done)), row : row + scale] = NAME_COLOUR
+
+
 def message_for(event: Event) -> str | None:
     if isinstance(event, Dispensed):
         name = DISPENSERS[event.dispenser].name
@@ -180,15 +205,27 @@ def message_for(event: Event) -> str | None:
     if isinstance(event, WeaponPickedUp):
         if event.became:
             return f"You're {ROLES[event.became].title} now"
-        return WEAPONS[event.weapon].title.removeprefix("the ").capitalize()
+        name = called(event.weapon, 1)
+        return name[0].upper() + name[1:]
+    if isinstance(event, Upgraded):  # Nail gun II: goes through one into the next
+        name = called(event.weapon, event.level)
+        about = at_level(event.weapon, event.level).blurb.lower()
+        return f"{name[0].upper()}{name[1:]}: {about}"
+    if isinstance(event, TokensGained):
+        return "The boss is beaten: an upgrade token each"
     if isinstance(event, DoorLocked):
         return f"You need the {event.lock} pass"
+    if isinstance(event, LifeGained):
+        return f"A temp's contract: {_more(event)}"
     if isinstance(event, SwitchThrown) and event.flag == "power":
         return "The power is back on"
     if isinstance(event, CubicleDoorUsed) and event.engaged:
         return "Engaged: someone's in there"
     if isinstance(event, LiftNoPower):
         return "The lift has no power"
+    if isinstance(event, LiftWaiting):
+        need = "needs" if len(event.names) == 1 else "need"
+        return f"The lift's waiting: {', '.join(event.names)} {need} a class"
     if isinstance(event, LiftCalled):
         return "The lift's on its way"
     if isinstance(event, Chat):
@@ -208,7 +245,7 @@ def refusal(event: Event) -> bool:
     """Is it the game telling you no (locked, empty, full, no power)?"""
     if isinstance(event, Dispensed):
         return not event.amount
-    return isinstance(event, DoorLocked | LiftNoPower | BoostRefused)
+    return isinstance(event, DoorLocked | LiftNoPower | LiftWaiting | BoostRefused)
 
 
 # How someone left, as the HUD says it.
@@ -302,6 +339,13 @@ def draw_boss_bar(
     pixels[left - 1 : left + width + 1, row : row + scale + 1] = NAME_BACK
     pixels[left : left + width, row : row + scale] = BOSS_BAR_EMPTY
     pixels[left : left + round(width * min(1.0, recharge)), row : row + scale] = BOSS_FREEZE
+
+
+def draw_offer(pixels: U8Array, lines: Sequence[str], scale: int = 1) -> None:
+    """What a token would do (client/upgrade.py), over the middle of the view."""
+    w, h = pixels.shape
+    for i, line in enumerate(reversed(lines)):
+        draw_text(pixels, line, FONT_5X7, w / 2, h * 2 // 5 - i * 9 * scale, scale)
 
 
 def draw_panel(pixels: U8Array, left: int, top: int, right: int, bottom: int) -> None:
@@ -433,7 +477,7 @@ class Hud:
         self.max_messages = max_messages
         self._messages: list[tuple[str, float, int]] = []  # (text, until, colour), oldest first
         self._hints: list[tuple[str, float]] = []  # what to do: (text, until)
-        self.complete = False  # the top floor built is done: a banner until you quit
+        self.complete = False  # the top floor built is done: a banner until the next run
         self._storey = "G"
         self._title: tuple[str, str] | None = None  # a floor's name, on arrival
         self._title_until = 0.0
@@ -445,6 +489,7 @@ class Hud:
         self._title = (floor_name(game_map.storey), game_map.name)
         self._title_until = now + TITLE_SECONDS
         self._messages, self._hints = [], []
+        self.complete = False
 
     def handle(
         self,
@@ -496,7 +541,6 @@ class Hud:
             done = f"{floor_name(self._storey)} COMPLETE"
             draw_text(pixels, done, FONT_5X7, w / 2, mid - line // 2, big)
             draw_text(pixels, "More floors to come", FONT_5X7, w / 2, mid + line, scale)
-            draw_text(pixels, "Esc to quit", FONT_5X7, w / 2, mid + 2 * line + 2, scale)
         row = h // 6  # the top of what's next
         stack = TextStack(pixels)  # the title and messages: one shaded block
         if not self.complete and self._title is not None and now < self._title_until:
@@ -522,9 +566,11 @@ class Hud:
         respawn_in: float | None,
         scale: int = 1,
         rummaging: tuple[str, float] | None = None,
+        lives: int | None = None,
     ) -> None:
         """Over the 3D view (`pixels`): alive, a crosshair; dead, who
-        killed you and the countdown to coming back, across the middle.
+        killed you, the countdown to coming back, and the team's lives left
+        (None: not counted), across the middle.
         Your meters are on the status bar (client/statusbar.py)."""
         if you is None:
             return
@@ -544,5 +590,10 @@ class Hud:
             mid = h // 2
             title = f"KILLED BY {self.killed_by}" if self.killed_by else "YOU DIED"
             stack = TextStack(pixels)
-            stack.text(title, w / 2, mid, 2 * scale)
-            stack.text(f"BACK IN {max(1, math.ceil(respawn_in))}", w / 2, mid + line + 6, scale)
+            fits = text_width(title, FONT_5X7, 2 * scale) <= w  # (else it's cut at both ends)
+            stack.text(title, w / 2, mid, 2 * scale if fits else scale)
+            row = mid + line + 6
+            row += stack.text(f"BACK IN {max(1, math.ceil(respawn_in))}", w / 2, row, scale) + 1
+            if lives is not None:
+                left = "LAST LIFE" if lives == 1 else f"{lives} LIVES LEFT"
+                stack.text(left, w / 2, row, scale)

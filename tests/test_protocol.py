@@ -147,7 +147,7 @@ def test_an_update_is_small() -> None:
     """The ground floor in co-op with 4 players and its dozen Drones, as
     sent each tick (~4 Mbit/s at 60 Hz to 4 clients at 2.1 KB; fine on a
     LAN): keep an eye on it."""
-    assert len(encode(Update(100, capture(_world())))) < 2300
+    assert len(encode(Update(100, capture(_world())))) < 2350
 
 
 def test_enemies_are_sent_rounded_to_a_millimetre_or_so() -> None:
@@ -253,6 +253,12 @@ SCHEMAS = {
     21: "e82a9c3eb778d6be",  # floor bosses: Enemy.max_health and .attack, Boss* events
     22: "58349fbc47058dce",  # right-click: block and shove (PlayerInput.alt, Shoved, Blocked...)
     23: "2eedaae152134453",  # the heavy weapons: Exploded, EnemyStunned
+    24: "b7ba7b843fee2672",  # runs: the team's lives, LifeGained
+    25: "853638ece93f1f19",  # lives_per_player
+    26: "e407b3319c07be63",  # weapon levels, what bosses drop
+    27: "b636c9354736460c",  # the lift waiting for classes
+    28: "47ac6a315e9b7c79",  # a run going on; a class's ammo, a box each
+    29: "0a59fc60577b0c18",  # upgrade tokens, quick swap, lives found
 }
 
 

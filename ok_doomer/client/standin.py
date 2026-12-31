@@ -27,8 +27,7 @@ from ok_doomer.client.sprites import (
     STAPLE_MIDDLE,
     staple_name,
 )
-from ok_doomer.shared.collision import crosses
-from ok_doomer.shared.projectiles import LIFE_SECONDS, SUBSTEP, body_hit, launch, scatter, solid
+from ok_doomer.shared.projectiles import LIFE_SECONDS, abreast, launch, scatter, travel
 from ok_doomer.shared.shots import Projectile
 from ok_doomer.shared.sim import door_panels
 from ok_doomer.shared.weapons import WeaponType
@@ -97,42 +96,31 @@ class StandIns:
         after it, says how it scatters, as the server's will (`scatter`)."""
         radius = world.config.movement.radius
         angle = scatter(weapon, me, left, camera.angle)
-        x, y, z, vx, vy, vz = launch(
-            camera.x, camera.y, camera.z, angle, camera.pitch, weapon.speed, radius
-        )
+        start = launch(camera.x, camera.y, camera.z, angle, camera.pitch, weapon.speed, radius)
+        x, y, z = start[:3]
         forward, right, up = muzzle
         cos_a, sin_a = math.cos(camera.angle), math.sin(camera.angle)
         # Right of the facing (cos, sin) is (-sin, cos): y points down.
         mx = camera.x + forward * cos_a - right * sin_a
         my = camera.y + forward * sin_a + right * cos_a
         mz = camera.z + up
-        shot = Projectile(0, weapon.name, me, x, y, z, vx, vy, vz, 0)
-        self.flying.append(StandIn(shot, (mx - x, my - y, mz - z)))
+        for dx, dy in abreast(weapon.count, angle):
+            shot = Projectile(
+                0, weapon.name, me, x + dx, y + dy, z, *start[3:], 0, level=weapon.level
+            )
+            self.flying.append(StandIn(shot, (mx - x, my - y, mz - z)))
 
     def fly(self, world: World, real_dt: float) -> None:
-        """On by `real_dt`, in sub-steps, stopped as the server's would be."""
-        still = []
+        """On by `real_dt`, as the server's would fly (`travel`)."""
         doors = door_panels(world) if self.flying else []
+        still = []
         for s in self.flying:
             s.age += real_dt
+            if s.age >= LIFE_SECONDS:
+                continue
             shot = s.shot
-            speed = math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2)
-            steps = max(1, math.ceil(speed * real_dt / SUBSTEP))
-            stopped = s.age >= LIFE_SECONDS
-            for _ in range(steps):
-                if stopped:
-                    break
-                x0, y0 = shot.x, shot.y
-                shot.x += shot.vx * real_dt / steps
-                shot.y += shot.vy * real_dt / steps
-                shot.z += shot.vz * real_dt / steps
-                s.flown += speed * real_dt / steps
-                stopped = (
-                    body_hit(world, shot) is not None
-                    or solid(world, shot)
-                    or crosses(doors, x0, y0, shot.x, shot.y)
-                )
-            if not stopped:
+            s.flown += math.sqrt(shot.vx**2 + shot.vy**2 + shot.vz**2) * real_dt
+            if not travel(world, doors, shot, real_dt)[1]:
                 still.append(s)
         self.flying = still
 

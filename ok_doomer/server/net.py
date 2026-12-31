@@ -108,6 +108,7 @@ class TcpServer:
             self.game.config.max_players,
             self.port,
             self.game.has_password,
+            bool(self.game.team),
         )
 
     async def close(self, reason: str = SHUTTING_DOWN) -> None:

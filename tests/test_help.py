@@ -3,7 +3,7 @@
 import numpy as np
 
 from ok_doomer.client.config import ControlsConfig, RenderConfig
-from ok_doomer.client.help import control_lines, draw_help, hint
+from ok_doomer.client.help import KEYS, LINE, control_lines, draw_help, hint
 from ok_doomer.client.pixelart import FONT_5X7
 
 
@@ -40,6 +40,16 @@ def test_the_toggles_are_read_from_the_bindings() -> None:
 def test_every_line_is_in_the_font() -> None:
     words = [w for line in control_lines(ControlsConfig()) for w in line]
     assert set("".join(words)) <= set(FONT_5X7)
+
+
+def test_every_line_fits_the_frame() -> None:
+    cfg = RenderConfig()
+    drawn = np.zeros((cfg.width, cfg.height), dtype=np.uint8)
+    draw_help(drawn, ControlsConfig())
+    lines = control_lines(ControlsConfig())
+    assert 14 + LINE * len(lines) < cfg.height - 2
+    assert max(len(what) for what, _ in lines) * 6 <= KEYS
+    assert drawn.any() and not drawn[-2:].any() and not drawn[:, -2:].any()
 
 
 def test_drawn_over_the_game_darkened() -> None:

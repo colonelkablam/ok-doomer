@@ -6,6 +6,7 @@ import pytest
 
 from ok_doomer.client.boxes import BOX_MODELS, MOP, SPINNING, STAPLE_GUN, STAPLE_GUN_PRESSED, Box
 from ok_doomer.client.config import RenderConfig
+from ok_doomer.client.palette import U8Array
 from ok_doomer.client.viewmodel import HeldFrame, bake_held, draw_held
 from ok_doomer.shared.things import THING_TYPES
 
@@ -207,3 +208,38 @@ def test_held_weapons_follow_a_change_of_look() -> None:
     hands.wear(look.code)
     assert hands.dress == dress_of(look.code) == Dress("brown", "green")
     assert hands.frames is not first
+
+
+def _at_levels(frame: HeldFrame) -> list[U8Array]:
+    drawn = []
+    for level in (1, 2, 3):
+        pixels = np.zeros((CFG.width, CFG.height), dtype=np.uint8)
+        draw_held(pixels, frame, level=level)
+        drawn.append(pixels)
+    return drawn
+
+
+def test_a_token_on_the_guns_for_each_level_gained(held: dict[str, tuple[HeldFrame, ...]]) -> None:
+    for weapon in ("staple_gun", "nail_gun"):
+        rest = held[weapon][0]
+        assert all(len(frame.coins) == 2 and not frame.bands for frame in held[weapon])
+        drawn = _at_levels(rest)
+        for k, (column, row) in enumerate(rest.coins):  # on the weapon, in view, one a level
+            assert rest.opaque[column - rest.left, row - rest.top], weapon
+            around = np.s_[column - 4 : column + 5, row - 4 : row + 5]
+            assert (drawn[k + 1][around] != drawn[k][around]).sum() > 40, weapon
+        assert (drawn[2] != drawn[0]).sum() <= 2 * 69, weapon  # and nothing else changed
+
+
+def test_gold_bands_on_the_rest(held: dict[str, tuple[HeldFrame, ...]]) -> None:
+    for weapon in ("mop", "keyboard", "disk_drive"):
+        assert all(len(frame.bands) == 2 and not frame.coins for frame in held[weapon])
+        rest = held[weapon][0]
+        one, two, three = _at_levels(rest)
+        body = (one != 0).sum()
+        for before, after in ((one, two), (two, three)):  # each seen, neither hiding the weapon
+            assert 20 < (after != before).sum() < 0.2 * body, weapon
+
+
+def test_fists_have_neither(held: dict[str, tuple[HeldFrame, ...]]) -> None:
+    assert not any(frame.coins or frame.bands for frame in held["fists"])

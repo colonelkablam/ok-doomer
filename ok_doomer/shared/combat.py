@@ -5,7 +5,8 @@ coffee_soaks`: a third), the rest off health. At no health a player dies:
 the killer scores a frag (a suicide loses one), and the dead come back
 `respawn_seconds` later (`respawn_due`, each tick, by the server: at the
 spawn farthest from the living in deathmatch, the floor's start in the
-campaign) with full health and no coffee. The dead don't act: the
+campaign) with full health and no coffee; in the campaign a death takes one
+of the team's lives (shared/runs.py) and some ammo, not weapons. The dead don't act: the
 simulation ignores their inputs (shared/sim.py).
 
 Enemies (`hurt_enemy`) have no coffee: a hit comes off their health, and
@@ -27,9 +28,11 @@ from ok_doomer.shared.events import (
 )
 from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.roles import equip, max_health
+from ok_doomer.shared.roles import come_back, equip, max_health
+from ok_doomer.shared.runs import lose_life, run_over
 from ok_doomer.shared.spawn import place_player
 from ok_doomer.shared.specials import stop
+from ok_doomer.shared.tokens import give_tokens
 from ok_doomer.shared.weapons import GUARD_ARC, WEAPONS
 from ok_doomer.shared.world import World, place_drops
 
@@ -50,7 +53,7 @@ def hurt(
     NOBODY, as enemies' ids aren't players'). From `source` (x, y), it can
     be blocked (`blocked`: a slam's ring has none, so can't be); `thrown`,
     a thrown thing, all of it."""
-    if victim.dead or amount <= 0:
+    if victim.dead or amount <= 0 or run_over(world):
         return
     stopped = blocked(victim, amount, source, thrown)
     if stopped:
@@ -103,6 +106,8 @@ def hurt_enemy(
         victim.dead_at = world.tick
         world.events.append(EnemyDied(world.tick, victim.id, victim.type, by))
         _drop(world, victim)
+        if victim.kind.boss:
+            give_tokens(world)
 
 
 def _drop(world: World, victim: Enemy) -> None:
@@ -143,6 +148,7 @@ def _die(world: World, victim: PlayerState, by: int, what: str = "") -> None:
     stop(victim)
     by_name = killer.name if killer is not None else what
     world.events.append(Died(world.tick, victim.id, victim.name, by, by_name))
+    lose_life(world)
 
 
 def check_match(world: World) -> None:
@@ -180,15 +186,20 @@ def check_match(world: World) -> None:
 
 def respawn_due(world: World) -> None:
     """Bring back the dead whose time's up (the server, each tick): full
-    health, no coffee, their fists and their class's weapon (what else they
-    held is lost: shared/roles.py, `equip`); in deathmatch
-    the dispensers' allowance for them starts again (GAME.md, Pickups)."""
+    health, no coffee. In the campaign they keep their weapons and lose some
+    ammo (roles.come_back), and nobody's back once the run's over; in
+    deathmatch it's bare hands, and the dispensers' allowance for them
+    starts again (GAME.md, Pickups)."""
+    if run_over(world):
+        return
     for player in sorted(world.players.values(), key=lambda p: p.id):
         if player.dead and world.tick >= player.respawn_at:
-            player.respawn_at = -1
-            player.health, player.coffee = max_health(player.role), 0
-            equip(player)
-            if world.mode == DEATHMATCH.name:
+            if world.mode != DEATHMATCH.name:
+                come_back(player, world.config.combat.death_ammo)
+            else:
+                player.respawn_at = -1
+                player.health, player.coffee = max_health(player.role), 0
+                equip(player)
                 for dispenser in world.dispensers:
                     dispenser.used.pop(player.id, None)
             place_player(world, player)

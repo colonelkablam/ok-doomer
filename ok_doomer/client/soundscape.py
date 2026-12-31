@@ -100,10 +100,13 @@ from ok_doomer.shared.events import (
     Exploded,
     Fired,
     Hurt,
+    LifeGained,
     PassPickedUp,
     Refreshed,
     RummageStarted,
     Shoved,
+    TokensGained,
+    Upgraded,
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
@@ -391,6 +394,12 @@ class Soundscape:
                     self.speaker.here("pickup_role")
             elif isinstance(ev, PassPickedUp):  # the team's: everyone hears it, as theirs
                 self.speaker.here("pickup_pass")
+            elif isinstance(ev, TokensGained):
+                self.speaker.here("pickup_token")
+            elif isinstance(ev, Upgraded) and ev.player_id in who:
+                self._from(who[ev.player_id], "upgrade", me)
+            elif isinstance(ev, LifeGained):  # the team's, as a pass is
+                self.speaker.here("pickup_contract")
             elif isinstance(ev, RummageStarted) and ev.player_id in who:
                 p = who[ev.player_id]  # downloading, rummaging: from the source
                 self.speaker.at(f"{ev.dispenser}_rummage", *self._nearest(ev.dispenser, p.x, p.y))

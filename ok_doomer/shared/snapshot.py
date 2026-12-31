@@ -45,7 +45,7 @@ Row = tuple[Value, ...]
 STATE: dict[type, tuple[str, ...]] = {
     Door: ("open", "opening", "car_floor", "called", "arrive_in"),
     CubicleDoor: ("open", "opening"),
-    Pickup: ("taken",),
+    Pickup: ("taken", "had"),
     Switch: ("on",),
     Dispenser: ("used",),
 }
@@ -66,7 +66,7 @@ ENEMY_FIELDS = tuple(f.name for f in dataclasses.fields(Enemy))
 WORLD_SENT = (
     "players", "tick", "doors", "pickups", "passes", "switches", "dispensers",
     "cubicle_doors", "flags", "ride", "complete", "projectiles", "over_until",
-    "enemies",
+    "enemies", "lives",
 )  # fmt: skip
 WORLD_NOT_SENT = {
     "map": "the client loads it from the map the server sent",
@@ -78,6 +78,8 @@ WORLD_NOT_SENT = {
     "screens": "fixed by the map",
     "next_id": "the server's alone: it numbers what comes and goes",
     "returns": "the server's alone: when taken pickups come back",
+    "aftermath": "the server's alone: done with by the next tick",
+    "tell_waiting": "the server's alone: its event is what's sent",
     "minds": "the server's alone: what enemies know (what they do about it is sent)",
     "routes": "the server's alone: where enemies' ways go (worked out from the map)",
     "obstacle_cells": "a lookup made from the map's furniture (by each end itself)",
@@ -99,7 +101,8 @@ class Snapshot:
     ride: float
     complete: bool
     projectiles: tuple[Row, ...] = ()  # PROJECTILE_FIELDS values, by id
-    over_until: int = -1  # deathmatch: the next round's tick (between rounds)
+    over_until: int = -1  # the next round's, or run's, tick (between them)
+    lives: int = -1  # the team's (shared/runs.py)
     enemies: tuple[Row, ...] = ()  # ENEMY_FIELDS values, by id
 
 
@@ -129,6 +132,7 @@ def capture(world: World) -> Snapshot:
             for s in sorted(world.projectiles, key=lambda s: s.id)
         ),
         over_until=world.over_until,
+        lives=world.lives,
         enemies=tuple(tuple(_drawn(getattr(e, f)) for f in ENEMY_FIELDS) for e in world.enemies),
     )
 
@@ -160,6 +164,7 @@ def apply(world: World, snap: Snapshot) -> None:
     world.complete = snap.complete
     world.projectiles = [projectile_from_row(row) for row in snap.projectiles]
     world.over_until = snap.over_until
+    world.lives = snap.lives
     world.enemies = [enemy_from_row(row) for row in snap.enemies]
     place_drops(world)  # (not sent: by the bodies, which are)
 
@@ -171,10 +176,11 @@ def player_from_row(row: Row) -> PlayerState:
     values: dict[str, Any] = dict(zip(PLAYER_FIELDS, row, strict=True))
     if not isinstance(values["id"], int):
         raise SnapshotMismatch(f"player id {values['id']!r}")
-    ammo = values["ammo"]
-    if not isinstance(ammo, tuple):
-        raise SnapshotMismatch(f"ammo {ammo!r}")
-    values["ammo"] = {str(k): int(v) for k, v in ammo}
+    for name in ("ammo", "levels"):
+        pairs = values[name]
+        if not isinstance(pairs, tuple):
+            raise SnapshotMismatch(f"{name} {pairs!r}")
+        values[name] = {str(k): int(v) for k, v in pairs}
     return PlayerState(**values)
 
 
@@ -260,7 +266,7 @@ POSITIONAL = ("doors", "cubicle_doors", "pickups", "switches", "dispensers")
 # Rows that come and go, `id` first.
 BY_ID = ("players", "projectiles", "enemies")
 # The rest: sent whole when changed.
-SCALARS = ("passes", "flags", "ride", "complete", "over_until")
+SCALARS = ("passes", "flags", "ride", "complete", "over_until", "lives")
 
 
 @dataclass(frozen=True, slots=True)
@@ -295,6 +301,7 @@ class Delta:
     ride: float | None = None
     complete: bool | None = None
     over_until: int | None = None
+    lives: int | None = None
 
 
 def delta(old: Snapshot, new: Snapshot) -> Delta:

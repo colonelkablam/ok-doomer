@@ -1,7 +1,7 @@
 """The World: everything that changes during play, plus the static map."""
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ok_doomer.shared.collision import Obstacle
 from ok_doomer.shared.config import SimConfig
@@ -69,7 +69,10 @@ class World:
     # `obstacles` by the map cells each covers (indices into it), for
     # finding those near a point: built when first wanted (sim.obstacles_near).
     obstacle_cells: dict[tuple[int, int], list[int]] | None = None
-    # Deathmatch: the round's won, and the next starts at this tick; -1 playing.
+    # The team's lives left (shared/runs.py); -1: not counted (deathmatch).
+    lives: int = -1
+    # The deathmatch round, or the campaign's run (shared/runs.py), is over,
+    # and the next starts at this tick; -1 playing.
     over_until: int = -1
     # Taken pickups coming back (deathmatch ammo): pickup id -> world tick.
     returns: dict[int, int] = field(default_factory=dict)
@@ -78,15 +81,29 @@ class World:
     # fell (combat.hurt_enemy). Where that is isn't sent: each end puts it by
     # the body (`place_drops`), which is.
     drops: dict[int, int] = field(default_factory=dict)
+    # What the enemies' own moves did to them, for the next tick's hits
+    # (attacks.resolve_attacks): (enemy id, by player, damage, seconds frozen).
+    aftermath: list[tuple[int, int, int, float]] = field(default_factory=list)
+    # When everyone may next be told who the lift's waiting for (sim.py).
+    tell_waiting: int = 0
 
 
 class ModeNotSupported(ValueError):
     pass
 
 
+def for_mode(game_map: GameMap, mode: str) -> GameMap:
+    """The map as `mode` plays it: without what's only there playing alone
+    (`alone=yes`), or, alone, what isn't (`alone=no`)."""
+    unwanted = "no" if GAME_MODES[mode].single else "yes"
+    things = tuple(t for t in game_map.things if t.prop("alone") != unwanted)
+    return game_map if len(things) == len(game_map.things) else replace(game_map, things=things)
+
+
 def new_world(
     game_map: GameMap, mode: str, config: SimConfig | None = None, seed: int = 0
 ) -> World:
+    game_map = for_mode(game_map, mode)
     missing = missing_requirements(game_map, mode)
     if missing:
         raise ModeNotSupported(f"{game_map.name!r} can't be played as {mode}: {', '.join(missing)}")
@@ -109,10 +126,11 @@ def new_world(
         if carried is not None:  # with it, out of sight, until it's dropped
             drops[enemy.id] = len(pickups)
             pickups.append(Pickup(len(pickups), carried, enemy.x, enemy.y, enemy.z, taken=True))
+    config = config or SimConfig()
     return World(
         game_map,
         mode,
-        config or SimConfig(),
+        config,
         random.Random(seed),
         obstacles=obstacles,
         screens=tuple(desk_screens(game_map)),
@@ -124,6 +142,7 @@ def new_world(
         flags=initial_flags(game_map),
         passes=set(PASS_COLOURS) if GAME_MODES[mode].all_passes else set(),
         enemies=enemies,
+        lives=config.combat.lives if GAME_MODES[mode].runs else -1,
         next_id=1 + len(enemies),
         drops=drops,
     )

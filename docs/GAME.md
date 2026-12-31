@@ -215,7 +215,9 @@ OVERTIME, amber under 50 charge, green once there's enough to go, orange
 while it's on; greyed SPECIAL for the Newb [built 22 Dec 2026]), your own face in the middle, then what you carry (the ammo of
 the weapon in hand, "--" for the mop; the team's PASSES, three slots, each
 pass held shown as its own card). The face is drawn from the look you
-chose (see People); it greys when you die. Later it could react, as
+chose (see People); it greys when you die. In its corner, the team's lives
+left (X3; red, the last), once the lift's left the ground floor [built 28
+Dec 2026]. Later it could react, as
 Doom's does: glance towards whoever hit you, wince, look worse as your
 health drops.
 
@@ -242,11 +244,16 @@ Healing in co-op: the Tea Trolley can also hand a cuppa directly to a team
 mate (a short-range heal on a cooldown), so the healer is useful even when
 the team is spread out.
 
-The default, **the Newb** [planned]: no characteristics of its own, the
-base of everything (what that means exactly: to be filled in). It's who
-you are before choosing a class on the start floor, and who a first-time
-player joining a run mid-way plays (otherwise you play your last run's
-class: DESIGN.md, Runs).
+The default, **the Newb**: no characteristics of its own, the base of
+everything: 100 health, the plain walk, no special. It's who you are
+before choosing a class on the start floor, and who you are throughout in
+SINGLE PLAYER [built 28 Dec 2026, `modes.SOLO`]: no classes there, and
+every weapon you find is yours, its ammo too, both classes' melee and
+heavy weapons in the same hands. Number keys go round what you hold of a
+kind: 1 the keyboard, the mop, fists; 3 the disk drive, the nail gun. All
+of it comes up the lift with you, the staple gun too. With nothing to
+charge, the PCs, servers and clinical bins do nothing for him (the boss's
+PC still has its DOS).
 
 ### Building the two classes [being built, claude/classes: the choosing and the keyboard built 22 Dec 2026]
 
@@ -258,9 +265,8 @@ Decided with the user (20-22 Dec 2026):
   own [built 25 Dec 2026, "The heavy weapons" below]: the Caretaker's
   **nail gun** (automatic: the chaingun's role) and the IT Guy's
   **floppies**, fired from a disk drive (they burst into data that
-  freezes a crowd). **No shotgun** for now: a
-  Doom-style pump-action is planned as the prize for finishing the game on the boss's PC (DESIGN.md,
-  Open work). No hole punch in this game (the user, 28 Dec 2026).
+  freezes a crowd). The rest, a shotgun too: "The whole set of
+  weapons" below. No hole punch in this game (the user, 28 Dec 2026).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later
   class, so the two classes don't play alike up close.
@@ -268,6 +274,14 @@ Decided with the user (20-22 Dec 2026):
   mop, only the IT Guy the keyboard; the same for the nail gun and the
   disk drive, and in the campaign for their ammo: nobody walks off with
   a box they can't fire).
+- **Playing alone** there are no classes, so the store cupboard has only
+  the mop, unlabelled; the keyboard's in the server room, in a spotlight
+  (the user, 28 Dec 2026) [built]: something to find each side of the red
+  door.
+- **The lift waits for classes** (the user, 28 Dec 2026) [built]: in co-op
+  it won't leave the ground floor until everyone has one. Everyone aboard
+  is told who it's waiting for, every 5 s. Two of the same class are
+  allowed.
 - **Choosing your class: in the store cupboard** [built] (22 Dec 2026, replacing
   the menu choice of 20 Dec): the ground floor's print room is now the
   store cupboard, behind the green pass. The mop and the keyboard hang
@@ -277,7 +291,6 @@ Decided with the user (20-22 Dec 2026):
   and the boss's office as the Newb (fists only). The staple gun, the
   staples and the red pass are in there too, so nobody passes it by.
 - **Deathmatch stays classless**: the mop is anyone's there, as now.
-- **Joining mid-run**: the class of your last run (DESIGN.md, Runs).
 - **Health and speed** [built 22 Dec 2026, to tune in play; data in
   `shared/roles.py`]: the Newb 100 health at the plain walk (3.5 cells a
   second); the **Caretaker 150**, at 0.9 of it; the **IT Guy 80**, at 1.1
@@ -285,7 +298,9 @@ Decided with the user (20-22 Dec 2026):
   the floppies his range is only the staple gun everyone has, so speed
   is what he has over the Caretaker). Becoming a class scales your
   health to its most (full stays full, half stays half); you come back
-  from dying with your class's full health, and the water cooler, the
+  from dying with your class's full health and every weapon you held, less
+  a quarter of your ammo, but with at least a box's worth for each gun (28
+  Dec 2026: "Lives", DESIGN.md, "Runs"), and the water cooler, the
   vending machine and the like fill you to it.
 - **Specials: charge from the office, spent going berserk** [built 22
   Dec 2026; the user's design, the numbers to balance in play; code in
@@ -399,13 +414,123 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
 - **Where**: floor 1's lift lobby, as you step out (the user, 25 Dec 2026):
   you play the ground floor with fists, your class's melee and the staple
   gun, take the lift, and there they are, their boxes along the way. As on
-  every boss's floor, where you arrive: dying costs you yours. (They were
+  every boss's floor, where you arrive. (They were
   in the ground-floor lobby in 0.7.0, for testing, where a Newb could take
   one and skip choosing a class.) `--loadout` gives a class its own, full.
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,
-  its ammo too; dying, you lose both. The staple gun and staples are
-  still lost either way.
+  its ammo too. Dying, you keep every weapon, and lose a quarter of your
+  ammo (never below a box's worth for each gun; 28 Dec 2026; before, dying lost it). The staple gun and staples
+  come up too (the user, 28 Dec 2026; before, the lift left them behind).
 - Not in the arena, and bots there don't look for them.
+
+### Weapon levels [built 28 Dec 2026]
+
+Agreed (the user, 28 Dec 2026): a weapon goes up in levels, to
+three, and a level changes how it behaves, not only its damage. Drafted by
+Claude, approved by the user as it stands; not yet played:
+
+| Weapon | Level 2 | Level 3 |
+|---|---|---|
+| **Staple gun** (11 damage a second) | fires faster: every 0.6 s, was 0.87 (17 a second) | two staples side by side for one of ammo (33 a second; the nail gun does 50) |
+| **Nail gun** | nails go through the first enemy and hit the next one behind | nails bounce once off walls (a bounced nail never hurts players) |
+| **Disk drive** | a bigger burst: 3 cells, was 2.25 | an enemy that dies frozen bursts too: splash 20 at its middle, freezing for 2 s |
+| **Mop** | the shove goes all round you and is ready in 2 s, was 3 | an enemy shoved into a wall or another enemy takes 30 (a Drone's whole health); so does the one it hits |
+| **Keyboard** | a blocked throw flies back at whoever threw it | a blocked blow freezes whoever struck it for 1 s (not a boss) |
+| **Fists** | none: they're never found, so never go up | |
+
+- Each is meant to sharpen what the weapon's for: the Caretaker's own
+  crowds, close in; the IT Guy's own control. None needs more ammo.
+- Kept for the run, through dying and the lift; a new run starts at 1.
+- **How they go up**: with upgrade tokens ("The whole set of weapons",
+  below) [built 31 Dec 2026]. Until then bosses dropped weapons, and one
+  found again was a level more. One lying on a floor never raises a level.
+- Shown on the status bar by the ammo, as STAPLES II (a melee weapon, which
+  takes none: MOP II).
+- In scripted fights (standing still, aim perfect; 8 of each, 40 for the
+  disk drive against managers) every weapon kills sooner at each level. Ten
+  Drones, seconds at levels 1, 2, 3: staple gun 26, 19, 13; nail gun 8.7,
+  7.8, 7.0; disk drive 8.6, 7.4, 6.0. Five Middle Managers with the disk
+  drive: 16, 12, 11. Its chain set off up to 7 bursts in one tick, on ten
+  Drones bunched up.
+- To try them: `--loadout CLASS --level 2` (or 3), with a map.
+
+### The whole set of weapons [planned, 31 Dec 2026; tokens and quick swap built]
+
+Worked out with the user, 30-31 Dec 2026, for three classes: the Caretaker
+(tank), the IT Guy (mage) and, after the generator, **the Tea Trolley**
+(healer; the name kept). A class's own weapons are what make it play
+differently; everyone's are the basics anyone may need.
+
+| Key | Kind | Caretaker | IT Guy | Tea Trolley |
+|---|---|---|---|---|
+| 1 | Melee, class only | mop [built] | keyboard [built] | tea tray: quick, weak |
+| 2 | Basic, everyone's | staple gun [built] | the same | the same |
+| 2 again | The prize, everyone's | shotgun | the same | the same |
+| 3 | Heavy, class only | nail gun [built] | disk drive [built] | teapot |
+| 4 | Trap, class only | mop bucket | extension block | pack of biscuits |
+| 5 | Big hit, everyone's | CRT monitor | the same | the same |
+| Q | Special | OVERTIME [built] | TURBO [built] | Tea Break |
+
+- **The teapot** (the user: a shotgun-like splash, very good at short
+  range, so she's good to play): wide and very short, hits everyone in
+  front, and heals teammates caught in it, a little (much, and two in a
+  doorway with a teapot never die). The strongest class close up, weak
+  past that; not a weaker one all round, as the enemies grow with each
+  player. Its ammo is tea. Alone, right-click could drink it [open].
+- **No team can need a healer**: floors have the health for a team without.
+- **Tea Break**: the trolley parked: heals those near it, and is cover.
+- **The CRT monitor** (one big hit for everyone, not one a class): lobbed
+  over desks, implodes and pulls enemies in. It does take ammo, scarce: three carried
+  at most, one or two a floor from floor 5.
+- **Traps, a class's own** (the user, 31 Dec 2026), dropped on the floor,
+  working on enemies near for a while, never hurting the team:
+  - the **mop bucket**: a puddle. Enemies skid on the way they were going
+    and can't attack till they're up. No damage.
+  - the **overloaded extension block**: sparks for about 6 s, zapping what
+    comes near: a little damage, a short stun. By a puddle, the whole
+    puddle's live.
+  - the **pack of biscuits**: a decoy (the user's idea): ordinary enemies
+    go to it.
+
+  **No ammo: a timer** (the user, 31 Dec 2026). You carry one, with one out
+  at a time, ready again after about 30 s (to try in scripted fights). So
+  they're used, not saved up, and ammo's sums are only for guns. Damage
+  stays low, or waiting about would clear a floor for nothing. Levels, a
+  draft: 2, two out at once; 3, each stronger.
+- **The shotgun**: Doom's pump-action, the prize for the game on the
+  boss's PC: one player finishes it, and the whole team has it (the user),
+  whoever's dropped out too, on rejoining. A tighter spread than the
+  teapot's, reaching across a room; for one tough enemy. As the PC is on
+  the ground floor: it comes with a few shells, more are stocked only for
+  a team that's earned it, inside the ammo budget, not on top; and it has
+  no levels.
+- **Alone, the Newb**: both melee weapons and everyone's, and one heavy
+  and one trap a run, from any class, picked at random by the run (31 Dec
+  2026).
+
+**Upgrade tokens** (the user's idea, 30 Dec 2026) [built 31 Dec 2026:
+`shared/tokens.py`, `client/upgrade.py`]: a boss beaten gives each player
+one, straight away: nothing to pick up, or miss. Spent on the weapon in
+hand with **U**: a first press shows what the next level does and costs, a
+second within 5 s buys it (they can't be had back). Or kept for a weapon
+you haven't found yet. Yours are the gold coin by your ammo. An
+upgraded weapon shows it in your hands, one mark at level 2, two at level
+3 (the user, 31 Dec 2026; others don't see them yet): small gold tokens on
+the guns (`viewmodel.COIN_SPOTS`), gold bands round the mop's handle, the
+keyboard and the disk drive (`viewmodel.bands`), where tokens looked clunky.
+Kept through dying and the lift, gone with the run. Someone away when the boss died gets theirs on
+rejoining. Level 2 costs one, **level 3 two** (the user, 31 Dec 2026): ten
+bosses are ten tokens, enough for three weapons at level 3 and one at 2,
+so you choose; at one a level everyone would end with the same.
+
+**Quick swap, R** (the user, 31 Dec 2026) [built 31 Dec 2026:
+`client/quickswap.py`]: hold R (0.6 s, a bar filling) to put the weapon in
+hand on it, up to two; tap R to switch between them. A third takes the
+older one's place. Until two are chosen, a tap goes back to the weapon you
+last held. A tap counts as you let go (till then it may be a hold). The
+client asks for the weapon by name (`PlayerInput.take`) till it's in hand:
+number keys go round what's in a slot, so two presses crossing on a slow
+network could end on the wrong one. Kept for the run.
 
 ### Specials [built 22 Dec 2026]
 
@@ -524,7 +649,7 @@ slam: jump), and `register_boss` gives every number a default: a boss
 is a name, a title and what it throws, and whatever it does differently
 (its health, speed, the charge's reach, the volley's count and fan, the
 slam's reach, when it enrages). Its health scales with the players: 600,
-and 300 more for each past the first, counted when it first acts on
+and 600 more (300 until 28 Dec 2026) for each past the first, counted when it first acts on
 someone (hits don't stun it). Its look is a `BossLook` (client/people.py:
 suit or shirtsleeves, tie, braces, what it carries), and its voice the
 bosses' own (a big man's, lower than the Manager's), unless it has its
@@ -706,6 +831,11 @@ of the floor, round buttons under it, the top one lit as it rides up.
   (`pass_green name=stationery`), shown on the card and in the messages
   beside the colour; a generated floor names each after the room its door
   opens, or leaves it plain.
+- **A temp's contract** (`contract`) [built 31 Dec 2026]: lives. The agency
+  sends a replacement. One for the team, whoever takes it: a life for each
+  player in the game then (DESIGN.md, Runs). A sheet on a clipboard,
+  spinning like the passes. You're told on arriving that there's one on
+  the floor. To try it: `maps/contract.map`, a test room.
 - **Health and coffee** [planned]: each player has two meters.
   - **Health** (0-100): you're out at 0.
   - **Coffee** (0-100): armour. While you have any, it soaks a third of each
@@ -782,7 +912,8 @@ of the floor, round buttons under it, the top one lit as it rides up.
   thing (a memo, a brochure, a staple), but not a slam's ring along the
   floor (jump that). Blocking you walk at half speed and can't attack:
   the IT Guy's 80 health gets an answer of skill, not more numbers. The
-  **mop's shove**, a press, every 3 s: the mop head jabbed out at them,
+  **mop's shove**, a press, every 3 s (a thin strip under the crosshair
+  fills till it's ready: the user, 31 Dec 2026): the mop head jabbed out at them,
   no damage; the enemies within a cell (45 degrees either side) are
   pushed back 1.5 cells (a Middle Manager 1.2: `EnemyType.heft`) and
   stopped in their tracks 0.6 s, a swing they'd started cancelled. Room

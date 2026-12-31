@@ -102,6 +102,8 @@ def think(world: World, events: Iterable[Event]) -> None:
         _feel_pain(world, enemy, mind, events)
         x0, y0, knock = enemy.x, enemy.y, mind.knock
         slide(world, enemy, mind)
+        if world.tick < mind.slam_until:
+            _slams(world, enemy, mind, x0, y0, knock)
         if enemy.kind.boss:
             _slid_into(world, enemy, mind, x0, y0, knock)
         _spread(world, enemy, mind)
@@ -183,7 +185,7 @@ def _feel_pain(world: World, enemy: Enemy, mind: Mind, events: list[Event]) -> N
         elif isinstance(e, EnemyShoved) and e.enemy_id == enemy.id:
             _shoved(world, enemy, mind, e)
         elif isinstance(e, EnemyStunned) and e.enemy_id == enemy.id:
-            crash(world, enemy, mind, e.seconds)
+            crash(world, enemy, mind, e.seconds, e.by if e.chain else 0)
 
 
 def _shoved(world: World, enemy: Enemy, mind: Mind, e: EnemyShoved) -> None:
@@ -196,6 +198,9 @@ def _shoved(world: World, enemy: Enemy, mind: Mind, e: EnemyShoved) -> None:
         return
     _know(world, enemy, mind, e.by, by.x, by.y, "pain")
     rate = world.config.tick_rate
+    if e.slam:
+        mind.slam_until = world.tick + round(SHOVED_SECONDS * rate)
+        mind.slam, mind.slam_by = e.slam, e.by
     if enemy.kind.boss:
         swing = enemy.swing
         if enemy.swing_at >= 0 and swing is not None and swing.kind == "charge":
@@ -214,15 +219,48 @@ def _slid_into(
     (SHOVE_DAZE seconds)."""
     if world.tick >= mind.shoved_until or world.tick < mind.daze_until:
         return
-    kx, ky = knock
-    speed = math.hypot(kx, ky)
-    if speed * world.config.dt < 0.01:  # (all but stopped anyway)
-        return
-    went = ((enemy.x - x0) * kx + (enemy.y - y0) * ky) / speed
-    if went < 0.5 * speed * world.config.dt:
+    if _stopped_short(world, enemy, x0, y0, knock):
         mind.daze_until = world.tick + round(SHOVE_DAZE * world.config.tick_rate)
         mind.knock, mind.shoved_until = (0.0, 0.0), -1
         world.events.append(BossDazed(world.tick, enemy.id, enemy.type))
+
+
+def _stopped_short(
+    world: World, enemy: Enemy, x0: float, y0: float, knock: tuple[float, float]
+) -> bool:
+    """Did a wall (or furniture) stop its slide this tick (`knock`, from
+    (x0, y0))?"""
+    kx, ky = knock
+    speed = math.hypot(kx, ky)
+    if speed * world.config.dt < 0.01:  # (all but stopped anyway)
+        return False
+    went = ((enemy.x - x0) * kx + (enemy.y - y0) * ky) / speed
+    return went < 0.5 * speed * world.config.dt
+
+
+def _slams(
+    world: World, enemy: Enemy, mind: Mind, x0: float, y0: float, knock: tuple[float, float]
+) -> None:
+    """Shoved with a mop that slams (WeaponType.slam): into another enemy
+    ahead of it, both are hurt; into a wall, it is. Once a shove, by the
+    next tick's hits (World.aftermath)."""
+    kx, ky = knock
+    speed = math.hypot(kx, ky)
+    if speed * world.config.dt < 0.01:
+        return
+    into = [
+        e
+        for e in world.enemies
+        if e is not enemy
+        and not e.dead
+        and (d := math.hypot(e.x - enemy.x, e.y - enemy.y)) <= enemy.kind.radius + e.kind.radius
+        and (e.x - enemy.x) * kx + (e.y - enemy.y) * ky >= 0.5 * d * speed  # within 60 degrees
+    ]
+    if not into and not _stopped_short(world, enemy, x0, y0, knock):
+        return
+    mind.slam_until = -1
+    for hurt_one in (enemy, *into[:1]):
+        world.aftermath.append((hurt_one.id, mind.slam_by, mind.slam, 0.0))
 
 
 def _look(world: World, enemy: Enemy, mind: Mind) -> None:
