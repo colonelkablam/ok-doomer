@@ -11,13 +11,13 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/run-rules` (0.8.0.dev0): the run's rules, agreed 28
+- Active branch: `claude/run-rules` (0.8.0): the run's rules, agreed 28
   Dec 2026 (DESIGN.md, "Runs"), on the floors there are, a step at a time:
   shared lives and dying [built]; solo as the Newb [built]; upgrades and
   boss drops [built]; co-op (joining only on the ground floor, enemies by
   team size) [built]; upgrade tokens (U), quick swap (R) and lives found on
-  floors, not from bosses [built 31 Dec 2026]. Left: the user playing it, then its pull request. Next, per
-  the roadmap (re-planned with the user 25 and 28 Dec 2026):
+  floors, not from bosses [built 31 Dec 2026]. Done, in its pull request. Next,
+  per the roadmap (re-planned with the user 25 and 28 Dec 2026):
   `claude/generator` (7, 0.9: floors 1-10 generated, 1-2
   while in development, each ending at a boss from the template;
   floor 11 a made boss floor). An internet
