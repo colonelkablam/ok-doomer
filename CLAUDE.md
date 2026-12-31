@@ -11,19 +11,13 @@ the [built]/[planned] markers in GAME.md).
 - One branch per milestone, named `claude/<topic>` (e.g. `claude/networking`),
   branched from `main`. Never push to `main`: it changes only by merging a pull
   request, so it always holds the last finished milestone.
-- Active branch: `claude/run-rules` (0.8.0): the run's rules, agreed 28
-  Dec 2026 (DESIGN.md, "Runs"), on the floors there are, a step at a time:
-  shared lives and dying [built]; solo as the Newb [built]; upgrades and
-  boss drops [built]; co-op (joining only on the ground floor, enemies by
-  team size) [built]; upgrade tokens (U), quick swap (R) and lives found on
-  floors, not from bosses [built 31 Dec 2026]. Done, in its pull request. Next,
-  per the roadmap (re-planned with the user 25 and 28 Dec 2026):
-  `claude/generator` (7, 0.9: floors 1-10 generated, 1-2
-  while in development, each ending at a boss from the template;
-  floor 11 a made boss floor). An internet
+- Active branch: `claude/generator` (0.9.0, started 31 Dec 2026): generated
+  floors (DESIGN.md, Milestones, 7): floors 1-10 generated, 1-2 while in
+  development, each ending at a boss from the template; floor 11 a made
+  boss floor (milestone 8). The plan is being agreed with the user before
+  anything's built. An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
-  over Tailscale). Before the generator the user is playing the classes, co-op
-  and solo to judge them (28 Dec 2026). Parked: a mini-level to play on the boss's PC, till after
+  over Tailscale). Parked: a mini-level to play on the boss's PC, till after
   the generator (DESIGN.md, Open work), `claude/lighting` (8 Dec
   2026: plant-room darkness, emergency lights, maybe coloured light;
   DESIGN.md, Visual fixes), internet play (likely UDP: DESIGN.md
@@ -48,10 +42,13 @@ the [built]/[planned] markers in GAME.md).
   `claude/floor-boss` (4c, 0.6.0, 24 Dec 2026: the boss template, the
   Sales Manager in his own room on floor 1, right-click's block and
   shove, `--loadout`),
-  and `claude/heavy-weapons` (4d, 0.7.0, 25 Dec 2026: the nail gun and the
+  `claude/heavy-weapons` (4d, 0.7.0, 25 Dec 2026: the nail gun and the
   disk drive, whose floppies freeze enemies; the classes balanced by
   scripted fights; the rule for a boss's floor's ammo and charge,
-  LEVELS.md, "Supplies").
+  LEVELS.md, "Supplies"),
+  and `claude/run-rules` (0.8.0, 31 Dec 2026: shared lives, solo as the
+  Newb, weapon levels and upgrade tokens, the team fixed at the ground
+  floor, enemies by team size, quick swap; DESIGN.md, "Runs").
   Work and push on the active branch, whatever branch name the session
   was started with. Update this line when a new milestone branch starts.
 - Versions (decided 11 Dec 2026; DESIGN.md, Packaging, "Versions"):
