@@ -835,6 +835,29 @@ at its lobby, the ammo paid.
   before the floor's boss, to use on them, an *upgrade* comes from the
   boss; and a floor has ammo only for weapons you could have by then,
   alone sharing what it needs between nails and floppies, not doubling it.
+  **Where it's got to** (30-31 Dec 2026): one set of rules for solo and
+  co-op, asked who's playing, which floor it is, and what they should have
+  by then. A target for floor 11: every kind of weapon and ten tokens
+  (GAME.md, "The whole set of weapons"). First guesses, to be tried on
+  paper over a whole run, alone and for teams, before more is built:
+
+  | Floor | New weapon | Ammo, to what's needed |
+  |---|---|---|
+  | Ground | melee, staple gun | plenty |
+  | 1 | heavy | 1.5 |
+  | 2 | none | 1.5 |
+  | 3 | trap | 1.4 |
+  | 4 | none | 1.4 |
+  | 5 | big hit | 1.3 |
+  | 6-10 | none: tokens only | falling to 1.1 |
+  | 11 | none | a full restock before the CEO |
+
+  A new weapon is off the main route, before the boss, never secret; the
+  next floor's lobby has it for whoever missed it. Secrets hold extras.
+  Ammo is counted from the health of all that's on the floor, whatever
+  you carry, so saving it pays. Health: about a full bar a player a floor,
+  less higher up. [Open: alone, which heavy: the run's choice or yours;
+  a life for every boss, up to 13 by floor 11, or every other.]
 - **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
   replacing "dying, you lose your heavy weapon") [built]; it costs a shared life and a quarter of each ammo you carry (agreed 28
   Dec 2026), but you come back with at least a box's worth for each gun
@@ -2278,8 +2301,9 @@ Noted at the end of a session, to pick up next:
     public server.
   - *The shotgun*: a proper Doom-style pump-action (the user, 28 Dec
     2026; not a hole punch), our own art and sound. It can be built and
-    tested first. [Open: who may hold it (Newb, both classes); its slot
-    and ammo; solo and co-op alike; deathmatch or not.]
+    tested first. Everyone's, and one player's finishing gives it to the
+    whole team (the user, 31 Dec 2026; the rest: GAME.md, "The whole set
+    of weapons"). [Open: deathmatch or not.]
 
 - **First sounds, to judge by ear** (`claude/audio`, 13 Dec 2026; made
   without being heard: the VM has no speakers). Most at risk: the

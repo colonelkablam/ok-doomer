@@ -265,9 +265,8 @@ Decided with the user (20-22 Dec 2026):
   own [built 25 Dec 2026, "The heavy weapons" below]: the Caretaker's
   **nail gun** (automatic: the chaingun's role) and the IT Guy's
   **floppies**, fired from a disk drive (they burst into data that
-  freezes a crowd). **No shotgun** for now: a
-  Doom-style pump-action is planned as the prize for finishing the game on the boss's PC (DESIGN.md,
-  Open work). No hole punch in this game (the user, 28 Dec 2026).
+  freezes a crowd). The rest, a shotgun too: "The whole set of
+  weapons" below. No hole punch in this game (the user, 28 Dec 2026).
 - **No class cones**: Modem Screech is dropped, and the fire
   extinguisher and the Tea Trolley's teapot are parked for a later
   class, so the two classes don't play alike up close.
@@ -463,6 +462,64 @@ Claude, approved by the user as it stands; not yet played:
   drive: 16, 12, 11. Its chain set off up to 7 bursts in one tick, on ten
   Drones bunched up.
 - To try them: `--loadout CLASS --level 2` (or 3), with a map.
+
+### The whole set of weapons [planned, 31 Dec 2026; no more built till the run's worked out]
+
+Worked out with the user, 30-31 Dec 2026, for three classes: the Caretaker
+(tank), the IT Guy (mage) and, after the generator, **the Tea Trolley**
+(healer; the name kept). A class's own weapons are what make it play
+differently; everyone's are the basics anyone may need.
+
+| Key | Kind | Caretaker | IT Guy | Tea Trolley |
+|---|---|---|---|---|
+| 1 | Melee, class only | mop [built] | keyboard [built] | tea tray: quick, weak |
+| 2 | Basic, everyone's | staple gun [built] | the same | the same |
+| 2 again | The prize, everyone's | shotgun | the same | the same |
+| 3 | Heavy, class only | nail gun [built] | disk drive [built] | teapot |
+| 4 | Trap [open] | pack of biscuits | the same | the same |
+| 5 | Big hit, everyone's | CRT monitor | the same | the same |
+| Q | Special | OVERTIME [built] | TURBO [built] | Tea Break |
+
+- **The teapot** (the user: a shotgun-like splash, very good at short
+  range, so she's good to play): wide and very short, hits everyone in
+  front, and heals teammates caught in it, a little (much, and two in a
+  doorway with a teapot never die). The strongest class close up, weak
+  past that; not a weaker one all round, as the enemies grow with each
+  player. Its ammo is tea. Alone, right-click could drink it [open].
+- **No team can need a healer**: floors have the health for a team without.
+- **Tea Break**: the trolley parked: heals those near it, and is cover.
+- **The CRT monitor** (one big hit for everyone, not one a class): lobbed
+  over desks, implodes and pulls enemies in. Few of them.
+- **The trap** [open; the user isn't sure of traps]: a **pack of
+  biscuits**, a decoy that draws ordinary enemies to it (the user's idea).
+  Claude's proposal: one for everyone first, as it works with every other
+  weapon; a class's own (the Caretaker's mop bucket, enemies slip; the IT
+  Guy's live cable) only if it proves itself in scripted fights.
+- **The shotgun**: Doom's pump-action, the prize for the game on the
+  boss's PC: one player finishes it, and the whole team has it (the user),
+  whoever's dropped out too, on rejoining. A tighter spread than the
+  teapot's, reaching across a room; for one tough enemy. As the PC is on
+  the ground floor: it comes with a few shells, more are stocked only for
+  a team that's earned it, inside the ammo budget, not on top; and it has
+  no levels.
+- **Alone, the Newb**: both melee weapons and everyone's, and one heavy a
+  run from any class.
+
+**Upgrade tokens** (the user's idea, 30 Dec 2026) replace the weapons a
+boss leaves (built 28 Dec 2026, there till this is): one for each player,
+spent on the weapon in hand with **U** (the screen says what it would do),
+or kept for one you haven't found yet. Kept through dying and the lift,
+gone with the run. Someone away when the boss died gets theirs on
+rejoining. [Open: does level 3 cost two? Ten bosses are ten tokens, and
+five weapons at one a level take exactly ten, so everyone would end with
+the same.]
+
+**Quick swap, R** (the user, 31 Dec 2026): hold R to put the weapon in
+hand on it, up to two; tap R to switch between them. A third takes the
+older one's place. Until two are chosen, a tap goes back to the weapon you
+last held. A tap counts as you let go (till then it may be a hold). The
+client's alone: it presses the weapon's choice for you, so nothing new is
+sent. Kept for the run.
 
 ### Specials [built 22 Dec 2026]
 
