@@ -520,7 +520,7 @@ bosses are ten tokens, enough for three weapons at level 3 and one at 2,
 so you choose; at one a level everyone would end with the same.
 
 **Quick swap, R** (the user, 31 Dec 2026) [built 31 Dec 2026:
-`client/quickswap.py`]: hold R to put the weapon in
+`client/quickswap.py`]: hold R (0.6 s, a bar filling) to put the weapon in
 hand on it, up to two; tap R to switch between them. A third takes the
 older one's place. Until two are chosen, a tap goes back to the weapon you
 last held. A tap counts as you let go (till then it may be a hold). The

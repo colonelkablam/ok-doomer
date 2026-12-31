@@ -343,8 +343,8 @@ def _play(
         over_in = session.round_over_in()  # between deathmatch rounds, or runs
         respawn_in = session.respawn_in()
         if over_in is None:  # (over: no crosshair through the words)
-            hud.draw_status(scene, session.you(), respawn_in, rc.message_scale, session.rummaging(),
-                            session.lives())  # fmt: skip
+            hud.draw_status(scene, session.you(), respawn_in, rc.message_scale,
+                            swap.holding(now) or session.rummaging(), session.lives())  # fmt: skip
         status_bar.draw(pixels[:, view_rows:], session.you(), session.passes(), session.lives())
         deathmatch = session.mode() == "deathmatch"
         if over_in is not None and deathmatch:

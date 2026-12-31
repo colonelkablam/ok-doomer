@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.weapons import WEAPONS, held
 
-HOLD_SECONDS = 0.35
+HOLD_SECONDS = 0.6  # (0.35 was too quick: the user, 31 Dec 2026)
+BAR_AFTER = 0.2  # held this long, its bar shows: a tap's gone by then
 ASK_SECONDS = 1.0  # then give up: the server won't
 
 
@@ -54,6 +55,12 @@ class QuickSwap:
     def cancel(self) -> None:
         """The keyboard's gone elsewhere (chat, a menu): not a tap."""
         self.down_at, self.held, self.want = None, False, ""
+
+    def holding(self, now: float) -> tuple[str, float] | None:
+        """How far a hold has got, for its bar: (what, 0 to 1); None: no bar."""
+        if self.down_at is None or now - self.down_at < BAR_AFTER:
+            return None
+        return "QUICK SWAP", min(1.0, (now - self.down_at) / HOLD_SECONDS)
 
     def news(self) -> str:
         said, self.said = self.said, ""

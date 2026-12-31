@@ -6,7 +6,7 @@ import pytest
 
 from ok_doomer.client.hud import draw_offer, message_for
 from ok_doomer.client.local import LocalSession
-from ok_doomer.client.quickswap import HOLD_SECONDS, QuickSwap
+from ok_doomer.client.quickswap import BAR_AFTER, HOLD_SECONDS, QuickSwap
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.tips import Tips
 from ok_doomer.client.upgrade import SHOWN_SECONDS, Upgrading
@@ -199,6 +199,17 @@ def test_hold_puts_two_on_it_and_a_tap_goes_between_them() -> None:
     assert hands.tap() == "mop"
     hands.take("staple_gun")
     assert hands.hold() == "QUICK SWAP: NAIL GUN + STAPLE GUN"  # the older one's out
+
+
+def test_a_hold_has_a_bar_a_tap_doesnt() -> None:
+    you = PlayerState(1, "ann", 0, 0, 0, weapons="fists,mop", weapon="mop")
+    swap = QuickSwap()
+    swap.update(1.0, True, you)
+    assert swap.holding(1.0 + BAR_AFTER / 2) is None
+    half = swap.holding(1.0 + HOLD_SECONDS / 2)
+    assert half is not None and half[0] == "QUICK SWAP" and half[1] == pytest.approx(0.5)
+    swap.update(1.0 + HOLD_SECONDS + 0.01, True, you)  # done: the words say so
+    assert swap.holding(1.0 + HOLD_SECONDS + 0.02) is None and swap.chosen == ["mop"]
 
 
 def test_with_none_chosen_a_tap_is_the_last_weapon() -> None:
