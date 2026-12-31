@@ -30,7 +30,7 @@ floors they fall on aren't fixed):
 | B1 | Mailroom and post | Staplers, photocopiers |
 | G | Two-storey glazed entrance lobby: main doors, reception desk, stairs up to a railed balcony | Swivel chairs, water coolers |
 | 1 | Open-plan sales floor | Middle managers |
-| 2 | Accounts (all filing cabinets) | Fax swarms |
+| 2 | Accounts (all filing cabinets) | Fax swarms (milestone 8: no new enemies in the generator's) |
 | 3 | IT and the server room | Haywire mainframe terminals |
 | 4 | HR and meeting rooms | HR reps, flip charts |
 | 5 | Executive floor, wood panelling | |
@@ -413,8 +413,9 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
   (orange card), DISKS (blue).
 - **Where**: floor 1's lift lobby, as you step out (the user, 25 Dec 2026):
   you play the ground floor with fists, your class's melee and the staple
-  gun, take the lift, and there they are, their boxes along the way. As on
-  every boss's floor, where you arrive. (They were
+  gun, take the lift, and there they are, their boxes along the way. On
+  generated floors (agreed 31 Dec 2026) [planned], in the first room on
+  floor 1's way to the boss, for the team's classes only. (They were
   in the ground-floor lobby in 0.7.0, for testing, where a Newb could take
   one and skip choosing a class.) `--loadout` gives a class its own, full.
 - **Keeping it** (the user, 25 Dec 2026): it comes up the lift with you,

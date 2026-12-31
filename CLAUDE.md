@@ -14,8 +14,11 @@ the [built]/[planned] markers in GAME.md).
 - Active branch: `claude/generator` (0.9.0, started 31 Dec 2026): generated
   floors (DESIGN.md, Milestones, 7): floors 1-10 generated, 1-2 while in
   development, each ending at a boss from the template; floor 11 a made
-  boss floor (milestone 8). The plan is being agreed with the user before
-  anything's built. An internet
+  boss floor (milestone 8). The plan was agreed 31 Dec 2026 (LEVELS.md, "How
+  a floor's laid out"; DESIGN.md, Runs). Its order: 1 the checker, a run's
+  checks and seed (built); 2 corridors, rooms and doors, and a tool that
+  draws floors; 3 furniture and lights; 4 enemies, boss, supplies; 5 into
+  the runs; 6 floor 2; 7 scripted fights, benchmarks, the user's play. An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
   over Tailscale). Parked: a mini-level to play on the boss's PC, till after
   the generator (DESIGN.md, Open work), `claude/lighting` (8 Dec

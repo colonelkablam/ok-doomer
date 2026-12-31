@@ -141,7 +141,7 @@ def _crowded(world: World, x: float, y: float, player: PlayerState | None = None
     )
 
 
-def arrive_on_floor(world: World, map_text: str) -> World:
+def arrive_on_floor(world: World, map_text: str, seed: int | None = None) -> World:
     """The lift's arrived: a new world for the next floor (its map file's
     text: `building.floor_map_text`, as the server sends it), with
     every player in it (at its start, in the lift car they arrive in), each
@@ -169,10 +169,12 @@ def arrive_on_floor(world: World, map_text: str) -> World:
     return arrived
 
 
-def start_run(world: World, map_text: str) -> World:
+def start_run(world: World, map_text: str, seed: int | None = None) -> World:
     """A new run on the start floor (`map_text`): a new world with everyone
-    in it, keeping only who they are (id, name, look)."""
-    seed = world.rng.randrange(2**32)  # deterministic: the next world's from this one
+    in it, keeping only who they are (id, name, look). `seed` as for
+    `arrive_on_floor`."""
+    if seed is None:
+        seed = world.rng.randrange(2**32)
     fresh = new_world(parse_map(map_text), world.mode, world.config, seed)
     for before in sorted(world.players.values(), key=lambda p: p.id):
         spawn_player(fresh, before.id, before.name).look = before.look

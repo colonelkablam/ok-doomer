@@ -447,7 +447,7 @@ def move_player(world: World, player: PlayerState, dx: float, dy: float) -> None
         obstacles_in_the_way(obstacles, player.z, move.step_height),
         lambda cx, cy: (
             cell_blocks(world.map, cx, cy, player.z, body, move.step_height, player.x, player.y)
-            or (railed and _drops_away(world.map, cx, cy, player, move.step_height))
+            or (railed and drops_away(world.map, cx, cy, player, move.step_height))
         ),
         walls,
     )
@@ -581,7 +581,7 @@ def on_railed_floor(game_map: GameMap, player: PlayerState, radius: float) -> bo
     return False
 
 
-def _drops_away(game_map: GameMap, cx: int, cy: int, player: PlayerState, step: float) -> bool:
+def drops_away(game_map: GameMap, cx: int, cy: int, player: PlayerState, step: float) -> bool:
     """Is the floor of cell (cx, cy), where you'd step into it, more than a step
     below your feet? (Stairs arriving at a balcony are level with it: fine.)"""
     floor = game_map.floor_at(_clamp_to(player.x, cx), _clamp_to(player.y, cy))
@@ -650,9 +650,21 @@ def all_obstacles(world: World) -> list[Obstacle]:
 
 def obstacles_near(world: World, x: float, y: float, reach: float) -> list[Obstacle]:
     """all_obstacles' within `reach` of (x, y) on each axis (box to point), in
-    the same order. The furniture's looked up by cell, not checked one by one:
-    with a few dozen Drones moving, checking every desk for each was most of
-    their thinking."""
+    the same order."""
+    near = furniture_near(world, x, y, reach)
+    near += [
+        ob
+        for ob in cubicle_door_leaves(world.cubicle_doors)
+        if abs(ob.x - x) <= ob.half_x + reach and abs(ob.y - y) <= ob.half_y + reach
+    ]
+    return near
+
+
+def furniture_near(world: World, x: float, y: float, reach: float) -> list[Obstacle]:
+    """The furniture within `reach` of (x, y) on each axis (box to point), in
+    its order in the world. Looked up by cell, not checked one by one: with a
+    few dozen Drones moving, checking every desk for each was most of their
+    thinking."""
     cells = world.obstacle_cells
     if cells is None:
         cells = world.obstacle_cells = {}
@@ -672,7 +684,7 @@ def obstacles_near(world: World, x: float, y: float, reach: float) -> list[Obsta
         nearby = (world.obstacles[i] for i in sorted(found))
     return [
         ob
-        for ob in [*nearby, *cubicle_door_leaves(world.cubicle_doors)]
+        for ob in nearby
         if abs(ob.x - x) <= ob.half_x + reach and abs(ob.y - y) <= ob.half_y + reach
     ]
 

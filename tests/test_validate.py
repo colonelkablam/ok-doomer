@@ -155,3 +155,18 @@ def test_a_map_for_no_mode_is_checked_as_a_floor() -> None:
     assert check_map(parse_map("[walls]\n###\n#.#\n###\n")) == [
         "coop: 'Untitled' can't be played as coop: needs a coop_start, needs an exit (or a lift)"
     ]
+
+
+def test_things_nobody_can_get_to_are_a_problem() -> None:
+    sealed = "[walls]\n#######\n#..#..#\n#..#..#\n#######\n\n[things]\n"
+    sealed += "coop_start 1.5 1.5 0\nexit 2.5 2.5 0\n"
+    assert _check("staples 1.5 2.5 0\nwater_cooler 2.5 1.5 0\n", sealed) == []
+    assert _check("staples 5.5 2.5 0\nwater_cooler 5.5 1.5 0\n", sealed) == [
+        "the staples at (5.5, 2.5) can't be reached",
+        "the water_cooler at (5.5, 1.5) can't be reached",
+    ]
+    # An arena too: a room off to the south that nothing opens into.
+    walled = ARENA.replace("[things]", "#######.#######\n###############\n\n[things]", 1)
+    walled = walled.replace("###############\n\n#######.", "###############\n#######.")
+    problems = check_arena(parse_map(walled + "coffee_cup 7.5 5.5 0\n")).problems
+    assert problems == ("the coffee_cup at (7.5, 5.5) can't be reached",)

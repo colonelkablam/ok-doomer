@@ -24,6 +24,7 @@ from ok_doomer.shared.config import ConfigError, load_toml
 from ok_doomer.shared.mapfile import MapError, parse_map
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.password import ENVIRONMENT
+from ok_doomer.shared.seeds import new_seed
 from ok_doomer.shared.world import ModeNotSupported
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -38,7 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", help="coop or deathmatch")
     parser.add_argument("--bots", type=int, help="deathmatch: how many bots play")
     parser.add_argument("--map", type=Path, help="a map file to play instead of the building")
-    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--seed", type=int, help="the first run's number, to play it again (default: by chance)"
+    )
     parser.add_argument("--name", help="the game's name in lists of games found")
     parser.add_argument(
         "--password",
@@ -70,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         map_text = args.map.read_text(encoding="utf-8") if args.map else None
         if map_text is not None:
             parse_map(map_text)  # fail here, not on the first join
-        game = GameServer(config, args.seed, map_text)
+        game = GameServer(config, new_seed() if args.seed is None else args.seed, map_text)
         if game.has_password:
             logging.getLogger(__name__).info("joining needs a password")
     except (OSError, MapError, ConfigError, ModeNotSupported, KeyError) as e:

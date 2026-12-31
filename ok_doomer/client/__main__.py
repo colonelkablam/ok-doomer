@@ -31,7 +31,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--name", help="your name (default: the last you used)")
     parser.add_argument("--config", type=Path, help="TOML file overriding client settings")
-    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        help="with a map, the run's number, to play it again (default: by chance)",
+    )
     parser.add_argument(
         "--loadout",
         metavar="CLASS",
@@ -104,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     from ok_doomer.client.settings import load_name
     from ok_doomer.shared.mapfile import MapError, parse_map
     from ok_doomer.shared.modes import COOP, GAME_MODES, SOLO, supported_modes
+    from ok_doomer.shared.seeds import new_seed
     from ok_doomer.shared.world import ModeNotSupported
 
     name = args.name or load_name()
@@ -121,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
             mode = args.mode or (modes[0] if modes else COOP.name)
             if not args.mode and mode == COOP.name and args.loadout in (None, "newb"):
                 mode = SOLO.name  # alone, there are no classes: unless asked for
-            session = LocalSession(map_text, name, mode, args.seed)
+            seed = new_seed() if args.seed is None else args.seed
+            session = LocalSession(map_text, name, mode, seed)
             if args.loadout is not None:
                 from ok_doomer.shared.roles import loadout
 

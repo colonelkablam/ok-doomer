@@ -780,6 +780,15 @@ at its lobby, the ammo paid.
   So every client has the same floor, and a run is reproducible ("run
   41327, floor 3" replays exactly: bugs, and a seed of the week to
   compare). The boss floor can be hand-made, loaded the same way.
+  **The seed** [built 31 Dec 2026: `shared/seeds.py`]: up to five digits,
+  picked by chance as the game starts (it was 0 unless told, so every
+  game had the same chances), or `--seed 41327`; in the server's log as
+  the lift goes. The next run's follows from it (`next_seed`). Each use has
+  random numbers of its own, `stream(seed, floor, "rooms")`, and what
+  happens by chance in play on a floor starts from the run's seed too
+  (`world_seed`), not from how the floor below was played.
+  **When** (agreed 31 Dec 2026) [planned]: in small slices while the floor
+  below is played, so the lift never waits.
 - **Dying, and rejoining: one rule** (decided). You're back in the
   run at the lobby of the floor the team's on (its arrival lift lobby,
   its `coop_start`), with full health and your weapons (below). One world
@@ -849,7 +858,11 @@ at its lobby, the ammo paid.
   | 11 | none | a full restock before the CEO |
 
   A new weapon is off the main route, before the boss, never secret; the
-  next floor's lobby has it for whoever missed it. Secrets hold extras.
+  next floor's lobby has it for whoever missed it. Except floor 1's heavy
+  (agreed 31 Dec 2026): in the first room on the way, as the ammo counts
+  on your having it. Floors 1 and 2 while in development: 290 and about 320
+  health of ordinary enemies for one player; the Sales Manager on both
+  (the user: titles for the bosses come with the ten floors' rules). Secrets hold extras.
   Ammo is counted from the health of all that's on the floor, whatever
   you carry, so saving it pays. Health: about a full bar a player a floor,
   less higher up. Alone, the run picks your heavy and your trap at random,
@@ -1480,7 +1493,13 @@ dm_spawn      1.5   3.5   0
   changes. Problems come back as sentences ("the red pass is only
   reachable through the red-locked door at (11.5, 12.5)"). A test runs it
   on every map in `maps/`; the level generator will run it on what it
-  makes. ~1 s for the office.
+  makes. The flood is `shared/walking.py` (31 Dec 2026): each step tested
+  against the furniture near it (`sim.furniture_near`), not all of it, and
+  its answer kept by the door panels near it, so flooding again after a
+  door opens costs only the steps by that door. The office: 7.5 s before,
+  0.6 s now, floor 1 1.1 s and 0.25 s (Claude's cloud machine), the same
+  answers. A run's floors have more rules: `shared/run_checks.py`
+  (LEVELS.md, "Checks for a run's floors").
 - **Posters** (`poster` things, `kind=`): one thin box each against a
   wall, drawn as `type:kind` from BOX_MODELS. Hung at slots (10 Dec 2026):
   three to a wall cell's face (`things.POSTER_SLOTS`, a third of a cell

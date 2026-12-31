@@ -70,6 +70,7 @@ from ok_doomer.shared.protocol import (
 )
 from ok_doomer.shared.roles import NEWB
 from ok_doomer.shared.runs import check_run, run_over
+from ok_doomer.shared.seeds import next_seed, world_seed
 from ok_doomer.shared.sim import idle_input, step
 from ok_doomer.shared.snapshot import Delta, Snapshot, capture, delta
 from ok_doomer.shared.spawn import arrive_on_floor, return_player, spawn_player, start_run
@@ -168,7 +169,9 @@ class GameServer:
     ) -> None:
         """`map_text`: a map to start on instead of the building's floor
         `config.storey` (a test room, a deathmatch map); deathmatch without
-        one plays the arena."""
+        one plays the arena. `seed`: the first run's (shared/seeds.py);
+        the runs after it follow from it."""
+        self.run_seed = seed
         self.config = config or ServerConfig()
         if map_text is None:
             deathmatch = self.config.mode == DEATHMATCH.name
@@ -178,8 +181,9 @@ class GameServer:
         # the building's (a test room), itself.
         ours = any(map_text == floor_map_text(label) for label in FLOOR_MAPS)
         self.start_text = floor_map_text(START_FLOOR) if ours else map_text
+        game_map = parse_map(self.map_text)
         self.world: World = new_world(
-            parse_map(self.map_text), self.config.mode, self.config.sim, seed
+            game_map, self.config.mode, self.config.sim, world_seed(seed, game_map.storey)
         )
         self.clients: dict[int, Client] = {}
         self.departed: dict[str, Departed] = {}  # by name, casefolded
@@ -440,7 +444,8 @@ class GameServer:
             self._set_off()
         for gone in self.departed.values():
             gone.moved = True
-        return self._move_to(map_text, arrive_on_floor(self.world, map_text), out)
+        arrived = arrive_on_floor(self.world, map_text, world_seed(self.run_seed, storey))
+        return self._move_to(map_text, arrived, out)
 
     def _set_off(self) -> None:
         """The team's fixed, for the run: everyone aboard, and anyone who
@@ -451,7 +456,7 @@ class GameServer:
             name: d for name, d in self.departed.items() if d.state.role != NEWB or not classes
         }
         self.team = {c.name.casefold() for c in self.clients.values()} | set(self.departed)
-        log.info("the team: %s", ", ".join(sorted(self.team)))
+        log.info("run %d; the team: %s", self.run_seed, ", ".join(sorted(self.team)))
 
     def _run_due(self) -> bool:
         """Time for a new run? The last one's over and its pause up, or
@@ -468,11 +473,13 @@ class GameServer:
 
     def _new_run(self, out: Outbox) -> list[Event]:
         """Back to the start floor, everyone new to it (shared/runs.py)."""
-        log.info("a new run")
+        self.run_seed = next_seed(self.run_seed)
+        log.info("a new run: %d", self.run_seed)
         self.empty_since = -1
         self.team.clear()
         self.departed.clear()
-        return self._move_to(self.start_text, start_run(self.world, self.start_text), out)
+        fresh = start_run(self.world, self.start_text, world_seed(self.run_seed, START_FLOOR))
+        return self._move_to(self.start_text, fresh, out)
 
     def _move_to(self, map_text: str, world: World, out: Outbox) -> list[Event]:
         """Everyone's in `world` now, built from `map_text`."""

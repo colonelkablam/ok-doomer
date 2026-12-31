@@ -193,8 +193,8 @@ poster          26.5  8.5   0     kind=gents at=s
 ceiling_light   24.5  2.5   0
 # The mess room
 vending_machine 30.5  2.5   0     at=e
-coffee_cup      26.4  1.45  200
-coffee_cup      27.6  1.5   40
+coffee_cup      26.4  1.6   200
+coffee_cup      27.6  1.6   40
 coffee_cup      28.5  3.45  120
 sofa_two        30.5  4.5   0     at=e
 bin_tall        26.5  5.5   0     kind=orange at=sw

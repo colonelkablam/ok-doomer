@@ -16,7 +16,8 @@ car with the power on (and its pass, if it's locked), or to an exit. A
 floor the team arrives on by lift starts with them in its car, its doors
 open. Each problem comes back as a sentence.
 
-In any mode, a pickup on a desk or table (anything low enough to reach
+In any mode, everything to take or use (ammo, coffee, the snack machine)
+must be somewhere you can get to; and a pickup on a desk or table (anything low enough to reach
 from the floor, HEIGHT_REACH) must be reachable from beside it, not only
 by jumping up onto it (the user, 21 Dec 2026): `out_of_reach`.
 
@@ -32,27 +33,24 @@ Standard library only: the server, tools and the level generator use it.
 """
 
 import math
-from collections import deque
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
-from ok_doomer.shared.collision import Obstacle, ThinWall, move_box, obstacles_in_the_way
-from ok_doomer.shared.config import MovementConfig, SimConfig
+from ok_doomer.shared import dispensers
+from ok_doomer.shared.collision import ThinWall
+from ok_doomer.shared.config import SimConfig
+from ok_doomer.shared.dispensers import Dispenser
 from ok_doomer.shared.doors import LIFT, Door, door_walls
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.modes import COOP, SOLO, supported_modes
 from ok_doomer.shared.pickups import HEIGHT_REACH, REACH, Pickup
-from ok_doomer.shared.player import PlayerState
-from ok_doomer.shared.screens import SCREEN_HALF, screens_at_height
-from ok_doomer.shared.sim import _drops_away, cell_blocks, on_railed_floor, standing_height
 from ok_doomer.shared.supplies import check_supplies
 from ok_doomer.shared.switches import POWER, USE_REACH, Switch
 from ok_doomer.shared.things import DM_SPAWN, EXIT
+from ok_doomer.shared.walking import SPACING, Spot, Walker
 from ok_doomer.shared.world import ModeNotSupported, World, new_world
 
 MIN_SPAWN_GAP = 4.0  # cells between deathmatch spawn points, at least
-SPACING = 0.25  # cells between the positions sampled: a quarter cell
-_NEIGHBOURS = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
 _EPS = 1e-6
 
 
@@ -71,9 +69,9 @@ class Report:
 
 
 @dataclass(slots=True)
-class _State:
-    passes: set[str]
-    power: bool
+class State:
+    passes: set[str] = field(default_factory=set)
+    power: bool = False
 
 
 def check_floor(
@@ -84,21 +82,33 @@ def check_floor(
         world = new_world(game_map, mode, config)
     except ModeNotSupported as e:
         return Report((str(e),), frozenset(), False, frozenset())
-    start = game_map.things_of_type("coop_start")[0]
-    state = _State(set(), POWER in world.flags)
-    while True:
-        spots = _reachable(world, state, start.x, start.y)
-        passes = {p.pass_colour for p in world.pickups if p.pass_colour and _within(p, spots)}
-        power = state.power or any(_can_throw(sw, spots) for sw in world.switches)
-        if passes <= state.passes and power == state.power:
-            break
-        state = _State(state.passes | passes, power)
-    problems = _problems(world, state, spots, start.x, start.y)
+    walker = Walker(world)
+    state, spots = explore(world, walker)
+    problems = route_problems(world, walker, state, spots)
+    problems += _cut_off(world, spots)
     problems += out_of_reach(world.pickups, spots)
     if mode == COOP.name:  # (alone: no rule for it yet, LEVELS.md, "Supplies")
         problems += check_supplies(world.map)
-    cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
-    return Report(tuple(problems), frozenset(state.passes), state.power, cells)
+    return Report(tuple(problems), frozenset(state.passes), state.power, _cells(spots))
+
+
+def explore(world: World, walker: Walker, jumps: bool = True) -> tuple[State, list[Spot]]:
+    """From the co-op start, take the passes and throw the switches that can
+    be got at, till there's no more: what the team ends up with, and
+    everywhere they can stand."""
+    start = world.map.things_of_type("coop_start")[0]
+    state = State(power=POWER in world.flags)
+    while True:
+        spots = walker.flood(open_panels(world, state), start.x, start.y, jumps)
+        passes = {p.pass_colour for p in world.pickups if p.pass_colour and _within(p, spots)}
+        power = state.power or any(_can_throw(sw, spots) for sw in world.switches)
+        if passes <= state.passes and power == state.power:
+            return state, spots
+        state = State(state.passes | passes, power)
+
+
+def _cells(spots: Iterable[Spot]) -> frozenset[tuple[int, int]]:
+    return frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
 
 
 def check_arena(game_map: GameMap, config: SimConfig | None = None) -> Report:
@@ -107,10 +117,10 @@ def check_arena(game_map: GameMap, config: SimConfig | None = None) -> Report:
         world = new_world(game_map, "deathmatch", config)
     except ModeNotSupported as e:
         return Report((str(e),), frozenset(), False, frozenset())
-    state = _State(set(world.passes), True)
+    state = State(set(world.passes), True)
     spawns = game_map.things_of_type(DM_SPAWN.name)
     first = spawns[0]
-    spots = _reachable(world, state, first.x, first.y)
+    spots = Walker(world).flood(open_panels(world, state), first.x, first.y)
     problems = [
         f"the dm_spawn at ({s.x:g}, {s.y:g}) can't be reached from the one at "
         f"({first.x:g}, {first.y:g})"
@@ -124,9 +134,9 @@ def check_arena(game_map: GameMap, config: SimConfig | None = None) -> Report:
         for b in spawns[i + 1 :]
         if math.hypot(a.x - b.x, a.y - b.y) < MIN_SPAWN_GAP
     ]
+    problems += _cut_off(world, spots)
     problems += out_of_reach(world.pickups, spots)
-    cells = frozenset((math.floor(x), math.floor(y)) for x, y, _ in spots)
-    return Report(tuple(problems), frozenset(state.passes), True, cells)
+    return Report(tuple(problems), frozenset(state.passes), True, _cells(spots))
 
 
 def check_map(game_map: GameMap, config: SimConfig | None = None) -> list[str]:
@@ -141,9 +151,11 @@ def check_map(game_map: GameMap, config: SimConfig | None = None) -> list[str]:
     return out
 
 
-def _problems(
-    world: World, state: _State, spots: list[tuple[float, float, float]], sx: float, sy: float
+def route_problems(
+    world: World, walker: Walker, state: State, spots: list[Spot], jumps: bool = True
 ) -> list[str]:
+    """What stops the team finishing the floor, having explored it."""
+    start = world.map.things_of_type("coop_start")[0]
     out = []
     for door in world.doors:
         colour = door.lock
@@ -156,8 +168,9 @@ def _problems(
             continue
         # Would the pass be reachable if its own door were open? Then it's
         # locked in behind the door it opens.
-        unlocked = _State(state.passes | {colour}, state.power)
-        if any(_within(p, _reachable(world, unlocked, sx, sy)) for p in holders):
+        unlocked = State(state.passes | {colour}, state.power)
+        beyond = walker.flood(open_panels(world, unlocked), start.x, start.y, jumps)
+        if any(_within(p, beyond) for p in holders):
             out.append(
                 f"the {colour} pass is only reachable through the {colour}-locked door at {where}"
             )
@@ -171,7 +184,7 @@ def _problems(
         door.car for door in world.doors if door.kind == LIFT and door.unlocked_by(state.passes)
     }
     exits = {(math.floor(t.x), math.floor(t.y)) for t in world.map.things_of_type(EXIT.name)}
-    standing = {(math.floor(x), math.floor(y)) for x, y, _ in spots}
+    standing = _cells(spots)
     if not (state.power and standing & cars) and not standing & exits:
         if cars and not state.power:
             out.append("no way out: the lifts need power, and it can't be restored")
@@ -180,11 +193,22 @@ def _problems(
     return out
 
 
-def out_of_reach(pickups: Iterable[Pickup], spots: list[tuple[float, float, float]]) -> list[str]:
+def _cut_off(world: World, spots: list[Spot]) -> list[str]:
+    """Things to take or use that nobody can get to. (Passes and switches
+    are the route's: `route_problems`. What an enemy carries lies where it
+    falls.)"""
+    lost: list[Pickup | Dispenser] = [
+        p for p in world.pickups if not p.pass_colour and not p.taken and not _within(p, spots)
+    ]
+    lost += [d for d in world.dispensers if not _can_use(d, spots)]
+    return [f"the {t.type} at ({t.x:g}, {t.y:g}) can't be reached" for t in lost]
+
+
+def out_of_reach(pickups: Iterable[Pickup], spots: list[Spot]) -> list[str]:
     """Pickups lying on furniture (above the floor, within HEIGHT_REACH of
     it) that a player can reach only by getting up on it: from no spot
     lower than the surface it lies on. Out of the way altogether is the
-    route's problem (`_problems`), not this."""
+    business of `route_problems` and `_cut_off`, not this."""
     out = []
     for p in pickups:
         if not 0.0 < p.z <= HEIGHT_REACH or not _within(p, spots):
@@ -194,52 +218,34 @@ def out_of_reach(pickups: Iterable[Pickup], spots: list[tuple[float, float, floa
     return out
 
 
-def _within(p: Pickup, spots: Iterable[tuple[float, float, float]]) -> bool:
+def _within(p: Pickup, spots: Iterable[Spot]) -> bool:
     """Can a player standing at one of `spots` take pickup `p`?"""
     return any(
         math.hypot(p.x - x, p.y - y) <= REACH and abs(p.z - z) <= HEIGHT_REACH for x, y, z in spots
     )
 
 
-def _can_throw(sw: Switch, spots: Iterable[tuple[float, float, float]]) -> bool:
+def _can_throw(sw: Switch, spots: Iterable[Spot]) -> bool:
     """Can a player standing at one of `spots` throw switch `sw` (within reach:
     they can always turn to face it)?"""
     return any(_EPS < math.hypot(sw.x - x, sw.y - y) <= USE_REACH for x, y, _ in spots)
 
 
-def _reachable(
-    world: World, state: _State, sx: float, sy: float
-) -> list[tuple[float, float, float]]:
-    """The positions (x, y, feet z) a player can get to from (sx, sy), on a
-    grid SPACING apart anchored there, given what the team has."""
-    move = world.config.movement
-    doors = [replace(d, open=1.0 if _opens(d, state) else 0.0) for d in world.doors]
-    door_panels = [wall for door in doors for wall in door_walls(door)]
-    game_map, obstacles = world.map, world.obstacles
-
-    def position(i: int, j: int) -> tuple[float, float]:
-        return sx + i * SPACING, sy + j * SPACING
-
-    start_z = standing_height(game_map, obstacles, sx, sy, move.radius, 0.0, move.step_height)
-    seen = {(0, 0): start_z}
-    queue = deque([(0, 0)])
-    while queue:
-        i, j = queue.popleft()
-        x, y = position(i, j)
-        z = seen[(i, j)]
-        for di, dj in _NEIGHBOURS:
-            key = (i + di, j + dj)
-            if key in seen:
-                continue
-            tx, ty = position(*key)
-            arrived = _step(game_map, obstacles, door_panels, world, move, x, y, z, tx, ty)
-            if arrived is not None:
-                seen[key] = arrived
-                queue.append(key)
-    return [(*position(i, j), z) for (i, j), z in seen.items()]
+def _can_use(d: Dispenser, spots: Iterable[Spot]) -> bool:
+    """Can a player standing at one of `spots` use dispenser `d`?"""
+    return any(_EPS < math.hypot(d.x - x, d.y - y) <= dispensers.USE_REACH for x, y, _ in spots)
 
 
-def _opens(door: Door, state: _State) -> bool:
+def open_panels(world: World, state: State) -> list[ThinWall]:
+    """What of the doorways is shut, to a team with what `state` says."""
+    return [
+        wall
+        for door in world.doors
+        for wall in door_walls(replace(door, open=1.0 if _opens(door, state) else 0.0))
+    ]
+
+
+def _opens(door: Door, state: State) -> bool:
     if door.kind == LIFT and door.arrive_in > 0.0:
         return True  # the car the team arrives in opens to let them out
     if not door.unlocked_by(state.passes):
@@ -247,49 +253,16 @@ def _opens(door: Door, state: _State) -> bool:
     return door.kind != LIFT or state.power
 
 
-def _step(
-    game_map: GameMap,
-    obstacles: tuple[Obstacle, ...],
-    door_panels: list[ThinWall],
-    world: World,
-    move: MovementConfig,
-    x: float,
-    y: float,
-    z: float,
-    tx: float,
-    ty: float,
-) -> float | None:
-    """Can a player standing at (x, y), feet at z, walk (or jump) to (tx, ty)?
-    Their feet height there, or None."""
-    for feet in (z, z + move.jump_apex):  # walking, then jumping
-        player = PlayerState(0, "", x, y, 0.0, z=feet)
-        railed = on_railed_floor(game_map, player, move.radius)
-        walls = door_panels + [
-            ThinWall(sc.axis, sc.at, sc.lo, sc.hi, SCREEN_HALF)
-            for sc in screens_at_height(world.screens, feet)
-        ]
-
-        def blocked(
-            cx: int, cy: int, f: float = feet, p: PlayerState = player, r: bool = railed
-        ) -> bool:
-            if cell_blocks(game_map, cx, cy, f, move.height, move.step_height, x, y):
-                return True
-            return r and _drops_away(game_map, cx, cy, p, move.step_height)
-
-        in_way = obstacles_in_the_way(obstacles, feet, move.step_height)
-        nx, ny = move_box(game_map, x, y, tx - x, ty - y, move.radius, in_way, blocked, walls)
-        if abs(nx - tx) < _EPS and abs(ny - ty) < _EPS:
-            return standing_height(game_map, obstacles, tx, ty, move.radius, feet, move.step_height)
-    return None
-
-
 def main(argv: list[str] | None = None) -> int:
     """`python -m ok_doomer.shared.validate maps/office.map ...`: check maps
-    (co-op floors, deathmatch arenas), say what's wrong; exit status 1 if
-    any has a problem."""
+    (co-op floors, deathmatch arenas; a boss's floor also as one of a run's:
+    shared/run_checks.py), say what's wrong; exit status 1 if any has a
+    problem."""
     import argparse
 
+    from ok_doomer.shared.enemies import ENEMY_TYPES
     from ok_doomer.shared.mapfile import load_map
+    from ok_doomer.shared.run_checks import check_run_floor
 
     parser = argparse.ArgumentParser(description="Check co-op floors and deathmatch arenas.")
     parser.add_argument("maps", nargs="+", help="map files")
@@ -298,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
     for path in args.maps:
         game_map = load_map(path)
         problems = check_map(game_map)
+        if any(t.type in ENEMY_TYPES and ENEMY_TYPES[t.type].boss for t in game_map.things):
+            problems += [f"in a run: {p}" for p in check_run_floor(game_map)]
         if not problems:
             print(f"{path}: OK ({', '.join(supported_modes(game_map))})")
         else:

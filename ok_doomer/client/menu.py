@@ -47,6 +47,7 @@ from ok_doomer.shared.looks import OPTIONS, Look
 from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.modes import SOLO
 from ok_doomer.shared.protocol import DISCOVERY_PORT
+from ok_doomer.shared.seeds import new_seed
 from ok_doomer.version import VERSION
 
 log = logging.getLogger(__name__)
@@ -691,7 +692,9 @@ def start(
                 if isinstance(choice, SinglePlayer):
                     deathmatch = choice.mode == "deathmatch"
                     level = arena_map_text() if deathmatch else floor_map_text("G")
-                    session = LocalSession(level, menu.name, choice.mode, bots=choice.bots)
+                    session = LocalSession(
+                        level, menu.name, choice.mode, new_seed(), bots=choice.bots
+                    )
                 elif isinstance(choice, HostGame):
                     _connecting(display, config, "STARTING YOUR GAME...")
                     name = f"{menu.name}'s game"

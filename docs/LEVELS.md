@@ -248,19 +248,43 @@ What costs:
    every `c`/`b` has an open cell on its front.
 7. **Spawns**: `dm_spawn`s at least 4 cells apart [built]; none on a
    1-cell ledge or in a crouch-only space.
-8. **Exit away from start**: path length from `coop_start` to `exit` above a
-   minimum (a level shouldn't end in the first room).
+8. **A walk to the end**: on a made start floor, the way from `coop_start` to
+   the `exit` above a minimum. A run's floors come and go by one lobby, so
+   there it's the walk to the boss that counts ("Checks for a run's
+   floors", below).
 9. **Pickups on furniture in reach from beside it** [built: `out_of_reach`,
    in both modes' checks; the user, 21 Dec 2026]: anything lying on a desk,
    table, counter or cabinet top (up to 0.6, what a player reaches from the
    floor) can be taken standing beside it, not only by jumping up: within
    0.75 of the centre of where a player stands. Put it near the edge
-   you'd walk up to.
+   you'd walk up to. And everything to take or use (pickups, coolers,
+   machines, charge sources) can be got to at all [built 31 Dec 2026; it
+   found two cups at the back of the arena's kitchen counter, 0.8 away].
 10. **Performance**: estimate changes-of-space per ray over a sample of
    viewpoints; reject layouts that exceed the budget.
 
-These are worth implementing as `ok_doomer/shared/validate.py` (standard library
-only, so the server can check a generated map too) before the generator.
+Those marked built are in `ok_doomer/shared/validate.py` (standard library
+only, so the server can check a generated map too).
+
+### Checks for a run's floors
+
+[built 31 Dec 2026: `shared/run_checks.py`, `check_run_floor`; the command
+line runs it on any map with a boss.] What a run's balance counts on, for
+generated floors and for `floor1.map`, which stands in if the generator
+fails:
+
+- it can be finished **walking**: nobody has to jump a desk;
+- **the boss** is 20 cells' walk or more from the lift, in a room of 10 x 11
+  or more, with 3 cells of cover standing in it (pillars, a table), and
+  can walk to most of it;
+- **no enemy within 8 cells' walk of the lift**: the dead come back there;
+- **every enemy can walk to the lift** (so to the players), its doors open,
+  and has **room beside it** for a team of eight's extras (Enemies by team
+  size, below);
+- **the contract**, if there's one, is outside the boss's room and at least
+  4 cells off the shortest way to him.
+
+The numbers are constants at the top of the file, to tune in play.
 
 ## Level structure (later)
 
@@ -274,12 +298,27 @@ handles, and the networking plan already sends the map to clients on join:
 the server generates a floor from a seed and sends it (or just the seed and
 generator version, if generation is deterministic).
 
-A generator sketch for a floor: split the floor plate into rooms (binary
-space partition or a template grid), assign room types (open plan, offices,
-meeting rooms, kitchen, washrooms, server room) each with a furniture
-template, connect them with corridors, place the lift lobby and the exit
-far apart, then run the checks above and retry on failure. Mix in a few
-hand-made floors (the lobby, the boss floor).
+**How a floor's laid out** (agreed 31 Dec 2026) [planned: `claude/generator`]:
+
+1. A plate of about 40 x 28 cells.
+2. The corridors first: a spine, an L, a T or a ring, mirrored at random, two
+   cells wide.
+3. What's left is cut into rooms, each touching a corridor; some get a
+   second door, so a fight can go round.
+4. Rooms get their uses: the lift lobby at one end; the boss's room far
+   from it by walking; the biggest left is the work area; then the break
+   room, washrooms, offices and a supply room.
+5. Each is furnished by a function for its use, fitted to its size; the
+   floor's theme picks the mix.
+6. Enemies, the boss and supplies, by the run's schedule (DESIGN.md, Runs).
+7. The checks above. Failed: again, from the next numbers; failed too often:
+   `floor1.map`.
+
+Why corridors first: cutting the plate into rooms (binary space partition,
+the first sketch here) gives rooms opening off rooms and no real corridors;
+fixed templates look familiar after a few runs. It writes ordinary map
+text. Each stage draws from random numbers of its own (`shared/seeds.py`),
+so changing where ammo goes doesn't move the walls.
 
 **B. Endless crawl**: an open map generated in chunks as players move, to a
 final boss. Much more work: the map stops being a fixed object (the renderer,
@@ -301,12 +340,16 @@ made floors alike:
   `archive`), on the card and in messages beside the colour; the
   generator would name each after the room behind its door, or not at
   all. Colours stay the identity: locks, the HUD, the card readers.
-- **The lobby** (decided 27 Dec 2026): every floor starts in its lift
-  lobby, shut off from the rest by sliding doors that a key or a switch
-  in it opens. No enemies in it: it's where the dead come back. A stock
-  area in it: a coffee machine and a snack machine (floor 1's are built).
-  Both need the power on, so a floor that starts dark needs them on the
-  emergency circuit, or accept a dark lobby [open].
+- **The lobby** (decided 27 Dec 2026, changed 31 Dec): every floor starts in
+  its lift lobby, with plain sliding doors to the rest. No enemies in it or
+  near it: it's where the dead come back. (It was to be locked, its key or
+  switch inside. But enemies get through sliding doors once they're
+  unlocked, so it protected nobody, and a key beside its door is no
+  puzzle.) They may still chase you in. A stock area in it: a coffee
+  machine and a snack machine (floor 1's are built). Both need the power
+  on: on a floor that starts dark they're dead till the breaker's thrown.
+- **Power** (31 Dec 2026): floor 1 is lit; floor 2 starts in a power cut, so
+  the two play differently.
 - **What a team sees** (decided 27 Dec 2026): class supplies (heavy
   weapons, their ammo) only for the classes in the team. Coffee and
   staples are the team's: one pickup, whoever takes it. The team
@@ -360,6 +403,15 @@ made floors alike:
   - **Where**: about a third of the boxes in or by the boss's room, the
     rest on the way. The IT Guy carries 25 floppies at most (1000), less
     than a boss of 600 needs, so some must be there.
+  - **Generated floors** (agreed 31 Dec 2026) [planned]: the schedule's
+    figure (1.5 on floors 1 and 2) give or take 0.15, as a box is worth
+    200 and can't be split; so 1.5 is no longer the most. Only the team's
+    classes are counted and stocked. The weapons needn't be on every
+    boss's floor now that dying doesn't cost you yours: only where the
+    schedule puts them.
+  - **Health** (agreed 31 Dec 2026) [planned]: 140 a player on a floor: 100
+    round it, and the lobby's snack machine (40). `floor1.map` has 220, so
+    this is harder: to tune in play.
   - **The Newb, alone** [open]: he takes both classes' boxes and has no
     charge. On floor 1 that's 2600 damage of ammo, against the 1190 (the
     Caretaker's count) to 1490 (the IT Guy's) he'd need: about twice, where
