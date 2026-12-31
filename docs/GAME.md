@@ -514,16 +514,17 @@ differently; everyone's are the basics anyone may need.
   a team that's earned it, inside the ammo budget, not on top; and it has
   no levels.
 - **Alone, the Newb**: both melee weapons and everyone's, and one heavy
-  and one trap a run, from any class.
+  and one trap a run, from any class, picked at random by the run (31 Dec
+  2026).
 
 **Upgrade tokens** (the user's idea, 30 Dec 2026) replace the weapons a
 boss leaves (built 28 Dec 2026, there till this is): one for each player,
 spent on the weapon in hand with **U** (the screen says what it would do),
 or kept for one you haven't found yet. Kept through dying and the lift,
 gone with the run. Someone away when the boss died gets theirs on
-rejoining. [Open: does level 3 cost two? Ten bosses are ten tokens, and
-five weapons at one a level take exactly ten, so everyone would end with
-the same.]
+rejoining. Level 2 costs one, **level 3 two** (the user, 31 Dec 2026): ten
+bosses are ten tokens, enough for three weapons at level 3 and one at 2,
+so you choose; at one a level everyone would end with the same.
 
 **Quick swap, R** (the user, 31 Dec 2026): hold R to put the weapon in
 hand on it, up to two; tap R to switch between them. A third takes the

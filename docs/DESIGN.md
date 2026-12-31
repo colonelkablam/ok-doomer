@@ -790,6 +790,10 @@ at its lobby, the ammo paid.
   run's lost. The same rule alone or together (it replaces "the whole
   team dead", which alone was your first death). Three, one more for each
   player past the first, and one more for each boss beaten (agreed 28 Dec 2026; to tune in play).
+  **The boss's life goes** [planned; the user, 31 Dec 2026]: instead, each
+  even floor (2, 4, 6, 8, 10) has lives to find, in its supply room or the
+  like: one thing, taken once for the team, worth one life for each player
+  in it. Off the main route, never secret. Why: "Tried on paper", below.
 - **Alone: the Newb, and any weapon** (the user, 27 Dec 2026) [built 28 Dec
   2026: a mode of its own, `modes.SOLO`, never hosted; `--mode coop` with a
   map still plays alone with classes, for testing]. SINGLE
@@ -838,25 +842,27 @@ at its lobby, the ammo paid.
   **Where it's got to** (30-31 Dec 2026): one set of rules for solo and
   co-op, asked who's playing, which floor it is, and what they should have
   by then. A target for floor 11: every kind of weapon and ten tokens
-  (GAME.md, "The whole set of weapons"). First guesses, to be tried on
-  paper over a whole run, alone and for teams, before more is built:
+  (GAME.md, "The whole set of weapons"). Tried on paper
+  (below), then agreed (the user, 31 Dec 2026), to tune in play:
 
   | Floor | New weapon | Ammo, to what's needed |
   |---|---|---|
   | Ground | melee, staple gun | plenty |
   | 1 | heavy | 1.5 |
-  | 2 | none | 1.5 |
-  | 3 | trap | 1.4 |
-  | 4 | none | 1.4 |
-  | 5 | big hit | 1.3 |
-  | 6-10 | none: tokens only | falling to 1.1 |
+  | 2 | none; lives | 1.5 |
+  | 3 | trap | 1.45 |
+  | 4 | none; lives | 1.45 |
+  | 5 | big hit | 1.4 |
+  | 6-10 | none; lives on 6, 8, 10 | falling to 1.3 |
   | 11 | none | a full restock before the CEO |
 
   A new weapon is off the main route, before the boss, never secret; the
   next floor's lobby has it for whoever missed it. Secrets hold extras.
   Ammo is counted from the health of all that's on the floor, whatever
   you carry, so saving it pays. Health: about a full bar a player a floor,
-  less higher up. [Open: alone, which heavy: the run's choice or yours.]
+  less higher up. Alone, the run picks your heavy and your trap at random,
+  from any class, and stocks ammo for those: runs differ, and tokens are
+  where you choose.
 
   **Tried on paper** (31 Dec 2026; `docs/prototypes/run_model.py`, 1,500
   runs a row): sums on what scripted fights measured, not the game played.
@@ -878,14 +884,16 @@ at its lobby, the ammo paid.
 
   - **Lives must grow with the team.** Everyone dies about as often as
     they would alone, from one pool, so one life a boss starves a team of
-    four. [Proposed: every other boss, one for each player.]
+    four. Agreed: one for each player, every other floor (found on it, not
+    from its boss: a little kinder than the row, being there before the
+    boss, but only if it's found).
   - **Enemies' health can't much more than double** by floor 10: with all
     the levels, traps and the CRT you kill only about twice as fast.
   - **1.1 times the ammo needed is too little**: by floor 10 the average
     player runs dry on 73% of floors. Falling to 1.3, 30%; level at 1.5,
-    8%. [Proposed: 1.5 falling to 1.3, instead of the table's.]
+    8%. Agreed: 1.5 falling to 1.3.
   - **What level 3 costs** hardly changes the difficulty: choose it for
-    the choices it gives. [Proposed: two.]
+    the choices it gives. Agreed: two.
 - **Dying keeps your weapons and their levels** (decided 27 Dec 2026,
   replacing "dying, you lose your heavy weapon") [built]; it costs a shared life and a quarter of each ammo you carry (agreed 28
   Dec 2026), but you come back with at least a box's worth for each gun

@@ -311,6 +311,10 @@ made floors alike:
   weapons, their ammo) only for the classes in the team. Coffee and
   staples are the team's: one pickup, whoever takes it. The team
   is fixed once the lift goes up (28 Dec 2026), so place only theirs.
+- **Lives** (the user, 31 Dec 2026): on each even floor, one thing in the
+  supply room or the like, worth a life for each player in the team. Off
+  the main route, before the boss, never secret: the run's balance counts
+  on it being found (DESIGN.md, Runs, "The run's schedule").
 - **Enemies by team size** (agreed 28 Dec 2026, to tune in play) [built 28
   Dec 2026]: as many ordinary enemies again for each extra player, and 600
   more boss health for each (`health_per_player`, shared/bosses.py; it was
