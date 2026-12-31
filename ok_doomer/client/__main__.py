@@ -2,7 +2,8 @@
 join a game, your name). Straight in, for testing: a map path for
 single-player on it (--mode solo|coop|deathmatch; --loadout caretaker|it_guy|newb
 to start fully armed,
---level 2 or 3 with it), or --connect HOST:PORT."""
+--level 2 or 3 with it), a generated floor (--storey 1, --seed 41327 for that
+run's), or --connect HOST:PORT."""
 
 import argparse
 import logging
@@ -29,12 +30,13 @@ def main(argv: list[str] | None = None) -> int:
         help="solo, coop (alone, with classes) or deathmatch "
         "(default: solo; coop with a class's --loadout)",
     )
+    parser.add_argument("--storey", help="play this generated floor (1 or 2), no start screen")
     parser.add_argument("--name", help="your name (default: the last you used)")
     parser.add_argument("--config", type=Path, help="TOML file overriding client settings")
     parser.add_argument(
         "--seed",
         type=int,
-        help="with a map, the run's number, to play it again (default: by chance)",
+        help="with a map or --storey, the run's number, to play it again (default: by chance)",
     )
     parser.add_argument(
         "--loadout",
@@ -84,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    if args.map is None and not args.connect:
+    if args.map is None and args.storey is None and not args.connect:
         from ok_doomer.client.loading import boot
 
         display = boot(config)  # the window, and everything slow, a line for each
@@ -108,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     from ok_doomer.client.settings import load_name
     from ok_doomer.shared.mapfile import MapError, parse_map
     from ok_doomer.shared.modes import COOP, GAME_MODES, SOLO, supported_modes
+    from ok_doomer.shared.roles import ROLES
     from ok_doomer.shared.seeds import new_seed
     from ok_doomer.shared.world import ModeNotSupported
 
@@ -121,12 +124,16 @@ def main(argv: list[str] | None = None) -> int:
             password = args.password or os.environ.get(ENVIRONMENT) or None
             session = NetworkSession.join(host, int(port), name, not args.no_predict, password)
         else:
-            map_text = args.map.read_text(encoding="utf-8")
+            seed = new_seed() if args.seed is None else args.seed
+            if args.map:
+                map_text = args.map.read_text(encoding="utf-8")
+            else:
+                role = args.loadout if args.loadout in ROLES else None
+                map_text = _generated(seed, args.storey, args.mode, role)
             modes = supported_modes(parse_map(map_text))
             mode = args.mode or (modes[0] if modes else COOP.name)
             if not args.mode and mode == COOP.name and args.loadout in (None, "newb"):
                 mode = SOLO.name  # alone, there are no classes: unless asked for
-            seed = new_seed() if args.seed is None else args.seed
             session = LocalSession(map_text, name, mode, seed)
             if args.loadout is not None:
                 from ok_doomer.shared.roles import loadout
@@ -142,6 +149,20 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         session.close()
     return 0
+
+
+def _generated(seed: int, storey: str, mode: str | None, role: str | None) -> str:
+    """Run `seed`'s floor `storey`, stocked for playing it as `role` (None:
+    alone, or with --mode coop, for both classes)."""
+    from ok_doomer.shared.generator.floor import generate
+    from ok_doomer.shared.generator.schedule import SCHEDULE, Team
+    from ok_doomer.shared.mapfile import format_map
+
+    if storey not in SCHEDULE:
+        raise ValueError(f"no generated floor {storey!r} (there's {', '.join(SCHEDULE)})")
+    team = Team((role,)) if role else Team() if mode == "coop" else Team(())
+    logging.getLogger(__name__).info("run %d, floor %s", seed, storey)
+    return format_map(generate(seed, storey, team).game_map)
 
 
 if __name__ == "__main__":

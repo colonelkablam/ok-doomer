@@ -13,6 +13,7 @@ from ok_doomer.shared.generator.plan import (
     SUPPLY,
     Cell,
     Plan,
+    Room,
 )
 from ok_doomer.shared.mapfile import (
     AREA_CHARS,
@@ -26,6 +27,8 @@ from ok_doomer.shared.mapfile import (
     WASHROOM,
     GameMap,
     Thing,
+    format_map,
+    parse_map,
 )
 from ok_doomer.shared.mapfile import LOBBY as LOBBY_AREA
 from ok_doomer.shared.mapfile import OFFICE as OFFICE_AREA
@@ -61,16 +64,27 @@ class Sheet:
         self.ceiling, self.facing = grid(DEFAULT_CEILING), grid(DEFAULT_FACING)
         self.areas = grid(OFFICE_AREA)
         self.things: list[Thing] = []
+        self.used: set[Cell] = set()  # cells with something standing in them
+        # Desks a pass could lie on, within reach of the floor: whose room,
+        # and where; and where the boss stands (x, y, angle in degrees).
+        self.perches: list[tuple[Room, float, float]] = []
+        self.throne = (0.0, 0.0, 0)
 
-    def put(self, kind: str, x: float, y: float, angle: float = 0.0, **props: str) -> None:
-        """A thing at (x, y), its angle in degrees."""
-        self.things.append(Thing(kind, x, y, math.radians(angle % 360), tuple(props.items())))
+    def put(self, thing: str, x: float, y: float, angle: float = 0.0, **props: str) -> None:
+        """A thing at (x, y), its angle in degrees (as a map file has them:
+        with `at=`, for the parser to place). Rounded, to keep the text short:
+        it's sent to every client."""
+        turn = math.radians(round(angle) % 360)
+        self.things.append(Thing(thing, round(x, 2), round(y, 2), turn, tuple(props.items())))
 
     def game_map(self) -> GameMap:
+        """The map, as its text says: through the parser, which places the
+        things against walls and refuses what a map can't have."""
+
         def done(grid: list[list[int]]) -> tuple[tuple[int, ...], ...]:
             return tuple(tuple(row) for row in grid)
 
-        return GameMap(
+        drawn = GameMap(
             self.name,
             self.plan.width,
             self.plan.height,
@@ -82,6 +96,7 @@ class Sheet:
             done(self.areas),
             self.storey,
         )
+        return parse_map(format_map(drawn))
 
 
 def draw(plan: Plan, storey: str, name: str) -> Sheet:

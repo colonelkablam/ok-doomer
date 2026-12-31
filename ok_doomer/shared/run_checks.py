@@ -64,21 +64,18 @@ def check_run_floor(
 
 def _enemy_problems(world: World, state: State, from_lift: dict[Cell, int]) -> list[str]:
     out = []
-    # By what walks alike: bodies of a size reach the same places. From the
-    # enemy's side it's the same walk (no drops, no jumps).
-    start = world.map.things_of_type("coop_start")[0]
-    panels = open_panels(world, state)
-    reached = {}
-    for e in world.enemies:
-        size = (e.kind.radius, e.kind.height)
-        if e.kind.boss:
-            continue  # (he may be too big for a door: `_boss_problems`)
-        if size not in reached:
-            reached[size] = Walker(world, *size, falls=False).flood(
-                panels, start.x, start.y, jumps=False
-            )
+    # One flood for them all, by the biggest body there is. From the enemy's
+    # side it's the same walk (no drops, no jumps).
+    ordinary = [e for e in world.enemies if not e.kind.boss]  # (he: `_boss_problems`)
+    if ordinary:
+        start = world.map.things_of_type("coop_start")[0]
+        size = (max(e.kind.radius for e in ordinary), max(e.kind.height for e in ordinary))
+        spots = Walker(world, *size, falls=False).flood(
+            open_panels(world, state), start.x, start.y, jumps=False
+        )
+    for e in ordinary:
         where = f"the {e.type} at ({e.x:g}, {e.y:g})"
-        if not any(max(abs(e.x - x), abs(e.y - y)) <= SPACING for x, y, _ in reached[size]):
+        if not any(max(abs(e.x - x), abs(e.y - y)) <= SPACING for x, y, _ in spots):
             out.append(f"{where} can't walk to the lift")
         elif from_lift.get(cell_at(e.x, e.y), 0) < LIFT_CLEAR:
             out.append(f"{where} is within {LIFT_CLEAR} cells' walk of the lift")

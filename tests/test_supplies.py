@@ -62,9 +62,10 @@ def test_too_little_or_too_much_is_said_and_for_whom(ammo: str, who: str) -> Non
     assert "too much" in over and who in over
 
 
-def test_a_boss_floor_must_have_the_weapons_you_lose_by_dying() -> None:
-    for name in ("staple_gun", "nail_gun", "disk_drive"):
-        assert check_supplies(_floor1(without=name)) == [f"a boss's floor needs a {name}"]
+def test_a_floor_stocked_for_one_class_is_only_checked_for_it() -> None:
+    floor = _floor1(without="floppies")
+    assert check_supplies(floor, ["caretaker"]) == []
+    assert check_supplies(floor, ["it_guy"]) != [] and check_supplies(floor, []) == []
 
 
 def test_the_classes_charge_must_be_in_the_band_and_near_each_other() -> None:

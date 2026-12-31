@@ -18,7 +18,8 @@ the [built]/[planned] markers in GAME.md).
   a floor's laid out"; DESIGN.md, Runs). Its order: 1 the checker, a run's
   checks and seed (built); 2 corridors, rooms and doors, and a tool that
   draws floors, `python -m ok_doomer.client.floorplan --seed 1 --count 12`
-  (built); 3 furniture and lights; 4 enemies, boss, supplies; 5 into the
+  (built); 3 furniture and lights (built); 4 enemies, boss, supplies (built;
+  play one: `python -m ok_doomer.client --storey 1 --seed 5`); 5 into the
   runs; 6 floor 2; 7 scripted fights, benchmarks, the user's play. An internet
   server is wanted soon, its place not yet set (today: LAN, at home or
   over Tailscale). Parked: a mini-level to play on the boss's PC, till after

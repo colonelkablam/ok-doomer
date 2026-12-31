@@ -860,8 +860,13 @@ at its lobby, the ammo paid.
   A new weapon is off the main route, before the boss, never secret; the
   next floor's lobby has it for whoever missed it. Except floor 1's heavy
   (agreed 31 Dec 2026): in the first room on the way, as the ammo counts
-  on your having it. Floors 1 and 2 while in development: 290 and about 320
-  health of ordinary enemies for one player; the Sales Manager on both
+  on your having it. Floors 1 and 2 while in development [built:
+  `shared/generator/schedule.py`]: 450 and 480 health of ordinary enemies
+  for one player (6 Middle Managers, and 5 then 6 Office Drones). It was to
+  be 290, as on `floor1.map`, and about 320; but generated floors have
+  about three quarters more room than that map, so they'd have felt empty
+  (the user, 31 Dec 2026: more enemies, not smaller floors). The ammo goes
+  with it. The Sales Manager on both
   (the user: titles for the bosses come with the ten floors' rules). Secrets hold extras.
   Ammo is counted from the health of all that's on the floor, whatever
   you carry, so saving it pays. Health: about a full bar a player a floor,

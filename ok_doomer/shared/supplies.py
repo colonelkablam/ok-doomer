@@ -11,18 +11,22 @@ and splash are in the needs, which were measured, not worked out: scripted
 fights, where these gave each class about nine wins in ten.
 """
 
+from collections.abc import Collection
+
 from ok_doomer.shared.dispensers import charge_by_role
 from ok_doomer.shared.enemies import ENEMY_TYPES
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.roles import ROLES
-from ok_doomer.shared.weapons import AMMO_PICKUPS, STAPLE_GUN, WEAPONS
+from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS
 
 # The IT Guy needs more for a boss: it's frozen for 1 s in 7, so his
 # floppies there are only damage, and he has half the health to spend.
 BOSS_NEED = {"caretaker": 1.5, "it_guy": 2.0}
 # 100 charge did as much in a boss fight as 300 damage of ammo, for both.
 CHARGE_WORTH = 3
-MOST = 1.5  # times the need: more, and running out is never a worry
+# Times the need: more, and running out is never a worry. (The schedule's
+# most is 1.5, give or take: a box is worth 200, and can't be split.)
+MOST = 1.65
 CHARGE_BAND = (100, 250)  # each class's charge on a floor
 CHARGE_APART = 4 / 3  # neither class's more than this times the other's
 
@@ -53,18 +57,15 @@ def _heavy(role: str) -> list[str]:
     return [w for w in ROLES[role].weapons if WEAPONS[w].ammo]
 
 
-def check_supplies(game_map: GameMap) -> list[str]:
-    """What's wrong with a boss's floor's supplies, a sentence each. A floor
-    with no boss (the ground floor, a test room) isn't held to it."""
+def check_supplies(game_map: GameMap, roles: Collection[str] = tuple(ROLES)) -> list[str]:
+    """What's wrong with a boss's floor's supplies, a sentence each, for a
+    team of `roles` (a generated floor's stocked for its team alone). A
+    floor with no boss (the ground floor, a test room) isn't held to it."""
     kinds = [ENEMY_TYPES[t.type] for t in game_map.things if t.type in ENEMY_TYPES]
     if not any(k.boss for k in kinds):
         return []
     out = []
-    types = {t.type for t in game_map.things}
-    for name in (STAPLE_GUN.name, *(w for role in ROLES for w in _heavy(role))):
-        if name not in types:  # dying, you lose yours: you must find another
-            out.append(f"a boss's floor needs a {name}")
-    for role in ROLES:
+    for role in roles:
         want, have = need(game_map, role), supplied(game_map, role)
         if not want <= have <= want * MOST:
             few = "too little" if have < want else "too much"
@@ -73,10 +74,10 @@ def check_supplies(game_map: GameMap) -> list[str]:
                 f"should be {want:g} to {want * MOST:g}"
             )
     charge = charge_by_role(game_map)
-    each = [charge.get(role, 0) for role in ROLES]
+    each = [charge.get(role, 0) for role in roles]
     low, high = CHARGE_BAND
-    if min(each) < low or max(each) > high:
+    if each and (min(each) < low or max(each) > high):
         out.append(f"each class's charge should be {low} to {high}, not {each}")
-    elif max(each) > min(each) * CHARGE_APART:
+    elif each and max(each) > min(each) * CHARGE_APART:
         out.append(f"the classes' charge is too far apart: {each}")
     return out

@@ -298,8 +298,9 @@ handles, and the networking plan already sends the map to clients on join:
 the server generates a floor from a seed and sends it (or just the seed and
 generator version, if generation is deterministic).
 
-**How a floor's laid out** (agreed 31 Dec 2026) [1-4 built:
-`shared/generator/`, `generate(seed, storey)`; the rest planned]:
+**How a floor's laid out** (agreed 31 Dec 2026) [built:
+`shared/generator/`, `generate(seed, storey, team)`; floor 2's own look and
+power cut planned]:
 
 1. A plate of 36-40 x 24-28 cells, or on its side.
 2. The corridors first, two cells wide: a spine, an L, a T or a ring
@@ -312,9 +313,15 @@ generator version, if generation is deterministic).
    are the work area and a meeting room; then a break room, Gents and
    Ladies, a supply room and offices. Lobby doors slide; the work area and
    the break room are open doorways.
-5. Each is furnished by a function for its use, fitted to its size; the
-   floor's theme picks the mix.
-6. Enemies, the boss and supplies, by the run's schedule (DESIGN.md, Runs).
+5. Each is furnished by a function for its use, fitted to its size
+   (`furnish.py`). At most six pods of desks in the work area, partitions
+   past that: Macs are slow to draw. Cells by a doorway stay clear, and so
+   do pillars. The floor's theme picks the mix [planned].
+6. Enemies, the boss and supplies (`stock.py`), by the run's schedule
+   (`schedule.py`; DESIGN.md, Runs). Three Drones are in the boss's room;
+   the red pass is on an office's or the meeting room's table, a Manager by
+   it. The team changes only which weapons and boxes lie about: walls,
+   furniture and enemies are the same for the same seed.
 7. The checks above. Failed: again, from the next numbers; failed too often:
    `floor1.map`.
 
@@ -329,6 +336,15 @@ To look at some (`client/floorplan.py`; `--text` writes the map file too):
 ```bash
 python -m ok_doomer.client.floorplan --seed 1 --count 12 --out out/floors.png
 ```
+
+To play one (alone; `--loadout it_guy` for a class with its weapons):
+
+```bash
+python -m ok_doomer.client --storey 1 --seed 5
+```
+
+It takes a few seconds to start: 30 ms to make a floor, about 2 s to check it
+(measured on Claude's cloud machine, 31 Dec 2026).
 
 **B. Endless crawl**: an open map generated in chunks as players move, to a
 final boss. Much more work: the map stops being a fixed object (the renderer,
@@ -396,7 +412,7 @@ made floors alike:
   | **Has**: a box of its heavy ammo | nails 200 | floppies 200 |
   | and each point of charge | 3 | 3 |
 
-  What it has must be 1 to 1.5 times what it needs. (Floor 1: four
+  What it has must be 1 to 1.65 times what it needs. (`floor1.map`: four
   Managers, three Drones and a boss of 600. The Caretaker needs 1190, has
   six boxes and 100 charge: 1500. The IT Guy needs 1490, has seven and
   120: 1760.)
@@ -407,22 +423,23 @@ made floors alike:
     power on), the Caretaker's (`bin_clinical` 50 each). Each class 100
     to 250 a floor, neither more than a third above the other. Spread
     out; reachable from the floor (E within a cell, facing it).
-  - **Weapons**: a staple gun and both heavy weapons, where you arrive,
-    for anyone without (dying no longer costs you yours). Staples aren't
-    counted: they're the slack (a box or two).
+  - **Weapons**: only where the schedule puts them, now that dying doesn't
+    cost you yours (the checker asked for all three on every boss's floor
+    till 31 Dec 2026). Staples aren't counted: they're the slack (a box or
+    two).
   - **Where**: about a third of the boxes in or by the boss's room, the
     rest on the way. The IT Guy carries 25 floppies at most (1000), less
     than a boss of 600 needs, so some must be there.
-  - **Generated floors** (agreed 31 Dec 2026) [planned]: the schedule's
+  - **Generated floors** (agreed 31 Dec 2026) [built]: the schedule's
     figure (1.5 on floors 1 and 2) give or take 0.15, as a box is worth
-    200 and can't be split; so 1.5 is no longer the most. Only the team's
-    classes are counted and stocked. The weapons needn't be on every
-    boss's floor now that dying doesn't cost you yours: only where the
-    schedule puts them.
-  - **Health** (agreed 31 Dec 2026) [planned]: 140 a player on a floor: 100
+    200 and can't be split; so the checker's most is 1.65, not 1.5. Only
+    the team's classes are counted and stocked. Alone, the run picks one
+    heavy weapon; its ammo's counted without charge, which the Newb can't
+    use.
+  - **Health** (agreed 31 Dec 2026) [built]: 140 a player on a floor: 100
     round it, and the lobby's snack machine (40). `floor1.map` has 220, so
     this is harder: to tune in play.
-  - **The Newb, alone** [open]: he takes both classes' boxes and has no
+  - **The Newb, alone, on `floor1.map`** [open]: he takes both classes' boxes and has no
     charge. On floor 1 that's 2600 damage of ammo, against the 1190 (the
     Caretaker's count) to 1490 (the IT Guy's) he'd need: about twice, where
     the rule is 1 to 1.5. Left so till it's been played; if it's too easy,

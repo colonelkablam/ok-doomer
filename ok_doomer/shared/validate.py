@@ -33,7 +33,7 @@ Standard library only: the server, tools and the level generator use it.
 """
 
 import math
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field, replace
 
 from ok_doomer.shared import dispensers
@@ -44,6 +44,7 @@ from ok_doomer.shared.doors import LIFT, Door, door_walls
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.modes import COOP, SOLO, supported_modes
 from ok_doomer.shared.pickups import HEIGHT_REACH, REACH, Pickup
+from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.supplies import check_supplies
 from ok_doomer.shared.switches import POWER, USE_REACH, Switch
 from ok_doomer.shared.things import DM_SPAWN, EXIT
@@ -75,9 +76,13 @@ class State:
 
 
 def check_floor(
-    game_map: GameMap, config: SimConfig | None = None, mode: str = COOP.name
+    game_map: GameMap,
+    config: SimConfig | None = None,
+    mode: str = COOP.name,
+    roles: Collection[str] = tuple(ROLES),
 ) -> Report:
-    """Check a campaign floor, as `mode` plays it: see the module docstring."""
+    """Check a campaign floor, as `mode` plays it, stocked for a team of
+    `roles`: see the module docstring."""
     try:
         world = new_world(game_map, mode, config)
     except ModeNotSupported as e:
@@ -88,7 +93,7 @@ def check_floor(
     problems += _cut_off(world, spots)
     problems += out_of_reach(world.pickups, spots)
     if mode == COOP.name:  # (alone: no rule for it yet, LEVELS.md, "Supplies")
-        problems += check_supplies(world.map)
+        problems += check_supplies(world.map, roles)
     return Report(tuple(problems), frozenset(state.passes), state.power, _cells(spots))
 
 
