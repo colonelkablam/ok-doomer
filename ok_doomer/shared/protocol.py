@@ -62,7 +62,7 @@ from ok_doomer.shared.snapshot import BY_ID, POSITIONAL, Delta, Edit, Row, Rows,
 # with the versions, rather than half-work (version 1 servers sent no join
 # events: newer clients joined them and never heard who came and went).
 # tests/test_protocol.py pins schema_fingerprint() to each version.
-PROTOCOL_VERSION = 28
+PROTOCOL_VERSION = 29
 MAX_LINE = 1 << 20  # bytes: the longest line either side accepts (a map is ~20 KB)
 MAX_CHAT = 80  # characters in a chat message (the server cuts longer ones)
 # Reject reasons a client acts on (the rest it just shows).
@@ -441,6 +441,8 @@ def input_from_dict(d: dict[str, Any]) -> PlayerInput:
             values[name] = _bool(value)
         elif hint in (int, "int"):
             values[name] = _int(value)
+        elif hint in (str, "str"):
+            values[name] = _str(value)
         else:
             values[name] = _float(value)
     return PlayerInput(**values)
@@ -458,7 +460,6 @@ _ROW_FIELDS = (
     "dispensers",
     "projectiles",
     "enemies",
-    "loot",
 )
 
 

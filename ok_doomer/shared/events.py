@@ -152,9 +152,26 @@ class Died(Event):
 
 @dataclass(frozen=True, slots=True)
 class LifeGained(Event):
-    """A boss beaten: the team has a life more, `lives` now."""
+    """A player found a temp's contract: the team has `gained` lives more,
+    `lives` now."""
 
+    player_id: int
     lives: int
+    gained: int
+
+
+@dataclass(frozen=True, slots=True)
+class TokensGained(Event):
+    """A boss beaten: everyone has an upgrade token more (shared/tokens.py)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Upgraded(Event):
+    """A player spent tokens: `weapon` is at `level` now."""
+
+    player_id: int
+    weapon: str
+    level: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,7 +270,6 @@ class WeaponPickedUp(Event):
     player_id: int
     weapon: str
     became: str = ""
-    level: int = 1  # what it is now (a boss's drop, of one they had: one more)
 
 
 @dataclass(frozen=True, slots=True)

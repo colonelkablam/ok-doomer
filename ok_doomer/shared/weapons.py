@@ -256,7 +256,7 @@ DISK_DRIVE = register_weapon(
 )
 
 # Weapon levels (GAME.md, "Weapon levels"; agreed with the user 28 Dec
-# 2026): got from what bosses drop (shared/loot.py), kept for the run
+# 2026): bought with tokens (shared/tokens.py), kept for the run
 # (`PlayerState.levels`). What changes at each, on top of the one before.
 # Fists are never found, so stay as they are.
 MAX_LEVEL = 3

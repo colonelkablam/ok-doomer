@@ -99,6 +99,8 @@ class ControlsConfig:
     crouch: tuple[str, ...] = ("left ctrl", "c")
     use: tuple[str, ...] = ("e",)  # open and close doors; held, charge your special
     boost: tuple[str, ...] = ("q",)  # go berserk: your class's special
+    swap: tuple[str, ...] = ("r",)  # quick swap: tapped; held, puts the weapon in hand on it
+    upgrade: tuple[str, ...] = ("u",)  # what a token would do; again, spend it
     fire: tuple[str, ...] = ()  # keys that fire, as well as the left mouse button
     alt: tuple[str, ...] = ()  # keys for right-click's (block, shove), as well as the button
     # Weapon keys: the first picks the weapon in slot 1 (the mop, or your

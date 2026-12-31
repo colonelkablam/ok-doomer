@@ -7,7 +7,7 @@ without a display; Hud only keeps messages on screen for a while and draws.
 
 import dataclasses
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -56,10 +56,11 @@ from ok_doomer.shared.events import (
     PlayersHere,
     Refreshed,
     SwitchThrown,
+    TokensGained,
+    Upgraded,
     WeaponPickedUp,
 )
 from ok_doomer.shared.mapfile import GameMap
-from ok_doomer.shared.pickups import Loot
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.specials import BOOST_MIN
@@ -83,6 +84,7 @@ PERSONAL = (
     LiftNoPower,
     LiftCalled,
     WeaponPickedUp,
+    Upgraded,
 )
 
 
@@ -94,6 +96,9 @@ def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
     who = getattr(event, "player_id", None)
     if isinstance(event, PassPickedUp) and who != me:
         return f"{names.get(event.player_id, 'Someone')} got the {event.colour} pass"
+    if isinstance(event, LifeGained) and who != me:
+        name = names.get(event.player_id, "Someone")
+        return f"{name} got a temp's contract: {_more(event)}"
     if isinstance(event, PERSONAL) and who != me:
         return None
     if isinstance(event, PlayerLeft) and event.reason == "reconnected":
@@ -101,6 +106,11 @@ def news_for(event: Event, me: int, names: Mapping[int, str]) -> str | None:
     if isinstance(event, Died):
         return death_news(event, me)
     return message_for(event)
+
+
+def _more(event: LifeGained) -> str:
+    lives = "life" if event.gained == 1 else "lives"
+    return f"{event.gained} more {lives}, {event.lives} left"
 
 
 def death_news(event: Died, me: int) -> str:
@@ -183,13 +193,18 @@ def message_for(event: Event) -> str | None:
     if isinstance(event, WeaponPickedUp):
         if event.became:
             return f"You're {ROLES[event.became].title} now"
-        name = called(event.weapon, event.level)  # Nail gun II: goes through one into ...
+        name = called(event.weapon, 1)
+        return name[0].upper() + name[1:]
+    if isinstance(event, Upgraded):  # Nail gun II: goes through one into the next
+        name = called(event.weapon, event.level)
         about = at_level(event.weapon, event.level).blurb.lower()
-        return name[0].upper() + name[1:] + (f": {about}" if about else "")
+        return f"{name[0].upper()}{name[1:]}: {about}"
+    if isinstance(event, TokensGained):
+        return "The boss is beaten: an upgrade token each"
     if isinstance(event, DoorLocked):
         return f"You need the {event.lock} pass"
     if isinstance(event, LifeGained):
-        return f"A life for beating the boss: {event.lives} left"
+        return f"A temp's contract: {_more(event)}"
     if isinstance(event, SwitchThrown) and event.flag == "power":
         return "The power is back on"
     if isinstance(event, CubicleDoorUsed) and event.engaged:
@@ -314,15 +329,9 @@ def draw_boss_bar(
     pixels[left : left + round(width * min(1.0, recharge)), row : row + scale] = BOSS_FREEZE
 
 
-def draw_offer(pixels: U8Array, item: Loot | None, use_keys: str, scale: int = 1) -> None:
-    """Facing a weapon a boss left you: what it is, what it does, and how
-    to take it, over the middle of the view (it's on the floor, under it)."""
-    if item is None:
-        return
+def draw_offer(pixels: U8Array, lines: Sequence[str], scale: int = 1) -> None:
+    """What a token would do (client/upgrade.py), over the middle of the view."""
     w, h = pixels.shape
-    lines = [called(item.weapon, item.level).upper(), f"{use_keys}: TAKE IT"]
-    if blurb := at_level(item.weapon, item.level).blurb:
-        lines.insert(1, blurb)
     for i, line in enumerate(reversed(lines)):
         draw_text(pixels, line, FONT_5X7, w / 2, h * 2 // 5 - i * 9 * scale, scale)
 

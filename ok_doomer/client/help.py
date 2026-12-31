@@ -44,6 +44,8 @@ def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
         ("FIRE", fire),
         ("BLOCK / SHOVE", " / ".join(["RIGHT MOUSE", *(key_name(k) for k in c.alt)])),
         ("WEAPON", weapons),
+        ("QUICK SWAP", f"{_keys(c.swap) or '-'}  (HOLD: PUT WEAPON ON IT)"),
+        ("UPGRADE", f"{_keys(c.upgrade) or '-'}  (WITH A TOKEN)"),
         ("USE", _keys(c.use)),
         ("SPECIAL", f"{_keys(c.boost) or '-'}  (WITH {BOOST_MIN} CHARGE)"),
         ("CHARGE", f"HOLD {_keys(c.use) or '-'} AT A TAGGED THING"),
@@ -61,18 +63,22 @@ def control_lines(c: ControlsConfig) -> list[tuple[str, str]]:
     ]
 
 
+LINE = 8  # rows a line: they must all fit (tests/test_help.py)
+KEYS = 84  # columns from what it is to its keys
+
+
 def draw_help(pixels: U8Array, controls: ControlsConfig) -> None:
     """The game darkened; CONTROLS down the middle."""
     pixels[:] = COLORMAP[DARKEN][pixels]
     w, _ = pixels.shape
-    left = w // 2 - 100
+    left = w // 2 - 124
 
     def text(words: str, x: float, bottom: int, colour: int = NAME_COLOUR) -> None:
         draw_text(pixels, words, FONT_5X7, x, bottom, 1, panel=False, centre=False, colour=colour)
 
-    row = 22
+    row = 14
     text("CONTROLS", left, row)
     for what, keys in control_lines(controls):
-        row += 10
+        row += LINE
         text(what, left, row, DIM_COLOUR)
-        text(keys, left + 72, row)
+        text(keys, left + KEYS, row)

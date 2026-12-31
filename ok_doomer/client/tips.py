@@ -8,7 +8,8 @@
   once a game, as the next is;
 - holding a weapon with a right-click: what it does (block, shove), once
   for each;
-- a boss has left you weapons (shared/loot.py): take one with E;
+- there's a temp's contract on this floor (lives); once a floor;
+- you have a token to spend: the upgrade key; once a game;
 - beside a PC you can use (client/deskpc.py): tap E; once a game;
 - a class with enough charge to go berserk: press Q (your binding).
 
@@ -35,17 +36,18 @@ class Tips:
     special_keys: str  # "Q": how the help names the special's binding
     use_keys: str = "E"
     classes: bool = True  # are there classes (GameMode.classes)?
+    upgrade_keys: str = "U"
     said: set[str] = field(default_factory=set)  # by kind
 
     def arrive(self) -> None:
         """A new floor: what's said once a floor may be again."""
-        self.said -= {"power", "loot"}
+        self.said -= {"power", "contract"}
 
     def update(
-        self, game_map: GameMap, you: PlayerState | None, power: bool, loot: int = 0
+        self, game_map: GameMap, you: PlayerState | None, power: bool, contract: bool = False
     ) -> list[str]:
-        """The tips to say now, each once (see above); `loot`, how many
-        weapons a boss has left you. The campaign's:
+        """The tips to say now, each once (see above); `contract`: a
+        temp's contract is still lying on this floor. The campaign's:
         the game loop asks only there."""
         out: list[str] = []
 
@@ -58,9 +60,10 @@ class Tips:
             say("power", "POWER'S OFF: TURN IT ON TO USE THE LIFT")
         if you is None or you.dead:
             return out
-        if loot:
-            what = "WEAPONS: TAKE ONE" if loot > 1 else "A WEAPON: TAKE IT"
-            say("loot", f"THE BOSS LEFT YOU {what} WITH {self.use_keys}")
+        if contract:
+            say("contract", "FIND THE TEMP'S CONTRACT ON THIS FLOOR FOR MORE LIVES")
+        if you.tokens:
+            say("token", f"{self.upgrade_keys}: UPGRADE THE WEAPON IN YOUR HAND")
         if self.classes and you.role == NEWB and _near_class_weapon(game_map, you):
             weapons = (w for role in ROLES.values() for w in role.weapons[:1])
             names = " OR THE ".join(w.upper() for w in weapons)  # the signs name the classes

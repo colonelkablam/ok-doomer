@@ -311,7 +311,7 @@ made floors alike:
   weapons, their ammo) only for the classes in the team. Coffee and
   staples are the team's: one pickup, whoever takes it. The team
   is fixed once the lift goes up (28 Dec 2026), so place only theirs.
-- **Lives** (the user, 31 Dec 2026): on each even floor, one thing in the
+- **Lives** (the user, 31 Dec 2026): on each even floor, one `contract` in the
   supply room or the like, worth a life for each player in the team. Off
   the main route, before the boss, never secret: the run's balance counts
   on it being found (DESIGN.md, Runs, "The run's schedule").

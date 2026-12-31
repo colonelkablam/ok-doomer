@@ -31,6 +31,8 @@ turn_left = ["left"]
 turn_right = ["right"]
 jump = ["space"]
 crouch = ["left ctrl", "c"]
+swap = ["r"]           # tapped, your other weapon; held, puts this one on it
+upgrade = ["u"]        # what a token would do for this weapon; again, spend it
 # Toggles in the game (F11 / Alt+Enter, full screen, is fixed):
 help = ["f1"]          # the controls
 scoreboard = ["f2"]    # who's playing, top right

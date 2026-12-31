@@ -75,6 +75,9 @@ scoreboard (deathmatch: first to 10 frags); F3 the fps and network stats; the
 backquote key (`) a console of everything that happens. F1 lists the controls;
 all these keys can be rebound (`[controls]` in `client.example.toml`).
 Tap E at the boss's PC, once the power's on, to use it (Esc gets you up).
+R swaps between two weapons: hold it to put the one in your hand on it, tap
+it to switch. Beating a boss gives everyone an upgrade token: U shows what
+one would do for the weapon in your hand, U again spends it.
 T to chat: type, Enter sends it to everyone (Esc drops it). Dropped out of
 a game you joined, or left it? REJOIN on the start screen, under LAST GAME,
 puts you back where you were, for as long as its countdown runs (30 s), or in

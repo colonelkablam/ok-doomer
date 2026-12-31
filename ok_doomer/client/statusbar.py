@@ -131,6 +131,20 @@ def _lives(px: U8Array, lives: int) -> None:
     blit(px, mask, left, top, LOW if lives <= 1 else DIGITS, *px.shape)
 
 
+_COIN = ("..#..", ".#.#.", "#...#", "##.##", "##.##", ".###.")  # an arrow up, cut in it
+
+
+def _tokens(px: U8Array, tokens: int) -> None:
+    """Upgrade tokens to spend, in the top right corner of the window of
+    what they'd be spent on: a gold coin, and how many under it."""
+    middle = AMMO[1] - 5
+    for row, line in enumerate(_COIN):
+        for column, dot in enumerate(line):
+            if dot == "#":
+                px[middle - 2 + column, 5 + row] = CHARGING
+    _text(px, f"{tokens}", middle + 0.5, 13, small=True, colour=CHARGING)
+
+
 def portrait(look_code: str) -> U8Array:
     """Your face, [column][row], GRID pixels square, on the windows' black."""
     c = Canvas()
@@ -199,6 +213,8 @@ class StatusBar:
             _number(px, AMMO, f"{ammo}", weapon.ammo.upper() + level, DIGITS)
         else:  # nothing in hand, or it takes none (the mop, fists)
             _number(px, AMMO, "--", you.weapon.upper() + level if level else "AMMO", GREYED)
+        if you.tokens:
+            _tokens(px, you.tokens)
         _well(px, *PASSES)
         for i, colour in enumerate(PASS_ORDER):
             x = card_left(i)

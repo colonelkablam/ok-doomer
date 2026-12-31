@@ -89,6 +89,7 @@ def return_player(
         weapon=before.weapon,
         ammo=dict(before.ammo),
         levels=dict(before.levels),
+        tokens=before.tokens,
         charge=before.charge,
         boosting=before.boosting,
     )
@@ -96,9 +97,6 @@ def return_player(
     for had in (*(d.used for d in world.dispensers), *(p.had for p in world.pickups)):
         if before.id in had:
             had[player_id] = had.pop(before.id)
-    for item in world.loot:  # what a boss left them, still theirs
-        if item.owner == before.id:
-            item.owner = player_id
     if before.dead:
         come_back(player, world.config.combat.death_ammo)
     if before.dead or moved:
@@ -165,6 +163,7 @@ def arrive_on_floor(world: World, map_text: str) -> World:
         player.charge, player.boosting = before.charge, before.boosting  # the special, kept
         player.weapons, player.weapon = before.weapons, before.weapon
         player.ammo, player.levels = dict(before.ammo), dict(before.levels)
+        player.tokens = before.tokens
     if in_run(arrived) and GAME_MODES[world.mode].enemies:
         reinforce(arrived, len(world.players) - 1)
     return arrived

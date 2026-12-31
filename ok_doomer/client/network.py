@@ -47,6 +47,7 @@ from ok_doomer.client.session import (
     Wave,
     blast_sprites,
     charge_tags,
+    contract_left,
     ease_eye,
     fighting_boss,
     lying_pickups,
@@ -79,7 +80,6 @@ from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.mirror import WorldMirror
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.password import derive, proof
-from ok_doomer.shared.pickups import Loot
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.prediction import Predictor
 from ok_doomer.shared.protocol import (
@@ -566,7 +566,7 @@ class NetworkSession:
         for gone in set(self._gaits) - {e.id for e in world.enemies}:
             del self._gaits[gone]
         staples = self._staples() + self.standins.sprites()
-        lying = lying_pickups(world, self.mirror.player_id, self._clock)
+        lying = lying_pickups(world, self.mirror.player_id)
         tags = charge_tags(world, self.mirror.player_id, tag_name, TAG_POSES, self._clock)
         self._waves = [w for w in self._waves if not w.gone(self._clock)]
         rings = slam_rings(world, self._waves, self._clock)
@@ -638,8 +638,8 @@ class NetworkSession:
         left = me.ammo.get(weapon.ammo, 0) - unconfirmed
         self.standins.launch(world, self.mirror.player_id, camera, muzzle, weapon, left)
 
-    def loot(self) -> list[Loot]:
-        return [item for item in self.mirror.world.loot if item.owner == self.mirror.player_id]
+    def contract(self) -> bool:
+        return in_run(self.mirror.world) and contract_left(self.mirror.world)
 
     def weapon_ready_in(self) -> float:
         me = self.mirror.player

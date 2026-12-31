@@ -167,16 +167,18 @@ IT_GUY = register_role(
 )
 
 
-def loadout(player: PlayerState, role: str, classes: bool = True, level: int = 1) -> None:
+def loadout(
+    player: PlayerState, role: str, classes: bool = True, level: int = 1, tokens: int = 0
+) -> None:
     """For testing (the user, 23 Dec 2026: "go to level 1 fully loaded"):
     make a player `role` ("" the Newb) with every weapon they may hold (the
     class's and anyone's; without `classes`, the lot), all at `level`, full
-    ammo, health, coffee and charge. Single player only (`python -m
-    ok_doomer.client MAP --loadout ROLE --level N`): a server has no way to
+    ammo, health, coffee and charge, and `tokens`. Single player only (`python -m
+    ok_doomer.client MAP --loadout ROLE --level N --tokens N`): a server has no way to
     ask for it."""
     if role and role not in ROLES:
         raise ValueError(f"no such class {role!r} (one of: {', '.join(ROLES)})")
-    player.role = role
+    player.role, player.tokens = role, tokens
     weapons = BARE_HANDS
     for name in WEAPONS:
         if not classes or role_of(name) in (None, role or None):

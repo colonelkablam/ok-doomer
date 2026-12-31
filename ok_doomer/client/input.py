@@ -30,6 +30,8 @@ class Action(Enum):
     USE = "use"
     FIRE = "fire"
     BOOST = "boost"
+    SWAP = "swap"  # quick swap (client/quickswap.py makes it a weapon)
+    UPGRADE = "upgrade"  # (client/upgrade.py asks if you're sure)
     ALT = "alt"  # right-click: block (the keyboard), shove (the mop)
 
 
@@ -57,6 +59,7 @@ def compose_input(
         weapon=weapon,
         boost=Action.BOOST in actions,
         alt=Action.ALT in actions,
+        upgrade=Action.UPGRADE in actions,
     )
 
 
@@ -95,6 +98,7 @@ class KeyboardMouseInput:
         # The click that captures the mouse isn't a shot: fire waits for the
         # button to be let go first.
         self._fire_armed = False
+        self.swap = False  # as last polled: the quick swap key, held
 
     def set_captured(self, captured: bool) -> None:
         """Capture hides the cursor and reports raw mouse motion for mouse look."""
@@ -133,6 +137,7 @@ class KeyboardMouseInput:
             self._recentre()
         self.angle = turn(self.angle, actions, mouse_dx, real_dt, self.controls)
         self.pitch = look(self.pitch, mouse_dy, self.controls, self.pitch_limit)
+        self.swap = Action.SWAP in actions
         return compose_input(actions, self.angle, self.pitch, weapon)
 
     def _recentre(self) -> None:

@@ -1,0 +1,26 @@
+# A test room for the temp's contract (lives): not a floor of the building.
+# python -m ok_doomer.client maps/contract.map --loadout caretaker --tokens 5
+name: Contract Test
+storey: 2
+
+[walls]
+################
+#......#.......#
+#......#.......#
+#..............#
+#......#.......#
+#......#.......#
+################
+
+[things]
+coop_start  1.5   3.5   0
+exit        14.5  5.5   0
+contract    13.5  1.5   0
+drone       10.5  2.5   180
+drone       11.5  4.5   180
+drone       13.5  3.0   180
+manager     13.0  5.0   180
+dm_spawn    1.5   1.5   45
+dm_spawn    14.5  1.5   135
+dm_spawn    1.5   5.5   315
+dm_spawn    9.5   5.5   225

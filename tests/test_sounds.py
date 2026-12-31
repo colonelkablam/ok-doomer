@@ -504,7 +504,15 @@ def test_every_blow_and_pickup_the_soundscape_can_name_has_its_sound() -> None:
             assert call_for(e, attack) in SOUNDS
     for pickup in (*AMMO_PICKUPS, *PICKUP_EFFECTS):
         assert f"pickup_{pickup}" in SOUNDS
-    for name in ("hurt", "death", "pickup_weapon", "pickup_pass"):
+    for name in (
+        "hurt",
+        "death",
+        "pickup_weapon",
+        "pickup_pass",
+        "pickup_token",
+        "pickup_contract",
+        "upgrade",
+    ):
         assert name in SOUNDS
 
 

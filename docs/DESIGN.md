@@ -737,8 +737,7 @@ Choices still open are marked [open].
 restart, on the two floors there are. Lives count from the moment the lift
 leaves the ground floor, the team counted then: three, and one more for
 each player past the first (`lives_per_player`; the user, 28 Dec 2026).
-Dying on the ground floor takes none (it takes ammo, as anywhere), and a
-boss beaten there gives none. The last life lost ends the run for everyone, whoever's still standing; 8 s, then all are back on the
+Dying on the ground floor takes none (it takes ammo, as anywhere). The last life lost ends the run for everyone, whoever's still standing; 8 s, then all are back on the
 ground floor as Newbs with nothing, their looks kept. Reaching the top of
 what's built does the same. The server empty for `rejoin_seconds` (30)
 starts a new run too, its log counting down. A map that isn't one of the
@@ -790,10 +789,11 @@ at its lobby, the ammo paid.
   run's lost. The same rule alone or together (it replaces "the whole
   team dead", which alone was your first death). Three, one more for each
   player past the first, and one more for each boss beaten (agreed 28 Dec 2026; to tune in play).
-  **The boss's life goes** [planned; the user, 31 Dec 2026]: instead, each
+  **The boss's life is gone** [built; the user, 31 Dec 2026]: instead, each
   even floor (2, 4, 6, 8, 10) has lives to find, in its supply room or the
-  like: one thing, taken once for the team, worth one life for each player
-  in it. Off the main route, never secret. Why: "Tried on paper", below.
+  like: a temp's contract, taken once for the team, worth one life for each
+  player in the game then [the pickup built, `runs.gain_lives`; the floors
+  come with the generator]. Off the main route, never secret. Why: "Tried on paper", below.
 - **Alone: the Newb, and any weapon** (the user, 27 Dec 2026) [built 28 Dec
   2026: a mode of its own, `modes.SOLO`, never hosted; `--mode coop` with a
   map still plays alone with classes, for testing]. SINGLE
@@ -803,10 +803,10 @@ at its lobby, the ammo paid.
   for the run. The Newb has no special (agreed 28 Dec 2026; he has every
   weapon instead). [Open: his column in LEVELS.md, "Supplies", with no
   charge to count.]
-- **Finding a weapon again upgrades it** (the user, 27 Dec 2026), in both.
-  Three levels, changing how it behaves, not only its damage (agreed 28
+- **Weapons have levels** (the user, 27 Dec 2026), in both; bought with
+  tokens (30 Dec 2026; below). Three levels, changing how it behaves, not only its damage (agreed 28
   Dec 2026; what each does: GAME.md, "Weapon levels") [built 28 Dec 2026];
-  in co-op each player takes their own. What a level changes is data
+  What a level changes is data
   (`weapons.LEVELS`: fields replaced, each level on top of the last), and
   everything asks `at_level(name, level)` for the weapon as it is; a
   player's are `PlayerState.levels`, a shot carries its own
@@ -815,20 +815,12 @@ at its lobby, the ammo paid.
   off one wall), on the server and in the client's stand-ins. What an
   enemy's own move does to it (shoved into a wall, its blow blocked) waits
   in `World.aftermath` for the next tick's hits. Protocol 26.
-- **Solo: a boss offers two, you take one** (the user liked it, 28 Dec
-  2026). Alone you can hold every weapon, so the same number of pickups
-  would leave them all half upgraded: when a boss drops a weapon, two
-  lie there (new ones, or upgrades of what you hold), and taking one
-  removes the other. [built 28 Dec 2026, for both: `shared/loot.py`. The
-  drops are `World.loot`, each with its owner, sent in snapshots as they
-  come and go (the map's own pickups are a fixed list both ends know);
-  what's dropped is picked at random from what that player could use, less
-  what they have at level 3. Going up the lift leaves behind any not
-  taken; someone who rejoins still has theirs.]
-- **Co-op: a boss drops one for each player** (agreed 28 Dec 2026)
-  [built]: a weapon or an upgrade for their own class, theirs alone to
-  take, so nobody competes for it (they don't see each other's). One they
-  haven't got comes before an upgrade.
+- **A boss gives everyone a token** (the user, 30 Dec 2026) [built 31 Dec
+  2026: `shared/tokens.py`, `PlayerState.tokens`, protocol 29], in both,
+  replacing the weapons bosses dropped (one each in co-op, a choice of two
+  alone: built 28 Dec, taken out with `World.loot`). Level 2 costs one,
+  level 3 two. Those who'd dropped out get theirs too (`GameServer.tick`,
+  on `TokensGained`). How it's spent: GAME.md, "The whole set of weapons".
 - **The run's schedule** (the user, 27 Dec 2026): broad rules for which
   weapons, how much ammo, coffee and health each of the ten floors has;
   each floor generated to them as it's needed. Claude's proposal: about
@@ -912,7 +904,7 @@ at its lobby, the ammo paid.
   the 30 s before. Anyone else is refused, and told why. Those who go are
   kept (`departed`) till the run ends; back on a later floor, they start
   at its lobby with all they had. Everyone gone for 30 s still ends the
-  run. They miss what a boss leaves while they're away. The name is all
+  run. A boss beaten while they're away is a token for them too. The name is all
   that says who you are. A server started on a higher floor (`--storey`,
   for testing) lets anyone in until its first lift. Protocol 28.
 - **The lift on generated floors.** Today it goes when *everyone* is in

@@ -21,7 +21,7 @@ from ok_doomer.shared.doors import Door
 from ok_doomer.shared.enemies import Enemy, EnemyAttack
 from ok_doomer.shared.events import Event
 from ok_doomer.shared.mapfile import GameMap
-from ok_doomer.shared.pickups import Loot
+from ok_doomer.shared.pickups import CONTRACT
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.sim import door_panels, eye_height, obstacles_near
@@ -135,8 +135,8 @@ class GameSession(Protocol):
         ammo as last sent doesn't count them)."""
         ...
 
-    def loot(self) -> list[Loot]:
-        """The weapons a boss left for you (shared/loot.py)."""
+    def contract(self) -> bool:
+        """Is there a temp's contract (lives) still to find on this floor?"""
         ...
 
     def weapon_ready_in(self) -> float:
@@ -208,25 +208,22 @@ def static_sprites(world: World) -> list[SpriteInstance]:
     return [s for s in sprites_from_things(world.map) if s.name not in pickup_types]
 
 
-LOOT_TURN = 4.0  # seconds for a boss's drop to turn once round
-
-
-def lying_pickups(world: World, me: int, now: float = 0.0) -> list[SpriteInstance]:
+def lying_pickups(world: World, me: int) -> list[SpriteInstance]:
     """Pickups lying about, as player `me` sees them: a weapon stays for
     the next player (shared/pickups.py), but not for one who has it (the
     user, 20 Dec 2026): it's back if they lose it (deathmatch's death).
-    Nor a box of their class's ammo they've had.
-    And what a boss left for them (shared/loot.py), held or not,
-    turning by the clock (`now`) so they stand out."""
+    Nor a box of their class's ammo they've had."""
     you = world.players.get(me)
     have = set(held(you.weapons)) if you is not None else set()
-    turn = (now / LOOT_TURN) % 1.0 * math.tau
-    left = [SpriteInstance(i.weapon, i.x, i.y, i.z, turn) for i in world.loot if i.owner == me]
-    return left + [
+    return [
         SpriteInstance(p.type, p.x, p.y, p.z, p.angle)
         for p in world.pickups
         if not p.taken and p.weapon not in have and me not in p.had
     ]
+
+
+def contract_left(world: World) -> bool:
+    return any(p.type == CONTRACT and not p.taken for p in world.pickups)
 
 
 # Tags over charge sources (GAME.md, "Specials"): seen within TAG_RANGE

@@ -35,6 +35,7 @@ from ok_doomer.client.hud import (
 from ok_doomer.client.input import KeyboardMouseInput, compose_input
 from ok_doomer.client.pause import Leave, PauseMenu, Resume
 from ok_doomer.client.pixelart import FONT_5X7
+from ok_doomer.client.quickswap import QuickSwap
 from ok_doomer.client.render import MAX_PITCH, Renderer, make_frame_surface
 from ok_doomer.client.scoreboard import draw_round_over, draw_run_over, draw_scoreboard
 from ok_doomer.client.session import GameSession
@@ -42,9 +43,9 @@ from ok_doomer.client.settings import load_look
 from ok_doomer.client.soundscape import Soundscape
 from ok_doomer.client.statusbar import StatusBar
 from ok_doomer.client.tips import TIP_SECONDS, Tips
+from ok_doomer.client.upgrade import Upgrading
 from ok_doomer.client.viewmodel import HeldWeapon, muzzle
 from ok_doomer.shared.events import Fired, Hurt, Shoved
-from ok_doomer.shared.loot import in_reach
 from ok_doomer.shared.modes import GAME_MODES
 from ok_doomer.shared.weapons import WEAPONS, at_level, in_hand
 
@@ -113,7 +114,10 @@ def _play(
         " / ".join(key_name(k) for k in config.controls.boost) or "-",
         use_keys,
         GAME_MODES[session.mode()].classes,
+        " / ".join(key_name(k) for k in config.controls.upgrade) or "-",
     )
+    upgrading = Upgrading(tips.upgrade_keys)  # U: what a token would do; again, spend it
+    swap = QuickSwap()  # R: between two weapons (client/quickswap.py)
     campaign = GAME_MODES[session.mode()].runs  # tips are the campaign's only
     show_map = False
     show_scores = False  # F2: the scoreboard, top right (you can play with it up)
@@ -210,10 +214,19 @@ def _play(
         if desk_pc.using:  # at the boss's PC you stand still, facing as you were
             controls.angle, controls.pitch = view
             player_input = compose_input(frozenset(), *view)
+        now = pygame.time.get_ticks() / 1000.0
+        if chat.open or paused is not None or desk_pc.using:
+            swap.cancel()
+        else:
+            you = session.you()
+            take = swap.update(now, controls.swap, you, other=player_input.weapon > 0)
+            buy = campaign and upgrading.update(now, player_input.upgrade, you)
+            player_input = replace(player_input, take=take, upgrade=buy)
+            if said := swap.news():
+                hud.say(said, now)
         if (paused is not None) != was_paused:  # the sound stops with the game
             was_paused = paused is not None
             audio.pause(was_paused)
-        now = pygame.time.get_ticks() / 1000.0
         floor = session.game_map
         if paused is not None and session.solo():
             events = []  # paused: no inputs sent, so its server doesn't tick
@@ -260,7 +273,7 @@ def _play(
         camera = session.camera(controls.angle + turn, controls.pitch + lift)
         alive = you is not None and not you.dead
         if campaign:
-            for tip in tips.update(session.game_map, you, session.power(), len(session.loot())):
+            for tip in tips.update(session.game_map, you, session.power(), session.contract()):
                 hud.say(tip, now, TIP_SECONDS)
         bob.update(
             camera.x,
@@ -325,8 +338,7 @@ def _play(
         if show_ai:
             automap.draw_enemies(scene, camera.x, camera.y, session.enemy_views())
         hud.draw_frame(scene, now, rc.message_scale)  # over the map too
-        if you is not None:
-            draw_offer(scene, in_reach(session.loot(), you), use_keys, rc.message_scale)
+        draw_offer(scene, upgrading.lines(now, you), rc.message_scale)
         draw_boss_bar(scene, session.boss(), rc.message_scale, session.boss_recharge())
         over_in = session.round_over_in()  # between deathmatch rounds, or runs
         respawn_in = session.respawn_in()

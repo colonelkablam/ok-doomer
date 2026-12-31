@@ -2,7 +2,7 @@
 and the next one's start, on the start floor (shared/runs.py, and the
 server's part in it)."""
 
-from ok_doomer.client.hud import message_for
+from ok_doomer.client.hud import message_for, news_for
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
 from ok_doomer.shared.building import floor_map_text
@@ -24,11 +24,24 @@ from ok_doomer.shared.protocol import (
 )
 from ok_doomer.shared.runs import in_run
 from ok_doomer.shared.sim import RIDE_SECONDS, step
-from ok_doomer.shared.spawn import arrive_on_floor
+from ok_doomer.shared.spawn import arrive_on_floor, spawn_player
 from ok_doomer.shared.world import new_world
 
 SIM = SimConfig(combat=CombatConfig(respawn_seconds=0.1, intermission_seconds=0.5))
 OVER = 30  # ticks
+CONTRACT_ROOM = """\
+storey: 2
+
+[walls]
+##########
+#........#
+##########
+
+[things]
+coop_start 1.5 1.5 0
+exit 8.5 1.5 0
+contract 4.5 1.5 0
+"""
 
 
 def _server(storey: str = "1", **config: object) -> GameServer:
@@ -137,16 +150,31 @@ def test_a_life_more_for_each_player_past_the_first() -> None:
     assert server.world.map.storey == "1" and server.world.lives == 6
 
 
-def test_a_boss_beaten_is_a_life_more() -> None:
+def test_a_temps_contract_is_a_life_for_each_player_there() -> None:
+    for players, more in ((1, "1 more life, 4 left"), (3, "3 more lives, 6 left")):
+        world = new_world(parse_map(CONTRACT_ROOM), "coop", SIM)
+        for i in range(players):
+            spawn_player(world, i + 1, f"p{i + 1}")
+        world.players[1].x = 4.5
+        for _ in range(3):  # once
+            step(world, {})
+        assert world.lives == 3 + players
+        gained = [e for e in world.events if isinstance(e, LifeGained)]
+        assert [message_for(e) for e in gained] == [f"A temp's contract: {more}"]
+        assert news_for(gained[0], 2, {1: "Ann"}) == f"Ann got a temp's contract: {more}"
+
+
+def test_a_contract_is_left_where_lives_dont_count() -> None:
+    world = new_world(parse_map(CONTRACT_ROOM.replace("storey: 2", "storey: G")), "coop", SIM)
+    spawn_player(world, 1, "ann").x = 4.5
+    step(world, {})
+    assert world.lives == 3 and not world.pickups[0].taken
+
+
+def test_a_boss_beaten_gives_no_life() -> None:
     world = new_world(parse_map(floor_map_text("1")), "coop", SIM)
-    drone = next(e for e in world.enemies if not e.kind.boss)
-    boss = next(e for e in world.enemies if e.kind.boss)
-    hurt_enemy(world, drone, 10_000)
+    hurt_enemy(world, next(e for e in world.enemies if e.kind.boss), 10_000)
     assert world.lives == 3
-    hurt_enemy(world, boss, 10_000)
-    assert world.lives == 4
-    gained = [e for e in world.events if isinstance(e, LifeGained)]
-    assert [message_for(e) for e in gained] == ["A life for beating the boss: 4 left"]
 
 
 def test_the_top_reached_starts_a_new_run_too() -> None:

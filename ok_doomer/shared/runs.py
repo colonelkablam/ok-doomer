@@ -4,7 +4,8 @@ A run starts as the lift leaves the start floor, and ends with the team out
 of lives, or at the top of what's built. The team shares its lives
 (`World.lives`: three, and one for each player past the first, counted as
 the lift leaves): each death takes one, and with none left the run's lost,
-whoever's still standing; a boss beaten gives one. On the start floor, before the
+whoever's still standing; a temp's contract found on a floor (a pickup)
+gives one for each player. On the start floor, before the
 run, neither counts. Over, everyone stops where they are (`World.over_until`,
 as between deathmatch rounds) and the server then starts the next run
 (server/game.py): the start floor again, everyone new to it
@@ -41,11 +42,11 @@ def lose_life(world: World) -> None:
             _end(world)
 
 
-def gain_life(world: World) -> None:
-    """A boss is beaten."""
-    if in_run(world) and world.over_until < 0:
-        world.lives += 1
-        world.events.append(LifeGained(world.tick, world.lives))
+def gain_lives(world: World, player_id: int) -> None:
+    """`player_id` found a temp's contract: a life for each player there is."""
+    gained = len(world.players)
+    world.lives += gained
+    world.events.append(LifeGained(world.tick, player_id, world.lives, gained))
 
 
 def check_run(world: World) -> None:

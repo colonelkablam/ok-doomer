@@ -1,35 +1,26 @@
-"""Weapon levels (weapons.LEVELS) and what bosses leave (shared/loot.py):
+"""Weapon levels (weapons.LEVELS; bought with tokens: test_tokens.py):
 GAME.md, "Weapon levels"."""
 
 import math
-import random
 from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from ok_doomer.client.hud import draw_offer, message_for
 from ok_doomer.client.local import LocalSession
-from ok_doomer.client.session import lying_pickups
 from ok_doomer.client.statusbar import StatusBar
-from ok_doomer.client.tips import Tips
 from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.building import floor_map_text
 from ok_doomer.shared.combat import hurt_enemy
 from ok_doomer.shared.enemies import MEMO, Enemy
-from ok_doomer.shared.events import EnemyHurt, Event, Exploded, Fired, Hurt, WeaponPickedUp
-from ok_doomer.shared.loot import LOOT_REACH, in_reach, offers
+from ok_doomer.shared.events import EnemyHurt, Event, Exploded, Fired, Hurt
 from ok_doomer.shared.mapfile import parse_map
-from ok_doomer.shared.pickups import Loot
 from ok_doomer.shared.player import PlayerInput, PlayerState
 from ok_doomer.shared.projectiles import throw
-from ok_doomer.shared.roles import loadout
 from ok_doomer.shared.sim import step
-from ok_doomer.shared.snapshot import apply, capture
-from ok_doomer.shared.spawn import arrive_on_floor, return_player, spawn_player
+from ok_doomer.shared.spawn import spawn_player
 from ok_doomer.shared.weapons import (
-    DISK_DRIVE,
     LEVELS,
     MAX_LEVEL,
     STAPLE_GUN,
@@ -237,101 +228,10 @@ def test_a_blocked_blow_freezes_the_striker_not_a_boss(level: int) -> None:
         assert ("crashed" in goals) == freezes
 
 
-# -- what a boss leaves -------------------------------------------------------------
-
-
 def _player(
     role: str = "", weapons: str = "fists", levels: dict[str, int] | None = None
 ) -> PlayerState:
     return PlayerState(1, "ann", 0, 0, 0, 0, role=role, weapons=weapons, levels=levels or {})
-
-
-def _offers(player: PlayerState, classes: bool) -> set[tuple[str, ...]]:
-    return {tuple(sorted(offers(player, classes, random.Random(i)))) for i in range(60)}
-
-
-def test_alone_two_different_of_all_you_could_have() -> None:
-    all_of_them = "fists,staple_gun,mop,keyboard,nail_gun,disk_drive"
-    seen = _offers(_player(weapons=all_of_them), classes=False)
-    assert len(seen) == 10 and all(len(set(o)) == 2 for o in seen)  # every pair of the five
-    one_left = {name: 3 for name in LEVELS if name != "mop"}
-    assert _offers(_player(weapons=all_of_them, levels=one_left), False) == {("mop",)}
-    assert _offers(_player(weapons=all_of_them, levels={**one_left, "mop": 3}), False) == {()}
-
-
-def test_together_one_for_your_own_class_a_new_one_first() -> None:
-    has_two = _player("caretaker", "fists,mop,staple_gun")
-    assert _offers(has_two, classes=True) == {("nail_gun",)}
-    has_all = _player("it_guy", "fists,keyboard,staple_gun,disk_drive", {"keyboard": 3})
-    assert _offers(has_all, True) == {("staple_gun",), ("disk_drive",)}
-
-
-def _beaten(mode: str = "solo", players: int = 1) -> World:
-    world = new_world(parse_map(floor_map_text("1")), mode, seed=3)
-    for i in range(players):
-        p = spawn_player(world, i + 1, f"p{i + 1}")
-        loadout(p, "caretaker" if i == 0 and mode == "coop" else "", mode == "coop")
-    boss = next(e for e in world.enemies if e.kind.boss)
-    hurt_enemy(world, boss, 10_000, by=1)
-    drain_events(world)
-    return world
-
-
-def _face(player: PlayerState, item: Loot) -> None:
-    player.x, player.y, player.z, player.angle = item.x - 0.6, item.y, item.z, 0.0
-
-
-def test_you_take_one_with_e_and_the_other_goes() -> None:
-    world = _beaten()
-    ann = world.players[1]
-    mine = list(world.loot)
-    assert len(mine) == 2 and all(i.level == 2 for i in mine)
-    boss = next(e for e in world.enemies if e.kind.boss)
-    assert all(0.3 < math.dist((i.x, i.y), (boss.x, boss.y)) < 1 for i in mine)  # not on the pass
-    _face(ann, mine[0])
-    step(world, {1: PlayerInput()})  # over it, by itself, nothing happens
-    assert len(world.loot) == 2
-    step(world, {1: PlayerInput(use=True)})
-    assert not world.loot and ann.levels == {mine[0].weapon: 2} and ann.weapon == mine[0].weapon
-    got = [e for e in world.events if isinstance(e, WeaponPickedUp)]
-    assert [(e.weapon, e.level) for e in got] == [(mine[0].weapon, 2)]
-    said = message_for(got[0])
-    assert said is not None and " II: " in said
-
-
-def test_nobody_takes_or_sees_anothers() -> None:
-    world = _beaten("coop", players=2)
-    ann, bob = world.players[1], world.players[2]
-    assert sorted(i.owner for i in world.loot) == [1, 2]
-    hers = next(i for i in world.loot if i.owner == 1)
-    _face(bob, hers)
-    assert in_reach([hers], bob) is None
-    drawn = [(s.x, s.y) for s in lying_pickups(world, ann.id)]
-    his = next(i for i in world.loot if i.owner == 2)
-    assert (hers.x, hers.y) in drawn and (his.x, his.y) not in drawn
-
-
-def test_you_must_be_near_it_facing_it_and_alive() -> None:
-    ann, item = _player(), Loot(9, 1, "mop", 1, 0.8, 0.0, 0.0)
-    assert in_reach([item], ann) is item
-    beside = Loot(10, 1, "keyboard", 1, 0.6, 0.6, 0.0)
-    assert in_reach([beside, item], ann) is item  # the one you look at
-    ann.angle = math.pi
-    assert in_reach([item], ann) is None
-    ann.angle, ann.x = 0.0, 0.7 - LOOT_REACH
-    assert in_reach([item], ann) is None
-    ann.x, ann.respawn_at = 0.0, 99
-    assert in_reach([item], ann) is None
-
-
-def test_a_weapon_you_havent_got_comes_with_its_ammo_at_level_one() -> None:
-    world = _world()
-    world.loot = [Loot(9, 1, "disk_drive", 1, 2.2, 2.5, 0.0)]
-    _play(world, 1)
-    step(world, {1: PlayerInput(use=True)})
-    ann = world.players[1]
-    assert ann.weapon == "disk_drive" and ann.ammo["floppies"] == DISK_DRIVE.given
-    assert not ann.levels
 
 
 def test_one_lying_about_never_raises_a_level() -> None:
@@ -340,33 +240,7 @@ def test_one_lying_about_never_raises_a_level() -> None:
     assert world.players[1].levels == {"mop": 2}
 
 
-def test_levels_last_through_the_lift_and_leaving() -> None:
-    world = _beaten()
-    ann = world.players[1]
-    ann.levels = {"mop": 3}
-    assert arrive_on_floor(world, floor_map_text("1")).players[1].levels == {"mop": 3}
-    del world.players[1]
-    back = return_player(world, 7, ann)
-    assert back.levels == {"mop": 3} and {i.owner for i in world.loot} == {7}
-
-
-def test_loot_and_levels_reach_the_client() -> None:
-    world = _beaten()
-    world.players[1].levels = {"mop": 2}
-    client = new_world(parse_map(floor_map_text("1")), "solo")
-    apply(client, capture(world))
-    assert client.loot == world.loot and client.players[1].levels == {"mop": 2}
-
-
 # -- what you see -------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", list(LEVELS))
-def test_whats_offered_fits_the_view(name: str) -> None:
-    for level in range(1, MAX_LEVEL + 1):
-        px = np.zeros((320, 168), np.uint8)
-        draw_offer(px, Loot(1, 1, name, level, 0, 0, 0), "E")
-        assert px.any() and not px[:2].any() and not px[-2:].any()
 
 
 def test_the_status_bar_shows_the_level() -> None:
@@ -381,15 +255,6 @@ def test_the_status_bar_shows_the_level() -> None:
 
     for weapon in LEVELS:
         assert len({drawn(weapon, level).tobytes() for level in (1, 2, 3)}) == 3
-
-
-def test_youre_told_how_to_take_them() -> None:
-    tips = Tips("Q")
-    game_map = parse_map(ROOM)
-    assert tips.update(game_map, _player(), True, 2) == [
-        "THE BOSS LEFT YOU WEAPONS: TAKE ONE WITH E"
-    ]
-    assert not tips.update(game_map, _player(), True, 2)
 
 
 @pytest.mark.parametrize("weapon", ["staple_gun", "nail_gun"])

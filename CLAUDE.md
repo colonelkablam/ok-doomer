@@ -15,7 +15,8 @@ the [built]/[planned] markers in GAME.md).
   Dec 2026 (DESIGN.md, "Runs"), on the floors there are, a step at a time:
   shared lives and dying [built]; solo as the Newb [built]; upgrades and
   boss drops [built]; co-op (joining only on the ground floor, enemies by
-  team size) [built]. Left: the user playing it, then its pull request. Next, per
+  team size) [built]; upgrade tokens (U), quick swap (R) and lives found on
+  floors, not from bosses [built 31 Dec 2026]. Left: the user playing it, then its pull request. Next, per
   the roadmap (re-planned with the user 25 and 28 Dec 2026):
   `claude/generator` (7, 0.9: floors 1-10 generated, 1-2
   while in development, each ending at a boss from the template;

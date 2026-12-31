@@ -45,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
         default=1,
         help="with --loadout, the level of every weapon",
     )
+    parser.add_argument(
+        "--tokens", type=int, default=0, help="with --loadout, upgrade tokens to spend"
+    )
     parser.add_argument("--connect", metavar="HOST:PORT", help="join a server instead")
     parser.add_argument(
         "--password",
@@ -123,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
                 from ok_doomer.shared.roles import loadout
 
                 role = "" if args.loadout == "newb" else args.loadout
-                loadout(session.player, role, GAME_MODES[mode].classes, args.level)
+                loadout(session.player, role, GAME_MODES[mode].classes, args.level, args.tokens)
     except (OSError, MapError, ConfigError, ModeNotSupported, JoinFailed, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

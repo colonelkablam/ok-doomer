@@ -26,16 +26,13 @@ from ok_doomer.shared.events import (
     MatchStarted,
     MatchWon,
 )
-from ok_doomer.shared.loot import next_level, offers
-from ok_doomer.shared.modes import DEATHMATCH, GAME_MODES
-from ok_doomer.shared.pickups import Loot
+from ok_doomer.shared.modes import DEATHMATCH
 from ok_doomer.shared.player import PlayerState
 from ok_doomer.shared.roles import come_back, equip, max_health
-from ok_doomer.shared.rounding import kept
-from ok_doomer.shared.runs import gain_life, lose_life, run_over
-from ok_doomer.shared.sim import obstacles_near
+from ok_doomer.shared.runs import lose_life, run_over
 from ok_doomer.shared.spawn import place_player
 from ok_doomer.shared.specials import stop
+from ok_doomer.shared.tokens import give_tokens
 from ok_doomer.shared.weapons import GUARD_ARC, WEAPONS
 from ok_doomer.shared.world import World, place_drops
 
@@ -110,8 +107,7 @@ def hurt_enemy(
         world.events.append(EnemyDied(world.tick, victim.id, victim.type, by))
         _drop(world, victim)
         if victim.kind.boss:
-            gain_life(world)
-            _drop_loot(world, victim)
+            give_tokens(world)
 
 
 def _drop(world: World, victim: Enemy) -> None:
@@ -120,43 +116,6 @@ def _drop(world: World, victim: Enemy) -> None:
     if pickup_id is not None:
         place_drops(world)
         world.pickups[pickup_id].taken = False
-
-
-LOOT_OUT = 0.7  # cells from the body each lies (two: either side)
-
-
-def _drop_loot(world: World, boss: Enemy) -> None:
-    """A weapon for each player (alone, a choice of two: shared/loot.py),
-    on the floor by its body, where there's room."""
-    classes = GAME_MODES[world.mode].classes
-    players = sorted(world.players.values(), key=lambda p: p.id)
-    left = [(player, name) for player in players for name in offers(player, classes, world.rng)]
-    for (player, name), (x, y) in zip(left, _beside(world, boss, len(left)), strict=True):
-        level = next_level(player.weapons, player.levels, name)
-        z = world.map.floor_at(x, y)
-        world.loot.append(Loot(world.next_id, player.id, name, level, x, y, z))
-        world.next_id += 1
-
-
-def _beside(world: World, body: Enemy, count: int) -> list[tuple[float, float]]:
-    """`count` spots evenly round a body, LOOT_OUT from it, turned till
-    they're all clear; nowhere clear: nearer, and then on it."""
-    floor = world.map.floor_at(body.x, body.y)
-
-    def clear(x: float, y: float) -> bool:
-        half = (x + body.x) / 2, (y + body.y) / 2
-        flat = all(world.map.floor_at(*at) == floor for at in ((x, y), half))
-        return flat and not obstacles_near(world, x, y, 0.15)
-
-    for out in (LOOT_OUT, LOOT_OUT / 2):
-        for turn in range(8):
-            ways = [math.tau * (turn / 8 + i / count) for i in range(count)]
-            spots = [
-                (kept(body.x + math.cos(a) * out), kept(body.y + math.sin(a) * out)) for a in ways
-            ]
-            if all(clear(x, y) for x, y in spots):
-                return spots
-    return [(kept(body.x), kept(body.y))] * count
 
 
 def strike(

@@ -38,7 +38,14 @@ from ok_doomer.shared.building import (
     floor_name,
 )
 from ok_doomer.shared.combat import check_match, respawn_due
-from ok_doomer.shared.events import Chat, Event, LevelComplete, PlayerJoined, PlayerLeft
+from ok_doomer.shared.events import (
+    Chat,
+    Event,
+    LevelComplete,
+    PlayerJoined,
+    PlayerLeft,
+    TokensGained,
+)
 from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.looks import random_look
 from ok_doomer.shared.mapfile import parse_map
@@ -145,6 +152,8 @@ def merge_inputs(earlier: Input, later: Input) -> Input:
         jump=a.jump or b.jump,
         fire=a.fire or b.fire,
         weapon=b.weapon or a.weapon,
+        upgrade=a.upgrade or b.upgrade,
+        take=b.take or a.take,
     )
     return Input(later.seq, merged)
 
@@ -384,6 +393,9 @@ class GameServer:
         if not run_over(self.world):
             think(self.world, self.world.events)  # enemies take in the tick (shared/ai.py)
         events = drain_events(self.world)
+        if any(isinstance(e, TokensGained) for e in events):  # theirs too, for when they're back
+            for gone in self.departed.values():
+                gone.state.tokens += 1
         arrived = next(
             (e.next_floor for e in events if isinstance(e, LevelComplete) and e.next_floor), None
         )

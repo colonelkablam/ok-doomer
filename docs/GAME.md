@@ -425,7 +425,7 @@ staples is. (Damage a second: the staple gun 11, the mop and the keyboard 25.)
 
 ### Weapon levels [built 28 Dec 2026]
 
-Agreed (the user, 28 Dec 2026): a weapon found again goes up a level, to
+Agreed (the user, 28 Dec 2026): a weapon goes up in levels, to
 three, and a level changes how it behaves, not only its damage. Drafted by
 Claude, approved by the user as it stands; not yet played:
 
@@ -441,20 +441,11 @@ Claude, approved by the user as it stands; not yet played:
 - Each is meant to sharpen what the weapon's for: the Caretaker's own
   crowds, close in; the IT Guy's own control. None needs more ammo.
 - Kept for the run, through dying and the lift; a new run starts at 1.
-- **What counts as finding it again**: a boss's drop, or one placed as an
-  upgrade. A plain one lying on a floor only gives the weapon to someone
-  without it. Otherwise floor 1's staple gun would be a free level for
-  everyone who brought theirs up the lift.
-- At level 3 already: a boss doesn't offer it.
-- How many: a class has three weapons to raise, so 6 levels, plus its heavy
-  weapon to find; about one a floor over ten floors gets there. Alone,
-  five weapons take 10 levels, so with one pick a boss you finish some and
-  not others.
+- **How they go up**: with upgrade tokens ("The whole set of weapons",
+  below) [built 31 Dec 2026]. Until then bosses dropped weapons, and one
+  found again was a level more. One lying on a floor never raises a level.
 - Shown on the status bar by the ammo, as STAPLES II (a melee weapon, which
   takes none: MOP II).
-- **Taking one**: what a boss leaves turns slowly by its body. Look at it
-  close up and the screen says what it is and does; E takes it. Not by
-  walking over it, as other pickups are: alone, that would choose for you.
 - In scripted fights (standing still, aim perfect; 8 of each, 40 for the
   disk drive against managers) every weapon kills sooner at each level. Ten
   Drones, seconds at levels 1, 2, 3: staple gun 26, 19, 13; nail gun 8.7,
@@ -463,7 +454,7 @@ Claude, approved by the user as it stands; not yet played:
   Drones bunched up.
 - To try them: `--loadout CLASS --level 2` (or 3), with a map.
 
-### The whole set of weapons [planned, 31 Dec 2026; no more built till the run's worked out]
+### The whole set of weapons [planned, 31 Dec 2026; tokens and quick swap built]
 
 Worked out with the user, 30-31 Dec 2026, for three classes: the Caretaker
 (tank), the IT Guy (mage) and, after the generator, **the Tea Trolley**
@@ -517,21 +508,25 @@ differently; everyone's are the basics anyone may need.
   and one trap a run, from any class, picked at random by the run (31 Dec
   2026).
 
-**Upgrade tokens** (the user's idea, 30 Dec 2026) replace the weapons a
-boss leaves (built 28 Dec 2026, there till this is): one for each player,
-spent on the weapon in hand with **U** (the screen says what it would do),
-or kept for one you haven't found yet. Kept through dying and the lift,
+**Upgrade tokens** (the user's idea, 30 Dec 2026) [built 31 Dec 2026:
+`shared/tokens.py`, `client/upgrade.py`]: a boss beaten gives each player
+one, straight away: nothing to pick up, or miss. Spent on the weapon in
+hand with **U**: a first press shows what the next level does and costs, a
+second within 5 s buys it (they can't be had back). Or kept for a weapon
+you haven't found yet. Yours are the gold coin by your ammo. Kept through dying and the lift,
 gone with the run. Someone away when the boss died gets theirs on
 rejoining. Level 2 costs one, **level 3 two** (the user, 31 Dec 2026): ten
 bosses are ten tokens, enough for three weapons at level 3 and one at 2,
 so you choose; at one a level everyone would end with the same.
 
-**Quick swap, R** (the user, 31 Dec 2026): hold R to put the weapon in
+**Quick swap, R** (the user, 31 Dec 2026) [built 31 Dec 2026:
+`client/quickswap.py`]: hold R to put the weapon in
 hand on it, up to two; tap R to switch between them. A third takes the
 older one's place. Until two are chosen, a tap goes back to the weapon you
 last held. A tap counts as you let go (till then it may be a hold). The
-client's alone: it presses the weapon's choice for you, so nothing new is
-sent. Kept for the run.
+client asks for the weapon by name (`PlayerInput.take`) till it's in hand:
+number keys go round what's in a slot, so two presses crossing on a slow
+network could end on the wrong one. Kept for the run.
 
 ### Specials [built 22 Dec 2026]
 
@@ -832,6 +827,11 @@ of the floor, round buttons under it, the top one lit as it rides up.
   (`pass_green name=stationery`), shown on the card and in the messages
   beside the colour; a generated floor names each after the room its door
   opens, or leaves it plain.
+- **A temp's contract** (`contract`) [built 31 Dec 2026]: lives. The agency
+  sends a replacement. One for the team, whoever takes it: a life for each
+  player in the game then (DESIGN.md, Runs). A sheet on a clipboard,
+  spinning like the passes. You're told on arriving that there's one on
+  the floor. To try it: `maps/contract.map`, a test room.
 - **Health and coffee** [planned]: each player has two meters.
   - **Health** (0-100): you're out at 0.
   - **Coffee** (0-100): armour. While you have any, it soaks a third of each
