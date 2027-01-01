@@ -735,6 +735,34 @@ def steel_desk_pair_end() -> tuple[U8Array, BoolArray]:
 TOP_SEAM_WALL_TYPES: frozenset[int] = frozenset({13, 19})
 
 
+def cabinet_bank() -> U8Array:
+    """Three four-drawer filing cabinets side by side, half a wall high (a
+    texture's lower half), fronts out: pulls, cream label cards, the odd one
+    missing, a dark gap between cabinets. Above, the same again."""
+    v, u = grid()
+    rng = np.random.default_rng(22)
+    row, across = v % 32, u % 21
+    drawer, line = np.minimum(row // 7, 3), np.where(row < 28, row % 7, 7)
+    tone = rng.random((8, 3))[v // 32 * 4 + drawer, np.minimum(u // 21, 2)]
+    tex = indices(GREY, 8.0 + (tone - 0.5))
+    tex = np.where(line == 0, indices(GREY, 3.0), tex)  # the gap over a drawer
+    tex = np.where(line == 1, indices(GREY, 10.0), tex)  # its lit top edge
+    card = (line == 3) & (across >= 7) & (across < 14)
+    tex = np.where(card & (tone > 0.15), indices(CREAM, 11.0), tex)
+    pull = (across >= 8) & (across < 13)
+    tex = np.where(pull & (line == 5), indices(GREY, 13.0), tex)
+    tex = np.where(pull & (line == 6), indices(GREY, 5.0), tex)
+    tex = np.where((across == 0) | (u == 63), indices(GREY, 3.0), tex)
+    return np.where(row >= 30, indices(GREY, 3.0), tex).astype(np.uint8)  # the plinth
+
+
+def cabinet_bank_end() -> U8Array:
+    """Its end: two cabinets' plain sides, back to back."""
+    v, u = grid()
+    tex = indices(GREY, np.where((u == 31) | (u == 32) | (u == 0) | (u == 63), 5.0, 7.5))
+    return np.where(v % 32 >= 30, indices(GREY, 3.0), tex).astype(np.uint8)
+
+
 # Colour of a low block's top surface, by wall type: a partition-fronted desk
 # pod has a beige laminate top, a panelled counter a wooden one. Types not
 # listed fall back to the commonest colour in the top of their texture.
@@ -749,6 +777,7 @@ TOP_COLOURS: dict[int, int] = {
     14: indices(BLUE, 6.0).item(),  # raised floor: 1980s corporate blue carpet
     17: indices(BLUE, 6.0).item(),  # stairs: carpeted
     18: indices(BLUE, 6.0).item(),  # balcony: carpeted
+    22: indices(GREY, 9.0).item(),  # a bank of filing cabinets
 }
 
 
@@ -890,6 +919,9 @@ DESK_TEXTURES: dict[int, dict[int, Callable[[], tuple[U8Array, BoolArray]]]] = {
     },
 }
 DESK_TEXTURES[19] = DESK_TEXTURES[13]
+# 'm' (22): a bank of filing cabinets, back to back.
+register_wall_texture(22, cabinet_bank(), sides=(FRONT, BACK))
+register_wall_texture(22, cabinet_bank_end(), sides=(RIGHT, LEFT))
 for _wall_type, _by_side in DESK_TEXTURES.items():
     for _side, _make_side in _by_side.items():
         register_wall_texture(_wall_type, *_make_side(), sides=(_side,))

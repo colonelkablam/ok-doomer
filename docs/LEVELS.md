@@ -301,8 +301,7 @@ the server generates a floor from a seed and sends it (or just the seed and
 generator version, if generation is deterministic).
 
 **How a floor's laid out** (agreed 31 Dec 2026) [built:
-`shared/generator/`, `generate(seed, storey, team)`; floor 2's own look and
-power cut planned]:
+`shared/generator/`, `generate(seed, storey, team)`]:
 
 1. A plate of 36-40 x 24-28 cells, or on its side.
 2. The corridors first, two cells wide: a spine, an L, a T or a ring
@@ -318,7 +317,10 @@ power cut planned]:
 5. Each is furnished by a function for its use, fitted to its size
    (`furnish.py`). At most six pods of desks in the work area, partitions
    past that: Macs are slow to draw. Cells by a doorway stay clear, and so
-   do pillars. The floor's theme picks the mix [planned].
+   do pillars. A theme changes the mix, so far one: Accounts (floor 2,
+   `FloorRules.filing`) has fewer desks, banks of filing cabinets (`m`,
+   height 4: you see and shoot over them, and can crouch behind) where the
+   rest would be, and twice the cabinets against the walls.
 6. Enemies, the boss and supplies (`stock.py`), by the run's schedule
    (`schedule.py`; DESIGN.md, Runs). Four Drones are in the boss's room;
    the red pass is on an office's or the meeting room's table, a Manager by
@@ -377,8 +379,15 @@ made floors alike:
   puzzle.) They may still chase you in. A stock area in it: a coffee
   machine and a snack machine (floor 1's are built). Both need the power
   on: on a floor that starts dark they're dead till the breaker's thrown.
-- **Power** (31 Dec 2026): floor 1 is lit; floor 2 starts in a power cut, so
-  the two play differently.
+- **Power** (31 Dec 2026) [built 1 Jan 2027: `FloorRules.dark`]: floor 1 is
+  lit; floor 2 starts in a power cut, so the two play differently. The
+  breaker's in the supply room, its door plate a high-voltage sign, at
+  least 25 cells' walk from the lift (about 35 as a rule; the boss is about
+  50). Exit signs, the only light, are over the lobby's doors and the
+  supply room's (both sides), the boss's from the corridor and the work
+  area's from inside. Till it's thrown: no lifts, no drinks or snack
+  machine, no charge from the servers; and enemies see only 3 cells. The
+  floor's contract isn't in the supply room, as everyone goes there.
 - **What a team sees** (decided 27 Dec 2026): class supplies (heavy
   weapons, their ammo) only for the classes in the team. Coffee and
   staples are the team's: one pickup, whoever takes it. The team

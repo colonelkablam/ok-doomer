@@ -77,7 +77,7 @@ def attempting(seed: int, storey: str, team: Team, n: int) -> Work[Floor]:
     plan = make_plan(stream(seed, storey, n, "plan"))
     yield
     sheet = draw(plan, storey, rules.name)
-    furnish(sheet, stream(seed, storey, n, "furniture"))
+    furnish(sheet, stream(seed, storey, n, "furniture"), rules)
     yield
     populate(sheet, stream(seed, storey, n, "enemies"), rules)
     yield

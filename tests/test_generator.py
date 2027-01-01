@@ -14,22 +14,26 @@ from ok_doomer.shared.dispensers import DISPENSERS, charge_by_role
 from ok_doomer.shared.doors import door_walls
 from ok_doomer.shared.enemies import ENEMY_TYPES
 from ok_doomer.shared.generator.floor import TRIES, Floor, attempt, check, generate
+from ok_doomer.shared.generator.furnish import CABINETS
 from ok_doomer.shared.generator.plan import (
     BOSS,
     LOBBY,
     MEETING,
     NEEDED,
     SHAPES,
+    SUPPLY,
     WORK,
     Misfit,
     Rect,
 )
 from ok_doomer.shared.generator.schedule import SCHEDULE, Team
+from ok_doomer.shared.generator.stock import BREAKER_WALK
 from ok_doomer.shared.mapfile import GameMap, Thing, format_map, parse_map
 from ok_doomer.shared.run_checks import BOSS_ROOM, BOSS_WALK, room_round
 from ok_doomer.shared.seeds import stream
 from ok_doomer.shared.steering import routes
 from ok_doomer.shared.supplies import need, supplied
+from ok_doomer.shared.switches import POWER
 from ok_doomer.shared.walking import Walker
 from ok_doomer.shared.world import new_world
 
@@ -214,6 +218,42 @@ def test_floor_2_has_a_contract_and_more_enemies() -> None:
     assert SCHEDULE["2"].drones > SCHEDULE["1"].drones
     for seed in range(20):
         assert len(_drawn(seed, "2").game_map.things_of_type("contract")) == 1
+
+
+def test_floor_2_starts_in_a_power_cut_with_the_breaker_a_walk_away() -> None:
+    for seed in range(40):
+        floor = _drawn(seed, "2")
+        m = floor.game_map
+        (breaker,) = m.things_of_type("breaker")
+        there = (math.floor(breaker.x), math.floor(breaker.y))
+        assert floor.plan.room(SUPPLY).rect.holds(there)
+        start = m.things_of_type("coop_start")[0]
+        world = new_world(m, "coop")
+        assert POWER not in world.flags
+        walk = routes(world).distances((math.floor(start.x), math.floor(start.y)))
+        assert walk[there] >= BREAKER_WALK
+        # Lives aren't by it, where everyone goes.
+        (contract,) = m.things_of_type("contract")
+        assert not floor.plan.room(SUPPLY).rect.holds((int(contract.x), int(contract.y)))
+        # A sign on each side of the lobby's and the breaker room's doors.
+        doorways = [d for r in (LOBBY, SUPPLY) for d in floor.plan.room(r).doorways]
+        for d in doorways:
+            x, y = d.cell[0] + 0.5, d.cell[1] + 0.5
+            over = [t for t in m.things_of_type("exit_sign") if math.dist((t.x, t.y), (x, y)) < 0.6]
+            assert len(over) == 2
+
+
+def test_only_floor_2_is_dark_and_full_of_cabinets(floors: list[Floor]) -> None:
+    def banks(m: GameMap) -> int:
+        return sum(row.count(CABINETS) for row in m.walls)
+
+    for floor in floors:
+        m = floor.game_map
+        assert not banks(m) and not m.things_of_type("breaker")
+        assert not m.things_of_type("exit_sign")
+    for seed in range(40):
+        m = _drawn(seed, "2").game_map
+        assert banks(m) >= 3 and m.things_of_type("mac")
 
 
 def test_one_stage_drawing_more_numbers_doesnt_change_the_next() -> None:

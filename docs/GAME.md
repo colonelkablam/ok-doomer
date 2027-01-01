@@ -30,7 +30,7 @@ floors they fall on aren't fixed):
 | B1 | Mailroom and post | Staplers, photocopiers |
 | G | Two-storey glazed entrance lobby: main doors, reception desk, stairs up to a railed balcony | Swivel chairs, water coolers |
 | 1 | Open-plan sales floor | Middle managers |
-| 2 | Accounts (all filing cabinets) | Fax swarms (milestone 8: no new enemies in the generator's) |
+| 2 | Accounts (all filing cabinets) [built], in a power cut | Fax swarms (milestone 8: no new enemies in the generator's) |
 | 3 | IT and the server room | Haywire mainframe terminals |
 | 4 | HR and meeting rooms | HR reps, flip charts |
 | 5 | Executive floor, wood panelling | |
@@ -809,6 +809,7 @@ of the floor, round buttons under it, the top one lit as it rides up.
 | i (18) | Balcony floor: raised floor with a railing along edges that drop away; front and floor dressed by its area | Lobby balcony |
 | k (20) | Lift car walls: brushed stainless panels and a handrail inside the car, a tinted mirror on the back wall (its front: [facing] points into the car); outside, a plain wall dressed by its area | Lift cars |
 | l (21) | Pale polished stone slabs (the lobby look, wherever it's placed) | Round lift doors |
+| m (22) | A bank of four-drawer filing cabinets, back to back, three to a cell, fronts on the two long sides (low block, height 4, uses [facing]) | Accounts (floor 2) |
 | j (19) | Desk pair with cubicle screens: as `d`, plus fabric screens to seated head height (~1.25 m) down the middle and across each cell edge (box models; they block you on the desk tops). Each side of a screen is bare or has things pinned to it: a couple of Post-its, a cluster of them, or a wall calendar | Open-plan cubicles |
 
 ## Pickups

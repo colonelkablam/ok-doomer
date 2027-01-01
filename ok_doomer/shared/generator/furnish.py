@@ -30,12 +30,14 @@ from ok_doomer.shared.generator.plan import (
     Rect,
     Room,
 )
+from ok_doomer.shared.generator.schedule import FloorRules
 from ok_doomer.shared.mapfile import DEFAULT_WALL, EMPTY
 from ok_doomer.shared.things import POSTER_SLOTS
 
 WAYS = {NORTH: "n", EAST: "e", SOUTH: "s", WEST: "w"}  # `at=`: the wall's side
 PARTITION, TABLE, OFFICE_DESK, DESK_PAIR = 3, 10, 11, 13  # wall types (GAME.md, "Walls")
 DESK_UNITS = 2  # their height
+CABINETS, CABINET_UNITS = 22, 4  # a bank of filing cabinets, back to back: cover
 # At most this many pods in one work area, three or four pairs of desks each:
 # each desk has two Macs, and many in view are slow (LEVELS.md,
 # "Performance budget"). Past it, partitions: cover, and shorter views.
@@ -51,8 +53,10 @@ Spot = tuple[Cell, Cell]  # a cell, and the way to the wall beside it
 class Space:
     """A room (or the corridors) being furnished."""
 
-    def __init__(self, sheet: Sheet, rng: random.Random, cells: Iterable[Cell]) -> None:
-        self.sheet, self.rng = sheet, rng
+    def __init__(
+        self, sheet: Sheet, rng: random.Random, cells: Iterable[Cell], rules: FloorRules
+    ) -> None:
+        self.sheet, self.rng, self.rules = sheet, rng, rules
         self.cells = set(cells)
         # Not to be stood in: just inside or outside a doorway.
         self.doors = {
@@ -113,9 +117,11 @@ class Space:
         return self.rng.choice(pairs) if pairs else None
 
     def cabinets(self) -> None:
-        """Two or three filing cabinets in a row."""
-        spots = self.spots()
-        if spots:
+        """Two or three filing cabinets in a row; twice over in Accounts."""
+        for _ in range(2 if self.rules.filing else 1):
+            spots = self.spots()
+            if not spots:
+                return
             spot = self.rng.choice(spots)
             for along in self.rng.choice(((-0.34, 0.0, 0.34), (-0.17, 0.17))):
                 self.put_at("filing_cabinet", spot, along)
@@ -223,11 +229,27 @@ class Frame:
         self.sheet.put(thing, x, y, degrees(self.way) + turn, **props)
 
 
-def furnish(sheet: Sheet, rng: random.Random) -> None:
+def furnish(sheet: Sheet, rng: random.Random, rules: FloorRules) -> None:
     """Furnish the whole floor."""
     for room in sheet.plan.rooms:
-        ROOMS[room.use](Space(sheet, rng, room.rect.cells()), room)
-    _corridors(sheet, rng)
+        ROOMS[room.use](Space(sheet, rng, room.rect.cells(), rules), room)
+    _corridors(sheet, rng, rules)
+    if rules.dark:
+        _exit_signs(sheet)
+
+
+def _exit_signs(sheet: Sheet) -> None:
+    """The only light in a power cut, over the doorways that matter: the
+    lobby's and the breaker room's (both sides), the boss's from the
+    corridor, and the work area's from inside."""
+    sides = {LOBBY: (1, -1), SUPPLY: (1, -1), BOSS: (1,), WORK: (-1,)}  # (1: the corridor's)
+    for room in sheet.plan.rooms:
+        for d in room.doorways:
+            (x, y), (ox, oy) = d.cell, d.out
+            for side in sides.get(room.use, ()):
+                off = 0.52 * side  # just clear of the wall's face
+                way = degrees((side * ox, side * oy))
+                sheet.put("exit_sign", x + 0.5 + off * ox, y + 0.5 + off * oy, way)
 
 
 def _back(room: Room) -> Cell:
@@ -305,11 +327,17 @@ def _work(s: Space, room: Room) -> None:
     ]
     s.rng.shuffle(sites)
     seats: list[Frame] = []
+    filing = s.rules.filing
+    pods = min(MOST_PODS, max(1, len(sites) // 2)) if filing else MOST_PODS
     for i, site in enumerate(sites):
         cells = [(r.x0 + a, r.y0 + b) if across else (r.x0 + b, r.y0 + a) for a, b in site]
         if any(c in s.doors for c in cells):
             continue
-        if i >= MOST_PODS:
+        if i >= pods and filing:
+            for c in cells:
+                s.block(c, CABINETS, CABINET_UNITS, NORTH if across else EAST)
+            continue
+        if i >= pods:
             if i % 3 != 2:  # a partition where a pod would be, or a gap
                 for c in cells:
                     s.block(c, PARTITION)
@@ -456,7 +484,10 @@ def _washroom(s: Space, room: Room) -> None:
 
 
 def _supply(s: Space, room: Room) -> None:
-    """Files, and a run of minicomputer cabinets: the IT Guy's charge."""
+    """Files, and a run of minicomputer cabinets: the IT Guy's charge. In a
+    power cut, the breaker."""
+    if s.rules.dark:
+        s.stand("breaker", solid=True)
     pair = s.pair()
     if pair:
         for i, kind in enumerate(("tape", "disk", "disk", "tape")):
@@ -465,15 +496,16 @@ def _supply(s: Space, room: Room) -> None:
     for _ in range(3):
         s.cabinets()
     s.stand("mop_bucket")
-    s.hang("accident")
+    s.hang("high_voltage" if s.rules.dark else "accident")
     s.lights(room.rect)
 
 
-def _corridors(sheet: Sheet, rng: random.Random) -> None:
+def _corridors(sheet: Sheet, rng: random.Random, rules: FloorRules) -> None:
     corridors = sheet.plan.corridors
-    s = Space(sheet, rng, (c for r in corridors for c in r.cells()))
+    s = Space(sheet, rng, (c for r in corridors for c in r.cells()), rules)
     for room in sheet.plan.rooms:  # what's what, on the wall by its door
-        plate = {GENTS: "gents", LADIES: "ladies", SUPPLY: "store"}.get(room.use)
+        supply = "high_voltage" if rules.dark else "store"
+        plate = {GENTS: "gents", LADIES: "ladies", SUPPLY: supply}.get(room.use)
         for d in room.doorways if plate else ():
             (x, y), out = d.cell, d.out
             for step in (-1, 1):
@@ -488,6 +520,9 @@ def _corridors(sheet: Sheet, rng: random.Random) -> None:
     s.plants(2)
     for kind in ("plan", *MOTTOES):
         s.hang(kind)
+    if rules.filing:
+        for _ in range(3):
+            s.cabinets()
     lit: list[Cell] = []
     for r in corridors:  # one row of lights down each, none doubled at a turn
         n = max(1, round(max(r.width, r.height) / (LIGHT_GAP - 0.5)))

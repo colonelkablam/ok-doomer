@@ -36,11 +36,13 @@ from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.routes import Routes
 from ok_doomer.shared.run_checks import CONTRACT_OFF, LIFT_CLEAR
 from ok_doomer.shared.supplies import BOSS_NEED, CHARGE_WORTH
+from ok_doomer.shared.things import BREAKER
 from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS
 
 NO_ENEMIES = (LOBBY, GENTS, LADIES, SUPPLY, BOSS)  # (his guards are put with him)
 BOSS_SHARE = 1 / 3  # of the boxes: in his room (LEVELS.md, "Supplies")
 STAPLES = 2  # boxes: the slack
+BREAKER_WALK = 25  # cells from the lift, at least (the boss is about 50)
 ENEMY_GAP = 3  # cells between two enemies' places
 CLIMB = 0.125  # walls: what enemies step up
 
@@ -103,6 +105,8 @@ class Stock:
 def populate(sheet: Sheet, rng: random.Random, rules: FloorRules) -> None:
     """The enemies, the boss and the passes."""
     s = Stock(sheet, rng)
+    if rules.dark:
+        _check_breaker(s)
     boss = sheet.plan.room(BOSS)
     x, y, turn = sheet.throne
     sheet.put(rules.boss, x, y, turn, drops="pass_gold")
@@ -142,6 +146,13 @@ def populate(sheet: Sheet, rng: random.Random, rules: FloorRules) -> None:
             raise Misfit("no room for the enemies")
 
 
+def _check_breaker(s: Stock) -> None:
+    """There's a breaker, and it's a trip through the dark to it."""
+    walks = [s.walk.get((int(t.x), int(t.y)), 0) for t in s.sheet.things if t.type == BREAKER.name]
+    if not walks or min(walks) < BREAKER_WALK:
+        raise Misfit("the breaker's too near the lift")
+
+
 def supply(sheet: Sheet, rng: random.Random, rules: FloorRules, team: Team, seed: int) -> None:
     """The weapons, ammo and lives (`team`: every class, or someone alone.
     What's for a class not there is taken out after: `for_team`)."""
@@ -153,7 +164,7 @@ def supply(sheet: Sheet, rng: random.Random, rules: FloorRules, team: Team, seed
     ]
     about += [c for r in plan.corridors for c in r.cells()]
     if rules.contracts:
-        _contracts(s, rules.contracts)
+        _contracts(s, rules)
     stocked = team.stocked(seed)
     if rules.heavy:
         _by_the_first_doorway(s, [heavy_weapon(role) for role in stocked])
@@ -208,9 +219,10 @@ def _by_the_first_doorway(s: Stock, weapons: list[str]) -> None:
         s.put(weapon, cell, degrees(doorway.out))
 
 
-def _contracts(s: Stock, n: int) -> None:
+def _contracts(s: Stock, rules: FloorRules) -> None:
     """Lives: in the supply room if that's far enough off the way to the
-    boss, else in another room that is, and that you walk past to him."""
+    boss, else in another room that is. Not by the breaker: everyone goes
+    there, and it's to be found."""
     plan = s.sheet.plan
     r = plan.room(BOSS).rect
     to_boss = s.ways.distances(((r.x0 + r.x1) // 2, (r.y0 + r.y1) // 2))
@@ -222,10 +234,11 @@ def _contracts(s: Stock, n: int) -> None:
     def places(room: Room) -> list[Cell]:
         return [c for c in s.clear(room.rect.cells()) if off(c) >= CONTRACT_OFF]
 
-    rooms = [r for r in plan.rooms if r.use not in (LOBBY, BOSS, MEETING, GENTS, LADIES)]
+    nowhere = (LOBBY, BOSS, MEETING, GENTS, LADIES, *((SUPPLY,) if rules.dark else ()))
+    rooms = [r for r in plan.rooms if r.use not in nowhere]
     s.rng.shuffle(rooms)
     rooms.sort(key=lambda r: r.use != SUPPLY)
-    for _ in range(n):
+    for _ in range(rules.contracts):
         cells = next((found for r in rooms if (found := places(r))), None)
         if cells is None:
             raise Misfit("nowhere off the way for the contract")

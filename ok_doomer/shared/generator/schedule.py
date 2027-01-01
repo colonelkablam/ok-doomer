@@ -19,6 +19,8 @@ class FloorRules:
     ammo: float  # and charge: this many times what's needed (LEVELS.md, "Supplies")
     heavy: bool = False  # the class's heavy weapon is here to find
     contracts: int = 0  # lives (GAME.md, Pickups)
+    dark: bool = False  # a power cut, till someone throws the breaker
+    filing: bool = False  # the theme: banks of filing cabinets (Accounts)
 
 
 # 560 health of ordinary enemies, then 590, and ammo for 1.3 times the need.
@@ -26,7 +28,7 @@ class FloorRules:
 # with 1.5 times on 31 Dec 2026: too few enemies, too much to pick up.)
 SCHEDULE: dict[str, FloorRules] = {
     "1": FloorRules("Sales", "sales_manager", 7, 7, 4, 1.3, heavy=True),
-    "2": FloorRules("Accounts", "sales_manager", 7, 8, 4, 1.3, contracts=1),
+    "2": FloorRules("Accounts", "sales_manager", 7, 8, 4, 1.3, contracts=1, dark=True, filing=True),
 }
 
 
