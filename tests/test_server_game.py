@@ -238,7 +238,7 @@ def test_a_client_keeps_its_world_in_step_through_the_wire() -> None:
 
 
 def test_the_lift_takes_everyone_to_the_next_floor() -> None:
-    server = GameServer(ServerConfig(storey="G"))
+    server = GameServer(ServerConfig(storey="G", generated=False))
     a, b = _join(server), _join(server, "bob")
     server.world.players[a].health = 40
     for seq in (1, 2, 3):  # 3 inputs, 2 ticks: one's still queued when the lift arrives

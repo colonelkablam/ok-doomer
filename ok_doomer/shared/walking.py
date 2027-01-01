@@ -10,6 +10,7 @@ the steps by that door. Standard library only.
 
 from collections import deque
 from collections.abc import Sequence
+from itertools import count
 
 from ok_doomer.shared.collision import ThinWall, move_box, obstacles_in_the_way
 from ok_doomer.shared.player import PlayerState
@@ -21,9 +22,11 @@ from ok_doomer.shared.sim import (
     on_railed_floor,
     standing_height,
 )
+from ok_doomer.shared.slices import Work, finish
 from ok_doomer.shared.world import World
 
 SPACING = 0.25  # cells between the positions sampled: a quarter cell
+SLICE = 12  # positions flooded at a go (shared/slices.py)
 Spot = tuple[float, float, float]  # x, y, feet z
 _NEIGHBOURS = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
 _EPS = 1e-6
@@ -47,7 +50,9 @@ class Walker:
         self.falls = falls
         # By position, feet's height and the door panels near it: all a step's
         # answer can depend on (the map doesn't change).
-        self._known: dict[tuple[Spot, tuple[ThinWall, ...]], _Stance] = {}
+        # Plain numbers only: Python's garbage collector goes over every
+        # object kept, and tens of thousands of them stop a game for 0.2 s.
+        self._known: dict[tuple[object, ...], float | None] = {}
 
     def flood(
         self, panels: Sequence[ThinWall], sx: float, sy: float, jumps: bool = True
@@ -55,6 +60,12 @@ class Walker:
         """The spots it can get to from (sx, sy), on a grid SPACING apart
         anchored there, with the doors' `panels` as they are. `jumps`: it can
         jump (onto a desk, say), as well as walk."""
+        return finish(self.flooding(panels, sx, sy, jumps))
+
+    def flooding(
+        self, panels: Sequence[ThinWall], sx: float, sy: float, jumps: bool = True
+    ) -> Work[list[Spot]]:
+        """`flood`, in slices."""
         move = self.world.config.movement
         start = standing_height(
             self.world.map,
@@ -67,19 +78,23 @@ class Walker:
         )
         seen = {(0, 0): start}
         queue = deque([(0, 0)])
-        while queue:
+        for n in count(1):
+            if not queue:
+                break
+            if n % SLICE == 0:
+                yield
             i, j = queue.popleft()
             x, y, z = sx + i * SPACING, sy + j * SPACING, seen[(i, j)]
             near = self._near(panels, x, y)
-            walk, leap = self._at(x, y, z, near), None
+            walk, leap = _Steps(self, x, y, z, near), None
             for k, (di, dj) in enumerate(_NEIGHBOURS):
                 key = (i + di, j + dj)
                 if key in seen:
                     continue
-                arrived = walk.step(k)
+                arrived = walk.to(k)
                 if arrived is None and jumps:
-                    leap = leap or self._at(x, y, z + move.jump_apex, near)
-                    arrived = leap.step(k)
+                    leap = leap or _Steps(self, x, y, z + move.jump_apex, near)
+                    arrived = leap.to(k)
                 if arrived is not None:
                     seen[key] = arrived
                     queue.append(key)
@@ -95,19 +110,36 @@ class Walker:
                 out.append(w)
         return tuple(out)
 
-    def _at(self, x: float, y: float, feet: float, panels: tuple[ThinWall, ...]) -> "_Stance":
-        key = ((x, y, feet), panels)
-        known = self._known.get(key)
-        if known is None:
-            known = self._known[key] = _Stance(self, x, y, feet, panels)
-        return known
+
+class _Steps:
+    """The eight steps from a position, each worked out once (Walker._known)."""
+
+    __slots__ = ("known", "make", "stance", "where")
+
+    def __init__(
+        self, walker: Walker, x: float, y: float, feet: float, panels: tuple[ThinWall, ...]
+    ) -> None:
+        self.known = walker._known
+        # (A wall as its numbers: ThinWall's fields.)
+        self.where = (x, y, feet, *(n for w in panels for n in w))
+        self.make = (walker, x, y, feet, panels)
+        self.stance: _Stance | None = None
+
+    def to(self, k: int) -> float | None:
+        """Its feet's height after step `k`, or None: something's in the way."""
+        key = (*self.where, k)
+        if key in self.known:
+            return self.known[key]
+        if self.stance is None:
+            self.stance = _Stance(*self.make)
+        arrived = self.known[key] = self.stance.step(k)
+        return arrived
 
 
 class _Stance:
-    """A walker at a position, feet at a height: what's round it, and where
-    each of the eight steps from there ends up, worked out as they're asked."""
+    """A walker at a position, feet at a height: what's round it."""
 
-    __slots__ = ("arrive", "blocked", "feet", "in_way", "near", "walker", "walls", "x", "y")
+    __slots__ = ("blocked", "feet", "in_way", "near", "walker", "walls", "x", "y")
 
     def __init__(
         self, walker: Walker, x: float, y: float, feet: float, panels: tuple[ThinWall, ...]
@@ -115,7 +147,6 @@ class _Stance:
         self.walker, self.x, self.y, self.feet = walker, x, y, feet
         world, radius = walker.world, walker.radius
         game_map, step = world.map, world.config.movement.step_height
-        self.arrive: dict[int, float | None] = {}
         self.near = furniture_near(world, x, y, radius + SPACING + _EPS)
         self.in_way = obstacles_in_the_way(self.near, feet, step)
         self.walls = [
@@ -140,12 +171,8 @@ class _Stance:
         self.blocked = blocked
 
     def step(self, k: int) -> float | None:
-        """Its feet's height after step `k`, or None: something's in the way."""
-        if k not in self.arrive:
-            self.arrive[k] = self._work_out(*_NEIGHBOURS[k])
-        return self.arrive[k]
-
-    def _work_out(self, di: int, dj: int) -> float | None:
+        """Where step `k` from here ends up (`_Steps.to`)."""
+        di, dj = _NEIGHBOURS[k]
         world, radius = self.walker.world, self.walker.radius
         x, y, dx, dy = self.x, self.y, di * SPACING, dj * SPACING
         nx, ny = move_box(world.map, x, y, dx, dy, radius, self.in_way, self.blocked, self.walls)

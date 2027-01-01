@@ -14,8 +14,13 @@ from pathlib import Path
 FLOOR_LABELS = ("B3", "B2", "B1", "G", "1", "2", "3", "4", "5", "P")
 
 MAPS_DIR = Path(__file__).resolve().parents[2] / "maps"
-# The floors built so far: label -> map file (in MAPS_DIR).
+# Floors with a map file of their own: label -> file (in MAPS_DIR).
 FLOOR_MAPS = {"G": "office.map", "1": "floor1.map"}
+# The floors a run has so far, bottom to top: past the start floor they're
+# generated (shared/generator/schedule.py has the same).
+RUN_FLOORS = ("G", "1", "2")
+# Played instead where one couldn't be made.
+SPARE_FLOOR = "1"
 # Where a run waits to start (shared/runs.py): it begins as the lift leaves.
 START_FLOOR = "G"
 # Deathmatch's map, unless one's given (not a floor of the building).
@@ -33,9 +38,9 @@ def floor_label(index: float) -> str:
 
 
 def next_floor(label: str) -> str | None:
-    """The next floor up that has a map, or None (the top of what's built)."""
+    """The next floor up in a run, or None (the top of what's built)."""
     for above in FLOOR_LABELS[floor_index(label) + 1 :]:
-        if above in FLOOR_MAPS:
+        if above in RUN_FLOORS:
             return above
     return None
 
@@ -57,8 +62,12 @@ def floor_map_path(label: str) -> Path:
 
 
 def floor_map_text(label: str) -> str:
-    """A floor's map file, as text (what the server sends its clients)."""
-    return floor_map_path(label).read_text(encoding="utf-8")
+    """A made floor's map file, as text (what the server sends its clients):
+    its own, or the spare one's, as that floor."""
+    if label in FLOOR_MAPS:
+        return floor_map_path(label).read_text(encoding="utf-8")
+    spare = floor_map_path(SPARE_FLOOR).read_text(encoding="utf-8")
+    return spare.replace(f"storey: {SPARE_FLOOR}\n", f"storey: {label}\n", 1)
 
 
 def arena_map_text() -> str:

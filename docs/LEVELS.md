@@ -345,8 +345,9 @@ To play one (alone; `--loadout it_guy` for a class with its weapons):
 python -m ok_doomer.client --storey 1 --seed 5
 ```
 
-It takes a few seconds to start: 30 ms to make a floor, about 2 s to check it
-(measured on Claude's cloud machine, 31 Dec 2026).
+It takes a few seconds to start: about 30 ms to make a floor, 1.5 s to check
+it (Claude's cloud machine). In a run that's spread over the floor below
+(DESIGN.md, Runs, "When").
 
 **B. Endless crawl**: an open map generated in chunks as players move, to a
 final boss. Much more work: the map stops being a fixed object (the renderer,

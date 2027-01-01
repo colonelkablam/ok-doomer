@@ -31,11 +31,12 @@ from ok_doomer.shared.ai import think
 from ok_doomer.shared.attacks import resolve_attacks
 from ok_doomer.shared.bots import Fighter, bot_names
 from ok_doomer.shared.building import (
-    FLOOR_MAPS,
+    RUN_FLOORS,
     START_FLOOR,
     arena_map_text,
     floor_map_text,
     floor_name,
+    next_floor,
 )
 from ok_doomer.shared.combat import check_match, respawn_due
 from ok_doomer.shared.events import (
@@ -46,6 +47,8 @@ from ok_doomer.shared.events import (
     PlayerLeft,
     TokensGained,
 )
+from ok_doomer.shared.generator.floor import Coming
+from ok_doomer.shared.generator.schedule import SCHEDULE
 from ok_doomer.shared.looks import parse as parse_look
 from ok_doomer.shared.looks import random_look
 from ok_doomer.shared.mapfile import parse_map
@@ -80,6 +83,12 @@ log = logging.getLogger(__name__)
 
 MAX_NAME = 16
 EMPTY_LOG_SECONDS = 5  # an empty server's countdown to a new run, logged this often
+
+# The next floor's made in slices of ~0.3 ms, 5,000 to 12,000 of them (on
+# Claude's cloud machine): this many a tick, and more as the lift goes up,
+# everyone standing in it.
+SLICES = 2
+RIDE_SLICES = 10
 
 # What to send whom, after a tick: player id -> messages, in order.
 Outbox = dict[int, list[Message]]
@@ -179,7 +188,7 @@ class GameServer:
         self.map_text = map_text
         # Where a new run starts: the start floor; a map that isn't one of
         # the building's (a test room), itself.
-        ours = any(map_text == floor_map_text(label) for label in FLOOR_MAPS)
+        ours = any(map_text == floor_map_text(label) for label in RUN_FLOORS)
         self.start_text = floor_map_text(START_FLOOR) if ours else map_text
         game_map = parse_map(self.map_text)
         self.world: World = new_world(
@@ -190,6 +199,8 @@ class GameServer:
         # Who's in the run going on, by name (casefolded): fixed as the lift
         # leaves the start floor. Empty: anyone may join.
         self.team: set[str] = set()
+        # The floor above, being made while this one's played.
+        self.coming: Coming | None = self._next_up()
         self._next_id = 1
         # Bots (deathmatch): players with no connection, a brain each.
         self.bots: dict[int, Fighter] = {}
@@ -418,7 +429,18 @@ class GameServer:
             out[pid].append(Update(client.ack, sent, shared))
         self.last_snapshot = snapshot
         self.ticks += 1
+        if self.coming is not None:
+            riding = self.world.ride >= 0.0
+            for _ in range(RIDE_SLICES if riding else SLICES):
+                self.coming.work()
         return out
+
+    def _next_up(self) -> Coming | None:
+        """The floor above this one, to be made, if it's one that is."""
+        mode, storey = GAME_MODES[self.world.mode], next_floor(self.world.map.storey)
+        if not (mode.runs and self.config.generated and storey in SCHEDULE):
+            return None
+        return Coming(self.run_seed, storey, alone=not mode.classes)
 
     def _next_input(self, client: Client) -> PlayerInput:
         if client.inputs:
@@ -438,10 +460,14 @@ class GameServer:
     def _new_floor(self, storey: str, out: Outbox) -> list[Event]:
         """The lift's arrived: everyone on to the next floor. Clients get
         the map before the first Update of it."""
-        map_text = floor_map_text(storey)
         log.info("on to floor %s", storey)
         if not self.team and GAME_MODES[self.world.mode].runs:
             self._set_off()
+        team = [*self.world.players.values(), *(d.state for d in self.departed.values())]
+        if self.coming is not None and self.coming.storey == storey:
+            map_text = self.coming.map_text({p.role for p in team if p.role != NEWB})
+        else:
+            map_text = floor_map_text(storey)
         for gone in self.departed.values():
             gone.moved = True
         arrived = arrive_on_floor(self.world, map_text, world_seed(self.run_seed, storey))
@@ -484,6 +510,7 @@ class GameServer:
     def _move_to(self, map_text: str, world: World, out: Outbox) -> list[Event]:
         """Everyone's in `world` now, built from `map_text`."""
         self.map_text, self.world = map_text, world
+        self.coming = self._next_up()
         self.last_snapshot = None  # the old floor's: nothing to send a change from
         for pid, client in self.clients.items():
             out[pid].append(NewFloor(self.map_text))

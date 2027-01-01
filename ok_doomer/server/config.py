@@ -16,6 +16,7 @@ class ServerConfig:
     discovery: bool = True
     discovery_port: int = 5028
     storey: str = "G"  # the floor the game starts on (shared/building.py)
+    generated: bool = True  # a run's floors made new for it (False: the made ones)
     mode: str = "coop"
     max_players: int = 8
     # Deathmatch: this many bots play too (shared/bots.py), run by the server.

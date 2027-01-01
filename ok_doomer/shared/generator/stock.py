@@ -2,13 +2,16 @@
 boss's gold one, weapons, ammo and lives, by the run's schedule
 (`schedule`). Put in once it's furnished, in what's left clear.
 
-Drawn from two streams of random numbers, so that who's playing changes
-what lies about and nothing else: enemies and passes are the same for any
-team, only the boxes and weapons are its own.
+The team's only known as the lift leaves the ground floor, so a floor's
+stocked and checked for every class, and what's for the absent ones is
+taken out at the end (`for_team`): taking boxes out can't spoil a floor,
+and it's the same for any team but for them. Alone, it's another's count.
 """
 
 import math
 import random
+from collections.abc import Collection
+from dataclasses import replace
 
 from ok_doomer.shared.dispensers import DISPENSERS
 from ok_doomer.shared.enemies import ENEMY_TYPES
@@ -27,7 +30,9 @@ from ok_doomer.shared.generator.plan import (
     Misfit,
     Room,
 )
-from ok_doomer.shared.generator.schedule import FloorRules, Team, heavy_weapon
+from ok_doomer.shared.generator.schedule import FloorRules, Team, ammo_box, heavy_weapon
+from ok_doomer.shared.mapfile import GameMap
+from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.routes import Routes
 from ok_doomer.shared.run_checks import CONTRACT_OFF, LIFT_CLEAR
 from ok_doomer.shared.supplies import BOSS_NEED, CHARGE_WORTH
@@ -138,7 +143,8 @@ def populate(sheet: Sheet, rng: random.Random, rules: FloorRules) -> None:
 
 
 def supply(sheet: Sheet, rng: random.Random, rules: FloorRules, team: Team, seed: int) -> None:
-    """The team's weapons, ammo and lives."""
+    """The weapons, ammo and lives (`team`: every class, or someone alone.
+    What's for a class not there is taken out after: `for_team`)."""
     s = Stock(sheet, rng)
     plan = sheet.plan
     boss = plan.room(BOSS).rect.cells()
@@ -154,12 +160,20 @@ def supply(sheet: Sheet, rng: random.Random, rules: FloorRules, team: Team, seed
     s.spread("staples", STAPLES, about)
     for role in stocked:
         weapon = WEAPONS[heavy_weapon(role)]
-        box = next(thing for thing, (ammo, _) in AMMO_PICKUPS.items() if ammo == weapon.ammo)
+        box = ammo_box(role)
         worth = AMMO_PICKUPS[box][1] * weapon.damage
         n = round((rules.ammo * _need(rules, role) - _charge(sheet, role, team)) / worth)
         by_boss = round(n * BOSS_SHARE)
         s.spread(box, by_boss, boss)
         s.spread(box, n - by_boss, about)
+
+
+def for_team(game_map: GameMap, roles: Collection[str]) -> GameMap:
+    """A floor stocked for every class, less what's for those not in `roles`
+    (none: nobody's chosen, or they're alone; all of it)."""
+    absent = [role for role in ROLES if roles and role not in roles]
+    theirs = {thing for role in absent for thing in (heavy_weapon(role), ammo_box(role))}
+    return replace(game_map, things=tuple(t for t in game_map.things if t.type not in theirs))
 
 
 def _need(rules: FloorRules, role: str) -> float:

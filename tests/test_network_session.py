@@ -173,7 +173,7 @@ def test_other_players_are_drawn_smoothly() -> None:
 
 
 def test_the_lift_moves_the_client_to_the_next_floor() -> None:
-    with _serving(GameServer(ServerConfig(storey="G"))) as server:
+    with _serving(GameServer(ServerConfig(storey="G", generated=False))) as server:
         session = NetworkSession.join("127.0.0.1", server.port, "ann")
         assert session.game_map.storey == "G"
         dt = server.do(lambda: server.server.game.world.config.dt)

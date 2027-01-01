@@ -734,7 +734,7 @@ Choices still open are marked [open].
 
 **Built** (`claude/run-rules`, 28 Dec 2026; `shared/runs.py`, and
 `GameServer._new_run`): the shared lives, dying, and a run's end and
-restart, on the two floors there are. Lives count from the moment the lift
+restart, on the floors there are. Lives count from the moment the lift
 leaves the ground floor, the team counted then: three, and one more for
 each player past the first (`lives_per_player`; the user, 28 Dec 2026).
 Dying on the ground floor takes none (it takes ammo, as anywhere). The last life lost ends the run for everyone, whoever's still standing; 8 s, then all are back on the
@@ -787,8 +787,20 @@ at its lobby, the ammo paid.
   random numbers of its own, `stream(seed, floor, "rooms")`, and what
   happens by chance in play on a floor starts from the run's seed too
   (`world_seed`), not from how the floor below was played.
-  **When** (agreed 31 Dec 2026) [planned]: in small slices while the floor
-  below is played, so the lift never waits.
+  **When** [built 1 Jan 2027: `GameServer.coming`, `generator/floor.py`'s
+  `Coming`, `shared/slices.py`]: in small slices while the floor below is
+  played. Two a tick, ~0.3 ms each, and ten a tick as the lift goes up; a
+  floor takes 5,000 to 12,000 (each failed try starts again), so 40 to 100 s.
+  Called sooner, the lift waits while the rest's done: 1.5 to 3.5 s at most.
+  (Timings: Claude's cloud machine; the Pi's slower, not measured.) The
+  same floor either way. Not a thread: Python runs one at a time, and
+  a busy one holds the game up for milliseconds at a go.
+  **Who for**: the team's classes aren't known till the lift leaves the
+  ground floor, so a floor's stocked and checked for every class, and what's
+  for the absent ones is taken out as the lift arrives
+  (`stock.for_team`). Whoever's dropped out counts as there.
+  **If none can be made** in 20 tries: `floor1.map`, as that floor. The made
+  floors only: `generated = false` in the server's config.
 - **Dying, and rejoining: one rule** (decided). You're back in the
   run at the lobby of the floor the team's on (its arrival lift lobby,
   its `coop_start`), with full health and your weapons (below). One world
@@ -1505,7 +1517,10 @@ dm_spawn      1.5   3.5   0
   makes. The flood is `shared/walking.py` (31 Dec 2026): each step tested
   against the furniture near it (`sim.furniture_near`), not all of it, and
   its answer kept by the door panels near it, so flooding again after a
-  door opens costs only the steps by that door. The office: 7.5 s before,
+  door opens costs only the steps by that door. Answers are kept as plain
+  numbers, not objects (1 Jan 2027): Python's garbage collector goes over
+  every object kept, and tens of thousands of them stopped the game for 0.2 s
+  at a time. The office: 7.5 s before,
   0.6 s now, floor 1 1.1 s and 0.25 s (Claude's cloud machine), the same
   answers. A run's floors have more rules: `shared/run_checks.py`
   (LEVELS.md, "Checks for a run's floors").

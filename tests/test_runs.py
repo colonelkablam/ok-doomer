@@ -5,7 +5,7 @@ server's part in it)."""
 from ok_doomer.client.hud import message_for, news_for
 from ok_doomer.server.config import ServerConfig
 from ok_doomer.server.game import GameServer
-from ok_doomer.shared.building import floor_map_text
+from ok_doomer.shared.building import RUN_FLOORS, floor_map_text
 from ok_doomer.shared.combat import hurt, hurt_enemy, respawn_due
 from ok_doomer.shared.config import CombatConfig, SimConfig
 from ok_doomer.shared.events import LifeGained
@@ -137,7 +137,7 @@ def test_lives_go_up_the_lift_with_you() -> None:
     _tick(server, 1)
     assert server.world.map.storey == "1" and server.world.lives == 3  # alone
     server.world.lives = 5
-    up = arrive_on_floor(server.world, floor_map_text("1"))  # (there's no floor 2 yet)
+    up = arrive_on_floor(server.world, floor_map_text("1"))
     assert up.lives == 5
 
 
@@ -178,7 +178,7 @@ def test_a_boss_beaten_gives_no_life() -> None:
 
 
 def test_the_top_reached_starts_a_new_run_too() -> None:
-    server = _server()
+    server = _server(RUN_FLOORS[-1])
     _join(server, "ann")
     server.world.ride = RIDE_SECONDS - server.world.config.dt / 2
     _tick(server, 1)

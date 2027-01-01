@@ -20,10 +20,11 @@ from ok_doomer.shared.enemies import Enemy
 from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.modes import COOP
 from ok_doomer.shared.pickups import CONTRACT
-from ok_doomer.shared.reinforce import reinforce
+from ok_doomer.shared.reinforce import put_another
 from ok_doomer.shared.routes import Cell, Routes
+from ok_doomer.shared.slices import Work, finish
 from ok_doomer.shared.steering import clearance, routes
-from ok_doomer.shared.validate import State, explore, open_panels, route_problems
+from ok_doomer.shared.validate import State, exploring, open_panels, route_problems
 from ok_doomer.shared.walking import SPACING, Walker
 from ok_doomer.shared.world import ModeNotSupported, World, new_world
 
@@ -42,27 +43,38 @@ def check_run_floor(
     game_map: GameMap, config: SimConfig | None = None, mode: str = COOP.name
 ) -> list[str]:
     """What's wrong with `game_map` as a floor of a run, a sentence each."""
+    return finish(checking_run_floor(game_map, config, mode))
+
+
+def checking_run_floor(
+    game_map: GameMap, config: SimConfig | None = None, mode: str = COOP.name
+) -> Work[list[str]]:
+    """`check_run_floor`, in slices."""
     try:
         world = new_world(game_map, mode, config)
     except ModeNotSupported as e:
         return [str(e)]
     start = game_map.things_of_type("coop_start")[0]
     lift = cell_at(start.x, start.y)
+    yield
     ways = routes(world)
     from_lift = ways.distances(lift)
+    yield
     walker = Walker(world)
-    state, spots = explore(world, walker, jumps=False)
+    state, spots = yield from exploring(world, walker, jumps=False)
     out = [f"without jumping: {p}" for p in route_problems(world, walker, state, spots, False)]
-    out += _enemy_problems(world, state, from_lift)
+    yield
+    out += yield from _enemy_problems(world, state, from_lift)
     bosses = [e for e in world.enemies if e.kind.boss]
     if len(bosses) != 1:
         return [*out, f"a run's floor has one boss, not {len(bosses)}"]
-    out += _boss_problems(world, state, bosses[0], from_lift)
+    out += yield from _boss_problems(world, state, bosses[0], from_lift)
+    yield
     out += _contract_problems(world, ways, bosses[0], lift, from_lift)
     return out
 
 
-def _enemy_problems(world: World, state: State, from_lift: dict[Cell, int]) -> list[str]:
+def _enemy_problems(world: World, state: State, from_lift: dict[Cell, int]) -> Work[list[str]]:
     out = []
     # One flood for them all, by the biggest body there is. From the enemy's
     # side it's the same walk (no drops, no jumps).
@@ -74,7 +86,7 @@ def _enemy_problems(world: World, state: State, from_lift: dict[Cell, int]) -> l
             max(e.kind.radius for e in ordinary),
             max(clearance(e.kind, move) for e in ordinary),
         )
-        spots = Walker(world, *size, falls=False).flood(
+        spots = yield from Walker(world, *size, falls=False).flooding(
             open_panels(world, state), start.x, start.y, jumps=False
         )
     for e in ordinary:
@@ -83,15 +95,19 @@ def _enemy_problems(world: World, state: State, from_lift: dict[Cell, int]) -> l
             out.append(f"{where} can't walk to the lift")
         elif from_lift.get(cell_at(e.x, e.y), 0) < LIFT_CLEAR:
             out.append(f"{where} is within {LIFT_CLEAR} cells' walk of the lift")
-    out += _crowded(world)
+    out += yield from _crowded(world)
     return out
 
 
-def _crowded(world: World) -> list[str]:
+def _crowded(world: World) -> Work[list[str]]:
     """Enemies with no room beside them for a full team's extras, which
     would then stand in the same spot."""
     before = list(world.enemies)
-    reinforce(world, FULL_TEAM - 1)
+    for first in before:
+        if not first.kind.boss:
+            for _ in range(FULL_TEAM - 1):
+                put_another(world, first)
+                yield
     stood: dict[tuple[float, float], int] = {}
     for e in world.enemies:
         stood[e.x, e.y] = stood.get((e.x, e.y), 0) + 1
@@ -105,7 +121,7 @@ def _crowded(world: World) -> list[str]:
 
 def _boss_problems(
     world: World, state: State, boss: Enemy, from_lift: dict[Cell, int]
-) -> list[str]:
+) -> Work[list[str]]:
     where = f"the {boss.type} at ({boss.x:g}, {boss.y:g})"
     out = []
     walk = from_lift.get(cell_at(boss.x, boss.y))
@@ -126,7 +142,7 @@ def _boss_problems(
     walker = Walker(
         world, boss.kind.radius, clearance(boss.kind, world.config.movement), falls=False
     )
-    spots = walker.flood(open_panels(world, state), boss.x, boss.y, jumps=False)
+    spots = yield from walker.flooding(open_panels(world, state), boss.x, boss.y, jumps=False)
     roamed = {cell_at(x, y) for x, y, _ in spots} & set(inside)
     if len(roamed) < BOSS_ROAM * (len(inside) - cover):
         out.append(f"{where} can only get to {len(roamed)} of the room's cells")

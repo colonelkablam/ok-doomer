@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from ok_doomer.shared.roles import ROLES
 from ok_doomer.shared.seeds import stream
-from ok_doomer.shared.weapons import WEAPONS
+from ok_doomer.shared.weapons import AMMO_PICKUPS, WEAPONS
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,3 +50,9 @@ class Team:
 def heavy_weapon(role: str) -> str:
     """A class's heavy weapon."""
     return next(w for w in ROLES[role].weapons if WEAPONS[w].ammo)
+
+
+def ammo_box(role: str) -> str:
+    """What its ammo comes in."""
+    ammo = WEAPONS[heavy_weapon(role)].ammo
+    return next(box for box, (kind, _) in AMMO_PICKUPS.items() if kind == ammo)

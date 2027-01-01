@@ -33,7 +33,7 @@ Standard library only: the server, tools and the level generator use it.
 """
 
 import math
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 
 from ok_doomer.shared import dispensers
@@ -45,6 +45,7 @@ from ok_doomer.shared.mapfile import GameMap
 from ok_doomer.shared.modes import COOP, SOLO, supported_modes
 from ok_doomer.shared.pickups import HEIGHT_REACH, REACH, Pickup
 from ok_doomer.shared.roles import ROLES
+from ok_doomer.shared.slices import Work, finish
 from ok_doomer.shared.supplies import check_supplies
 from ok_doomer.shared.switches import POWER, USE_REACH, Switch
 from ok_doomer.shared.things import DM_SPAWN, EXIT
@@ -83,32 +84,50 @@ def check_floor(
 ) -> Report:
     """Check a campaign floor, as `mode` plays it, stocked for a team of
     `roles`: see the module docstring."""
+    return finish(checking_floor(game_map, config, mode, roles))
+
+
+def checking_floor(
+    game_map: GameMap,
+    config: SimConfig | None = None,
+    mode: str = COOP.name,
+    roles: Collection[str] = tuple(ROLES),
+) -> Work[Report]:
+    """`check_floor`, in slices."""
     try:
         world = new_world(game_map, mode, config)
     except ModeNotSupported as e:
         return Report((str(e),), frozenset(), False, frozenset())
+    yield
     walker = Walker(world)
-    state, spots = explore(world, walker)
+    state, spots = yield from exploring(world, walker)
     problems = route_problems(world, walker, state, spots)
-    problems += _cut_off(world, spots)
-    problems += out_of_reach(world.pickups, spots)
+    yield
+    for lost in _cutting_off(world, spots):
+        problems += lost
+        yield
+    for p in world.pickups:
+        problems += out_of_reach([p], spots)
+        yield
     if mode == COOP.name:  # (alone: no rule for it yet, LEVELS.md, "Supplies")
         problems += check_supplies(world.map, roles)
     return Report(tuple(problems), frozenset(state.passes), state.power, _cells(spots))
 
 
-def explore(world: World, walker: Walker, jumps: bool = True) -> tuple[State, list[Spot]]:
+def exploring(world: World, walker: Walker, jumps: bool = True) -> Work[tuple[State, list[Spot]]]:
     """From the co-op start, take the passes and throw the switches that can
     be got at, till there's no more: what the team ends up with, and
-    everywhere they can stand."""
+    everywhere they can stand. In slices."""
     start = world.map.things_of_type("coop_start")[0]
     state = State(power=POWER in world.flags)
     while True:
-        spots = walker.flood(open_panels(world, state), start.x, start.y, jumps)
+        spots = yield from walker.flooding(open_panels(world, state), start.x, start.y, jumps)
+        yield
         passes = {p.pass_colour for p in world.pickups if p.pass_colour and _within(p, spots)}
         power = state.power or any(_can_throw(sw, spots) for sw in world.switches)
         if passes <= state.passes and power == state.power:
             return state, spots
+        yield
         state = State(state.passes | passes, power)
 
 
@@ -199,14 +218,23 @@ def route_problems(
 
 
 def _cut_off(world: World, spots: list[Spot]) -> list[str]:
-    """Things to take or use that nobody can get to. (Passes and switches
+    return [problem for lost in _cutting_off(world, spots) for problem in lost]
+
+
+def _cutting_off(world: World, spots: list[Spot]) -> Iterator[list[str]]:
+    """Things to take or use that nobody can get to, looked at one at a time
+    (a list of none or one, for each). (Passes and switches
     are the route's: `route_problems`. What an enemy carries lies where it
     falls.)"""
-    lost: list[Pickup | Dispenser] = [
-        p for p in world.pickups if not p.pass_colour and not p.taken and not _within(p, spots)
-    ]
-    lost += [d for d in world.dispensers if not _can_use(d, spots)]
-    return [f"the {t.type} at ({t.x:g}, {t.y:g}) can't be reached" for t in lost]
+    for p in world.pickups:
+        if not p.pass_colour and not p.taken:
+            yield [] if _within(p, spots) else [_out_of_it(p)]
+    for d in world.dispensers:
+        yield [] if _can_use(d, spots) else [_out_of_it(d)]
+
+
+def _out_of_it(thing: Pickup | Dispenser) -> str:
+    return f"the {thing.type} at ({thing.x:g}, {thing.y:g}) can't be reached"
 
 
 def out_of_reach(pickups: Iterable[Pickup], spots: list[Spot]) -> list[str]:

@@ -25,8 +25,13 @@ def reinforce(world: World, more: int) -> None:
     """`more` of each ordinary enemy, beside it."""
     for first in [e for e in world.enemies if not e.kind.boss]:
         for _ in range(more):
-            world.enemies.append(_beside(world, first))
-            world.next_id += 1
+            put_another(world, first)
+
+
+def put_another(world: World, first: Enemy) -> None:
+    """One more of `first`, beside it."""
+    world.enemies.append(_beside(world, first))
+    world.next_id += 1
 
 
 def _beside(world: World, first: Enemy) -> Enemy:

@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, help="TOML file of server settings")
     parser.add_argument("--host", help="address to listen on (default: every interface)")
     parser.add_argument("--port", type=int)
-    parser.add_argument("--storey", help="the building's floor to start on (G, 1, ...)")
+    parser.add_argument("--storey", help="the floor to start on (G, 1, 2: past G, the made one)")
     parser.add_argument("--mode", help="coop or deathmatch")
     parser.add_argument("--bots", type=int, help="deathmatch: how many bots play")
     parser.add_argument("--map", type=Path, help="a map file to play instead of the building")
